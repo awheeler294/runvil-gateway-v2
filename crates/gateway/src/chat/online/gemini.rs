@@ -20,6 +20,7 @@ pub(super) mod stream;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
+use reqwest::Url;
 use serde_json::{Map, Value, json};
 
 use super::shapes::{given, texts};
@@ -30,8 +31,22 @@ const REFUSED_KEYS: [&str; 5] = ["$schema", "additionalProperties", "$id", "$def
 /// The address for the model `upstream` at `base_url` (S-16.18), streamed
 /// when `stream`. What an address can't carry in its path is
 /// percent-encoded, `/` kept, so the name never changes the query
-/// (decision G1).
-pub(super) fn address(base_url: &str, upstream: &str, stream: bool) -> String {
+/// (decision G1). `None` when the name would lead outside
+/// `<base_url>/models/`: a dot segment, its dots plain or written `%2e`
+/// and its separator `/`, `\` or `%5c` (the conductor's ruling), or an
+/// address whose path, once read, leaves it.
+pub(super) fn address(base_url: &str, upstream: &str, stream: bool) -> Option<String> {
+    let read = upstream
+        .to_ascii_lowercase()
+        .replace("%2e", ".")
+        .replace("%5c", "/")
+        .replace('\\', "/");
+    if read
+        .split('/')
+        .any(|segment| segment == "." || segment == "..")
+    {
+        return None;
+    }
     let mut name = String::new();
     for byte in upstream.bytes() {
         if byte.is_ascii_alphanumeric() || b"-._~/".contains(&byte) {
@@ -45,7 +60,11 @@ pub(super) fn address(base_url: &str, upstream: &str, stream: bool) -> String {
     } else {
         "generateContent"
     };
-    format!("{base_url}/models/{name}:{method}")
+    let address = format!("{base_url}/models/{name}:{method}");
+    let base = Url::parse(base_url).ok()?;
+    let place = format!("{}/models/", base.path().trim_end_matches('/'));
+    let path = Url::parse(&address).ok()?.path().to_owned();
+    path.starts_with(&place).then_some(address)
 }
 
 /// The request's body for Gemini (S-16.18).

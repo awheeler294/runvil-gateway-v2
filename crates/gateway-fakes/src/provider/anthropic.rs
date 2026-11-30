@@ -10,14 +10,12 @@
 //! a plain answer can be a body that is not JSON.
 
 use std::fmt::Write as _;
-use std::io;
-use std::time::Duration;
 
-use axum::body::{Body, Bytes};
 use axum::response::Response;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use super::pacing::{Pacing, paced, pieces};
 use crate::http::answer;
 
 /// One `tool_use` block of the fake's answer.
@@ -77,6 +75,19 @@ pub struct AnthropicConfig {
     pub lead_in: Vec<String>,
 }
 
+impl AnthropicConfig {
+    /// How the answer's bytes are sent.
+    fn pacing(&self) -> Pacing {
+        Pacing {
+            piece_bytes: self.piece_bytes,
+            crlf: self.crlf,
+            pause_ms: self.pause_ms,
+            first_pause_ms: self.first_pause_ms,
+            break_after: self.break_after,
+        }
+    }
+}
+
 /// The answer to a Messages request whose body is `body`.
 pub(crate) fn answer_messages(config: &AnthropicConfig, body: &Value) -> Response {
     let model = body.get("model").cloned().unwrap_or(Value::Null);
@@ -88,11 +99,12 @@ pub(crate) fn answer_messages(config: &AnthropicConfig, body: &Value) -> Respons
     } else {
         ("application/json", message(config, &model).to_string())
     };
-    let pieces = pieces(config, streamed, text);
+    let pacing = config.pacing();
+    let pieces = pieces(&pacing, streamed, text);
     answer(
         200,
         &[("content-type", content_type), ("request-id", "req_fake")],
-        paced(pieces, config),
+        paced(pieces, &pacing),
     )
 }
 
@@ -235,66 +247,6 @@ fn stream(config: &AnthropicConfig, model: &Value) -> String {
     })
 }
 
-/// The body's pieces: `piece_bytes` at a time, else a stream's events one by
-/// one, else the whole.
-fn pieces(config: &AnthropicConfig, streamed: bool, text: String) -> Vec<Bytes> {
-    let bytes = Bytes::from(text);
-    if config.piece_bytes > 0 {
-        return bytes
-            .chunks(config.piece_bytes)
-            .map(Bytes::copy_from_slice)
-            .collect();
-    }
-    if !streamed {
-        return vec![bytes];
-    }
-    let separator: &[u8] = if config.crlf { b"\r\n\r\n" } else { b"\n\n" };
-    let mut out = Vec::new();
-    let mut start = 0;
-    while let Some(at) = bytes
-        .get(start..)
-        .and_then(|rest| rest.windows(separator.len()).position(|w| w == separator))
-    {
-        let end = start + at + separator.len();
-        out.push(bytes.slice(start..end));
-        start = end;
-    }
-    if start < bytes.len() {
-        out.push(bytes.slice(start..));
-    }
-    out
-}
-
-/// A body sending `pieces` after `config`'s `first_pause_ms`, with its
-/// `pause_ms` between them, broken off after its `break_after` pieces
-/// when that is set.
-fn paced(pieces: Vec<Bytes>, config: &AnthropicConfig) -> Body {
-    let break_after = config.break_after;
-    let pause = Duration::from_millis(config.pause_ms);
-    let first_pause = Duration::from_millis(config.first_pause_ms);
-    let stream = futures_util::stream::unfold((pieces.into_iter(), 0usize), move |state| {
-        async move {
-            let (mut pieces, sent) = state;
-            if sent == usize::MAX {
-                return None;
-            }
-            if break_after.is_some_and(|limit| sent >= limit) {
-                // Let what was sent go out before the connection breaks.
-                tokio::time::sleep(Duration::from_millis(100)).await;
-                let error = io::Error::new(io::ErrorKind::ConnectionAborted, "broken off as told");
-                return Some((Err(error), (Vec::new().into_iter(), usize::MAX)));
-            }
-            let piece = pieces.next()?;
-            let wait = if sent == 0 { first_pause } else { pause };
-            if !wait.is_zero() {
-                tokio::time::sleep(wait).await;
-            }
-            Some((Ok::<Bytes, io::Error>(piece), (pieces, sent + 1)))
-        }
-    });
-    Body::from_stream(stream)
-}
-
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -321,7 +273,7 @@ mod tests {
         assert!(text.starts_with("event: message_start\ndata: "));
         assert!(text.contains("\"partial_json\":\"1}\""));
         assert!(text.ends_with("event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"));
-        let events = pieces(&config, true, text.clone());
+        let events = pieces(&config.pacing(), true, text.clone());
         assert_eq!(events.concat(), text.as_bytes());
         assert!(events.iter().all(|event| event.ends_with(b"\n\n")));
     }

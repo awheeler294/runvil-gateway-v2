@@ -95,3 +95,23 @@ fn s16_6_s16_1_the_key_and_version_are_sent_once() {
     let headers = outgoing_headers(&keyless, true, true);
     assert_eq!(values(&headers, "x-api-key"), ["from-headers"]);
 }
+
+#[test]
+fn s16_6_s16_12_a_gemini_key_goes_only_as_x_goog_api_key_inside_the_place() {
+    let gemini = endpoint(
+        Protocol::Gemini,
+        &[("x-goog-api-key", "from-headers"), ("X-Endpoint", "yes")],
+    );
+    let inside = outgoing_headers(&gemini, true, true);
+    assert_eq!(values(&inside, "x-goog-api-key"), ["sk-key"]);
+    assert!(inside.get("x-goog-api-key").unwrap().is_sensitive());
+    assert_eq!(values(&inside, "x-endpoint"), ["yes"]);
+    assert!(inside.get("authorization").is_none());
+    assert!(inside.get("x-api-key").is_none());
+    assert!(inside.get("anthropic-version").is_none());
+    let outside = outgoing_headers(&gemini, false, true);
+    assert!(outside.get("x-goog-api-key").is_none());
+    assert!(outside.get("x-endpoint").is_none());
+    assert!(outside.get("authorization").is_none());
+    assert_eq!(values(&outside, "content-type"), ["application/json"]);
+}

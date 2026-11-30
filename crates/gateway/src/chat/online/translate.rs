@@ -1,5 +1,5 @@
-//! Anthropic's replies translated on their way to the caller (S-16.16,
-//! S-16.17, S-16.21).
+//! Anthropic's and Gemini's replies translated on their way to the caller
+//! (S-16.16, S-16.17, S-16.19 to S-16.21), each through its [`Provider`].
 //!
 //! Which translation runs follows the reply's `Content-Type` (decision
 //! 463): an event stream is translated as it arrives, through the shared
@@ -12,6 +12,7 @@
 //! `stream_stall_timeout` (S-8.6; proposed, the spec names no status for a
 //! translated reply that stalls before anything is sent).
 
+use std::fmt;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::body::Bytes;
@@ -19,10 +20,8 @@ use axum::http::StatusCode;
 use serde_json::Value;
 use tokio::time::Instant;
 
-use super::anthropic::reply::reply;
-use super::anthropic::stream::Translator;
-use super::events::Reader;
-use super::failed;
+use super::events::{Event, Reader};
+use super::{anthropic, failed, gemini};
 use crate::chat::limits::{Clock, Expired, sleep_until};
 use crate::chat::stream::Translation;
 use crate::chat::upstream::Fetched;
@@ -31,10 +30,62 @@ use crate::http::error::{ApiError, ErrorType};
 /// The most of a plain reply read for translation (decision 462).
 const WHOLE_LIMIT: usize = 16 * 1024 * 1024;
 
+/// One provider's translation: its plain reply, and its stream's
+/// translator.
+pub(super) trait Provider: Send + fmt::Debug + 'static {
+    /// A stream for the public model `model`, started at `created`;
+    /// `usage` when the chat asked for the usage chunk.
+    fn start(model: &str, created: u64, usage: bool) -> Self;
+    /// The plain reply `answer` as a chat completion.
+    fn reply(answer: &Value, model: &str, created: u64) -> Value;
+    /// What one of the stream's events sends.
+    fn event(&mut self, event: &Event) -> Vec<String>;
+    /// The stream ended: what is left to send.
+    fn end(&mut self) -> Vec<String>;
+    /// Whether the stream is over.
+    fn finished(&self) -> bool;
+}
+
+impl Provider for anthropic::stream::Translator {
+    fn start(model: &str, created: u64, usage: bool) -> Self {
+        Self::new(model, created, usage)
+    }
+    fn reply(answer: &Value, model: &str, created: u64) -> Value {
+        anthropic::reply::reply(answer, model, created)
+    }
+    fn event(&mut self, event: &Event) -> Vec<String> {
+        Self::event(self, event)
+    }
+    fn end(&mut self) -> Vec<String> {
+        Self::end(self)
+    }
+    fn finished(&self) -> bool {
+        Self::finished(self)
+    }
+}
+
+impl Provider for gemini::stream::Translator {
+    fn start(model: &str, created: u64, usage: bool) -> Self {
+        Self::new(model, created, usage)
+    }
+    fn reply(answer: &Value, model: &str, created: u64) -> Value {
+        gemini::reply::reply(answer, model, created)
+    }
+    fn event(&mut self, event: &Event) -> Vec<String> {
+        Self::event(self, event)
+    }
+    fn end(&mut self) -> Vec<String> {
+        Self::end(self)
+    }
+    fn finished(&self) -> bool {
+        Self::finished(self)
+    }
+}
+
 /// The reply `fetching` gives for the public model `name`, translated from
-/// Anthropic's format within `clock`'s limits; `usage` when the chat asked
-/// for the usage chunk.
-pub(super) async fn anthropic<F>(
+/// `P`'s format within `clock`'s limits; `usage` when the chat asked for
+/// the usage chunk.
+pub(super) async fn translated<P: Provider, F>(
     fetching: F,
     clock: Clock,
     name: String,
@@ -50,31 +101,32 @@ where
             streamed: true,
         } => Ok(Fetched::Translated {
             reply,
-            translation: Box::new(AnthropicStream {
+            translation: Box::new(ProviderStream {
                 reader: Reader::default(),
-                translator: Translator::new(&name, created, usage),
+                translator: P::start(&name, created, usage),
             }),
         }),
         Fetched::Passed { reply: body, .. } => {
             let bytes = read_whole(body, clock, &name).await?;
-            let message: Value = serde_json::from_slice(&bytes)
+            let answer: Value = serde_json::from_slice(&bytes)
                 .map_err(|error| unreadable(&name, &error.to_string()))?;
             Ok(Fetched::Whole(Bytes::from(
-                reply(&message, &name, created).to_string(),
+                P::reply(&answer, &name, created).to_string(),
             )))
         }
         other => Ok(other),
     }
 }
 
-/// Anthropic's event stream, read (S-16.23) and translated (S-16.17).
+/// A provider's event stream, read (S-16.23) and translated (S-16.17,
+/// S-16.20).
 #[derive(Debug)]
-struct AnthropicStream {
+struct ProviderStream<P> {
     reader: Reader,
-    translator: Translator,
+    translator: P,
 }
 
-impl Translation for AnthropicStream {
+impl<P: Provider> Translation for ProviderStream<P> {
     fn push(&mut self, bytes: &[u8]) -> (bool, Vec<String>) {
         let events = self.reader.push(bytes);
         let mut sent = Vec::new();

@@ -19,7 +19,10 @@
 //! `x-api-key` and `anthropic-version` (S-16.1, S-16.6, S-16.14's headers);
 //! the version names the format, so it goes on every hop, while a value from
 //! the endpoint's own `headers` stays inside its place (decision 461).
-//! Gemini connections are 29a-3's: their chats are refused for now.
+//! On a `gemini` connection the chat is translated likewise (S-16.18 to
+//! S-16.20) and sent to `<base_url>/models/<upstream>:generateContent`, or
+//! `:streamGenerateContent?alt=sse` when streamed, with the key as
+//! `x-goog-api-key` (S-16.6).
 //!
 //! Old-style completions and Responses ([`Route::Passed`]) are refused to a
 //! keyless caller first (S-3.7), then on a connection that is not `openai`
@@ -41,7 +44,6 @@
 mod anthropic;
 mod checks;
 mod events;
-#[cfg_attr(not(test), expect(dead_code, reason = "used from milestone 21.2"))]
 mod gemini;
 mod shapes;
 mod translate;
@@ -226,7 +228,7 @@ pub(super) async fn answer(
                 format!("{base}/messages"),
                 &anthropic::request(&request, &model.upstream),
             );
-            let fetching = translate::anthropic(
+            let fetching = translate::translated::<anthropic::stream::Translator, _>(
                 upstream::within(fetch(job), clock.clone()),
                 clock.clone(),
                 name.to_owned(),
@@ -234,12 +236,23 @@ pub(super) async fn answer(
             );
             upstream::relay_reply(fetching, (streamed, shape), clock, reach).await
         }
-        Protocol::Gemini => Err(ApiError::new(
-            StatusCode::BAD_REQUEST,
-            ErrorType::InvalidRequest,
-            "route_unsupported",
-            format!("`/v1/chat/completions` is not available for the online model `{name}`"),
-        )),
+        Protocol::Gemini => {
+            // A name that would leave `<base_url>/models/`: nothing is sent.
+            let address = gemini::address(base, &model.upstream, streamed).ok_or_else(|| {
+                unreachable(
+                    name,
+                    "its upstream name leads outside the endpoint's address",
+                )
+            })?;
+            let job = job(address, &gemini::request(&request));
+            let fetching = translate::translated::<gemini::stream::Translator, _>(
+                upstream::within(fetch(job), clock.clone()),
+                clock.clone(),
+                name.to_owned(),
+                shapes::wants_usage(&request),
+            );
+            upstream::relay_reply(fetching, (streamed, shape), clock, reach).await
+        }
     }
 }
 
@@ -322,8 +335,7 @@ async fn fetch(job: Job) -> Result<Fetched, ApiError> {
 /// (S-16.1). The Gateway's `Content-Type` and the endpoint's key replace a
 /// header of the same name in `headers`, so each goes once (decision 476);
 /// an `anthropic-version` in `headers` replaces the default inside the
-/// place only (decision 461). Gemini's chats are refused before anything is
-/// sent (29a-3).
+/// place only (decision 461). Gemini's key goes as `x-goog-api-key`.
 fn outgoing_headers(endpoint: &Endpoint, carry: bool, body: bool) -> HeaderMap {
     let mut headers = HeaderMap::new();
     if carry {
@@ -338,7 +350,8 @@ fn outgoing_headers(endpoint: &Endpoint, carry: bool, body: bool) -> HeaderMap {
         let key = endpoint.api_key.as_deref().and_then(|key| {
             let (name, value) = match endpoint.protocol {
                 Protocol::Anthropic => (HeaderName::from_static("x-api-key"), key.to_owned()),
-                Protocol::OpenAi | Protocol::Gemini => (AUTHORIZATION, format!("Bearer {key}")),
+                Protocol::Gemini => (HeaderName::from_static("x-goog-api-key"), key.to_owned()),
+                Protocol::OpenAi => (AUTHORIZATION, format!("Bearer {key}")),
             };
             // A key no header can carry is not sent; the provider refuses.
             let mut value = HeaderValue::from_str(&value).ok()?;

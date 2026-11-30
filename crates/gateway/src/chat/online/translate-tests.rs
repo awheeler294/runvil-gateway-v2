@@ -1,10 +1,10 @@
-use super::AnthropicStream;
+use super::ProviderStream;
 use crate::chat::online::anthropic::stream::Translator;
 use crate::chat::online::events::Reader;
 use crate::chat::stream::Translation;
 
-fn stream(usage: bool) -> AnthropicStream {
-    AnthropicStream {
+fn stream(usage: bool) -> ProviderStream<Translator> {
+    ProviderStream {
         reader: Reader::default(),
         translator: Translator::new("m", 7, usage),
     }

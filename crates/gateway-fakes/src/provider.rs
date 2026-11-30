@@ -20,14 +20,21 @@
 //! `POST <any>/messages/count_tokens` with `{"input_tokens": <its
 //! input_tokens>}`.
 //!
+//! `POST <any>/models/<model>:generateContent` and
+//! `:streamGenerateContent` answer as Google's Gemini API does
+//! ([`GeminiConfig`], chosen by `gemini` in the settings file).
+//!
 //! `GET <any>/web/search` answers as Brave Search does, with the results
 //! chosen by `search` ([`SearchConfig`]), and refuses a `count` above 20.
 
 mod anthropic;
+mod gemini;
 mod openai;
+mod pacing;
 mod search;
 
 pub use anthropic::{AnthropicConfig, FakeToolUse};
+pub use gemini::GeminiConfig;
 pub use search::{SearchConfig, brave_result};
 
 use std::ffi::OsString;
@@ -65,6 +72,8 @@ pub struct ProviderConfig {
     pub rules_unsized: bool,
     /// What `POST <any>/messages` answers (Anthropic's format).
     pub anthropic: AnthropicConfig,
+    /// What Gemini's `generateContent` addresses answer.
+    pub gemini: GeminiConfig,
     /// What `GET <any>/web/search` answers (Brave Search's shape).
     pub search: SearchConfig,
 }
@@ -140,6 +149,9 @@ async fn route(shared: Arc<Shared>, request: Request, first: bool) -> Response {
     }
     if search::asked(&received) {
         return search::answer(&config.search, &received);
+    }
+    if gemini::asked(&received) {
+        return gemini::answer_content(&config.gemini, &received);
     }
     if received.method == "POST" && received.path.ends_with("/messages/count_tokens") {
         return json_answer(200, &json!({"input_tokens": config.anthropic.input_tokens}));

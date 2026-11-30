@@ -148,7 +148,7 @@ S-8.4
 S-8.5  partly built: time spent loading a model on request (S-10.2) and in line (S-8.12) once those are built
 S-8.7  partly built: only the `upstream_transport`, first-word and stall rows; the cancel, forced-unload and stopping rows (S-8.21, S-10, S-1.24)
 S-8.8  partly built: the out-of-room explanation of S-8.25
-S-8.9  partly built: Gemini's translated streams (29a-3); the thinking split (S-6.17) and tool-call repair (S-7.11 to S-7.16)
+S-8.9  partly built: the thinking split (S-6.17) and tool-call repair (S-7.11 to S-7.16)
 S-8.10
 S-8.11
 S-8.12
@@ -372,18 +372,11 @@ S-15.44
 S-15.45
 S-16.4  partly built: embeddings and rerank (feature 21)
 S-16.5  partly built: embeddings and rerank (feature 21); chats, old-style completions, Responses and Anthropic Messages check it
-S-16.6  partly built: the `gemini` key style (29a-3), embeddings and rerank (feature 21)
+S-16.6  partly built: embeddings and rerank (feature 21)
 S-16.7  partly built: the request id (S-8.17, feature 18)
-S-16.8  partly built: Gemini's translation (S-16.18: 29a-3)
-S-16.9  partly built: chats to `gemini` connections are refused after the checks until 29a-3
 S-16.10  partly built: request ids and cancelling (S-8.17 to S-8.21, feature 18)
 S-16.17  partly built: the request id (S-8.17, feature 18)
-S-16.18  partly built: the translation only; sending it to Google (29a-3, milestone 21.2)
-S-16.19  partly built: the translation only; Google's replies reaching the caller (29a-3, milestone 21.2)
-S-16.20  partly built: the translation only; Google's streams reaching the caller (29a-3, milestone 21.2)
-S-16.21  partly built: Gemini's translated replies (29a-3)
-S-16.22  partly built: Gemini's error events (29a-3)
-S-16.23  partly built: Gemini's streams (29a-3)
+S-16.20  partly built: the request id (S-8.17, feature 18)
 S-16.32  partly built: a new connection's key as `${NAME}` from the sheet's `env_vars` (the page offers a typed key only, decision 477, question 6); the page's browser tests written, not yet run
 S-16.33
 S-16.34

@@ -340,3 +340,29 @@ S-16.20 "partly built").
 
 Left for 21.2: sending it to Google (route, `x-goog-api-key`, the fake
 Gemini server, outside tests), and removing the not-yet-built lines.
+
+## Done: 29a-3 (b), chats to Gemini (milestone 21.2)
+
+What the Gateway now does: a chat (`POST /v1/chat/completions`) to a model
+on a `gemini` connection is no longer refused. After S-16.9's checks it is
+translated (21.1) and sent to `<base_url>/models/<upstream>:generateContent`,
+or `:streamGenerateContent?alt=sse` when streamed, with the key only as
+`x-goog-api-key` (never `Authorization`) and only inside the endpoint's
+place: a redirect that leaves it drops the key and the endpoint's headers.
+Google's answer comes back translated, plain or word by word, within the
+same time limits as Anthropic's; Google's error answers keep their status,
+words and `Retry-After`; the key never reaches the log.
+
+Code: `chat/online.rs` (the Gemini branch, the key style),
+`chat/online/translate.rs` (one translation path for both providers, each
+through a small `Provider` trait). The fake provider has a Gemini mode
+(`gateway-fakes/src/provider/gemini.rs`); its pacing (pieces, pauses,
+break-off) moved out of `anthropic.rs` into `provider/pacing.rs` so both
+modes share it (a split inside the fakes). New outside tests:
+`tests/online_gemini.rs` and `tests/online_gemini/` (16 tests).
+not-yet-built.txt: S-16.8, S-16.9, S-16.18, S-16.19, S-16.21 to S-16.23
+gone; S-16.6 keeps embeddings and rerank; S-16.20 keeps the request id
+(feature 18, as S-16.17); S-8.9 keeps its local parts.
+
+Left: 21.3 (Gemini on the Remote page); the Notepad build to try is the
+conductor's.
