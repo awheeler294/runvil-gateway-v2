@@ -27,6 +27,11 @@ When dictation is finished, the copy in
 `C:\Users\cleanroom\Documents\old-gateway-r95\` is deleted (the owner,
 2026-11-29); this file keeps the record.
 
+**Dictation finished on 2026-11-29 (milestone 20.13).** The conductor's
+delete of the copy was blocked by the session's safety check, so the folder
+is still there, unused; the owner deletes it by hand (HANDOFF.md, "Waiting
+for you"). No session reads it again.
+
 | # | What the R-95 files lean on | Named as | Read? |
 |---|---|---|---|
 | 1 | The old settings code around `stt.rs` (the whole settings file's reader, profile names) | `gateway-config`: `Config`, `Config::from_toml_str`, `ProfileName`; the file that includes `stt.rs` | No |
