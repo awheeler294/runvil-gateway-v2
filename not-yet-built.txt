@@ -548,7 +548,7 @@ S-22.21
 S-22.22
 S-22.23
 S-22.24
-S-22.25
+S-22.25  partly built: only the note of engines planned for later (decision 623); the engines list itself waits for feature 33
 S-23.4  partly built: Linux's GCC 12 check and the Linux and macOS builds are written but never run here
 S-23.5  partly built: showing in the command queue (S-18.36, not built)
 S-23.10  partly built: every row and the Gateway's own failures are built and replayed from outside, except that `audio_queue_lag` keeps Vinnie's measure (8 cancelled interim passes unfinished at a clear or commit; decision 625, question 5) instead of the 2-second one
