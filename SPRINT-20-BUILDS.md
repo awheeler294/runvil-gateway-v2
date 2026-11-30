@@ -22,3 +22,5 @@ tried in Workshop after 20.10.
   How a spoken stretch is held, corrected by the accurate model and turned into the final words is ported with its 85 tests; nothing uses it yet, so there is nothing new to try.
 - **20.9, feature 32 (dictation): the dictation messages are in, word for word as Workshop expects.**
   Every message Workshop sends is read and every refusal answered as the spec says; every message the Gateway sends matches Workshop's own examples exactly. Nothing uses it yet; 20.10 connects it all.
+- **20.10, feature 32 (dictation): dictation works: Workshop's microphone button can talk to this Gateway.**
+  With a profile that names speech models, the Gateway serves the live dictation connection Workshop uses (with your key), types words while you speak and corrects them afterwards; up to 8 at once, other websites can't open it, and a stop closes it cleanly. The first build you can try dictation with.

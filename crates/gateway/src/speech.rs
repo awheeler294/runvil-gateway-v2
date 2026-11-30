@@ -10,31 +10,22 @@
 //! serving, the speech load ([`load`]) gets the speech files ([`files`])
 //! and starts the two speech workers ([`engine`]) on the binding to
 //! whisper.cpp ([`whisper`]) through the whisper back end ([`backend`]),
-//! and publishes the runtime ([`runtime`]). The sessions are not built
-//! yet, so the route answers its bare refusals.
+//! and publishes the runtime ([`runtime`]). Then the route opens live
+//! sessions ([`realtime`]) on it, at most 8 at once.
 
-#[expect(dead_code, reason = "the sessions use the rest from milestone 20.10")]
 mod admission;
-#[expect(dead_code, reason = "used from milestone 20.10")]
 mod audio;
-#[expect(dead_code, reason = "the sessions use the rest from milestone 20.10")]
 mod backend;
-#[expect(dead_code, reason = "the sessions use the rest from milestone 20.10")]
 mod engine;
 mod files;
-#[cfg_attr(not(test), expect(dead_code, reason = "used from milestone 20.10"))]
 mod guidance;
 pub(crate) mod load;
 mod realtime;
 mod routes;
-#[expect(dead_code, reason = "the sessions use the rest from milestone 20.10")]
 mod runtime;
-#[expect(dead_code, reason = "used from milestone 20.10")]
 mod segment;
 mod stand_in;
-#[expect(dead_code, reason = "used from milestone 20.10")]
 mod take;
-#[expect(dead_code, reason = "the sessions use the rest from milestone 20.10")]
 mod whisper;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -59,6 +50,8 @@ pub(crate) struct Speech {
     setup: Option<load::Setup>,
     /// The runtime the speech load publishes.
     runtime: runtime::Runtime,
+    /// The open live sessions' places (S-23.7).
+    sessions: realtime::registry::Registry,
 }
 
 /// `speech` in `/admin/status`, in the existing Gateway's shape (S-23.6).
@@ -133,6 +126,20 @@ impl Speech {
         self.gpu.store(gpu, Ordering::Release);
         self.loading.store(false, Ordering::Release);
         self.ready.store(true, Ordering::Release);
+    }
+
+    /// A session's borrow of the runtime, once speech is ready; `None`
+    /// before, and once stopping (S-23.1's 503).
+    fn lease(&self) -> Option<runtime::Lease> {
+        self.ready().then(|| self.runtime.active()).flatten()
+    }
+
+    /// The stop's first step for speech (S-1.24): no new session, and the
+    /// open ones end at once, since an upgraded connection is not one the
+    /// connection drain waits for. [`Self::stop`] then waits for them.
+    pub(crate) fn end_sessions(&self) {
+        self.stopping.request();
+        self.runtime.end_sessions();
     }
 }
 

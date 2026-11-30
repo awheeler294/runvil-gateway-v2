@@ -152,7 +152,8 @@ pub(crate) struct DecodeOutput {
 }
 
 impl DecodeOutput {
-    /// A text without word ends.
+    /// A text without word ends (the stand-in's and the tests').
+    #[cfg(debug_assertions)]
     pub(crate) fn new(text: impl Into<String>) -> Self {
         Self {
             text: text.into(),

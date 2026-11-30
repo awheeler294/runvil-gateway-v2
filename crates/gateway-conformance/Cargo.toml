@@ -40,6 +40,15 @@ runvil = { git = "https://github.com/cppalliance/runvil-harness", rev = "1664eaf
 plugin-web = { git = "https://github.com/cppalliance/runvil-harness", rev = "1664eaf363569d629d8ec65f3e0381bded3449bd" }
 # MIT. Runs the Harness client's async calls (PLAN.md list).
 tokio.workspace = true
+# MIT. The live transcription tests' WebSocket client (spec R-7 names it;
+# PLAN-32.md section 4). Already in the tree through axum's `ws`.
+tokio-tungstenite = { workspace = true, features = ["connect"] }
+# MIT OR Apache-2.0. Already in the tree (the gateway crate's): sends and
+# reads the WebSocket's frames.
+futures-util.workspace = true
+# MIT OR Apache-2.0. Already in the tree (the gateway crate's): the live
+# connection's audio is base64 PCM16.
+base64.workspace = true
 # MIT. Already in the tree (the gateway crate's, PLAN.md list): reads the
 # ZIP the log export gives (S-21.10, milestone 17.4).
 zip.workspace = true

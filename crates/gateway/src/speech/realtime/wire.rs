@@ -15,6 +15,10 @@ mod server;
 mod server_events;
 mod vocabulary;
 
+pub(super) use client::parse;
+pub(super) use server::{EffectiveSession, ServerEvent};
+pub(super) use vocabulary::{ClientError, ClientEvent, IdGenerator, SessionPatch};
+
 #[cfg(test)]
 #[path = "wire/fixture-tests.rs"]
 mod fixture;

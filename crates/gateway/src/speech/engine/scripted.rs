@@ -76,10 +76,13 @@ struct WorkerDecoder(ScriptedDecoder);
 impl Decoder for WorkerDecoder {
     fn decode(&mut self, request: DecodeRequest) -> Result<DecodeOutput, TranscribeError> {
         let mut state = self.0.state();
-        state.requests.push(request);
+        // A copy: the request itself drops when the pass ends, which hands
+        // its audio back to the take (a forced window waits for that).
+        state.requests.push(request.clone());
         state.decode_threads.push(std::thread::current().id());
         let outcome = state.outcomes.pop_front();
         drop(state);
+        drop(request);
         match outcome {
             Some(Outcome::Text(text)) => Ok(DecodeOutput::new(text)),
             Some(Outcome::Error(message)) => {

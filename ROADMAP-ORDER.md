@@ -48,12 +48,21 @@ updated. It follows the items of "A. Opus work" below.
   Vinnie's voice code (PLAN-32.md), with 37's speech-model entries
   (E-1.13).
 - **Sprint 21, Gemini:** 29a-3 Online providers, Gemini, with its
-  translation.
+  translation: Google's own format, including streaming and tools, then
+  adding it on the Remote page; milestones 21.1, 21.2, …
+- **Tonight (the owner, 2026-11-29, decision 627):** when dictation is
+  finished, sprint 20's checkpoint (release build, summary, steps to try
+  dictation, HANDOFF.md), then straight on in the same session with sprint
+  21. Code kept small, reviewers check for unnecessary code; stop at 70%
+  weekly usage; work until about 7 AM, no new milestone after 6 AM; by
+  morning a release build, a summary of both sprints, HANDOFF.md and the
+  "Waiting for you" list.
 - **Sprint 22, Vinnie's extras:** 39 Agent tools (12), plus the General
   screen under Settings (the Gateway screen, renamed by decision 622) with
   the Stop button (part of 35).
-- **Sprint 23, quality check:** 42 the spec's "later" checks (13) and the
-  old bugs' third check (15).
+- **Sprint 23, quality check:** 42 the spec's "later" checks (13). The
+  old bugs' third check (15) is dropped (the owner, 2026-11-29, decision
+  628); the final check before release (B.19) stays.
 - **Sprint 24, installer:** the swap installer's last part (14).
 
 ## The order from 2026-11-26: Opus work first, then Fable work
@@ -110,8 +119,9 @@ page first. Logs and Profiles are sketched early, while 7a and 7b are built.
 13. 42 The spec's own "later" items.
 14. The Windows swap installer, the rest: 16.32, the file to try (moved
     here from item 7, decision 535).
-15. Old bugs, third check (your addition, 2026-11-27): after the rest of
-    the Opus work. Same rules as the second check ("4. Old bugs, second
+15. ~~Old bugs, third check~~ dropped (the owner, 2026-11-29, decision
+    628; the final check before release, B.19, stays). Was: (your
+    addition, 2026-11-27) after the rest of the Opus work. Same rules as the second check ("4. Old bugs, second
     check" below), including issues filed since; ISSUES-SURVEY.md updated.
 
 **B. Fable work** (in this order; the Opus-suited items marked † are here

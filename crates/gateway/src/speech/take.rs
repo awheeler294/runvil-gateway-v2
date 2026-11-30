@@ -30,6 +30,7 @@ mod state;
 mod text;
 mod window;
 
+pub(crate) use agreement::token_spans;
 #[cfg(test)]
 use finalization::{FINAL_SEGMENT_CAPACITY, FinalCommand, FinalSegmentOwner, run_final_pipeline};
 use finalization::{FinalPipeline, append_releasing, spawn_final_pipeline};
@@ -221,6 +222,7 @@ impl Take {
         self.state.record_finalized(Ok(text.to_owned()), samples);
     }
 
+    #[cfg(test)]
     pub(crate) fn record_failure(&self, failure: TakeFailure) {
         self.state.record_failure(failure);
     }
@@ -234,6 +236,13 @@ impl Take {
         self.final_pipeline
             .as_ref()
             .map_or(0, FinalPipeline::pending_segments)
+    }
+
+    /// The samples finalized, and the forced range awaiting its successor.
+    #[cfg(test)]
+    pub(crate) fn coverage(&self) -> (u64, Option<std::ops::Range<u64>>) {
+        let (finalized, unresolved, _) = self.state.coverage();
+        (finalized, unresolved)
     }
 
     #[cfg(test)]

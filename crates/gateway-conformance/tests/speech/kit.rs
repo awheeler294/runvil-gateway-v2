@@ -121,6 +121,8 @@ pub(super) struct Plan {
     pub(super) stt: String,
     /// The fast model's script, served by the fake.
     pub(super) fast: Vec<u8>,
+    /// The accurate model's script, served by the fake.
+    pub(super) accurate: Vec<u8>,
     /// The `[[stt_model]]` tables, all named in profile `speech`; the two
     /// pinned models when `None`.
     pub(super) models: Option<String>,
@@ -136,6 +138,7 @@ impl Default for Plan {
         Self {
             stt: String::new(),
             fast: script(&["ask", "not"]),
+            accurate: accurate(),
             models: None,
             local: (String::new(), Vec::new()),
             hf: HfConfig::default(),
@@ -169,13 +172,13 @@ pub(super) fn kit(test: &str, plan: &Plan, profile: &str) -> Kit {
         hf::add_file(&root, repo, &path[1..], &runtime_zip()).unwrap();
     }
     hf::add_file(&root, MODELS_REPO, FAST_FILE, &plan.fast).unwrap();
-    hf::add_file(&root, MODELS_REPO, ACCURATE_FILE, &accurate()).unwrap();
+    hf::add_file(&root, MODELS_REPO, ACCURATE_FILE, &plan.accurate).unwrap();
     hf::add_file(&root, VAD_REPO, VAD_FILE, VAD).unwrap();
     hf::write_config(&root, &plan.hf).unwrap();
     let hf = FakeServer::start(&fake_exe("fake-hf").unwrap(), &root).unwrap();
     let models = plan.models.clone().unwrap_or_else(|| {
         pinned("fast-ears", "interim", FAST_FILE, &plan.fast)
-            + &pinned("slow-ears", "final", ACCURATE_FILE, &accurate())
+            + &pinned("slow-ears", "final", ACCURATE_FILE, &plan.accurate)
     });
     let (local, local_names) = &plan.local;
     let names: Vec<String> = local_names

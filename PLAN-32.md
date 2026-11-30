@@ -60,6 +60,9 @@ again:
   Workshop keeps takes by item id per connection (`take-registry.ts`:
   a new connection starts a new generation and forgets old items), so
   that is safe.
+  An error event without `param` (S-23.10 "(none)") is safe: Workshop's
+  decoder (`realtime-event-decoder.ts`) takes `param` as optional, absent
+  or null (20.10).
 - **Order:** the sketch (20.2) is drawn first, so the owner's answer can
   arrive during the port; then 20.1, 20.3 and on in order.
 
@@ -1175,3 +1178,101 @@ of S-23.10's table (22), plus `invalid_field` and an update refused whole. Files
 `fixture-tests.rs`; the five fixture files. Changed: `speech/realtime.rs`,
 `take/interim.rs` (a test-only snapshot helper for the wire's tests),
 `not-yet-built.txt` (S-23.10, C-9.2, C-9.3 partly built).
+
+## Done: the session and the route, part A (milestone 20.10)
+
+Built 2026-11-29 (inside tests; the outside tests are part B). Ported from
+Vinnie's code, the Gateway now has:
+- `GET /v1/realtime?intent=transcription` upgrades to a live session once
+  speech is ready (C-9.1). Before that, in order: the query's bare 400,
+  speech not set up or not ready a bare 503, a request that is not an
+  upgrade a bare 400 (review fix), 8 sessions open a bare 429 (S-23.1,
+  S-23.7). Messages may reach
+  24 MiB (D12). axum's `ws` feature is on.
+- The session (`speech/realtime/session.rs`, `session/{state,items,events}.rs`,
+  `input.rs`, `item.rs`, `result_mailbox.rs`, `registry.rs`, `errors.rs`,
+  `socket.rs`): `session.created` first, the client events of C-9.2, the
+  interim passes every `interval_ms` (hypothesis only when asked, a plain
+  client's deltas holding back two agreed words), 4 committed items at
+  once, items' results as they finish, every S-23.10 refusal with the
+  answers ruled (empty commit `audio_too_short`; Vinnie's `audio_queue_lag`
+  at 8 unfinished cancelled passes; `invalid_frame`; a session the Gateway
+  cannot continue gets `internal_error` then close 1011).
+- An append runs in `spawn_blocking` (decoding, resampling, the detector,
+  and opening the take's detector on the first append), so a large append
+  never holds the one runtime thread; the socket waits for it.
+- The stop (S-1.24): the stop sequence's first step now ends every open
+  session at once (`Speech::end_sessions`, which also tells the speech load
+  to stop), since upgraded connections are not counted by the connection
+  drain; the speech stop then waits for them as before.
+- A closed session keeps its place until its passes have ended.
+- Replays: Vinnie's 9 `scripted-*` takes run through a whole session and
+  match their saved results unchanged (`speech/realtime/replay/fixtures/`).
+
+Also fixed: the scripted test decoder kept each request, so a forced
+window's audio was never handed back and its take waited for ever; it now
+keeps a copy. `TokenSpan`'s unused re-export went; `Take::record_failure`,
+one constant and `DecodeOutput::new` are now test or debug only; every
+milestone `expect(dead_code)` in `speech` is gone (one stays, with its
+reason, on a committed item's take, kept only so its passes can run).
+
+Files: new under `speech/realtime/`: `errors.rs`, `input.rs`, `item.rs`,
+`registry.rs`, `result_mailbox.rs`, `session.rs`, `socket.rs`, `replay.rs`,
+`replay/script.rs`, `session/{state,items,events,fixture}.rs`, tests
+`errors-tests.rs`, `registry-tests.rs`, `session-tests.rs`, `replay-tests.rs`,
+`replay/repeats-tests.rs`, `session/{events,gated,items,forced}-tests.rs`, the
+18 replay fixture files. Changed: `Cargo.toml`, `Cargo.lock`, `speech.rs`,
+`speech/{routes,runtime,take,whisper,realtime}.rs`, `realtime/wire.rs`,
+`engine/{decoder,scripted}.rs`, `take/agreement/projection.rs`,
+`startup/stop.rs`, `load-tests.rs`, `routes-tests.rs`, `docs/openapi.json`,
+`not-yet-built.txt`.
+
+Left out as unneeded: Vinnie's test-only route switches (blocked sends,
+forced failures; the stand-in's script makes failures), the registry's
+clean-up signal and failure count, the input's fixed format fields, the
+fixture wrapper types and their error type, the metrics and baseline
+comparison, the hour tests, and the tests needing the scripted decoder's
+parking or overload controls (20.4 left those out): slow and overloaded
+interim passes, cancelled waits kept for retry, history-sensitive and
+blocked forced windows, a full final queue (20.8's tests cover it).
+
+Left for part B: the outside tests (c9_1, s3_18_s23_1, c9_2_c9_3, s23_10,
+s23_7, s23_1, s1_24, runvil-workshop#16) with `tokio-tungstenite`.
+
+
+## Done: review fixes and the outside tests, part B (milestone 20.10)
+
+Review fixes (conductor's rulings): every request that is not a WebSocket
+upgrade is a bare 400; a stop sends each open session a close with code
+1001 (within the 500 ms send limit) before dropping it, still at once; an
+append whose task fails ends the session with `internal_error` and a
+close with 1011. A session's runtime is no longer optional (tests get a
+scripted one), so the no-runtime branches and `GenerationUnavailable`
+went; epoch and revision counters wrap or saturate instead of failing
+(`EpochExhausted` went); pings are answered by the WebSocket library.
+The 10 ms poll stays: landed accurate text has no handle to await (it
+changes the take's state), so only polling keeps the behaviour.
+
+Outside tests (`gateway-conformance/tests/speech/{live,session,sequences}.rs`,
+one more in `failures.rs`), on the built Gateway with the stand-in runtime:
+the real handshake with the key and with the page's sign-in, 401 with
+neither, another website 403 `origin_not_allowed` (C-9.1, S-3.18); the
+hypothesis event only when asked (S-23.1); the ninth session's bare 429
+and a place freeing when one closes (S-23.7); a stop closing a session
+with 1001 within 10 s (S-1.24); a failed pass as the fixed
+`internal_error`, the session going on; an append over 15 MiB answered
+`audio_append_too_large` within the 24 MiB limit; every sequence of
+Workshop's `valid-sequences.json` replayed with exact keys (three
+Gateways: normal, failing accurate model, slow accurate model), and every
+row of `invalid-sequences.json` but `excessive_queue_lag` answered with
+its error, the session going on (C-9.2, C-9.3, S-23.10); a failed item's
+`transcription_failed`; and runvil-workshop#16: dictation works while a
+start-up model downloads (S-23.5). Inside only: the 1011 close (nothing
+from outside reaches it) and `audio_queue_lag` (Vinnie's measure cannot
+be reached from outside in time).
+
+Libraries: `tokio-tungstenite` 0.29 is now also a test-only library of
+`gateway-conformance` (with `futures-util` and `base64`, already in the
+tree) and of the gateway crate (the inside 1011 test).
+`not-yet-built.txt`: S-23.1, S-23.2, S-23.7, C-9.1, C-9.2 and C-9.3 are
+gone; S-23.10 keeps only the `audio_queue_lag` measure (question 5).

@@ -135,6 +135,14 @@ impl Runtime {
         Some(Lease::new(Arc::clone(runtime), admission))
     }
 
+    /// Stops admitting and cancels the open sessions, without waiting.
+    pub(crate) fn end_sessions(&self) {
+        let active = self.active.read().unwrap_or_else(PoisonError::into_inner);
+        if let Some(runtime) = active.as_ref() {
+            runtime.admission.shutdown();
+        }
+    }
+
     /// Stops admitting, ends the open sessions, waits for them and their
     /// passes, then joins the workers. Blocks its thread: call it in
     /// `spawn_blocking`.

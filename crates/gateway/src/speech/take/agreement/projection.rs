@@ -7,6 +7,7 @@ use super::final_overlap::MAX_FINAL_TRANSCRIPT_BYTES;
 /// Tokens after the projected one that a punctuation boundary may snap to.
 const PUNCTUATION_TOKEN_BAND: usize = 3;
 /// The projected token and the band after it.
+#[cfg(test)]
 const MAX_PUNCTUATION_TOKENS: usize = PUNCTUATION_TOKEN_BAND + 1;
 const MAX_PROJECTION_TOKENS: usize = MAX_FINAL_TRANSCRIPT_BYTES.div_ceil(2);
 

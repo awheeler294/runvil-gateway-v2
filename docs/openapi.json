@@ -11016,7 +11016,7 @@
     "/v1/realtime": {
       "get": {
         "operationId": "open_live_transcription",
-        "description": "Opens Workshop's live transcription connection (a WebSocket, OpenAI's Realtime transcription events): the caller streams microphone audio and gets back the words. The query must be exactly `intent=transcription`; anything else answers a bare 400. While speech is not set up (the running profile names no speech model) or not loaded yet, it answers a bare 503. Speech loads once per start, in the background.",
+        "description": "Opens Workshop's live transcription connection (a WebSocket, OpenAI's Realtime transcription events): the caller streams microphone audio and gets back the words. The query must be exactly `intent=transcription`; anything else answers a bare 400. While speech is not set up (the running profile names no speech model) or not loaded yet, it answers a bare 503. Speech loads once per start, in the background. A request that is not a WebSocket upgrade answers a bare 400, and with 8 sessions already open a bare 429.",
         "tags": [
           "Live transcription and web search"
         ],

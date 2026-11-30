@@ -192,3 +192,15 @@ mod load;
 #[cfg(test)]
 #[path = "speech/failures.rs"]
 mod failures;
+
+#[cfg(test)]
+#[path = "speech/live.rs"]
+mod live;
+
+#[cfg(test)]
+#[path = "speech/session.rs"]
+mod session;
+
+#[cfg(test)]
+#[path = "speech/sequences.rs"]
+mod sequences;

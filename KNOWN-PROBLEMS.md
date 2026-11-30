@@ -966,3 +966,14 @@ rerun-and-ignored.
   for speech before publishing would still fail it.
 - **Fix:** the limit is Workshop's 30 seconds (the reviewer agreed it does
   not weaken the test). Afterwards it passed three full runs.
+
+## 2026-11-29 (sprint 20, 20.10's build): a session-place test failed once
+
+- **Test:** `s23_7_a_closed_session_keeps_its_place_until_its_passes_end`
+  (gateway crate, `speech/realtime`), new in 20.10.
+- **What it printed:** not captured (the builder's full realtime run).
+- **What else was running:** nothing else; only that filtered run.
+- **Cause (likely):** the test aborted a blocking task before it had
+  started, which cancels it outright, so the place was freed at once.
+- **Fix:** the test waits for the task to start before closing the
+  session. Afterwards it passed 8 runs out of 8 and 3 full speech runs.

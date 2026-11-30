@@ -81,7 +81,8 @@ async fn window_closed() {
 
 /// The stop sequence's work before `gateway.json` goes (S-1.24): no new
 /// download starts, no new connections (open ones get up to `grace`, 10
-/// seconds, when the server still runs, and are then dropped), running
+/// seconds, when the server still runs, and are then dropped; live
+/// transcription sessions end at once), running
 /// downloads are cancelled and get up to 5 seconds to write their marks
 /// (S-1.25), the speech load is cancelled and the speech engine ends
 /// within `grace` (S-23.5), and every model server is stopped, ones still loading
@@ -98,6 +99,9 @@ pub(super) async fn stop_work(
     let (downloads, models) = (&gate.downloads, &gate.models);
     downloads.refuse_new();
     let _ = close.send(true);
+    // Live sessions are upgraded connections the drain below does not wait
+    // for: they end now, after the step in hand (S-23.5).
+    gate.speech.end_sessions();
     // The public address stops with the listeners (S-3.21).
     gate.tunnel.stop();
     if let Some(server) = server

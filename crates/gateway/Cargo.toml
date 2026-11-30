@@ -55,6 +55,12 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 zip.workspace = true
 
+[dev-dependencies]
+# MIT. Already in the tree (axum's `ws`): the client of the inside test
+# of a session the Gateway ends (close 1011), which no outside test can
+# reach (PLAN-32.md, milestone 20.10).
+tokio-tungstenite = { workspace = true, features = ["connect"] }
+
 [target.'cfg(windows)'.dependencies]
 tray-icon.workspace = true
 windows-sys.workspace = true

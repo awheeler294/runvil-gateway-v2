@@ -275,3 +275,39 @@ fn s1_2_c7_4_a_local_load_ending_leaves_the_speech_load_s_text() {
     wait_for_ready(&found);
     finish(kit, gateway);
 }
+
+/// S-23.5: dictation works while a start-up local model is still
+/// downloading: a session opens, hears speech and completes its item. The
+/// second half of runvil-workshop#16
+/// (https://github.com/cppalliance/runvil-workshop/issues/16).
+#[test]
+fn s23_5_dictation_works_while_a_model_downloads() {
+    use super::live::{append, block_on, loud, next_event, open_keyed, until};
+    let gate = "release-the-local-model";
+    let hf = holding(&format!("Qwen/Qwen3-4B-GGUF/{LOCAL_FILE}"), gate);
+    let (kit, _) = with_local("s23_5_dictation_while_a_model_downloads", hf);
+    let (gateway, found) = launch_with_local(&kit);
+    super::kit::wait_for_get(&kit.home, LOCAL_FILE);
+    wait_for_ready(&found);
+    block_on(async {
+        let mut socket = open_keyed(&found).await;
+        assert_eq!(next_event(&mut socket).await["type"], "session.created");
+        append(&mut socket, &loud(1_000)).await;
+        let commit = json!({"type": "input_audio_buffer.commit"});
+        super::live::send(&mut socket, &commit).await;
+        let (done, _) = until(
+            &mut socket,
+            "conversation.item.input_audio_transcription.completed",
+        )
+        .await;
+        assert_eq!(done["transcript"], "ask", "{done}");
+    });
+    let status = read(&found, "/admin/status");
+    assert_eq!(
+        status["loading_models"],
+        json!([LOCAL]),
+        "still downloading: {status}"
+    );
+    fs::write(hf_root(&kit.home).join(gate), b"").unwrap();
+    finish(kit, gateway);
+}

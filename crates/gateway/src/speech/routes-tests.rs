@@ -127,3 +127,50 @@ async fn s3_18_another_website_cannot_open_the_live_connection() {
     .await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
 }
+
+/// A Gateway whose speech is ready on the stand-in runtime.
+fn ready_gate(test: &str) -> (crate::llama::scratch::Scratch, Arc<Gate>) {
+    let scratch = crate::llama::scratch::Scratch::new(test);
+    let (script, vad) = (scratch.join("fast.json"), scratch.join("vad.bin"));
+    std::fs::write(&script, br#"{"words": ["ask"]}"#).unwrap();
+    std::fs::write(&vad, b"stand-in").unwrap();
+    let runtime = super::super::runtime::SpeechRuntime::build(
+        super::super::stand_in::StandInFactory::new(script, None),
+        super::super::engine::EnginePolicy::new(15, 500, false).unwrap(),
+        Vec::new(),
+        super::super::runtime::Silero::new(vad, Arc::new(super::super::stand_in::Loudness)),
+    )
+    .unwrap();
+    let speech = Speech::new(vec!["fast".to_owned()]);
+    assert!(speech.runtime.publish(runtime));
+    speech.finished(false);
+    let gate = Arc::new(Gate {
+        speech: Arc::new(speech),
+        ..gate(true)
+    });
+    (scratch, gate)
+}
+
+#[tokio::test]
+async fn s23_1_once_ready_a_request_that_is_not_an_upgrade_is_a_bare_400() {
+    let (_scratch, gate) = ready_gate("speech_route_not_an_upgrade");
+    let target = "/v1/realtime?intent=transcription";
+    // Upgrade headers alone, on a connection that cannot be upgraded.
+    let upgrade = [
+        KEY,
+        ("connection", "upgrade"),
+        ("upgrade", "websocket"),
+        ("sec-websocket-version", "13"),
+        ("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ=="),
+    ];
+    for headers in [&[KEY][..], &upgrade[..]] {
+        let (status, body) = answered(&gate, asking(target, headers)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{headers:?}");
+        assert!(body.is_empty(), "{body:?}");
+    }
+    assert_eq!(gate.speech.sessions.active(), 0, "no place is taken");
+    let speech = Arc::clone(&gate.speech);
+    tokio::task::spawn_blocking(move || speech.runtime.shutdown())
+        .await
+        .unwrap();
+}

@@ -51,8 +51,7 @@ mod params;
 mod raw;
 mod vad;
 
-#[expect(unused_imports, reason = "used from milestone 20.6")]
-pub(crate) use context::{TokenSpan, WhisperContext, WhisperState};
+pub(crate) use context::{WhisperContext, WhisperState};
 pub(crate) use error::WhisperError;
 pub(crate) use library::WhisperLibrary;
 pub(crate) use params::FullParams;

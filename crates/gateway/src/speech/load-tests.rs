@@ -120,3 +120,17 @@ fn s1_24_s23_5_a_load_ending_after_the_stop_never_makes_speech_ready() {
     // Its workers were ended, not left published.
     assert!(speech.runtime.active().is_none());
 }
+
+#[test]
+fn s1_24_the_stops_first_step_ends_open_sessions_and_admits_no_new_one() {
+    let scratch = Scratch::new("speech_end_sessions");
+    let speech = Speech::new(vec!["fast-ears".to_owned()]);
+    speech.publish(stand_in_runtime(&scratch));
+    let open = speech.lease().expect("a session is admitted once ready");
+    speech.end_sessions();
+    assert!(open.epoch().is_cancelled(), "the open session ends at once");
+    assert!(speech.lease().is_none(), "no new session");
+    assert!(*speech.stopping.watch().borrow(), "the load is told too");
+    drop(open);
+    speech.runtime.shutdown();
+}
