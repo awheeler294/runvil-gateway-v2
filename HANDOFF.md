@@ -1,8 +1,11 @@
-# Handoff: sprint 20 (dictation) is finished; sprint 21 (Gemini) is under way (written 2026-11-29, about 9:20 PM)
+# Handoff: sprints 20 (dictation) and 21 (Gemini) are finished (written 2026-11-30, about 12:20 AM)
 
-Read CLAUDE.md first. **Dictation (feature 32) is finished**: milestones
-20.1 to 20.13, all pushed with every check passing, a release build made
-at 9:13 PM (`target\release\runvil-gateway.exe`). The owner's plan for
+Read CLAUDE.md first. **Dictation (feature 32) and Gemini (29a-3) are
+finished**: milestones 20.1 to 20.13 and 21.1 to 21.3, all pushed with
+every check passing; the latest release build was made on 2026-11-30 at
+12:12 AM (`target\release\runvil-gateway.exe`). **Next: sprint 22,
+Vinnie's extras, only when the owner says** (tonight's plan covered
+sprints 20 and 21). The owner's plan for
 tonight (decision 627, ROADMAP-ORDER.md): after sprint 20's checkpoint,
 carry straight on in the same session with **sprint 21, Gemini (29a-3)**:
 Google's own format, including streaming and tools, then adding it on the
@@ -17,20 +20,26 @@ General screen under Settings, decision 622, with the Stop button), sprint
 the final check before release stays), sprint 24 the installer
 (ROADMAP-ORDER.md "Today's sprints").
 
-## Sprint 21, Gemini: where it stands
+## Done in sprint 21, Gemini (build notes and try-it steps in SPRINT-21-BUILDS.md)
 
-- **The plan: PLAN-29a-3.md**, with "The conductor's rulings" at its top.
-  Three milestones: 21.1 the translation (request, reply, stream, stream
-  errors) as plain functions with inside tests; 21.2 chats reach Gemini
-  end to end with the `x-goog-api-key` header, a fake Gemini, outside
-  tests, a build to try; 21.3 Gemini on the Remote page in Google's own
-  format (already in the mock and the approved sketch), a browser test and
-  the release build.
-- Question 1 is answered by the owner's own words (decision 627): the
-  Remote page adds Gemini in Google's own format. Questions 2 and 3 wait
-  for the owner; builders follow the recommendations meanwhile.
-- Google's own Gemini documentation is not on CLAUDE.md's reading list:
-  work from the spec only; gaps are questions for the owner.
+The plan is PLAN-29a-3.md (its rulings and "Done" sections).
+- **21.1:** the Gemini translation (request with schema cleaning, reply,
+  stream, errors inside the stream); the parts shared with Anthropic moved
+  to `chat/online/shapes.rs`.
+- **21.2:** chats reach Gemini end to end; the key only in
+  `x-goog-api-key`, never in `Authorization` or the address; a model name
+  whose dot segments would leave `<base>/models/` is refused before
+  anything is sent (502 `upstream_connect`); the fake provider's Gemini
+  mode; outside tests (`tests/online_gemini.rs`).
+- **21.3:** Google Gemini on the Remote page in Google's own format
+  (decision 627); a Gemini connection saved earlier the OpenAI way keeps
+  working (decision 449); `supported.gemini` is now `gemini`.
+
+Question 1 was answered by the owner's own words (decision 627); questions
+2 and 3 are built as recommended and wait for the owner. Spec-side rows:
+SPEC-QUESTIONS 83 to 85. Google's own documentation is not on the reading
+list and no real Google key was used: the owner's try is the first check
+against Google itself.
 
 ## Done in sprint 20, dictation (build notes in SPRINT-20-BUILDS.md)
 
@@ -111,9 +120,12 @@ conductor's delete: it waits for the owner (below). No session reads it.
    blocked my delete). Recommended: delete it; OLD-GATEWAY-READS.md keeps
    the record.
 2. Gemini question 2 (PLAN-29a-3.md): leave out a message with empty text,
-   as for Anthropic? Recommended: yes.
+   as for Anthropic? Built that way. Recommended: yes.
 3. Gemini question 3: read the name of Google's stream error from its
-   `status` field? Recommended: yes, and the spec side confirms.
+   `status` field? Built that way. Recommended: yes, and the spec side
+   confirms.
+4. Sprint 22 (Vinnie's extras) starts when you say. Recommended: start it
+   in a fresh session after you've tried dictation and Gemini.
 
-Open for the spec side (no answer needed): SPEC-QUESTIONS rows 57 to 82.
+Open for the spec side (no answer needed): SPEC-QUESTIONS rows 57 to 85.
 To pass on: REPORT-TO-OTHERS.md row 5.

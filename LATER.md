@@ -367,3 +367,6 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
   feature 42); his quality scores and hour-long and LibriSpeech runs; his
   Miri safety runs (no CI for the MVP); and the 2-second `audio_queue_lag`
   measure the spec asks for (SPEC-QUESTIONS row 76).
+- **From sprint 21 (Gemini, PLAN-29a-3.md):** Gemini's thinking switch and
+  effort (with feature 30, S-16.51); embeddings through Google's own format,
+  if wanted (S-16.4 refuses them on a connection in Google's format today).

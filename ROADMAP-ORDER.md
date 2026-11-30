@@ -46,10 +46,11 @@ updated. It follows the items of "A. Opus work" below.
   24. Dictation (B.14 below) and Gemini (B.1) leave the Fable list's order.
 - **Sprint 20, dictation:** 32 Dictation (live transcription), ported from
   Vinnie's voice code (PLAN-32.md), with 37's speech-model entries
-  (E-1.13).
+  (E-1.13). **Done 2026-11-29 (milestones 20.1 to 20.13).**
 - **Sprint 21, Gemini:** 29a-3 Online providers, Gemini, with its
   translation: Google's own format, including streaming and tools, then
-  adding it on the Remote page; milestones 21.1, 21.2, …
+  adding it on the Remote page; milestones 21.1, 21.2, … **Done
+  2026-11-30 (milestones 21.1 to 21.3, PLAN-29a-3.md).**
 - **Tonight (the owner, 2026-11-29, decision 627):** when dictation is
   finished, sprint 20's checkpoint (release build, summary, steps to try
   dictation, HANDOFF.md), then straight on in the same session with sprint
