@@ -12,6 +12,12 @@ repository.workspace = true
 # MIT OR Apache-2.0. Reads web/package-lock.json and package.json for the
 # page's library check (web-check); already in the workspace.
 serde_json.workspace = true
+# The installer's own footer format (payload::append, parse, MARK), so
+# `cargo xtask swap-installer` has no second copy of it. Workspace crate:
+# no new library, and swap-installer never depends on xtask.
+swap-installer = { path = "../swap-installer" }
+# The date written in the footer; already in the workspace.
+time.workspace = true
 
 [lints]
 workspace = true

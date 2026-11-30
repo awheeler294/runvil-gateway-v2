@@ -478,3 +478,21 @@ Left: 16.32 (making the one file; the date footer); the kept switcher is the
 same file, so `cargo xtask swap-installer` needs nothing extra.
 
 Review: a stray Switch-Runvil-Gateway.exe.<stamp> can be left if another build's switcher is running while being replaced; nothing is lost.
+
+## Done: 22.2, swap installer: making the one file (milestone 22.2)
+
+`cargo xtask swap-installer` now builds the release Gateway and the release
+installer (`cargo build --release --locked`), refuses a Gateway without the
+new Gateway's mark, adds the Gateway and its footer (GW02, with the build
+date) using the installer crate's own `payload::append`, and writes
+`target\swap\Swap-In-New-Gateway.exe` and `Swap-In-New-Gateway.exe.sha256`
+(`<hex>  <filename>`) beside it. One copy of the footer format: xtask now
+depends on the `swap-installer` crate by path (no cycle; plus `time`, already
+in the workspace; no new library; Cargo.lock: xtask's two lines).
+Tests (stand-in files, no release build): the footer reads back valid with
+the installer's reader; a Gateway without the mark is refused; the .sha256
+line matches the file. Files: crates/xtask/src/swap_installer.rs,
+swap_installer-tests.rs, main.rs, Cargo.toml.
+The .cmd files are not retired (waits for the owner's try). Made once:
+21,708,352 bytes, SHA-256 60c4329d284dcb3b23df7f276ab6bf8eb08cd356b4c6266f0b9f800431691126.
+Review fixes (22.2): the exe and .sha256 are written under `.tmp` names and renamed into place (exe first, an old pair removed first); a relative `CARGO_TARGET_DIR` is taken from the repo root for both the build and the files; `build` takes the bin name as `&str`.

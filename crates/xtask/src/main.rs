@@ -11,7 +11,8 @@
 //! `cargo xtask docs` refreshes the committed OpenAPI document and settings
 //! schema (`docs/openapi.json`, `docs/config.schema.json`) from a test
 //! Gateway and the page's types made from the document ([`openapi_check`],
-//! [`ts_gen`]).
+//! [`ts_gen`]). `cargo xtask swap-installer` makes the one file for the owner
+//! to try, `target\swap\Swap-In-New-Gateway.exe` ([`swap_installer`]).
 
 mod checks;
 mod coverage;
@@ -23,6 +24,7 @@ mod lexer;
 mod openapi_check;
 mod outside_only;
 mod registry;
+mod swap_installer;
 mod swap_scripts;
 mod ts;
 mod ts_gen;
@@ -204,9 +206,19 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        Some("swap-installer") => match swap_installer::run(&root) {
+            Ok(done) => {
+                println!("{done}");
+                ExitCode::SUCCESS
+            }
+            Err(problem) => {
+                eprintln!("{problem}");
+                ExitCode::FAILURE
+            }
+        },
         Some(other) => {
             eprintln!(
-                "unknown command {other:?}; use `tidy`, `web-check`, `docs`, `init-not-yet-built` or `harness-tests`"
+                "unknown command {other:?}; use `tidy`, `web-check`, `docs`, `init-not-yet-built`, `harness-tests` or `swap-installer`"
             );
             ExitCode::FAILURE
         }
