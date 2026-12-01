@@ -1,0 +1,94 @@
+# Who owns the Gateway's state
+
+The Gateway keeps its running state in one shared place, `Gate`
+(`crates/gateway/src/http/gate.rs`). The rule:
+
+- Each subject's state has exactly one owner: one `Gate` field, owned by one
+  area (module).
+- It is changed only through that owner's own methods, never by another area
+  reaching into it.
+- Each file written through the safe writer (`safe_write`) has one writer,
+  and that writer's writes happen one at a time under one lock.
+
+A check in `cargo test -p xtask` (`crates/xtask/src/ownership.rs`) reads this
+file: it fails when a `Gate` field is missing from Table A (or listed here
+but gone from `Gate`), and when a source file that writes through `safe_write`
+is missing from Table B (or listed here but no longer writing). It checks the lists, not
+the words in the other columns; keep those true by hand.
+
+## Table A: every `Gate` field
+
+"When it changes": at apply = replaced or updated by an apply (S-2.9,
+`settings/apply/effects.rs`); at restart = fixed at start; not a setting =
+no setting changes it.
+
+| Field | Owner (module) | What it holds | When it changes |
+|---|---|---|---|
+| `port` | http | The port listening | at restart |
+| `key` | settings | The bearer key | at restart |
+| `named_keys` | auth::named_keys | The named keys (own file, own lock) | not a setting (changed by its routes) |
+| `session` | auth | This run's sign-in secret | not a setting |
+| `check_host` | http | Whether the Host check applies | at restart |
+| `trust_loopback` | http | Whether this computer may skip the key | at restart |
+| `progress` | progress | The progress summary | not a setting |
+| `models` | llama::models | The local models' states | at apply (known models, listings) |
+| `stop` | startup::stop | Where `POST /shutdown` asks to stop | not a setting |
+| `chat` | chat | The chat relay (online models, web search, limits) | at apply |
+| `system` | system | The computer and its cards | not a setting |
+| `library` | library | Every local model, aliases, scan folders | at apply |
+| `hf` | hf | Hugging Face through the Gateway (own token) | at apply |
+| `request_limit` | http | Largest request body | at apply |
+| `allowed_sites` | http::sites | Websites allowed to call from a browser | at apply |
+| `loads` | llama::loads | Loading and unloading models (limits, hold) | at apply |
+| `downloads` | downloads | The download manager | not a setting |
+| `llama` | llama::manage | The program's own llama.cpp | not a setting |
+| `profiles` | settings::profiles | Defined profile names, running profile, saved selection | at apply (defined names, `set_defined`); the running profile at restart |
+| `view` | settings::view | The settings file the settings routes read | at apply (`applied`) |
+| `log_level` | log | How much the log records | at apply |
+| `sheets` | download::sheet | The Runvil cloud model sheet | at apply (file address) |
+| `logs` | log::sources | The logs the log routes read | not a setting |
+| `monitor` | log::monitor | The request monitor | at apply (on or off) |
+| `speed` | llama::speed | The speed lines' interval | at apply |
+| `tunnel` | tunnel | The public address through Cloudflare | at apply (stopped when turned off) |
+| `speech` | speech | Live transcription | not a setting |
+
+## Table B: every file written through `safe_write`, and its one writer
+
+Other files (logs, downloads and their part and pin files, the program's
+llama.cpp files, the discovery file, the owner-only store files) are written
+by their own area only and are not in this table.
+
+Paths are under `crates/gateway/src`. Every writer replaces whole-then-rename
+(S-2.33, `settings/safe_write.rs`), except where it only creates a new file.
+
+| File | Writes | Lock that keeps writes one at a time |
+|---|---|---|
+| `settings/apply/write.rs` | The settings file, and the saved-secrets file (with its `.previous`), at apply | The settings edits lock (`Edits`, `settings/lock.rs`, via `view.edits().run`) |
+| `settings/stage/files.rs` | The staged files beside the settings file (base record, staged text) | The same edits lock |
+| `settings/store/next.rs` | The saved-secrets file and its staged `.next` and `.previous` copies | The same edits lock (start-up recovery runs before serving) |
+| `settings/store.rs` | The saved-secrets file (`save`), and the key file's temporary file | Start-up only (own key), before serving |
+| `settings/store/key_file.rs` | The secrets key file, created once (`link_new`, never replaced) | Creation fails if the file exists |
+| `settings/first_run.rs` | The settings file on first run, created only if absent | Start-up, before serving; never replaces |
+| `startup/config_file.rs` | `gateway.state.toml` on first run, created only if absent | Start-up, before serving; never replaces |
+| `settings/profiles.rs` | Writes or deletes `gateway.state.toml` (the profile selection; a switch to no profile deletes it), by `Selection::switch` | `Selection`'s own `writing` mutex |
+| `settings/change_log/file.rs` | The settings change log | `ChangeLog`'s state mutex |
+| `auth/named_keys/file.rs` | The named keys file | `NamedKeys::writing()` mutex |
+| `download/sheet.rs` | The local copy of the cloud model sheet | One download at a time (`running`) |
+| `llama/server/template_file.rs` | A model's chat template file, before it loads | None. A known race: an evicted server's stop deletes the file while a new load of the same model reuses it (`llama/models/usage.rs` evict sets Unloaded before the old server stops); to be fixed in milestone 23.2 |
+
+## Apply and switching profiles
+
+Do they ever write the same file? No.
+
+- An apply writes the settings file and the staged and saved-secrets files,
+  under the edits lock. It only reads `gateway.state.toml` (for the review's
+  "active profile" row, `settings/stage/review.rs`).
+- A switch writes or deletes only `gateway.state.toml`, under its own mutex.
+- Both write the whole file then rename it (S-2.33), so a reader sees the old
+  file or the new one, whole.
+
+One overlap remains: a switch checks the profile is defined, an apply removes
+that profile, then the switch saves. That leaves a saved selection naming an
+undefined profile: the same state as "switch, then apply removes it". It is
+already handled: the next start boots with no profile and a warning
+(`profiles::choose`, C-12.2). So no fix is needed.

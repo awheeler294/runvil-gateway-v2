@@ -23,6 +23,7 @@ mod ids;
 mod lexer;
 mod openapi_check;
 mod outside_only;
+mod ownership;
 mod registry;
 mod share_kit;
 mod swap_installer;
@@ -121,6 +122,10 @@ fn all_checks(root: &Path) -> Vec<Outcome> {
     outcomes.push(Outcome {
         name: "the page's types are made from docs/openapi.json (E-2.5)",
         problems: openapi_check::page_types(root),
+    });
+    outcomes.push(Outcome {
+        name: "STATE-OWNERSHIP.md lists every Gate field and every file the Gateway writes",
+        problems: ownership::check(root),
     });
     outcomes.push(Outcome {
         name: "every spec ID is tested or not yet built",
@@ -296,6 +301,14 @@ mod tests {
         assert_passes(&Outcome {
             name: "ID check",
             problems: super::coverage::check(&root()),
+        });
+    }
+
+    #[test]
+    fn workspace_state_ownership_lists_match_the_code() {
+        assert_passes(&Outcome {
+            name: "state ownership",
+            problems: super::ownership::check(&root()),
         });
     }
 
