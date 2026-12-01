@@ -1,4 +1,4 @@
-use super::{layers, own_imports, registrations, short_files, ts_files};
+use super::{foreign_imports, layers, own_imports, registrations, short_files, ts_files};
 use crate::fixture::Fixture;
 
 const LOCAL: &str = "import { registerScreen } from \"../../core/registry.ts\";\nimport { draw } from \"./draw.ts\";\n\
@@ -8,6 +8,10 @@ const PILLS: &str = "import { registerPart } from \"../../core/registry.ts\";\nr
 /// A small page that keeps every rule.
 fn good_page(fixture: &Fixture) -> &Fixture {
     fixture
+        .write(
+            "web/package.json",
+            "{\"dependencies\":{\"marked\":\"1.0.0\"},\"devDependencies\":{\"@playwright/test\":\"1.0.0\"}}",
+        )
         .write("web/src/main.ts", "import { start } from \"./core/index.ts\";\nstart();\n")
         .write(
             "web/src/core/index.ts",
@@ -38,6 +42,7 @@ fn run(fixture: &Fixture) -> Vec<String> {
     problems.extend(own_imports(root, &web, &files));
     problems.extend(registrations(root, &web, &files));
     problems.extend(layers(root, &web, &files));
+    problems.extend(foreign_imports(root, &web, &files));
     problems
 }
 
@@ -258,4 +263,57 @@ fn generated_types_import_only_each_other() {
         found[0].starts_with("web/src/types/bad.ts:1: imports \"../services/models.ts\""),
         "{found:?}"
     );
+}
+
+#[test]
+fn an_import_that_is_not_relative_a_listed_package_or_node_fails_in_every_form() {
+    let fixture = Fixture::new("web-foreign");
+    good_page(&fixture)
+        .write(
+            "web/src/services/ok.ts",
+            "import { Marked } from \"marked\";
+import type { T } from \"marked/lib/x\";
+import { test } from \"node:test\";
+export * from \"./ok2.ts\";
+",
+        )
+        .write(
+            "web/tests/ok.spec.ts",
+            "import { test } from \"@playwright/test\";
+import \"@playwright/test/reporter\";
+",
+        )
+        .write(
+            "web/src/core/bad.ts",
+            "import type { A } from \"src/services/a.ts\";
+             export { b } from \"@/services/b.ts\";
+             import \"src/services/c.ts\";
+             const d = import(\"/src/services/d.ts\");
+             import {
+  e,
+  f,
+} from \"@/services/e.ts\";
+             import g from \"left-pad\";
+             import h from \"markedx\";
+",
+        );
+    let found = run(&fixture);
+    assert_eq!(found.len(), 7, "{found:?}");
+    let lines = [1, 2, 3, 4, 8, 9, 10];
+    let names = [
+        "src/services/a.ts",
+        "@/services/b.ts",
+        "src/services/c.ts",
+        "/src/services/d.ts",
+        "@/services/e.ts",
+        "left-pad",
+        "markedx",
+    ];
+    for ((problem, line), name) in found.iter().zip(lines).zip(names) {
+        assert!(
+            problem.starts_with(&format!("web/src/core/bad.ts:{line}: imports \"{name}\"")),
+            "{found:?}"
+        );
+        assert!(problem.contains("only relative paths"), "{found:?}");
+    }
 }

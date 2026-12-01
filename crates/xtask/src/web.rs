@@ -8,6 +8,9 @@
 //! - Imports go one way: `src/core` never imports `src/services`
 //!   (OVERNIGHT-DECISIONS.md, entry 2); the generated `src/types` imports
 //!   nothing (`cargo xtask docs`).
+//! - Every import is a relative path, a package named in `web/package.json`
+//!   (or a subpath of one) or a `node:` module; any other form (`src/…`,
+//!   `@/…`, `/…`) is refused, so the two rules above see every import.
 //! - `registerScreen(…)` is called only in `src/screens/<name>/register.ts`
 //!   and `registerPart(…)` only in `src/parts/<name>/register.ts`; each
 //!   screen's `hash` is a plain string, and no two screens share one.
@@ -206,6 +209,55 @@ pub(crate) fn layers(root: &Path, web: &Path, files: &[TsFile]) -> Vec<String> {
     problems
 }
 
+/// The package names `web/package.json` lists (dependencies and
+/// devDependencies).
+fn listed_packages(web: &Path) -> Result<Vec<String>, String> {
+    let text = read(&web.join("package.json"))?;
+    let json: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|error| format!("web/package.json is not JSON: {error}"))?;
+    Ok(["dependencies", "devDependencies"]
+        .iter()
+        .filter_map(|field| json.get(field).and_then(|table| table.as_object()))
+        .flat_map(|table| table.keys().cloned())
+        .collect())
+}
+
+/// Whether `module` is a package in `packages` (or a subpath of one).
+fn is_listed_package(packages: &[String], module: &str) -> bool {
+    packages.iter().any(|name| {
+        module == name
+            || module
+                .strip_prefix(name.as_str())
+                .is_some_and(|rest| rest.starts_with('/'))
+    })
+}
+
+/// Every import is relative, a package `web/package.json` lists, or a
+/// `node:` module; nothing else, so [`own_imports`] and [`layers`] see
+/// every import the page makes.
+pub(crate) fn foreign_imports(root: &Path, web: &Path, files: &[TsFile]) -> Vec<String> {
+    let packages = match listed_packages(web) {
+        Ok(packages) => packages,
+        Err(problem) => return vec![problem],
+    };
+    let mut problems = Vec::new();
+    for file in files {
+        for (module, line) in imports(&ts_tokens(&file.text)) {
+            if module.starts_with('.')
+                || module.starts_with("node:")
+                || is_listed_package(&packages, &module)
+            {
+                continue;
+            }
+            problems.push(format!(
+                "{}:{line}: imports {module:?}; only relative paths, packages listed in web/package.json and node: modules may be imported",
+                shown(root, &file.path)
+            ));
+        }
+    }
+    problems
+}
+
 /// Each screen and part of the page (`web/src`) signs up only from its own
 /// `register.ts`, and no two screens share a hash.
 pub(crate) fn registrations(root: &Path, web: &Path, files: &[TsFile]) -> Vec<String> {
@@ -288,6 +340,10 @@ pub(crate) fn static_checks(root: &Path) -> Vec<(&'static str, Vec<String>)> {
         (
             "imports go one way: core, then services, then screens and parts",
             layers(root, &web, &files),
+        ),
+        (
+            "every import is relative, a listed package or a node: module",
+            foreign_imports(root, &web, &files),
         ),
         (
             "screens and parts sign up in their own register.ts, with unique hashes",

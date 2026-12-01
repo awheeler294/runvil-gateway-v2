@@ -32,3 +32,6 @@
 - Review fix: a start whose write failed no longer erases the file's live
   owner (the owner is recorded only after the write succeeds); test
   s11_19_a_failed_write_leaves_the_files_owner_in_place (Windows; seen failing first).
+
+## Done: 23.3 (page structure: every import form checked)
+`cargo xtask web-check` now refuses any import that is not a relative path, a package listed in web/package.json (or a subpath of one) or a `node:` module (`src/...`, `@/...`, `/...`, unlisted packages), in every form (`import type`, `export ... from`, side-effect, dynamic `import()`, multi-line), so the layer rules see every import. No existing violations; no page code changed. Files: crates/xtask/src/web.rs, web-tests.rs. Left: nothing.
