@@ -18,7 +18,7 @@ import { notify } from "../core/notices.ts";
 import { askAgain, every } from "../core/poll.ts";
 import { type Stop, type Watchable, makeStore } from "../core/store.ts";
 import type { Download, DownloadList } from "../types/api.ts";
-import { type Loose, loose, text } from "./fields.ts";
+import { loose, text } from "./fields.ts";
 import { library } from "./library.ts";
 
 /** The route (S-18.16). */
@@ -54,7 +54,7 @@ export interface Downloads {
 
 /** One row, or `undefined` without a source. */
 function readRow(value: unknown): DownloadRow | undefined {
-  const m: Loose<Download> = loose<Download>(value);
+  const m = loose<Download>(value);
   const source = m.source;
   if (typeof source !== "string" || source === "") {
     return undefined;

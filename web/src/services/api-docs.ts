@@ -8,6 +8,7 @@
 // route when every typed word appears in its method, path, name, group or
 // description. Each route also gets Try it's verdict and boxes (try-it.ts).
 
+import { objectOf } from "./fields.ts";
 import { type TryBody, type TryBox, type Verdict, tryBody, tryBoxes, tryItFor } from "./try-it.ts";
 
 /** What a field that cannot be read shows. */
@@ -117,11 +118,6 @@ const SIGN_IN: Readonly<Record<SignIn, string>> = {
   unknown: DASH,
 };
 
-/** `value` as an object's fields, or `undefined`. */
-function fields(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
-}
-
 /** `value` when it is text that is not empty, else "—". */
 function text(value: unknown): string {
   return typeof value === "string" && value !== "" ? value : DASH;
@@ -145,7 +141,7 @@ function exampleText(value: unknown, indent: number): string | null {
 /** The first media type's example of `content`, as text, or `null`. */
 function contentExample(content: Record<string, unknown> | undefined, indent: number): string | null {
   const first = content === undefined ? undefined : Object.values(content)[0];
-  return exampleText(fields(first)?.["example"], indent);
+  return exampleText(objectOf(first)?.["example"], indent);
 }
 
 /** The sign-in words for `kind`. */
@@ -163,14 +159,14 @@ function signIn(security: unknown): SignIn {
   }
   // The page's sign-in alone (S-21.2): the log routes and the request monitor.
   const cookieOnly = security.every((one) => {
-    const entry = fields(one);
+    const entry = objectOf(one);
     return entry !== undefined && Object.keys(entry).length === 1 && "cookie" in entry;
   });
   if (cookieOnly) {
     return "cookie-only";
   }
   const optional = security.some((one) => {
-    const entry = fields(one);
+    const entry = objectOf(one);
     return entry !== undefined && Object.keys(entry).length === 0;
   });
   return optional ? "keyless-here" : "key";
@@ -206,7 +202,7 @@ function marks(op: Record<string, unknown>, kind: SignIn): Mark[] {
 
 /** One parameter, or `undefined` when it is not an object. */
 function readParam(value: unknown): Param | undefined {
-  const param = fields(value);
+  const param = objectOf(value);
   if (param === undefined) {
     return undefined;
   }
@@ -222,16 +218,16 @@ function readParam(value: unknown): Param | undefined {
 
 /** The answers of `responses`, by status. */
 function readAnswers(responses: unknown): AnswerRow[] {
-  const all = fields(responses);
+  const all = objectOf(responses);
   if (all === undefined) {
     return [];
   }
   return Object.entries(all).flatMap(([status, value]) => {
-    const answer = fields(value);
+    const answer = objectOf(value);
     if (answer === undefined) {
       return [];
     }
-    const content = fields(answer["content"]);
+    const content = objectOf(answer["content"]);
     const example = contentExample(content, 2);
     const refusal = status === "default";
     return [
@@ -263,7 +259,7 @@ function readRoute(method: string, path: string, op: Record<string, unknown>, sc
     signIn: kind,
     marks: marks(op, kind),
     parameters: parameters.map(readParam).filter((param) => param !== undefined),
-    request: contentExample(fields(fields(op["requestBody"])?.["content"]), 2),
+    request: contentExample(objectOf(objectOf(op["requestBody"])?.["content"]), 2),
     answers: readAnswers(op["responses"]),
     tryIt: tryItFor(upper, path, op, schemas),
     boxes: tryBoxes(op),
@@ -279,17 +275,17 @@ function openapiVersion(value: unknown): string {
 
 /** A `GET /openapi.json` answer, read; `undefined` when it has no paths. */
 export function readApiDoc(value: unknown): ApiDoc | undefined {
-  const doc = fields(value);
-  const paths = fields(doc?.["paths"]);
+  const doc = objectOf(value);
+  const paths = objectOf(doc?.["paths"]);
   if (doc === undefined || paths === undefined) {
     return undefined;
   }
   const rows: RouteRow[] = [];
-  const schemas = fields(doc["components"])?.["schemas"];
+  const schemas = objectOf(doc["components"])?.["schemas"];
   for (const [path, item] of Object.entries(paths)) {
-    const methods = fields(item) ?? {};
+    const methods = objectOf(item) ?? {};
     for (const [method, op] of Object.entries(methods)) {
-      const operation = fields(op);
+      const operation = objectOf(op);
       if (METHODS.includes(method) && operation !== undefined) {
         rows.push(readRoute(method, path, operation, schemas));
       }
@@ -298,7 +294,7 @@ export function readApiDoc(value: unknown): ApiDoc | undefined {
   // The document's tag order, then any other tag as first met, "—" last.
   const order: string[] = [];
   for (const tag of Array.isArray(doc["tags"]) ? doc["tags"] : []) {
-    const name = fields(tag)?.["name"];
+    const name = objectOf(tag)?.["name"];
     if (typeof name === "string" && name !== "" && !order.includes(name)) {
       order.push(name);
     }
@@ -310,7 +306,7 @@ export function readApiDoc(value: unknown): ApiDoc | undefined {
   }
   order.push(DASH);
   const groups = order.map((name) => ({ name, routes: rows.filter((row) => row.group === name) })).filter((group) => group.routes.length > 0);
-  return { version: text(fields(doc["info"])?.["version"]), openapi: openapiVersion(doc["openapi"]), groups, total: rows.length };
+  return { version: text(objectOf(doc["info"])?.["version"]), openapi: openapiVersion(doc["openapi"]), groups, total: rows.length };
 }
 
 /** Whether every word typed in `filter` appears in `route`'s method, path, name, group or description. */

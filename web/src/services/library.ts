@@ -6,7 +6,7 @@
 
 import { forget, get, unreadable } from "../core/api.ts";
 import type { LibraryList, LibraryModel } from "../types/api.ts";
-import { type Loose, loose, text } from "./fields.ts";
+import { loose, text } from "./fields.ts";
 import { notify } from "../core/notices.ts";
 import { every } from "../core/poll.ts";
 import { type Stop, type Watchable, makeStore } from "../core/store.ts";
@@ -50,7 +50,7 @@ export interface Library {
 
 /** One row, or `undefined` when it has no name to act on. */
 function readRow(value: unknown): LibraryRow | undefined {
-  const m: Loose<LibraryModel> = loose<LibraryModel>(value);
+  const m = loose<LibraryModel>(value);
   const name = m.name;
   if (typeof name !== "string" || name === "") {
     return undefined;

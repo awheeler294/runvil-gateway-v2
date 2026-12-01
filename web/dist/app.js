@@ -308,10 +308,10 @@
   function part(name) {
     return name.replaceAll("~", "~0").replaceAll("/", "~1");
   }
-  function find(value, at4, hidden, writeOnly2) {
+  function find(value, at3, hidden, writeOnly2) {
     if (Array.isArray(value)) {
       for (const [index, one] of value.entries()) {
-        const found = find(one, `${at4}/${index}`, hidden, writeOnly2);
+        const found = find(one, `${at3}/${index}`, hidden, writeOnly2);
         if (found !== null) {
           return found;
         }
@@ -321,14 +321,14 @@
     if (value !== null && typeof value === "object") {
       for (const [name, one] of Object.entries(value)) {
         const keyPlace = hidden || namesAKey(name, writeOnly2) || hidesValues(name);
-        const found = find(one, `${at4}/${part(name)}`, keyPlace, writeOnly2);
+        const found = find(one, `${at3}/${part(name)}`, keyPlace, writeOnly2);
         if (found !== null) {
           return found;
         }
       }
       return null;
     }
-    return hidden && !allowed(value) ? at4 : null;
+    return hidden && !allowed(value) ? at3 : null;
   }
   function typedKeyAt(value, writeOnly2 = []) {
     return find(value, "", false, writeOnly2);
@@ -811,12 +811,12 @@
     if (generatedAt === null) {
       return null;
     }
-    const at4 = new Date(generatedAt);
-    if (Number.isNaN(at4.getTime())) {
+    const at3 = new Date(generatedAt);
+    if (Number.isNaN(at3.getTime())) {
       return `Sheet generated ${generatedAt}`;
     }
-    const date = `${at4.getUTCFullYear()}-${two(at4.getUTCMonth() + 1)}-${two(at4.getUTCDate())}`;
-    return `Sheet generated ${date} ${two(at4.getUTCHours())}:${two(at4.getUTCMinutes())} UTC`;
+    const date = `${at3.getUTCFullYear()}-${two(at3.getUTCMonth() + 1)}-${two(at3.getUTCDate())}`;
+    return `Sheet generated ${date} ${two(at3.getUTCHours())}:${two(at3.getUTCMinutes())} UTC`;
   }
   function modelCount(count6) {
     if (count6 === 0) {
@@ -1018,34 +1018,36 @@
     return JSON.stringify(value);
   }
   function readRow(value) {
-    const path = filled(at(value, "path"));
+    const change2 = loose(value);
+    const path = filled(change2.path);
     if (path === null) {
       return void 0;
     }
-    const applies = text(at(value, "applies"), "");
-    const secret = at(value, "secret") === true;
-    const running = at(value, "running");
-    const pending2 = at(value, "pending");
+    const applies = text(change2.applies, "");
+    const secret = change2.secret === true;
+    const running = change2.running;
+    const pending2 = change2.pending;
     return {
       path,
       now: secret ? running === null || running === void 0 ? "—" : "(unchanged)" : valueText(running),
       after: secret ? pending2 === null || pending2 === void 0 ? "(removed)" : "(new key)" : valueText(pending2),
       when: whenWord(applies),
       secret,
-      restart: applies === "next_start" || at(value, "restart_required") === true
+      restart: applies === "next_start" || change2.restart_required === true
     };
   }
   function readReview(value) {
-    const changes2 = at(value, "changes");
+    const reply = loose(value);
+    const changes2 = reply.changes;
     if (!Array.isArray(changes2)) {
       return void 0;
     }
     return {
-      pending: at(value, "pending") === true,
-      revision: filled(at(value, "revision")),
-      restartRequired: at(value, "restart_required") === true,
-      fileChanged: at(value, "file_changed_since_staged") === true,
-      config: objectOf(at(value, "config")) ?? null,
+      pending: reply.pending === true,
+      revision: filled(reply.revision),
+      restartRequired: reply.restart_required === true,
+      fileChanged: reply.file_changed_since_staged === true,
+      config: objectOf(reply.config) ?? null,
       rows: list(changes2).map(readRow).filter((row2) => row2 !== void 0)
     };
   }
@@ -1242,11 +1244,11 @@
     return Array.from(name, (one) => /^[A-Za-z0-9.-]$/.test(one) ? one : "_").join("");
   }
   function quotedLines(error) {
-    const at4 = error.indexOf(LAST_OUTPUT);
-    if (at4 < 0) {
+    const at3 = error.indexOf(LAST_OUTPUT);
+    if (at3 < 0) {
       return [];
     }
-    return error.slice(at4 + LAST_OUTPUT.length).split("\n").map((line3) => line3.replace(COLOUR, "").trim()).filter((line3) => line3 !== "");
+    return error.slice(at3 + LAST_OUTPUT.length).split("\n").map((line3) => line3.replace(COLOUR, "").trim()).filter((line3) => line3 !== "");
   }
   function failedLoadTarget(name, error) {
     return error.includes(LAST_OUTPUT) ? { kind: "model", name, quoted: quotedLines(error) } : { kind: "gateway" };
@@ -2535,14 +2537,14 @@
       }
     }
     function started(value) {
-      const fields6 = value !== null && typeof value === "object" ? value : {};
-      if (fields6["started"] !== true) {
-        const message = fields6["message"] ?? fields6["reason"];
-        const kind2 = fields6["reason"] === "llama_backend_selected" ? "success" : "error";
+      const fields3 = value !== null && typeof value === "object" ? value : {};
+      if (fields3["started"] !== true) {
+        const message = fields3["message"] ?? fields3["reason"];
+        const kind2 = fields3["reason"] === "llama_backend_selected" ? "success" : "error";
         deps.notify(kind2, typeof message === "string" ? message : "llama.cpp was not changed.");
         return;
       }
-      const now = readJob(fields6["job"]);
+      const now = readJob(fields3["job"]);
       job = now.state === "running" ? now : { ...now, state: "running" };
       follow();
     }
@@ -3041,14 +3043,15 @@
     if (pending2 === void 0 || pendingAnswer === void 0) {
       return void 0;
     }
-    const revision2 = filled(at(pending2, "revision"));
+    const staged = loose(pending2);
+    const revision2 = filled(staged.revision);
     if (revision2 === null) {
       deps.unreadable();
       return void 0;
     }
     let answer = pendingAnswer;
     let value = pending2;
-    if (at(pending2, "pending") !== true) {
+    if (staged.pending !== true) {
       const read2 = await deps.send("GET", CONFIG2, null);
       const config = deps.report(read2);
       if (config === void 0 || read2 === void 0) {
@@ -3062,7 +3065,7 @@
       deps.unreadable();
       return void 0;
     }
-    return { text: text8, config: at(value, "config"), revision: revision2 };
+    return { text: text8, config: loose(value).config, revision: revision2 };
   }
   function settingsStager(deps) {
     return {
@@ -3130,12 +3133,13 @@
     return name ?? null;
   }
   function secretRow(kind2, id, value, more = {}) {
-    const read2 = status(at(value, "status"));
+    const fields3 = loose(value);
+    const read2 = status(fields3.status);
     return {
       kind: kind2,
       id,
       status: read2,
-      hint: text(at(value, "hint"), null),
+      hint: text(fields3.hint, null),
       models: [],
       variable: null,
       byEnvironment: false,
@@ -3152,12 +3156,12 @@
         written.set(id, reference(at(entry, "api_key")));
       }
     }
-    return list(at(answer, "endpoints")).flatMap((endpoint) => {
-      const id = filled(at(endpoint, "id"));
+    return list(loose(answer).endpoints).flatMap((endpoint) => {
+      const id = filled(loose(endpoint).id);
       if (id === null) {
         return [];
       }
-      const models = list(at(endpoint, "models")).flatMap((model) => {
+      const models = list(loose(endpoint).models).flatMap((model) => {
         const name = filled(at(model, "name"));
         return name === null ? [] : [name];
       });
@@ -3165,48 +3169,51 @@
     });
   }
   function hfRow(answer, config) {
-    if (objectOf(answer) === void 0 || at(answer, "status") === void 0) {
+    const token = loose(answer);
+    if (objectOf(answer) === void 0 || token.status === void 0) {
       return [];
     }
-    const byEnvironment = at(answer, "source") === "environment";
+    const byEnvironment = token.source === "environment";
     const more = {
       variable: reference(at(at(config, "hf"), "token")),
       byEnvironment,
-      savedKept: byEnvironment && status(at(answer, "stored")) !== "missing"
+      savedKept: byEnvironment && status(token.stored) !== "missing"
     };
     return [secretRow("hf", "hf", answer, byEnvironment ? { ...more, offer: null } : more)];
   }
   function searchRow(answer) {
-    const config = at(answer, "config");
+    const reply = loose(answer);
+    const config = reply.config;
     const section = objectOf(at(at(config, "tools"), "web_search"));
     if (section === void 0) {
       return [];
     }
-    const entry = at(at(answer, "settings"), SEARCH_KEY);
+    const entry = at(reply.settings, SEARCH_KEY);
     return [secretRow("web_search", "web_search", entry, { variable: reference(section["api_key"]) })];
   }
   function envRows(answer) {
-    return list(at(answer, "variables")).flatMap((variable) => {
-      const name = filled(at(variable, "name"));
+    return list(loose(answer).variables).flatMap((raw) => {
+      const variable = loose(raw);
+      const name = filled(variable.name);
       if (name === null) {
         return [];
       }
       return [
         {
           name,
-          set: at(variable, "set") === true,
-          hint: text(at(variable, "hint"), null),
-          usedBy: list(at(variable, "used_by")).filter((one) => typeof one === "string")
+          set: variable.set === true,
+          hint: text(variable.hint, null),
+          usedBy: list(variable.used_by).filter((one) => typeof one === "string")
         }
       ];
     });
   }
   function readSecrets(answers3) {
-    const config = at(answers3.config, "config");
+    const config = loose(answers3.config).config;
     return {
       rows: [...connectionRows(answers3.endpoints, config), ...hfRow(answers3.hfToken, config), ...searchRow(answers3.config)],
       variables: envRows(answers3.env),
-      hfRevision: filled(at(answers3.hfToken, "revision"))
+      hfRevision: filled(loose(answers3.hfToken).revision)
     };
   }
   function withoutKey(rows3) {
@@ -3214,7 +3221,7 @@
   }
   function secretsService(deps) {
     async function stage(route, target, method, body, known) {
-      const revision2 = known ?? filled(at(await deps.ask(route, true), "revision"));
+      const revision2 = known ?? filled(loose(await deps.ask(route, true)).revision);
       if (revision2 === null) {
         return { kind: "failed" };
       }
@@ -3634,26 +3641,27 @@
     return value === "starting" || value === "running" || value === "failed" ? value : "off";
   }
   function stagedServer(pending2) {
-    if (at(pending2, "pending") !== true) {
+    const reply = loose(pending2);
+    if (reply.pending !== true) {
       return void 0;
     }
-    return objectOf(at(at(pending2, "config"), "server")) ?? {};
+    return objectOf(at(reply.config, "server")) ?? {};
   }
   function readSecurity(config, pending2, mode2) {
-    const entries2 = at(config, "settings");
-    const origins = at(entries2, ORIGINS);
-    const tunnel = at(entries2, TUNNEL);
+    const entries2 = loose(config).settings;
+    const origins = loose(at(entries2, ORIGINS));
+    const tunnel = loose(at(entries2, TUNNEL));
     const server = stagedServer(pending2);
-    const state2 = tunnelState(at(tunnel, "state"));
+    const state2 = tunnelState(tunnel.state);
     return {
-      origins: texts(at(origins, "value")),
+      origins: texts(origins.value),
       stagedOrigins: server === void 0 ? null : texts(server["cors_origins"]),
       publicAddress: {
-        on: at(tunnel, "value") === true,
+        on: tunnel.value === true,
         staged: server === void 0 ? null : server["public_tunnel"] === true,
         state: state2,
-        address: state2 === "running" ? filled(at(tunnel, "address")) : null,
-        error: state2 === "running" ? null : text(at(tunnel, "error"), null),
+        address: state2 === "running" ? filled(tunnel.address) : null,
+        error: state2 === "running" ? null : text(tunnel.error, null),
         canTurnOn: mode2 === "browser"
       }
     };
@@ -3662,23 +3670,24 @@
     return value === "read" || value === "stage" ? value : "admin";
   }
   function keyRow(value) {
-    const id = filled(at(value, "id"));
+    const key = loose(value);
+    const id = filled(key.id);
     if (id === null) {
       return void 0;
     }
     return {
       id,
-      name: text(at(value, "name"), ""),
-      hint: text(at(value, "hint"), ""),
-      scope: scope(at(value, "scope")),
-      createdAt: text(at(value, "created_at"), ""),
-      expiresAt: filled(at(value, "expires_at")),
-      expired: at(value, "expired") === true,
-      lastUsedAt: filled(at(value, "last_used_at"))
+      name: text(key.name, ""),
+      hint: text(key.hint, ""),
+      scope: scope(key.scope),
+      createdAt: text(key.created_at, ""),
+      expiresAt: filled(key.expires_at),
+      expired: key.expired === true,
+      lastUsedAt: filled(key.last_used_at)
     };
   }
   function readNamedKeys(value) {
-    const keys = at(value, "keys");
+    const keys = loose(value).keys;
     return Array.isArray(keys) ? keys.map(keyRow).filter((row2) => row2 !== void 0) : void 0;
   }
   var TURN_ON_IN_BROWSER = "Turn this on from Settings opened from the tray.";
@@ -3731,7 +3740,7 @@
         }
         const made = jsonBody(answer);
         const row2 = keyRow(made);
-        const secret = filled(at(made, "key"));
+        const secret = filled(loose(made).key);
         if (row2 === void 0 || secret === null) {
           deps.report({ status: answer.status, body: "", contentType: null });
           return { kind: "failed" };
@@ -4542,8 +4551,8 @@
   // src/parts/system/caches-controller.ts
   var GROUPS = ["gateway", "models"];
   function rank(row2) {
-    const at4 = GROUPS.indexOf(row2.group);
-    return at4 === -1 ? GROUPS.length : at4;
+    const at3 = GROUPS.indexOf(row2.group);
+    return at3 === -1 ? GROUPS.length : at3;
   }
   function tickable(row2) {
     return row2.clearable && row2.blocked === null;
@@ -4855,38 +4864,35 @@
   var KEY_HEADERS = ["authorization", "x-api-key", "cookie"];
   var FILE_TYPES = ["*/*", "application/octet-stream", "application/zip"];
   var PLACES = ["path", "query", "header", "cookie"];
-  function fields3(value) {
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
-  }
   function resolved(shape, schemas) {
-    const found = fields3(shape);
+    const found = objectOf(shape);
     const reference2 = found?.["$ref"];
     if (typeof reference2 !== "string") {
       return found;
     }
     const name = /^#\/components\/schemas\/(.+)$/.exec(reference2)?.[1];
-    return name === void 0 ? void 0 : fields3(fields3(schemas)?.[name]);
+    return name === void 0 ? void 0 : objectOf(objectOf(schemas)?.[name]);
   }
   function writeOnly(param) {
-    return param["writeOnly"] === true || fields3(param["schema"])?.["writeOnly"] === true;
+    return param["writeOnly"] === true || objectOf(param["schema"])?.["writeOnly"] === true;
   }
   function params(op) {
     const list2 = op["parameters"] ?? [];
     if (!Array.isArray(list2)) {
       return void 0;
     }
-    const read2 = list2.map(fields3);
+    const read2 = list2.map((one) => objectOf(one));
     return read2.every((one) => one !== void 0) ? read2 : void 0;
   }
   function takesAKey(op, list2, schemas) {
     if (list2.some((param) => param["required"] === true && writeOnly(param))) {
       return true;
     }
-    const content = fields3(fields3(op["requestBody"])?.["content"]);
+    const content = objectOf(objectOf(op["requestBody"])?.["content"]);
     for (const media of Object.values(content ?? {})) {
-      const body = resolved(fields3(media)?.["schema"], schemas);
+      const body = resolved(objectOf(media)?.["schema"], schemas);
       const required = body?.["required"];
-      const properties = fields3(body?.["properties"]);
+      const properties = objectOf(body?.["properties"]);
       if (Array.isArray(required) && properties !== void 0) {
         for (const name of required) {
           if (typeof name === "string" && resolved(properties[name], schemas)?.["writeOnly"] === true) {
@@ -4901,7 +4907,7 @@
     const all = [];
     const success = [];
     for (const [status2, answer] of Object.entries(responses)) {
-      const types = Object.keys(fields3(fields3(answer)?.["content"]) ?? {});
+      const types = Object.keys(objectOf(objectOf(answer)?.["content"]) ?? {});
       all.push(...types);
       if (/^2\d\d$/.test(status2)) {
         success.push(...types);
@@ -4914,8 +4920,8 @@
     if (fixed !== void 0) {
       return { offered: false, reason: fixed };
     }
-    const operation = fields3(op);
-    const responses = fields3(operation?.["responses"]);
+    const operation = objectOf(op);
+    const responses = objectOf(operation?.["responses"]);
     const list2 = operation === void 0 ? void 0 : params(operation);
     if (operation === void 0 || responses === void 0 || list2 === void 0) {
       return { offered: false, reason: NO_TRY.takes };
@@ -4956,7 +4962,7 @@
       return;
     }
     seen.add(here);
-    for (const [name, field2] of Object.entries(fields3(here["properties"]) ?? {})) {
+    for (const [name, field2] of Object.entries(objectOf(here["properties"]) ?? {})) {
       if (resolved(field2, schemas)?.["writeOnly"] === true) {
         found.add(name);
       }
@@ -4973,7 +4979,7 @@
     }
   }
   function tryBody(op, schemas) {
-    const media = fields3(fields3(fields3(fields3(op)?.["requestBody"])?.["content"])?.["application/json"]);
+    const media = objectOf(objectOf(objectOf(objectOf(op)?.["requestBody"])?.["content"])?.["application/json"]);
     if (media === void 0) {
       return null;
     }
@@ -4981,7 +4987,7 @@
     writeOnlyNames(media["schema"], schemas, /* @__PURE__ */ new Set(), found);
     const writeOnly2 = [...found];
     const example2 = media["example"];
-    const whole = answerTypes(fields3(fields3(op)?.["responses"]) ?? {}).all.includes("text/event-stream");
+    const whole = answerTypes(objectOf(objectOf(op)?.["responses"]) ?? {}).all.includes("text/event-stream");
     return { example: example2 === void 0 ? "{}" : JSON.stringify(starred(example2, writeOnly2), null, 2), writeOnly: writeOnly2, whole };
   }
   function firstSentence(text8) {
@@ -4998,7 +5004,7 @@
     return typeof value === "number" || typeof value === "boolean" ? String(value) : "";
   }
   function tryBoxes(op) {
-    const operation = fields3(op);
+    const operation = objectOf(op);
     const list2 = operation === void 0 ? void 0 : params(operation);
     const boxes = [];
     for (const param of list2 ?? []) {
@@ -5038,9 +5044,6 @@
     "cookie-only": "Only the Settings page's sign-in, in a browser opened from the tray; the key alone is refused",
     unknown: DASH
   };
-  function fields4(value) {
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
-  }
   function text4(value) {
     return typeof value === "string" && value !== "" ? value : DASH;
   }
@@ -5059,7 +5062,7 @@
   }
   function contentExample(content, indent) {
     const first = content === void 0 ? void 0 : Object.values(content)[0];
-    return exampleText(fields4(first)?.["example"], indent);
+    return exampleText(objectOf(first)?.["example"], indent);
   }
   function signInWords(kind2) {
     return SIGN_IN[kind2];
@@ -5072,14 +5075,14 @@
       return "open";
     }
     const cookieOnly = security2.every((one) => {
-      const entry = fields4(one);
+      const entry = objectOf(one);
       return entry !== void 0 && Object.keys(entry).length === 1 && "cookie" in entry;
     });
     if (cookieOnly) {
       return "cookie-only";
     }
     const optional = security2.some((one) => {
-      const entry = fields4(one);
+      const entry = objectOf(one);
       return entry !== void 0 && Object.keys(entry).length === 0;
     });
     return optional ? "keyless-here" : "key";
@@ -5111,7 +5114,7 @@
     return found;
   }
   function readParam(value) {
-    const param = fields4(value);
+    const param = objectOf(value);
     if (param === void 0) {
       return void 0;
     }
@@ -5125,16 +5128,16 @@
     };
   }
   function readAnswers(responses) {
-    const all = fields4(responses);
+    const all = objectOf(responses);
     if (all === void 0) {
       return [];
     }
     return Object.entries(all).flatMap(([status2, value]) => {
-      const answer = fields4(value);
+      const answer = objectOf(value);
       if (answer === void 0) {
         return [];
       }
-      const content = fields4(answer["content"]);
+      const content = objectOf(answer["content"]);
       const example2 = contentExample(content, 2);
       const refusal = status2 === "default";
       return [
@@ -5164,7 +5167,7 @@
       signIn: kind2,
       marks: marks(op, kind2),
       parameters: parameters2.map(readParam).filter((param) => param !== void 0),
-      request: contentExample(fields4(fields4(op["requestBody"])?.["content"]), 2),
+      request: contentExample(objectOf(objectOf(op["requestBody"])?.["content"]), 2),
       answers: readAnswers(op["responses"]),
       tryIt: tryItFor(upper, path, op, schemas),
       boxes: tryBoxes(op),
@@ -5176,17 +5179,17 @@
     return found?.[1] ?? DASH;
   }
   function readApiDoc(value) {
-    const doc = fields4(value);
-    const paths = fields4(doc?.["paths"]);
+    const doc = objectOf(value);
+    const paths = objectOf(doc?.["paths"]);
     if (doc === void 0 || paths === void 0) {
       return void 0;
     }
     const rows3 = [];
-    const schemas = fields4(doc["components"])?.["schemas"];
+    const schemas = objectOf(doc["components"])?.["schemas"];
     for (const [path, item2] of Object.entries(paths)) {
-      const methods = fields4(item2) ?? {};
+      const methods = objectOf(item2) ?? {};
       for (const [method, op] of Object.entries(methods)) {
-        const operation = fields4(op);
+        const operation = objectOf(op);
         if (METHODS.includes(method) && operation !== void 0) {
           rows3.push(readRoute(method, path, operation, schemas));
         }
@@ -5194,7 +5197,7 @@
     }
     const order = [];
     for (const tag of Array.isArray(doc["tags"]) ? doc["tags"] : []) {
-      const name = fields4(tag)?.["name"];
+      const name = objectOf(tag)?.["name"];
       if (typeof name === "string" && name !== "" && !order.includes(name)) {
         order.push(name);
       }
@@ -5206,7 +5209,7 @@
     }
     order.push(DASH);
     const groups = order.map((name) => ({ name, routes: rows3.filter((row2) => row2.group === name) })).filter((group) => group.routes.length > 0);
-    return { version: text4(fields4(doc["info"])?.["version"]), openapi: openapiVersion(doc["openapi"]), groups, total: rows3.length };
+    return { version: text4(objectOf(doc["info"])?.["version"]), openapi: openapiVersion(doc["openapi"]), groups, total: rows3.length };
   }
   function matches(route, filter) {
     const words = filter.toLowerCase().split(/\s+/).filter((word2) => word2 !== "");
@@ -5234,9 +5237,6 @@
     choice: "choices",
     table: "tables"
   };
-  function fields5(value) {
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
-  }
   function shown2(value) {
     if (typeof value === "string") {
       return value === "" ? '""' : value;
@@ -5249,7 +5249,7 @@
   }
   function branches(shape) {
     const any = Array.isArray(shape["anyOf"]) ? shape["anyOf"] : Array.isArray(shape["oneOf"]) ? shape["oneOf"] : void 0;
-    return any === void 0 ? [shape] : any.map(fields5).filter((one) => one !== void 0);
+    return any === void 0 ? [shape] : any.map((one) => objectOf(one)).filter((one) => one !== void 0);
   }
   function either(words) {
     const once = [...new Set(words.filter((word2) => word2 !== DASH))];
@@ -5275,7 +5275,7 @@
           case "object":
             return "table";
           case "array": {
-            const items = fields5(shape["items"]);
+            const items = objectOf(shape["items"]);
             const inner = items === void 0 ? DASH : kind(items);
             return inner === DASH ? "list" : `list of ${inner.split(" or ").map((word2) => PLURAL[word2] ?? word2).join(" or ")}`;
           }
@@ -5304,8 +5304,8 @@
   }
   function tableWords(shape) {
     const required = Array.isArray(shape["required"]) ? shape["required"] : [];
-    return Object.entries(fields5(shape["properties"]) ?? {}).map(([key, value]) => {
-      const one = fields5(value) ?? {};
+    return Object.entries(objectOf(shape["properties"]) ?? {}).map(([key, value]) => {
+      const one = objectOf(value) ?? {};
       const words = [kind(one)];
       if (required.includes(key)) {
         words.push("required");
@@ -5328,7 +5328,7 @@
     if (typeof shape["pattern"] === "string") {
       parts2.push(`text matching ${shape["pattern"]}`);
     }
-    const not = fields5(shape["not"])?.["pattern"];
+    const not = objectOf(shape["not"])?.["pattern"];
     if (typeof not === "string") {
       parts2.push(`text not matching ${not}`);
     }
@@ -5357,7 +5357,7 @@
         if (typeof shape["maxItems"] === "number") {
           parts2.push(`at most ${shape["maxItems"]} items`);
         }
-        const items = fields5(shape["items"]);
+        const items = objectOf(shape["items"]);
         const kinds = items === void 0 ? [] : branches(items);
         if (kinds.some(isTable)) {
           parts2.push(`each ${kinds.map((one) => isTable(one) ? `a table of ${tableWords(one)}` : kind(one)).join(" or ")}`);
@@ -5378,7 +5378,7 @@
     return { words: `Takes effect: ${known[0]}`, code: `x-applies: ${String(value)}. ${known[1]}`, kind: "plain" };
   }
   function readRow6(key, value, required) {
-    const shape = fields5(value);
+    const shape = objectOf(value);
     if (shape === void 0) {
       return { key, kind: DASH, description: DASH, required: required.includes(key), defaultValue: null, allowed: DASH, applies: null, marks: [] };
     }
@@ -5407,15 +5407,15 @@
     };
   }
   function isTable(shape) {
-    return shape !== void 0 && fields5(shape["properties"]) !== void 0;
+    return shape !== void 0 && objectOf(shape["properties"]) !== void 0;
   }
   function readTable(path, name, shape) {
-    const properties = fields5(shape["properties"]) ?? {};
+    const properties = objectOf(shape["properties"]) ?? {};
     const required = Array.isArray(shape["required"]) ? shape["required"] : [];
     const rows3 = [];
     const inner = [];
     for (const [key, value] of Object.entries(properties)) {
-      const table2 = fields5(value);
+      const table2 = objectOf(value);
       if (isTable(table2)) {
         inner.push(...readTable(`${path}.${key}`, `[${path}.${key}]`, table2));
       } else {
@@ -5425,16 +5425,16 @@
     return [{ name, rows: rows3 }, ...inner];
   }
   function readSettings(value) {
-    const properties = fields5(fields5(value)?.["properties"]);
+    const properties = objectOf(objectOf(value)?.["properties"]);
     if (properties === void 0) {
       return void 0;
     }
-    const required = fields5(value)?.["required"];
+    const required = objectOf(value)?.["required"];
     const top = [];
     const groups = [];
     for (const [key, one] of Object.entries(properties)) {
-      const shape = fields5(one);
-      const items = shape?.["type"] === "array" ? fields5(shape["items"]) : void 0;
+      const shape = objectOf(one);
+      const items = shape?.["type"] === "array" ? objectOf(shape["items"]) : void 0;
       if (isTable(shape)) {
         groups.push(...readTable(key, `[${key}]`, shape));
       } else if (isTable(items)) {
@@ -5473,9 +5473,6 @@
   var STAGED_DOCS = "Staged: it waits for Apply on the Settings page.";
   var DRY_RUN_DONE = "Dry run: nothing was changed. This is what the review would show.";
   var SENT_WHOLE = "Chats are sent whole here: set stream to false.";
-  function objectFields(value) {
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
-  }
   function buildBody(typed, writeOnly2, whole = false) {
     let value;
     try {
@@ -5484,7 +5481,7 @@
       const why2 = error instanceof Error ? error.message : String(error);
       return { text: null, error: `This is not valid JSON yet: ${why2}`, keyAt: null, streamed: false };
     }
-    const object = objectFields(value);
+    const object = objectOf(value);
     if (whole && object !== void 0 && !Object.hasOwn(object, "stream")) {
       value = { ...object, stream: false };
     }
@@ -6850,37 +6847,37 @@ ${sent.body}`;
   // src/screens/discover/label.ts
   var digit = (code) => code !== void 0 && code >= "0" && code <= "9";
   var word = (code) => code !== void 0 && /^[A-Za-z0-9_]$/.test(code);
-  function literal(text8, at4, wanted) {
-    return text8.slice(at4, at4 + wanted.length).toLowerCase() === wanted ? at4 + wanted.length : void 0;
+  function literal(text8, at3, wanted) {
+    return text8.slice(at3, at3 + wanted.length).toLowerCase() === wanted ? at3 + wanted.length : void 0;
   }
-  function digits(text8, at4) {
-    if (at4 === void 0) {
+  function digits(text8, at3) {
+    if (at3 === void 0) {
       return void 0;
     }
-    let end = at4;
+    let end = at3;
     while (digit(text8[end])) {
       end += 1;
     }
-    return end > at4 ? end : void 0;
+    return end > at3 ? end : void 0;
   }
-  function rest(text8, at4) {
-    let end = at4;
+  function rest(text8, at3) {
+    let end = at3;
     while (word(text8[end])) {
       end += 1;
     }
     return end;
   }
-  function someRest(text8, at4) {
-    if (at4 === void 0) {
+  function someRest(text8, at3) {
+    if (at3 === void 0) {
       return void 0;
     }
-    const end = rest(text8, at4);
-    return end > at4 ? end : void 0;
+    const end = rest(text8, at3);
+    return end > at3 ? end : void 0;
   }
-  var starts = (text8, at4) => at4 === 0 || "-_./\\ ".includes(text8[at4 - 1] ?? "");
-  var ends = (text8, at4) => at4 === text8.length || "-./\\".includes(text8[at4] ?? "");
-  function bpw(text8, at4) {
-    let end = digits(text8, literal(text8, at4, "-"));
+  var starts = (text8, at3) => at3 === 0 || "-_./\\ ".includes(text8[at3 - 1] ?? "");
+  var ends = (text8, at3) => at3 === text8.length || "-./\\".includes(text8[at3] ?? "");
+  function bpw(text8, at3) {
+    let end = digits(text8, literal(text8, at3, "-"));
     if (end === void 0) {
       return void 0;
     }
@@ -6890,27 +6887,27 @@ ${sent.body}`;
     }
     return end === void 0 ? void 0 : literal(text8, end, "bpw");
   }
-  function forms(text8, at4) {
+  function forms(text8, at3) {
     const whole = (end) => end === text8.length ? end : void 0;
     const after = (end, wanted) => end === void 0 ? void 0 : literal(text8, end, wanted);
-    const q2 = digits(text8, literal(text8, at4, "q"));
-    const mx = literal(text8, at4, "mxfp");
-    const nv = literal(text8, at4, "nvfp");
+    const q2 = digits(text8, literal(text8, at3, "q"));
+    const mx = literal(text8, at3, "mxfp");
+    const nv = literal(text8, at3, "nvfp");
     const found = [
       [whole(mx === void 0 ? void 0 : rest(text8, mx)), false],
       [whole(nv === void 0 ? void 0 : rest(text8, nv)), false],
-      [someRest(text8, after(digits(text8, literal(text8, at4, "iq")), "_")), false],
-      [digits(text8, after(digits(text8, literal(text8, at4, "tq")), "_")), false],
+      [someRest(text8, after(digits(text8, literal(text8, at3, "iq")), "_")), false],
+      [digits(text8, after(digits(text8, literal(text8, at3, "tq")), "_")), false],
       [someRest(text8, after(q2, "_k_")), false],
       [digits(text8, after(q2, "_")), false],
       [after(q2, "_k"), false],
-      [literal(text8, at4, "bf16"), true],
-      [literal(text8, at4, "f16"), true],
-      [literal(text8, at4, "f32"), true]
+      [literal(text8, at3, "bf16"), true],
+      [literal(text8, at3, "f16"), true],
+      [literal(text8, at3, "f32"), true]
     ];
     return found.filter((one) => one[0] !== void 0);
   }
-  function quantAt(text8, at4) {
+  function quantAt(text8, at3) {
     const tryFrom = (core2) => {
       for (const [end, float] of forms(text8, core2)) {
         const suffix = bpw(text8, end);
@@ -6921,19 +6918,19 @@ ${sent.body}`;
       }
       return void 0;
     };
-    const core = literal(text8, at4, "ud-") ?? at4;
-    return tryFrom(core) ?? (core !== at4 ? tryFrom(at4) : void 0);
+    const core = literal(text8, at3, "ud-") ?? at3;
+    return tryFrom(core) ?? (core !== at3 ? tryFrom(at3) : void 0);
   }
   function firstQuant(text8) {
     const found = [];
-    let at4 = 0;
-    while (at4 < text8.length) {
-      const quant = starts(text8, at4) ? quantAt(text8, at4) : void 0;
+    let at3 = 0;
+    while (at3 < text8.length) {
+      const quant = starts(text8, at3) ? quantAt(text8, at3) : void 0;
       if (quant === void 0) {
-        at4 += 1;
+        at3 += 1;
       } else {
-        found.push({ text: text8.slice(at4, quant[0]), float: quant[1] });
-        at4 = quant[0];
+        found.push({ text: text8.slice(at3, quant[0]), float: quant[1] });
+        at3 = quant[0];
       }
     }
     return (found.find((one) => !one.float) ?? found[0])?.text;
@@ -6973,6 +6970,68 @@ ${sent.body}`;
     const name = parts2[parts2.length - 1] ?? "";
     const safe = parts2.every((part2) => part2 !== "" && part2 !== "." && part2 !== ".." && !part2.includes("\\"));
     return safe && name.endsWith(".gguf") && name.length > 5 && !name.includes("mmproj") && !name.startsWith("imatrix") && !isHelper(lower);
+  }
+
+  // src/screens/discover/fit.ts
+  var GUESS_PER_BILLION = 6e8;
+  function guessBytes(name) {
+    const found = /(?:^|[^A-Za-z0-9.])(\d+(?:\.\d+)?)B(?![A-Za-z0-9])/i.exec(name);
+    const billions = found === null ? Number.NaN : Number(found[1]);
+    return Number.isFinite(billions) && billions > 0 ? billions * GUESS_PER_BILLION : null;
+  }
+  function sizeOf(file) {
+    for (const size3 of [at(file, "size"), at(at(file, "lfs"), "size")]) {
+      if (typeof size3 === "number" && Number.isFinite(size3) && size3 >= 0) {
+        return size3;
+      }
+    }
+    return void 0;
+  }
+  function smallestVersion(page) {
+    const files = at(page, "siblings");
+    if (!Array.isArray(files)) {
+      return null;
+    }
+    const byLabel = /* @__PURE__ */ new Map();
+    for (const file of files) {
+      const path = at(file, "rfilename");
+      const size3 = sizeOf(file);
+      if (typeof path === "string" && size3 !== void 0 && isModelFile(path)) {
+        const label = fileLabel(path).toLowerCase();
+        byLabel.set(label, (byLabel.get(label) ?? 0) + size3);
+      }
+    }
+    return byLabel.size === 0 ? null : Math.min(...byLabel.values());
+  }
+  function hiddenByFit(name, smallest, memory2) {
+    const total = memory2.card?.total;
+    if (total === null || total === void 0) {
+      return false;
+    }
+    const size3 = smallest === void 0 ? guessBytes(name) : smallest;
+    return size3 !== null && size3 * OVERHEAD > total;
+  }
+  function recommended(versions, memory2) {
+    const card3 = memory2.card;
+    if (card3 === null || card3 === void 0) {
+      return null;
+    }
+    for (const room of [card3.free, card3.total]) {
+      if (room === null) {
+        continue;
+      }
+      let best = null;
+      versions.forEach((version, index) => {
+        const bestSize = best === null ? -1 : versions[best]?.sizeBytes ?? -1;
+        if (version.sizeBytes * OVERHEAD < room && version.sizeBytes > bestSize) {
+          best = index;
+        }
+      });
+      if (best !== null) {
+        return best;
+      }
+    }
+    return null;
   }
 
   // src/screens/discover/search.ts
@@ -7033,9 +7092,6 @@ ${sent.body}`;
     const base = `/admin/hf/search?${query.toString()}`;
     return tags.length === 0 ? [base] : tags.map((tag) => `${base}&pipeline_tag=${encodeURIComponent(tag)}`);
   }
-  function at2(value, key) {
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value[key] : void 0;
-  }
   function count3(value) {
     return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
   }
@@ -7050,7 +7106,7 @@ ${sent.body}`;
     return value === null ? null : new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(value);
   }
   function readResult2(value) {
-    const raw = at2(value, "id") ?? at2(value, "modelId");
+    const raw = at(value, "id") ?? at(value, "modelId");
     const pair = typeof raw === "string" ? /^([^/]+)\/([^/]+)$/.exec(raw) : null;
     if (pair === null || !named(pair[1]) || !named(pair[2])) {
       return void 0;
@@ -7059,9 +7115,9 @@ ${sent.body}`;
       id: pair[0],
       owner: pair[1],
       name: pair[2],
-      likes: count3(at2(value, "likes")),
-      downloads: count3(at2(value, "downloads")),
-      updated: dateText(at2(value, "lastModified"))
+      likes: count3(at(value, "likes")),
+      downloads: count3(at(value, "downloads")),
+      updated: dateText(at(value, "lastModified"))
     };
   }
   function mergeResults(answers3) {
@@ -7111,91 +7167,30 @@ ${sent.body}`;
     return `https://huggingface.co/api/avatars/${encodeURIComponent(owner)}`;
   }
 
-  // src/screens/discover/fit.ts
-  var GUESS_PER_BILLION = 6e8;
-  function guessBytes(name) {
-    const found = /(?:^|[^A-Za-z0-9.])(\d+(?:\.\d+)?)B(?![A-Za-z0-9])/i.exec(name);
-    const billions = found === null ? Number.NaN : Number(found[1]);
-    return Number.isFinite(billions) && billions > 0 ? billions * GUESS_PER_BILLION : null;
-  }
-  function sizeOf(file) {
-    for (const size3 of [at2(file, "size"), at2(at2(file, "lfs"), "size")]) {
-      if (typeof size3 === "number" && Number.isFinite(size3) && size3 >= 0) {
-        return size3;
-      }
-    }
-    return void 0;
-  }
-  function smallestVersion(page) {
-    const files = at2(page, "siblings");
-    if (!Array.isArray(files)) {
-      return null;
-    }
-    const byLabel = /* @__PURE__ */ new Map();
-    for (const file of files) {
-      const path = at2(file, "rfilename");
-      const size3 = sizeOf(file);
-      if (typeof path === "string" && size3 !== void 0 && isModelFile(path)) {
-        const label = fileLabel(path).toLowerCase();
-        byLabel.set(label, (byLabel.get(label) ?? 0) + size3);
-      }
-    }
-    return byLabel.size === 0 ? null : Math.min(...byLabel.values());
-  }
-  function hiddenByFit(name, smallest, memory2) {
-    const total = memory2.card?.total;
-    if (total === null || total === void 0) {
-      return false;
-    }
-    const size3 = smallest === void 0 ? guessBytes(name) : smallest;
-    return size3 !== null && size3 * OVERHEAD > total;
-  }
-  function recommended(versions, memory2) {
-    const card3 = memory2.card;
-    if (card3 === null || card3 === void 0) {
-      return null;
-    }
-    for (const room of [card3.free, card3.total]) {
-      if (room === null) {
-        continue;
-      }
-      let best = null;
-      versions.forEach((version, index) => {
-        const bestSize = best === null ? -1 : versions[best]?.sizeBytes ?? -1;
-        if (version.sizeBytes * OVERHEAD < room && version.sizeBytes > bestSize) {
-          best = index;
-        }
-      });
-      if (best !== null) {
-        return best;
-      }
-    }
-    return null;
-  }
-
   // src/screens/discover/versions.ts
   function size2(value) {
     return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : void 0;
   }
   function readVersions(value) {
-    const rows3 = at2(value, "versions");
+    const rows3 = loose(value).versions;
     if (!Array.isArray(rows3)) {
       return void 0;
     }
     const versions = [];
     for (const row2 of rows3) {
-      const quant = at2(row2, "quant");
-      const sizeBytes = size2(at2(row2, "size_bytes"));
+      const entry = loose(row2);
+      const quant = entry.quant;
+      const sizeBytes = size2(entry.size_bytes);
       if (typeof quant !== "string" || quant === "" || sizeBytes === void 0) {
         continue;
       }
-      const file = at2(row2, "file");
+      const file = entry.file;
       versions.push({
         file: typeof file === "string" ? file : "",
         quant,
         sizeBytes,
-        downloadBytes: size2(at2(row2, "download_bytes")) ?? sizeBytes,
-        downloaded: at2(row2, "downloaded") === true
+        downloadBytes: size2(entry.download_bytes) ?? sizeBytes,
+        downloaded: entry.downloaded === true
       });
     }
     return versions.sort((a, b) => a.sizeBytes - b.sizeBytes);
@@ -7364,7 +7359,7 @@ ${sent.body}`;
     function details2(result, mine) {
       const value = pageValues.get(key(result.id));
       const fresh = value === void 0 ? void 0 : readResult2(value);
-      const tags = at2(value, "tags");
+      const tags = at(value, "tags");
       const state2 = versions.get(key(result.id)) ?? { kind: "loading" };
       const downloads2 = sources.downloads.now();
       let shown3;
@@ -7461,7 +7456,7 @@ ${sent.body}`;
           update();
         }
       };
-      for (let at4 = 0; at4 < AT_A_TIME; at4 += 1) {
+      for (let at3 = 0; at3 < AT_A_TIME; at3 += 1) {
         void worker();
       }
     }
@@ -9638,7 +9633,7 @@ ${sent.body}`;
   var N = /[\s\p{P}\p{S}]/u;
   var Y = /[^\s\p{P}\p{S}]/u;
   var ot = g(/^((?![*_])punctSpace)/, "u").replace(/punctSpace/g, N).getRegex();
-  var at3 = /[\p{Pi}\p{Ps}"']/u;
+  var at2 = /[\p{Pi}\p{Ps}"']/u;
   var Ae = /(?!~)[\p{P}\p{S}]/u;
   var lt = /(?!~)[\s\p{P}\p{S}]/u;
   var ut = /(?:[^\s\p{P}\p{S}]|~)/u;
@@ -9647,7 +9642,7 @@ ${sent.body}`;
   var ct = g(Ee, "u").replace(/punct/g, L).getRegex();
   var ht = g(Ee, "u").replace(/punct/g, Ae).getRegex();
   var dt = /^(?:\*+(?:((?!\*)(?!openQuote)punct)|([^\s*]))?)|^_+(?:((?!_)(?!openQuote)punct)|([^\s_]))?/;
-  var gt = g(dt, "u").replace(/openQuote/g, at3).replace(/punct/g, L).getRegex();
+  var gt = g(dt, "u").replace(/openQuote/g, at2).replace(/punct/g, L).getRegex();
   var ze = "^[^_*]*?__[^_*]*?\\*[^_*]*?(?=__)|[^*]+(?=[^*])|(?!\\*)punct(\\*+)(?=[\\s]|$)|notPunctSpace(\\*+)(?!\\*)(?=punctSpace|$)|(?!\\*)punctSpace(\\*+)(?=notPunctSpace)|[\\s](\\*+)(?!\\*)(?=punct)|(?!\\*)punct(\\*+)(?!\\*)(?=punct)|notPunctSpace(\\*+)(?=notPunctSpace)";
   var kt = g(ze, "gu").replace(/notPunctSpace/g, Y).replace(/punctSpace/g, N).replace(/punct/g, L).getRegex();
   var ft = g(ze, "gu").replace(/notPunctSpace/g, ut).replace(/punctSpace/g, lt).replace(/punct/g, Ae).getRegex();
@@ -11115,7 +11110,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     if (lines2[0]?.trimEnd() !== "---") {
       return body;
     }
-    const end = lines2.findIndex((line3, at4) => at4 > 0 && line3.trimEnd() === "---");
+    const end = lines2.findIndex((line3, at3) => at3 > 0 && line3.trimEnd() === "---");
     return end === -1 ? body : lines2.slice(end + 1).join("\n");
   }
   function markdownToHtml(markdown) {
@@ -12538,7 +12533,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   // src/services/requests.ts
   var STATUSES = ["running", "completed", "error", "cancelled"];
   function own(value, key) {
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value[key] : void 0;
+    return at(value, key);
   }
   function amount2(value) {
     if (value === null) {
@@ -12653,8 +12648,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return String(value).padStart(2, "0");
   }
   function clockText(seconds) {
-    const at4 = new Date(seconds * 1e3);
-    return `${two3(at4.getHours())}:${two3(at4.getMinutes())}:${two3(at4.getSeconds())}`;
+    const at3 = new Date(seconds * 1e3);
+    return `${two3(at3.getHours())}:${two3(at3.getMinutes())}:${two3(at3.getSeconds())}`;
   }
   function clearQuestion(finished) {
     return finished === 1 ? "Clear the 1 finished request? Its prompt and reply are gone for good. Requests still running stay." : `Clear the ${finished.toLocaleString("en-US")} finished requests? Their prompts and replies are gone for good. Requests still running stay.`;
@@ -12687,7 +12682,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   var STATUSES2 = ["ok", "empty", "unreadable"];
   var RESETS = ["initial", "cursor_stale", "rotated", "truncated"];
   function own2(value, key) {
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value[key] : void 0;
+    return at(value, key);
   }
   function count5(value) {
     return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : void 0;
@@ -12785,17 +12780,17 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
   }
   function whenText(seconds, now) {
-    const at4 = new Date(seconds * 1e3);
-    const time = `${two4(at4.getHours())}:${two4(at4.getMinutes())}`;
-    if (sameDay(at4, now)) {
+    const at3 = new Date(seconds * 1e3);
+    const time = `${two4(at3.getHours())}:${two4(at3.getMinutes())}`;
+    if (sameDay(at3, now)) {
       return time;
     }
     const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-    if (sameDay(at4, yesterday)) {
+    if (sameDay(at3, yesterday)) {
       return `Yesterday ${time}`;
     }
-    const year = at4.getFullYear() === now.getFullYear() ? "" : ` ${at4.getFullYear()}`;
-    return `${at4.getDate()} ${MONTHS[at4.getMonth()] ?? ""}${year} ${time}`;
+    const year = at3.getFullYear() === now.getFullYear() ? "" : ` ${at3.getFullYear()}`;
+    return `${at3.getDate()} ${MONTHS[at3.getMonth()] ?? ""}${year} ${time}`;
   }
   var REDACTED = "<redacted>";
   function redactedParts(text8) {
@@ -13777,14 +13772,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     if (typeof entry === "string") {
       return entry;
     }
-    if (entry !== null && typeof entry === "object" && !Array.isArray(entry)) {
-      const path = entry["path"];
-      return typeof path === "string" ? path : null;
-    }
-    return null;
+    const path = at(entry, "path");
+    return typeof path === "string" ? path : null;
   }
   function entrySubfolders(entry) {
-    return entry !== null && typeof entry === "object" && entry["subfolders"] === true;
+    return at(entry, "subfolders") === true;
   }
   function windowsPath(path) {
     return /^[A-Za-z]:/.test(path) || path.includes("\\");
@@ -13817,21 +13809,21 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       });
       return path2 === "" || listed ? null : [...entries2, path2];
     }
-    const at4 = placeOf(entries2, edit.index, edit.path);
-    if (at4 === null) {
+    const at3 = placeOf(entries2, edit.index, edit.path);
+    if (at3 === null) {
       return null;
     }
     const next = [...entries2];
     if (edit.kind === "remove") {
-      next.splice(at4, 1);
+      next.splice(at3, 1);
       return next;
     }
-    const entry = entries2[at4];
+    const entry = entries2[at3];
     const path = entryPath(entry);
     if (path === null || entrySubfolders(entry) === edit.on) {
       return null;
     }
-    next[at4] = edit.on ? { path, subfolders: true } : path;
+    next[at3] = edit.on ? { path, subfolders: true } : path;
     return next;
   }
   var SCAN_DIRS = ["local", "scan_dirs"];
@@ -13876,9 +13868,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         runOnly: false
       });
     });
-    saved.folders.filter((folder) => folder.source === "command_line").forEach((folder, at4) => {
+    saved.folders.filter((folder) => folder.source === "command_line").forEach((folder, at3) => {
       rows3.push({
-        key: `run:${at4}`,
+        key: `run:${at3}`,
         index: null,
         path: folder.path,
         status: statusView(folder.status),
@@ -14414,7 +14406,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       localModels: readLocalModels(edited2),
       speechModels: readSpeechModels(edited2),
       running: filled(loose(answers3.status).profile),
-      saved: filled(at(pendingAnswer.profile, "active_profile"))
+      saved: filled(loose(pendingAnswer.profile).active_profile)
     };
   }
   function profilesStore(deps) {
@@ -14651,8 +14643,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       reading: !state2.known,
       error: draft.error,
       ticks: state2.localModels.map((model) => {
-        const at4 = shownTicked.indexOf(model.name);
-        return { name: model.name, source: model.source, order: at4 === -1 ? null : at4 + 1 };
+        const at3 = shownTicked.indexOf(model.name);
+        return { name: model.name, source: model.source, order: at3 === -1 ? null : at3 + 1 };
       }),
       speech: speechTicks(state2, draft.models, hint?.first ?? null),
       hint,
@@ -15779,10 +15771,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const main = element("div", "rv-prov-mmain");
     main.append(name, meta);
     const right = element("div", "rv-prov-mright");
-    const at4 = row2.context.lastIndexOf(" ");
-    if (at4 > 0) {
+    const at3 = row2.context.lastIndexOf(" ");
+    if (at3 > 0) {
       const context = element("div", "rv-prov-mctx");
-      context.append(element("b", "", row2.context.slice(0, at4)), row2.context.slice(at4));
+      context.append(element("b", "", row2.context.slice(0, at3)), row2.context.slice(at3));
       right.append(context);
     }
     if (row2.abilities.length > 0) {

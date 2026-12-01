@@ -105,11 +105,6 @@ export interface BuiltBody {
 /** The line when a body asks for a stream (decision 537, rule 5). */
 export const SENT_WHOLE = "Chats are sent whole here: set stream to false.";
 
-/** `value`'s fields when it is a JSON object, else `undefined`. */
-function objectFields(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
-}
-
 /**
  * The body box's `typed` text read; `writeOnly` names the fields marked so.
  * A body asking for a stream is never sent; on a route sent `whole` (the
@@ -123,7 +118,7 @@ export function buildBody(typed: string, writeOnly: readonly string[], whole = f
     const why = error instanceof Error ? error.message : String(error);
     return { text: null, error: `This is not valid JSON yet: ${why}`, keyAt: null, streamed: false };
   }
-  const object = objectFields(value);
+  const object = objectOf(value);
   if (whole && object !== undefined && !Object.hasOwn(object, "stream")) {
     value = { ...object, stream: false };
   }

@@ -20,7 +20,8 @@ import type { Answer } from "../core/bridge.ts";
 import type { PathOf } from "../core/api.ts";
 import { forget, get, pageMode, report, send } from "../core/api.ts";
 import type { Mode } from "../core/registry.ts";
-import { at, filled, list, objectOf, text } from "./fields.ts";
+import type { ApiKeyCreated, ApiKeyList, ConfigAnswer, NamedKey, PendingConfig, SettingEntry } from "../types/api.ts";
+import { at, filled, list, loose, objectOf, text } from "./fields.ts";
 import { type Refusal, jsonBody, readRefusal } from "./refusals.ts";
 import { type Change, type KeyPath, type SettingsOutcome, settings } from "./stage-settings.ts";
 
@@ -110,28 +111,29 @@ function tunnelState(value: unknown): TunnelState {
 
 /** The staged edit's `[server]`, or `undefined` when nothing is staged. */
 function stagedServer(pending: unknown): Record<string, unknown> | undefined {
-  if (at(pending, "pending") !== true) {
+  const reply = loose<PendingConfig>(pending);
+  if (reply.pending !== true) {
     return undefined;
   }
-  return objectOf(at(at(pending, "config"), "server")) ?? {};
+  return objectOf(at(reply.config, "server")) ?? {};
 }
 
 /** The screen's data from `GET /admin/config` and `GET /admin/config-pending`, opened in `mode`. */
 export function readSecurity(config: unknown, pending: unknown, mode: Mode): Security {
-  const entries = at(config, "settings");
-  const origins = at(entries, ORIGINS);
-  const tunnel = at(entries, TUNNEL);
+  const entries = loose<ConfigAnswer>(config).settings;
+  const origins = loose<SettingEntry>(at(entries, ORIGINS));
+  const tunnel = loose<SettingEntry>(at(entries, TUNNEL));
   const server = stagedServer(pending);
-  const state = tunnelState(at(tunnel, "state"));
+  const state = tunnelState(tunnel.state);
   return {
-    origins: texts(at(origins, "value")),
+    origins: texts(origins.value),
     stagedOrigins: server === undefined ? null : texts(server["cors_origins"]),
     publicAddress: {
-      on: at(tunnel, "value") === true,
+      on: tunnel.value === true,
       staged: server === undefined ? null : server["public_tunnel"] === true,
       state,
-      address: state === "running" ? filled(at(tunnel, "address")) : null,
-      error: state === "running" ? null : text(at(tunnel, "error"), null),
+      address: state === "running" ? filled(tunnel.address) : null,
+      error: state === "running" ? null : text(tunnel.error, null),
       canTurnOn: mode === "browser",
     },
   };
@@ -161,25 +163,26 @@ function scope(value: unknown): Scope {
 
 /** One row (of the list or the create answer), or `undefined` without an id. */
 function keyRow(value: unknown): NamedKeyRow | undefined {
-  const id = filled(at(value, "id"));
+  const key = loose<NamedKey>(value);
+  const id = filled(key.id);
   if (id === null) {
     return undefined;
   }
   return {
     id,
-    name: text(at(value, "name"), ""),
-    hint: text(at(value, "hint"), ""),
-    scope: scope(at(value, "scope")),
-    createdAt: text(at(value, "created_at"), ""),
-    expiresAt: filled(at(value, "expires_at")),
-    expired: at(value, "expired") === true,
-    lastUsedAt: filled(at(value, "last_used_at")),
+    name: text(key.name, ""),
+    hint: text(key.hint, ""),
+    scope: scope(key.scope),
+    createdAt: text(key.created_at, ""),
+    expiresAt: filled(key.expires_at),
+    expired: key.expired === true,
+    lastUsedAt: filled(key.last_used_at),
   };
 }
 
 /** A `GET /admin/api-keys` answer, or `undefined` without a `keys` list. */
 export function readNamedKeys(value: unknown): NamedKeyRow[] | undefined {
-  const keys = at(value, "keys");
+  const keys = loose<ApiKeyList>(value).keys;
   return Array.isArray(keys) ? keys.map(keyRow).filter((row) => row !== undefined) : undefined;
 }
 
@@ -296,7 +299,7 @@ export function securityService(deps: SecurityDeps): SecurityService {
       }
       const made = jsonBody(answer);
       const row = keyRow(made);
-      const secret = filled(at(made, "key"));
+      const secret = filled(loose<ApiKeyCreated>(made).key);
       if (row === undefined || secret === null) {
         // The answer is never shown: it may hold the key.
         deps.report({ status: answer.status, body: "", contentType: null });

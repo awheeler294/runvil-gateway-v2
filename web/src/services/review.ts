@@ -5,7 +5,8 @@
 // sketch shows them); whether a restart is needed and whether gateway.toml
 // was changed by hand since. No call and no page.
 
-import { at, filled, list, objectOf, text } from "./fields.ts";
+import type { PendingConfig, StagedChange } from "../types/api.ts";
+import { filled, list, loose, objectOf, text } from "./fields.ts";
 
 /** The review's line when a change needs a restart (S-20.21). */
 export const RESTART_LINE = "Some of these take effect when the Gateway restarts.";
@@ -67,36 +68,38 @@ export function valueText(value: unknown): string {
 
 /** One row, or `undefined` without a path. */
 function readRow(value: unknown): ReviewRow | undefined {
-  const path = filled(at(value, "path"));
+  const change = loose<StagedChange>(value);
+  const path = filled(change.path);
   if (path === null) {
     return undefined;
   }
-  const applies = text(at(value, "applies"), "");
-  const secret = at(value, "secret") === true;
-  const running = at(value, "running");
-  const pending = at(value, "pending");
+  const applies = text(change.applies, "");
+  const secret = change.secret === true;
+  const running = change.running;
+  const pending = change.pending;
   return {
     path,
     now: secret ? (running === null || running === undefined ? "—" : "(unchanged)") : valueText(running),
     after: secret ? (pending === null || pending === undefined ? "(removed)" : "(new key)") : valueText(pending),
     when: whenWord(applies),
     secret,
-    restart: applies === "next_start" || at(value, "restart_required") === true,
+    restart: applies === "next_start" || change.restart_required === true,
   };
 }
 
 /** A `GET /admin/config-pending` answer, or `undefined` without a `changes` list. */
 export function readReview(value: unknown): Review | undefined {
-  const changes = at(value, "changes");
+  const reply = loose<PendingConfig>(value);
+  const changes = reply.changes;
   if (!Array.isArray(changes)) {
     return undefined;
   }
   return {
-    pending: at(value, "pending") === true,
-    revision: filled(at(value, "revision")),
-    restartRequired: at(value, "restart_required") === true,
-    fileChanged: at(value, "file_changed_since_staged") === true,
-    config: objectOf(at(value, "config")) ?? null,
+    pending: reply.pending === true,
+    revision: filled(reply.revision),
+    restartRequired: reply.restart_required === true,
+    fileChanged: reply.file_changed_since_staged === true,
+    config: objectOf(reply.config) ?? null,
     rows: list(changes)
       .map(readRow)
       .filter((row) => row !== undefined),

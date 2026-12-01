@@ -10,6 +10,7 @@
 // when the job ends, says how it ended. Closing it stops its timer.
 
 import type { Stop } from "../../core/store.ts";
+import type { LlamaInstallRequest, LlamaUpdateRequest } from "../../types/api.ts";
 import { type Builds, type Job, type Notes, type Update, readBuilds, readJob, readNotes, readUpdate } from "./read.ts";
 import {
   FORCE_QUESTION,
@@ -125,7 +126,7 @@ export interface Llama {
 interface Pending {
   readonly route: "update" | "install" | "backend";
   readonly backend: string | null;
-  readonly flags: { confirm_large?: true; force?: true; replace?: true };
+  readonly flags: Pick<LlamaUpdateRequest, "confirm_large" | "force"> & Pick<LlamaInstallRequest, "replace">;
 }
 
 const WHERE = { update: "update", install: "install", backend: "switch" } as const;

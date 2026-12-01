@@ -5,6 +5,7 @@
 // groups, "✓ Added" and "✓ Key set" as in effect, what "connected" means
 // (decision 452), and the connect's body. No call and no page.
 
+import type { EndpointConnect } from "../types/api.ts";
 import { at, list } from "./fields.ts";
 import type { SheetModel, SheetProvider } from "./sheet-read.ts";
 import { KINDS } from "./sheet-words.ts";
@@ -193,11 +194,7 @@ export function noOpenAiAddress(provider: Provider): string | null {
 }
 
 /** The body of `POST /admin/endpoints/{id}` (S-16.27). */
-export interface ConnectBody {
-  readonly base_url?: string;
-  readonly api_key?: string;
-  readonly models: readonly string[];
-}
+export type ConnectBody = Omit<EndpointConnect, "models"> & { readonly models: readonly string[] };
 
 /** What "＋ Add selected" or Connect does next. */
 export type ConnectStep =

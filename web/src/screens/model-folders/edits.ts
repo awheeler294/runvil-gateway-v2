@@ -8,6 +8,8 @@
 // read, byte for byte). A folder is found at its place in the list shown,
 // or by its path when the list moved since.
 
+import { at } from "../../services/fields.ts";
+
 /** One change to the list. */
 export type Edit =
   | { readonly kind: "add"; readonly path: string }
@@ -19,16 +21,13 @@ export function entryPath(entry: unknown): string | null {
   if (typeof entry === "string") {
     return entry;
   }
-  if (entry !== null && typeof entry === "object" && !Array.isArray(entry)) {
-    const path = (entry as Record<string, unknown>)["path"];
-    return typeof path === "string" ? path : null;
-  }
-  return null;
+  const path = at(entry, "path");
+  return typeof path === "string" ? path : null;
 }
 
 /** Whether an entry includes its subfolders (`{ path, subfolders = true }`). */
 export function entrySubfolders(entry: unknown): boolean {
-  return entry !== null && typeof entry === "object" && (entry as Record<string, unknown>)["subfolders"] === true;
+  return at(entry, "subfolders") === true;
 }
 
 /** A Windows path: a drive letter, or a backslash. */

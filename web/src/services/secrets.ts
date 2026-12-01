@@ -23,7 +23,8 @@ import { forget, get, report, send } from "../core/api.ts";
 import { askAgain } from "../core/poll.ts";
 import { changes } from "./changes.ts";
 import { type StageOutcome, endpoints } from "./endpoints.ts";
-import { at, filled, list, objectOf, text } from "./fields.ts";
+import type { ConfigAnswer, Endpoint, EndpointList, EnvAnswer, HfToken, Variable } from "../types/api.ts";
+import { at, filled, list, loose, objectOf, text } from "./fields.ts";
 import { STALE, readRefusal } from "./refusals.ts";
 import { type Change, type KeyPath, type SettingsOutcome, settings } from "./stage-settings.ts";
 
@@ -102,12 +103,13 @@ function reference(value: unknown): string | null {
 }
 
 function secretRow(kind: SecretKind, id: string, value: unknown, more: Partial<SecretRow> = {}): SecretRow {
-  const read = status(at(value, "status"));
+  const fields = loose<Pick<HfToken, "status" | "hint">>(value);
+  const read = status(fields.status);
   return {
     kind,
     id,
     status: read,
-    hint: text(at(value, "hint"), null),
+    hint: text(fields.hint, null),
     models: [],
     variable: null,
     byEnvironment: false,
@@ -126,12 +128,12 @@ function connectionRows(answer: unknown, config: unknown): SecretRow[] {
       written.set(id, reference(at(entry, "api_key")));
     }
   }
-  return list(at(answer, "endpoints")).flatMap((endpoint) => {
-    const id = filled(at(endpoint, "id"));
+  return list(loose<EndpointList>(answer).endpoints).flatMap((endpoint) => {
+    const id = filled(loose<Endpoint>(endpoint).id);
     if (id === null) {
       return [];
     }
-    const models = list(at(endpoint, "models")).flatMap((model) => {
+    const models = list(loose<Endpoint>(endpoint).models).flatMap((model) => {
       const name = filled(at(model, "name"));
       return name === null ? [] : [name];
     });
@@ -141,42 +143,45 @@ function connectionRows(answer: unknown, config: unknown): SecretRow[] {
 
 /** The Hugging Face token's row, or none without an answer. */
 function hfRow(answer: unknown, config: unknown): SecretRow[] {
-  if (objectOf(answer) === undefined || at(answer, "status") === undefined) {
+  const token = loose<HfToken>(answer);
+  if (objectOf(answer) === undefined || token.status === undefined) {
     return [];
   }
-  const byEnvironment = at(answer, "source") === "environment";
+  const byEnvironment = token.source === "environment";
   const more: Partial<SecretRow> = {
     variable: reference(at(at(config, "hf"), "token")),
     byEnvironment,
-    savedKept: byEnvironment && status(at(answer, "stored")) !== "missing",
+    savedKept: byEnvironment && status(token.stored) !== "missing",
   };
   return [secretRow("hf", "hf", answer, byEnvironment ? { ...more, offer: null } : more)];
 }
 
 /** The web search key's row, only when `[tools.web_search]` is set up. */
 function searchRow(answer: unknown): SecretRow[] {
-  const config = at(answer, "config");
+  const reply = loose<ConfigAnswer>(answer);
+  const config = reply.config;
   const section = objectOf(at(at(config, "tools"), "web_search"));
   if (section === undefined) {
     return [];
   }
-  const entry = at(at(answer, "settings"), SEARCH_KEY);
+  const entry = at(reply.settings, SEARCH_KEY);
   return [secretRow("web_search", "web_search", entry, { variable: reference(section["api_key"]) })];
 }
 
 /** The `.env` list (S-2.3). */
 function envRows(answer: unknown): EnvRow[] {
-  return list(at(answer, "variables")).flatMap((variable) => {
-    const name = filled(at(variable, "name"));
+  return list(loose<EnvAnswer>(answer).variables).flatMap((raw) => {
+    const variable = loose<Variable>(raw);
+    const name = filled(variable.name);
     if (name === null) {
       return [];
     }
     return [
       {
         name,
-        set: at(variable, "set") === true,
-        hint: text(at(variable, "hint"), null),
-        usedBy: list(at(variable, "used_by")).filter((one) => typeof one === "string"),
+        set: variable.set === true,
+        hint: text(variable.hint, null),
+        usedBy: list(variable.used_by).filter((one) => typeof one === "string"),
       },
     ];
   });
@@ -184,11 +189,11 @@ function envRows(answer: unknown): EnvRow[] {
 
 /** S-20.23's rows and the `.env` list from `answers`; a missing or bad answer gives none of its rows. */
 export function readSecrets(answers: SecretsAnswers): Secrets {
-  const config = at(answers.config, "config");
+  const config = loose<ConfigAnswer>(answers.config).config;
   return {
     rows: [...connectionRows(answers.endpoints, config), ...hfRow(answers.hfToken, config), ...searchRow(answers.config)],
     variables: envRows(answers.env),
-    hfRevision: filled(at(answers.hfToken, "revision")),
+    hfRevision: filled(loose<HfToken>(answers.hfToken).revision),
   };
 }
 
@@ -243,7 +248,7 @@ export function secretsService(deps: SecretsDeps): SecretsService {
     body: string | null,
     known: string | null,
   ): Promise<StageOutcome> {
-    const revision = known ?? filled(at(await deps.ask(route, true), "revision"));
+    const revision = known ?? filled(loose<HfToken | EndpointList>(await deps.ask(route, true)).revision);
     if (revision === null) {
       return { kind: "failed" };
     }

@@ -6,7 +6,7 @@
 
 import { type Memory, OVERHEAD } from "../../services/system.ts";
 import { fileLabel, isModelFile } from "./label.ts";
-import { at } from "./search.ts";
+import { at } from "../../services/fields.ts";
 
 /** Bytes per billion parameters in the guess ("<n>B" × 0.6 GB). */
 const GUESS_PER_BILLION = 0.6e9;

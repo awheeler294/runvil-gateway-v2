@@ -8,6 +8,7 @@
 
 import type { PathOf } from "../core/api.ts";
 import type { Entry, Full, Listed2, Queue, Status2 } from "../types/api.ts";
+import { at } from "./fields.ts";
 
 /** A row's status (S-21.19). */
 export type RowStatus = Status2;
@@ -59,7 +60,7 @@ const STATUSES: readonly string[] = ["running", "completed", "error", "cancelled
 
 /** `value`'s own field `key`, if `value` is an object. */
 function own<T extends object>(value: unknown, key: keyof T & string): unknown {
-  return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>)[key] : undefined;
+  return at(value, key);
 }
 
 /** A finite number that is not negative, `null`, or `undefined` when neither. */

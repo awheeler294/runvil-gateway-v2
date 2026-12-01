@@ -10,9 +10,10 @@
 import type { PathOf } from "../../core/api.ts";
 import type { Stop, Watchable } from "../../core/store.ts";
 import type { Downloads } from "../../services/downloads.ts";
+import { at } from "../../services/fields.ts";
 import type { Memory } from "../../services/system.ts";
 import { hiddenByFit, smallestVersion } from "./fit.ts";
-import { type Result, LIMIT, at, chipsAfter, compact, downloadedRepos, headText, mergeResults, parseInput, readResult, searchPaths } from "./search.ts";
+import { type Result, LIMIT, chipsAfter, compact, downloadedRepos, headText, mergeResults, parseInput, readResult, searchPaths } from "./search.ts";
 import { type Version, type VersionRow, readVersions, tableView } from "./versions.ts";
 
 /** A search's answer: Hugging Face's JSON, or the message to show (`null`: already shown, S-20.3, S-20.6). */

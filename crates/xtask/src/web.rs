@@ -354,6 +354,10 @@ pub(crate) fn static_checks(root: &Path) -> Vec<(&'static str, Vec<String>)> {
             crate::web_loose::loose_state(root, &files),
         ),
         (
+            "replies are read through the generated types, not hand-written shapes",
+            crate::web_replies::reply_shapes(root, &files),
+        ),
+        (
             "every browser test goes through the guarded fixtures",
             crate::web_specs::guarded_specs(root, &web, &files),
         ),

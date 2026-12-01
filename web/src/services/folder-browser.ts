@@ -12,7 +12,7 @@ import type { PathOf } from "../core/api.ts";
 import { readHere, send, unreadable } from "../core/api.ts";
 import type { Answer } from "../core/bridge.ts";
 import type { BrowseFoldersAnswer } from "../types/operations.ts";
-import { type Loose, filled, list, loose } from "./fields.ts";
+import { filled, list, loose } from "./fields.ts";
 
 export type { Answer };
 
@@ -56,7 +56,7 @@ export function readListing(value: unknown): Listing | undefined {
   }
   const entries: Subfolder[] = [];
   for (const raw of list(reply.entries)) {
-    const entry: Loose<BrowseFoldersAnswer["entries"][number]> = loose<BrowseFoldersAnswer["entries"][number]>(raw);
+    const entry = loose<BrowseFoldersAnswer["entries"][number]>(raw);
     const name = filled(entry.name);
     if (name !== null) {
       entries.push({ name, hidden: entry.hidden === true });

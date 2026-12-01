@@ -12,6 +12,7 @@
 // (S-20.6's rule). The filter keeps a row when every typed word appears in
 // its section, key or meaning.
 
+import { objectOf } from "./fields.ts";
 import { DASH, type Mark } from "./api-docs.ts";
 
 /** One key of the settings file. */
@@ -67,11 +68,6 @@ const PLURAL: Readonly<Record<string, string>> = {
   table: "tables",
 };
 
-/** `value` as an object's fields, or `undefined`. */
-function fields(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
-}
-
 /** A value as the reference shows it: text as it is (`""` when empty), anything else as JSON. */
 function shown(value: unknown): string {
   if (typeof value === "string") {
@@ -87,7 +83,7 @@ function shown(value: unknown): string {
 /** The branches of `shape`: its `anyOf`/`oneOf`, or itself. */
 function branches(shape: Record<string, unknown>): Record<string, unknown>[] {
   const any = Array.isArray(shape["anyOf"]) ? shape["anyOf"] : Array.isArray(shape["oneOf"]) ? shape["oneOf"] : undefined;
-  return any === undefined ? [shape] : any.map(fields).filter((one) => one !== undefined);
+  return any === undefined ? [shape] : any.map((one) => objectOf(one)).filter((one) => one !== undefined);
 }
 
 /** Words joined by " or ", each once; "—" when there are none. */
@@ -117,7 +113,7 @@ function branchKind(shape: Record<string, unknown>): string {
         case "object":
           return "table";
         case "array": {
-          const items = fields(shape["items"]);
+          const items = objectOf(shape["items"]);
           const inner = items === undefined ? DASH : kind(items);
           return inner === DASH ? "list" : `list of ${inner.split(" or ").map((word) => PLURAL[word] ?? word).join(" or ")}`;
         }
@@ -154,9 +150,9 @@ function characters(count: number): string {
 /** The keys of a table inside a list, in words: "path (text, required, …), scale (number, 0 to 2)". */
 function tableWords(shape: Record<string, unknown>): string {
   const required = Array.isArray(shape["required"]) ? shape["required"] : [];
-  return Object.entries(fields(shape["properties"]) ?? {})
+  return Object.entries(objectOf(shape["properties"]) ?? {})
     .map(([key, value]) => {
-      const one = fields(value) ?? {};
+      const one = objectOf(value) ?? {};
       const words = [kind(one)];
       if (required.includes(key)) {
         words.push("required");
@@ -182,7 +178,7 @@ function textAllowed(shape: Record<string, unknown>): string {
   if (typeof shape["pattern"] === "string") {
     parts.push(`text matching ${shape["pattern"]}`);
   }
-  const not = fields(shape["not"])?.["pattern"];
+  const not = objectOf(shape["not"])?.["pattern"];
   if (typeof not === "string") {
     parts.push(`text not matching ${not}`);
   }
@@ -214,7 +210,7 @@ function branchAllowed(shape: Record<string, unknown>): string {
         parts.push(`at most ${shape["maxItems"]} items`);
       }
       // A list holding tables: their keys, since no row describes them.
-      const items = fields(shape["items"]);
+      const items = objectOf(shape["items"]);
       const kinds = items === undefined ? [] : branches(items);
       if (kinds.some(isTable)) {
         parts.push(`each ${kinds.map((one) => (isTable(one) ? `a table of ${tableWords(one)}` : kind(one))).join(" or ")}`);
@@ -239,7 +235,7 @@ function appliesMark(value: unknown): Mark {
 
 /** The row for `key`, described by `value`, in a table whose `required` is `required`. */
 function readRow(key: string, value: unknown, required: readonly unknown[]): SettingRow {
-  const shape = fields(value);
+  const shape = objectOf(value);
   if (shape === undefined) {
     return { key, kind: DASH, description: DASH, required: required.includes(key), defaultValue: null, allowed: DASH, applies: null, marks: [] };
   }
@@ -270,17 +266,17 @@ function readRow(key: string, value: unknown, required: readonly unknown[]): Set
 
 /** Whether `shape` is a table with keys of its own (a group, not a row). */
 function isTable(shape: Record<string, unknown> | undefined): shape is Record<string, unknown> {
-  return shape !== undefined && fields(shape["properties"]) !== undefined;
+  return shape !== undefined && objectOf(shape["properties"]) !== undefined;
 }
 
 /** The groups of the table `shape` named `path`, headed `name`: its own rows, then its tables. */
 function readTable(path: string, name: string, shape: Record<string, unknown>): SettingSection[] {
-  const properties = fields(shape["properties"]) ?? {};
+  const properties = objectOf(shape["properties"]) ?? {};
   const required = Array.isArray(shape["required"]) ? shape["required"] : [];
   const rows: SettingRow[] = [];
   const inner: SettingSection[] = [];
   for (const [key, value] of Object.entries(properties)) {
-    const table = fields(value);
+    const table = objectOf(value);
     if (isTable(table)) {
       inner.push(...readTable(`${path}.${key}`, `[${path}.${key}]`, table));
     } else {
@@ -292,16 +288,16 @@ function readTable(path: string, name: string, shape: Record<string, unknown>): 
 
 /** A `GET /admin/schema` answer, read; `undefined` when it has no properties. */
 export function readSettings(value: unknown): SettingsRef | undefined {
-  const properties = fields(fields(value)?.["properties"]);
+  const properties = objectOf(objectOf(value)?.["properties"]);
   if (properties === undefined) {
     return undefined;
   }
-  const required = fields(value)?.["required"];
+  const required = objectOf(value)?.["required"];
   const top: SettingRow[] = [];
   const groups: SettingSection[] = [];
   for (const [key, one] of Object.entries(properties)) {
-    const shape = fields(one);
-    const items = shape?.["type"] === "array" ? fields(shape["items"]) : undefined;
+    const shape = objectOf(one);
+    const items = shape?.["type"] === "array" ? objectOf(shape["items"]) : undefined;
     if (isTable(shape)) {
       groups.push(...readTable(key, `[${key}]`, shape));
     } else if (isTable(items)) {

@@ -14,7 +14,7 @@ import { forget, get, report, send, unreadable } from "../core/api.ts";
 import { notify } from "../core/notices.ts";
 import { every } from "../core/poll.ts";
 import { type Stop, type Watchable, makeStore } from "../core/store.ts";
-import type { ConfigAnswer, PendingConfig, Profiles, StatusReport, SwitchAnswer } from "../types/api.ts";
+import type { ConfigAnswer, PendingConfig, PendingProfile, Profiles, StatusReport, SwitchAnswer } from "../types/api.ts";
 import { at, filled, list, loose, objectOf, text } from "./fields.ts";
 
 export type { Answer };
@@ -136,7 +136,7 @@ export function readState(answers: { profiles: unknown; config: unknown; pending
     localModels: readLocalModels(edited),
     speechModels: readSpeechModels(edited),
     running: filled(loose<StatusReport>(answers.status).profile),
-    saved: filled(at(pendingAnswer.profile, "active_profile")),
+    saved: filled(loose<PendingProfile>(pendingAnswer.profile).active_profile),
   };
 }
 

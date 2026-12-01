@@ -27,7 +27,8 @@ import { notify } from "../core/notices.ts";
 import { askAgain } from "../core/poll.ts";
 import { changes } from "./changes.ts";
 import type { StageOutcome } from "./endpoints.ts";
-import { at, filled } from "./fields.ts";
+import type { ConfigAnswer, PendingConfig } from "../types/api.ts";
+import { at, filled, loose } from "./fields.ts";
 import { STALE, readRefusal } from "./refusals.ts";
 
 export { STALE };
@@ -242,14 +243,15 @@ async function readBase(deps: StageSettingsDeps): Promise<{ text: string; config
   if (pending === undefined || pendingAnswer === undefined) {
     return undefined;
   }
-  const revision = filled(at(pending, "revision"));
+  const staged = loose<PendingConfig>(pending);
+  const revision = filled(staged.revision);
   if (revision === null) {
     deps.unreadable();
     return undefined;
   }
   let answer = pendingAnswer;
   let value = pending;
-  if (at(pending, "pending") !== true) {
+  if (staged.pending !== true) {
     const read = await deps.send("GET", CONFIG, null);
     const config = deps.report(read);
     if (config === undefined || read === undefined) {
@@ -263,7 +265,7 @@ async function readBase(deps: StageSettingsDeps): Promise<{ text: string; config
     deps.unreadable();
     return undefined;
   }
-  return { text, config: at(value, "config"), revision };
+  return { text, config: loose<ConfigAnswer | PendingConfig>(value).config, revision };
 }
 
 /** A stager on `deps`. */

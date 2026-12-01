@@ -3,11 +3,12 @@
 // smallest first, each with its quant, "Recommended", "<n> parts", size,
 // fit badge and action.
 
+import type { ModelVersion, ModelVersions } from "../../types/api.ts";
 import type { DownloadRow } from "../../services/downloads.ts";
 import { percentOf, runningFor } from "../../services/downloads.ts";
+import { loose } from "../../services/fields.ts";
 import { type Fit, type Memory, fitFor } from "../../services/system.ts";
 import { recommended } from "./fit.ts";
-import { at } from "./search.ts";
 
 /** One version, as the page uses it. */
 export interface Version {
@@ -27,24 +28,25 @@ function size(value: unknown): number | undefined {
 
 /** The versions of a `/versions` answer, smallest first; `undefined` without a `versions` list. */
 export function readVersions(value: unknown): Version[] | undefined {
-  const rows = at(value, "versions");
+  const rows = loose<ModelVersions>(value).versions;
   if (!Array.isArray(rows)) {
     return undefined;
   }
   const versions: Version[] = [];
   for (const row of rows) {
-    const quant = at(row, "quant");
-    const sizeBytes = size(at(row, "size_bytes"));
+    const entry = loose<ModelVersion>(row);
+    const quant = entry.quant;
+    const sizeBytes = size(entry.size_bytes);
     if (typeof quant !== "string" || quant === "" || sizeBytes === undefined) {
       continue;
     }
-    const file = at(row, "file");
+    const file = entry.file;
     versions.push({
       file: typeof file === "string" ? file : "",
       quant,
       sizeBytes,
-      downloadBytes: size(at(row, "download_bytes")) ?? sizeBytes,
-      downloaded: at(row, "downloaded") === true,
+      downloadBytes: size(entry.download_bytes) ?? sizeBytes,
+      downloaded: entry.downloaded === true,
     });
   }
   // A stable sort keeps the Gateway's order between equal sizes.

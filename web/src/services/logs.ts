@@ -9,6 +9,7 @@
 
 import type { PathOf } from "../core/api.ts";
 import type { Family, Listed, LogRead, Reset, Source2, Status } from "../types/api.ts";
+import { at } from "./fields.ts";
 
 /** One log the Gateway lists (S-21.5). */
 export interface LogSource {
@@ -61,7 +62,7 @@ const RESETS: readonly string[] = ["initial", "cursor_stale", "rotated", "trunca
 
 /** `value`'s own field `key`, if `value` is an object. */
 function own<T extends object>(value: unknown, key: keyof T & string): unknown {
-  return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>)[key] : undefined;
+  return at(value, key);
 }
 
 /** A whole number that is not negative, or `undefined`. */

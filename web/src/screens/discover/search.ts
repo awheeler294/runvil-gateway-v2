@@ -4,6 +4,7 @@
 // checked and a bad one never breaks the list), and the list's head.
 
 import type { PathOf } from "../../core/api.ts";
+import { at } from "../../services/fields.ts";
 
 /** What the box asks for. */
 export type Input = { readonly kind: "repo"; readonly owner: string; readonly name: string } | { readonly kind: "words"; readonly q: string };
@@ -95,11 +96,6 @@ export interface Result {
   readonly downloads: number | null;
   /** The last update as `YYYY-MM-DD`. */
   readonly updated: string | null;
-}
-
-/** `value[key]` when `value` is an object. */
-export function at(value: unknown, key: string): unknown {
-  return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>)[key] : undefined;
 }
 
 /** `value` when it is a whole number that is not negative. */

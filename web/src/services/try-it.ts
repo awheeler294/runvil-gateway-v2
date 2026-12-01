@@ -23,6 +23,7 @@
 // (decision 548, core/typed-keys.ts). A body on a route that may answer as a
 // stream (the chat) is sent whole (milestone 17.3; try-request.ts).
 
+import { objectOf } from "./fields.ts";
 import { starred } from "../core/typed-keys.ts";
 
 /** How an offered route is sent. */
@@ -81,25 +82,20 @@ const FILE_TYPES: readonly string[] = ["*/*", "application/octet-stream", "appli
 /** Where a parameter may be, as the description writes it. */
 const PLACES: readonly string[] = ["path", "query", "header", "cookie"];
 
-/** `value` as an object's fields, or `undefined`. */
-function fields(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
-}
-
 /** `shape`, or the shape it names in `schemas` (`#/components/schemas/<name>`). */
 function resolved(shape: unknown, schemas: unknown): Record<string, unknown> | undefined {
-  const found = fields(shape);
+  const found = objectOf(shape);
   const reference = found?.["$ref"];
   if (typeof reference !== "string") {
     return found;
   }
   const name = /^#\/components\/schemas\/(.+)$/.exec(reference)?.[1];
-  return name === undefined ? undefined : fields(fields(schemas)?.[name]);
+  return name === undefined ? undefined : objectOf(objectOf(schemas)?.[name]);
 }
 
 /** Whether a parameter is marked `writeOnly`, on itself or on its shape. */
 function writeOnly(param: Record<string, unknown>): boolean {
-  return param["writeOnly"] === true || fields(param["schema"])?.["writeOnly"] === true;
+  return param["writeOnly"] === true || objectOf(param["schema"])?.["writeOnly"] === true;
 }
 
 /** The parameters of `op`, or `undefined` when they cannot be read. */
@@ -108,7 +104,7 @@ function params(op: Record<string, unknown>): Record<string, unknown>[] | undefi
   if (!Array.isArray(list)) {
     return undefined;
   }
-  const read = list.map(fields);
+  const read = list.map((one) => objectOf(one));
   return read.every((one) => one !== undefined) ? read : undefined;
 }
 
@@ -117,11 +113,11 @@ function takesAKey(op: Record<string, unknown>, list: readonly Record<string, un
   if (list.some((param) => param["required"] === true && writeOnly(param))) {
     return true;
   }
-  const content = fields(fields(op["requestBody"])?.["content"]);
+  const content = objectOf(objectOf(op["requestBody"])?.["content"]);
   for (const media of Object.values(content ?? {})) {
-    const body = resolved(fields(media)?.["schema"], schemas);
+    const body = resolved(objectOf(media)?.["schema"], schemas);
     const required = body?.["required"];
-    const properties = fields(body?.["properties"]);
+    const properties = objectOf(body?.["properties"]);
     if (Array.isArray(required) && properties !== undefined) {
       for (const name of required) {
         if (typeof name === "string" && resolved(properties[name], schemas)?.["writeOnly"] === true) {
@@ -138,7 +134,7 @@ function answerTypes(responses: Record<string, unknown>): { all: string[]; succe
   const all: string[] = [];
   const success: string[] = [];
   for (const [status, answer] of Object.entries(responses)) {
-    const types = Object.keys(fields(fields(answer)?.["content"]) ?? {});
+    const types = Object.keys(objectOf(objectOf(answer)?.["content"]) ?? {});
     all.push(...types);
     if (/^2\d\d$/.test(status)) {
       success.push(...types);
@@ -153,8 +149,8 @@ export function tryItFor(method: string, path: string, op: unknown, schemas: unk
   if (fixed !== undefined) {
     return { offered: false, reason: fixed };
   }
-  const operation = fields(op);
-  const responses = fields(operation?.["responses"]);
+  const operation = objectOf(op);
+  const responses = objectOf(operation?.["responses"]);
   const list = operation === undefined ? undefined : params(operation);
   if (operation === undefined || responses === undefined || list === undefined) {
     return { offered: false, reason: NO_TRY.takes };
@@ -211,7 +207,7 @@ function writeOnlyNames(shape: unknown, schemas: unknown, seen: Set<unknown>, fo
     return;
   }
   seen.add(here);
-  for (const [name, field] of Object.entries(fields(here["properties"]) ?? {})) {
+  for (const [name, field] of Object.entries(objectOf(here["properties"]) ?? {})) {
     if (resolved(field, schemas)?.["writeOnly"] === true) {
       found.add(name);
     }
@@ -230,7 +226,7 @@ function writeOnlyNames(shape: unknown, schemas: unknown, seen: Set<unknown>, fo
 
 /** The JSON body `op` takes, as Try it starts it; `null` when it takes none. */
 export function tryBody(op: unknown, schemas: unknown): TryBody | null {
-  const media = fields(fields(fields(fields(op)?.["requestBody"])?.["content"])?.["application/json"]);
+  const media = objectOf(objectOf(objectOf(objectOf(op)?.["requestBody"])?.["content"])?.["application/json"]);
   if (media === undefined) {
     return null;
   }
@@ -238,7 +234,7 @@ export function tryBody(op: unknown, schemas: unknown): TryBody | null {
   writeOnlyNames(media["schema"], schemas, new Set(), found);
   const writeOnly = [...found];
   const example = media["example"];
-  const whole = answerTypes(fields(fields(op)?.["responses"]) ?? {}).all.includes("text/event-stream");
+  const whole = answerTypes(objectOf(objectOf(op)?.["responses"]) ?? {}).all.includes("text/event-stream");
   return { example: example === undefined ? "{}" : JSON.stringify(starred(example, writeOnly), null, 2), writeOnly, whole };
 }
 
@@ -261,7 +257,7 @@ function exampleValue(value: unknown): string {
 
 /** The boxes for what `op` takes in the address, after `?` and in headers. */
 export function tryBoxes(op: unknown): TryBox[] {
-  const operation = fields(op);
+  const operation = objectOf(op);
   const list = operation === undefined ? undefined : params(operation);
   const boxes: TryBox[] = [];
   for (const param of list ?? []) {
