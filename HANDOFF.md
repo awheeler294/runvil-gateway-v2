@@ -47,10 +47,18 @@ text. Three "realistic" test templates in
 13.3, no source recorded) closely follow real models' templates: TOOLS
 like Qwen3's (Apache-2.0), HEADERS like Meta's Llama 3.1 (its licence is
 not on the allowed list), GENERATION like a common community one (source
-unknown). Waiting for the owner (below); not changed.
+unknown). **The owner's answer (2026-12-01): replace them** with
+templates written fresh, of the same size and features, in sprint 24
+(below).
 
 **Next: sprint 24, matching the old Gateway** (ROADMAP-ORDER.md "Sprint
-24"): first the sketch of Settings > General with the Stop button (update
+24"): first, milestone 24.1, replace the three test templates in
+`limits-tests.rs` with ones written fresh (the owner, 2026-12-01): no
+model's real template, from memory or anywhere else; the same size and
+the same features each tests (tools and thinking, headers with macros and
+dates, the generation block with a role check), so `s11_20_realistic_templates_pass`
+still checks what it did; test-only, no Gateway change. Then the sketch of
+Settings > General with the Stop button (update
 `sketches/stop-button.html`), shown to the owner, who approves it
 separately before that screen is built; then 11 Loading and unloading, the
 rest; 21 Embeddings and rerank; 15 Request clean-up; the command queue's
@@ -100,19 +108,14 @@ never delete it; the R-95 rules still apply (dictation only).
 
 ## Waiting for the owner
 
-1. The three test templates in
-   `crates/gateway/src/llama/template_check/limits-tests.rs` that closely
-   follow Qwen3's, Meta's Llama 3.1 and a community template (no source
-   recorded). Recommendation: replace all three with templates written
-   fresh of the same size and features (test-only; the check keeps
-   testing the same things).
-2. The Settings > General sketch with the Stop button, at the start of
+1. The Settings > General sketch with the Stop button, at the start of
    sprint 24: the owner approves it separately before that screen is
    built.
-3. Where Linux and macOS, releases and the last checks go (after the
+2. Where Linux and macOS, releases and the last checks go (after the
    owner talks to Andrew).
 
-Settled 2026-12-01: sprint 23 started early and finished the same day.
+Settled 2026-12-01: sprint 23 started early and finished the same day;
+the three test templates are replaced in sprint 24 (24.1).
 Settled 2026-11-30: the share kit is not sent.
 
 Open for the spec side (no answer needed): SPEC-QUESTIONS rows 57 to 85.
