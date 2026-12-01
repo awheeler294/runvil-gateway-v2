@@ -1311,6 +1311,37 @@
     };
   }
 
+  // src/core/cleanup.ts
+  function makeCleanup() {
+    const kept = [];
+    let done = false;
+    const attempt = (stop) => {
+      try {
+        stop();
+      } catch {
+      }
+    };
+    const cleanup = {
+      add(stop) {
+        if (done) {
+          attempt(stop);
+          return;
+        }
+        kept.push(stop);
+      },
+      watch(store, watcher) {
+        cleanup.add(store.watch(watcher));
+      },
+      run() {
+        done = true;
+        for (const stop of kept.splice(0).reverse()) {
+          attempt(stop);
+        }
+      }
+    };
+    return cleanup;
+  }
+
   // src/parts/changes/controller.ts
   var STALE_REVERT = "The settings changed since you opened this. Look over the changes and choose Revert again.";
   var BAR_TITLE = "Changes not applied yet";
@@ -1366,7 +1397,8 @@
         show(view(store.now()));
       }
     };
-    const unwatch = store.watch((now) => {
+    const cleanup = makeCleanup();
+    cleanup.watch(store, (now) => {
       if (now.restart) {
         deps.restart(RESTART_NOTICE);
       }
@@ -1448,7 +1480,7 @@
       },
       stop() {
         closed = true;
-        unwatch();
+        cleanup.run();
       }
     };
   }
@@ -3583,7 +3615,8 @@
     }
     render();
     void reload();
-    const unwatch = changes.watch((now) => {
+    const cleanup = makeCleanup();
+    cleanup.watch(changes, (now) => {
       if (now.known && !now.dirty && view.staged.size > 0) {
         view.staged.clear();
         void reload();
@@ -3591,7 +3624,7 @@
     });
     return () => {
       closed = true;
-      unwatch();
+      cleanup.run();
       input.value = "";
     };
   }
@@ -4239,7 +4272,8 @@
     void reloadSecurity();
     void reloadKeys();
     let dirty = null;
-    const unwatch = changes.watch((now) => {
+    const cleanup = makeCleanup();
+    cleanup.watch(changes, (now) => {
       if (now.known && dirty !== null && dirty !== now.dirty) {
         void reloadSecurity(true);
       }
@@ -4249,7 +4283,7 @@
     });
     return () => {
       closed = true;
-      unwatch();
+      cleanup.run();
       forgetKey();
       originInput.value = "";
       nameInput.value = "";
@@ -7269,7 +7303,7 @@ ${sent.body}`;
     const versions = /* @__PURE__ */ new Map();
     const cards2 = /* @__PURE__ */ new Map();
     let running = /* @__PURE__ */ new Set();
-    const stops = [];
+    const cleanup = makeCleanup();
     const key = (id) => id.toLowerCase();
     function page(result) {
       const known = pages.get(key(result.id));
@@ -7483,7 +7517,10 @@ ${sent.body}`;
       waiting?.();
       waiting = sources.later(search2, ms);
     };
-    stops.push(sources.library.watch(update), sources.memory.watch(update), sources.diskFree.watch(update), sources.downloads.watch(downloadsChanged));
+    cleanup.watch(sources.library, update);
+    cleanup.watch(sources.memory, update);
+    cleanup.watch(sources.diskFree, update);
+    cleanup.watch(sources.downloads, downloadsChanged);
     search2();
     return {
       type(text8) {
@@ -7532,9 +7569,7 @@ ${sent.body}`;
         waiting = void 0;
         stopProbe();
         searchRun?.abort();
-        for (const stop of stops.splice(0)) {
-          stop();
-        }
+        cleanup.run();
       }
     };
   }
@@ -12146,7 +12181,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     let freesAsked = null;
     let removal = NO_REMOVAL;
     let reveal2 = { name: null, sending: false, done: false };
-    const stops = [];
+    const cleanup = makeCleanup();
     const update = () => {
       if (!open) {
         return;
@@ -12216,7 +12251,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
       });
     }
-    stops.push(sources.library.watch(update), sources.memory.watch(update), sources.loads.watch(update));
+    cleanup.watch(sources.library, update);
+    cleanup.watch(sources.memory, update);
+    cleanup.watch(sources.loads, update);
     return {
       filter(next) {
         filter = next;
@@ -12259,9 +12296,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       },
       stop() {
         open = false;
-        for (const stop of stops.splice(0)) {
-          stop();
-        }
+        cleanup.run();
       }
     };
   }
@@ -13888,13 +13923,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     let open = true;
     let busy = false;
     let suggested = null;
-    const stops = [];
+    const cleanup = makeCleanup();
     const update = () => {
       if (open) {
         show(foldersView(sources.folders.now(), sources.staged.now(), suggested, busy));
       }
     };
-    stops.push(sources.folders.watch(update), sources.staged.watch(update));
+    cleanup.watch(sources.folders, update);
+    cleanup.watch(sources.staged, update);
     void sources.suggested().then((found) => {
       suggested = found ?? [];
       update();
@@ -13935,9 +13971,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       },
       stop() {
         open = false;
-        for (const stop of stops.splice(0)) {
-          stop();
-        }
+        cleanup.run();
       }
     };
   }
@@ -14683,16 +14717,15 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         busy
       });
     };
-    const stops = [
-      sources.profiles.watch((state2) => {
-        const warning = danglingWarning(state2);
-        if (warning !== null && warning !== warned) {
-          sources.notify(warning);
-        }
-        warned = warning;
-        update();
-      })
-    ];
+    const cleanup = makeCleanup();
+    cleanup.watch(sources.profiles, (state2) => {
+      const warning = danglingWarning(state2);
+      if (warning !== null && warning !== warned) {
+        sources.notify(warning);
+      }
+      warned = warning;
+      update();
+    });
     const opened3 = (next) => {
       key += 1;
       draft = next;
@@ -14818,9 +14851,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       },
       stop() {
         open = false;
-        for (const stop of stops.splice(0)) {
-          stop();
-        }
+        cleanup.run();
       }
     };
   }
@@ -15384,7 +15415,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     let asking = false;
     let busy = false;
     let view;
-    const stops = [];
+    const cleanup = makeCleanup();
     const update = () => {
       if (!open) {
         return;
@@ -15406,7 +15437,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       view = providersView(sources.sheet.now(), sources.endpoints.now(), choices);
       show(view);
     };
-    stops.push(sources.sheet.watch(update), sources.endpoints.watch(update), sources.staged.watch(update));
+    cleanup.watch(sources.sheet, update);
+    cleanup.watch(sources.endpoints, update);
+    cleanup.watch(sources.staged, update);
     const settle = () => {
       entering = false;
       keyMessage = null;
@@ -15590,9 +15623,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       },
       stop() {
         open = false;
-        for (const stop of stops.splice(0)) {
-          stop();
-        }
+        cleanup.run();
       }
     };
   }
@@ -16191,13 +16222,15 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     let selection = null;
     let asking = false;
     let busy = false;
-    const stops = [];
+    const cleanup = makeCleanup();
     const update = () => {
       if (open) {
         show(remoteView(sources.online.now(), sources.endpoints.now(), { filter, selection, asking, busy, staged: sources.staged.now() ?? null }));
       }
     };
-    stops.push(sources.online.watch(update), sources.endpoints.watch(update), sources.staged.watch(update));
+    cleanup.watch(sources.online, update);
+    cleanup.watch(sources.endpoints, update);
+    cleanup.watch(sources.staged, update);
     const removable = (id) => {
       const panel = remoteView(sources.online.now(), sources.endpoints.now(), { filter, selection, staged: sources.staged.now() ?? null }).panel;
       return panel?.kind === "connection" && panel.id === id && panel.remove;
@@ -16254,9 +16287,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       },
       stop() {
         open = false;
-        for (const stop of stops.splice(0)) {
-          stop();
-        }
+        cleanup.run();
       }
     };
   }

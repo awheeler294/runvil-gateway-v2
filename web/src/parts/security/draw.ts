@@ -16,6 +16,7 @@
 import { forget } from "../../core/api.ts";
 import { element } from "../../core/frame.ts";
 import { notify } from "../../core/notices.ts";
+import { makeCleanup } from "../../core/cleanup.ts";
 import type { Stop } from "../../core/store.ts";
 import { changes } from "../../services/changes.ts";
 import { CONFIG, type NamedKeyRow, PENDING, type Scope, type Security, type SettingsOutcome, security } from "../../services/security.ts";
@@ -450,7 +451,8 @@ export function draw(host: HTMLElement): Stop {
   void reloadKeys();
   // The staged marks last until the changes are applied or reverted.
   let dirty: boolean | null = null;
-  const unwatch = changes.watch((now) => {
+  const cleanup = makeCleanup();
+  cleanup.watch(changes, (now) => {
     if (now.known && dirty !== null && dirty !== now.dirty) {
       void reloadSecurity(true);
     }
@@ -460,7 +462,7 @@ export function draw(host: HTMLElement): Stop {
   });
   return () => {
     closed = true;
-    unwatch();
+    cleanup.run();
     forgetKey();
     originInput.value = "";
     nameInput.value = "";

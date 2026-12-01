@@ -9,7 +9,8 @@
 // Closing the screen stops every watch, so no timer is left running
 // (OVERNIGHT-DECISIONS.md, entry 3).
 
-import type { Stop, Watchable } from "../../core/store.ts";
+import { makeCleanup } from "../../core/cleanup.ts";
+import type { Watchable } from "../../core/store.ts";
 import type { Endpoints, StageOutcome } from "../../services/endpoints.ts";
 import type { Online } from "../../services/online.ts";
 import { type RemoteView, type Selection, remoteView } from "./view.ts";
@@ -53,7 +54,7 @@ export function openRemote(sources: Sources, show: (view: RemoteView) => void): 
   let selection: Selection = null;
   let asking = false;
   let busy = false;
-  const stops: Stop[] = [];
+  const cleanup = makeCleanup();
 
   const update = (): void => {
     if (open) {
@@ -61,7 +62,9 @@ export function openRemote(sources: Sources, show: (view: RemoteView) => void): 
     }
   };
 
-  stops.push(sources.online.watch(update), sources.endpoints.watch(update), sources.staged.watch(update));
+  cleanup.watch(sources.online, update);
+  cleanup.watch(sources.endpoints, update);
+  cleanup.watch(sources.staged, update);
 
   /** Whether the chosen connection can be removed now (not already being removed). */
   const removable = (id: string): boolean => {
@@ -120,9 +123,7 @@ export function openRemote(sources: Sources, show: (view: RemoteView) => void): 
     },
     stop() {
       open = false;
-      for (const stop of stops.splice(0)) {
-        stop();
-      }
+      cleanup.run();
     },
   };
 }

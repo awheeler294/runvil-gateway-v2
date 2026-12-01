@@ -15,6 +15,7 @@
 
 import type { ApplyOutcome, Changes, RevertOutcome } from "../../services/changes.ts";
 import { RESTART_LINE, RESTART_NOTICE, type Review, type ReviewRow } from "../../services/review.ts";
+import { makeCleanup } from "../../core/cleanup.ts";
 import type { Stop } from "../../core/store.ts";
 import { applyTarget } from "../../services/log-links.ts";
 
@@ -155,7 +156,8 @@ export function openBar(deps: BarDeps, show: (view: BarView) => void): Bar {
     }
   };
 
-  const unwatch = store.watch((now) => {
+  const cleanup = makeCleanup();
+  cleanup.watch(store, (now) => {
     if (now.restart) {
       deps.restart(RESTART_NOTICE);
     }
@@ -245,7 +247,7 @@ export function openBar(deps: BarDeps, show: (view: BarView) => void): Bar {
     },
     stop() {
       closed = true;
-      unwatch();
+      cleanup.run();
     },
   };
 }

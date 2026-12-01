@@ -6,7 +6,8 @@
 // screen stops every watch, so no timer is left running
 // (OVERNIGHT-DECISIONS.md, entry 3).
 
-import type { Stop, Watchable } from "../../core/store.ts";
+import { makeCleanup } from "../../core/cleanup.ts";
+import type { Watchable } from "../../core/store.ts";
 import type { Library, LibraryRow } from "../../services/library.ts";
 import type { Loads } from "../../services/loads.ts";
 import type { Memory } from "../../services/system.ts";
@@ -68,7 +69,7 @@ export function openLocal(sources: Sources, show: (view: LocalView) => void): Lo
   let removal: Removal = NO_REMOVAL;
   // "Show in Explorer" for the selection: kept until another is selected.
   let reveal: Reveal & { readonly name: string | null } = { name: null, sending: false, done: false };
-  const stops: Stop[] = [];
+  const cleanup = makeCleanup();
 
   const update = (): void => {
     if (!open) {
@@ -148,7 +149,9 @@ export function openLocal(sources: Sources, show: (view: LocalView) => void): Lo
     });
   }
 
-  stops.push(sources.library.watch(update), sources.memory.watch(update), sources.loads.watch(update));
+  cleanup.watch(sources.library, update);
+  cleanup.watch(sources.memory, update);
+  cleanup.watch(sources.loads, update);
   return {
     filter(next) {
       filter = next;
@@ -191,9 +194,7 @@ export function openLocal(sources: Sources, show: (view: LocalView) => void): Lo
     },
     stop() {
       open = false;
-      for (const stop of stops.splice(0)) {
-        stop();
-      }
+      cleanup.run();
     },
   };
 }

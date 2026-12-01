@@ -8,6 +8,7 @@
 // (OVERNIGHT-DECISIONS.md, entry 3).
 
 import type { PathOf } from "../../core/api.ts";
+import { makeCleanup } from "../../core/cleanup.ts";
 import type { Stop, Watchable } from "../../core/store.ts";
 import type { Downloads } from "../../services/downloads.ts";
 import { at } from "../../services/fields.ts";
@@ -135,7 +136,7 @@ export function openDiscover(sources: Sources, show: (view: DiscoverView) => voi
   const versions = new Map<string, Versions>();
   const cards = new Map<string, string | null>();
   let running = new Set<string>();
-  const stops: Stop[] = [];
+  const cleanup = makeCleanup();
   const key = (id: string): string => id.toLowerCase();
 
   function page(result: Result): Promise<unknown> {
@@ -375,7 +376,10 @@ export function openDiscover(sources: Sources, show: (view: DiscoverView) => voi
     waiting = sources.later(search, ms);
   };
 
-  stops.push(sources.library.watch(update), sources.memory.watch(update), sources.diskFree.watch(update), sources.downloads.watch(downloadsChanged));
+  cleanup.watch(sources.library, update);
+  cleanup.watch(sources.memory, update);
+  cleanup.watch(sources.diskFree, update);
+  cleanup.watch(sources.downloads, downloadsChanged);
   search();
   return {
     type(text) {
@@ -424,9 +428,7 @@ export function openDiscover(sources: Sources, show: (view: DiscoverView) => voi
       waiting = undefined;
       stopProbe();
       searchRun?.abort();
-      for (const stop of stops.splice(0)) {
-        stop();
-      }
+      cleanup.run();
     },
   };
 }

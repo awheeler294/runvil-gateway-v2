@@ -22,6 +22,7 @@
 import { element } from "../../core/frame.ts";
 import { markElement } from "../../core/mark.ts";
 import { notify } from "../../core/notices.ts";
+import { makeCleanup } from "../../core/cleanup.ts";
 import type { Stop } from "../../core/store.ts";
 import { changes } from "../../services/changes.ts";
 import { type SaveOutcome, type SecretRow, type Secrets, secrets, withoutKey } from "../../services/secrets.ts";
@@ -280,7 +281,8 @@ export function draw(host: HTMLElement): Stop {
   render();
   void reload();
   // "Waiting for Apply" lasts until the changes are applied or reverted.
-  const unwatch = changes.watch((now) => {
+  const cleanup = makeCleanup();
+  cleanup.watch(changes, (now) => {
     if (now.known && !now.dirty && view.staged.size > 0) {
       view.staged.clear();
       void reload();
@@ -288,7 +290,7 @@ export function draw(host: HTMLElement): Stop {
   });
   return () => {
     closed = true;
-    unwatch();
+    cleanup.run();
     input.value = "";
   };
 }

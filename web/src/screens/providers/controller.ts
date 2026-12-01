@@ -16,7 +16,8 @@
 // Closing the screen stops every watch, so no timer is left running
 // (OVERNIGHT-DECISIONS.md, entry 3).
 
-import type { Stop, Watchable } from "../../core/store.ts";
+import { makeCleanup } from "../../core/cleanup.ts";
+import type { Watchable } from "../../core/store.ts";
 import type { StageOutcome } from "../../services/endpoints.ts";
 import { type ConnectBody, connectStep, isConnected } from "../../services/providers.ts";
 import { type Choices, type Effect, type ProvidersView, type SheetView, providersView } from "./view.ts";
@@ -94,7 +95,7 @@ export function openProviders(sources: Sources, show: (view: ProvidersView) => v
   let asking = false;
   let busy = false;
   let view: ProvidersView | undefined;
-  const stops: Stop[] = [];
+  const cleanup = makeCleanup();
 
   const update = (): void => {
     if (!open) {
@@ -118,7 +119,9 @@ export function openProviders(sources: Sources, show: (view: ProvidersView) => v
     show(view);
   };
 
-  stops.push(sources.sheet.watch(update), sources.endpoints.watch(update), sources.staged.watch(update));
+  cleanup.watch(sources.sheet, update);
+  cleanup.watch(sources.endpoints, update);
+  cleanup.watch(sources.staged, update);
 
   /** Closes the key box, the panel's message and Remove's question. */
   const settle = (): void => {
@@ -315,9 +318,7 @@ export function openProviders(sources: Sources, show: (view: ProvidersView) => v
     },
     stop() {
       open = false;
-      for (const stop of stops.splice(0)) {
-        stop();
-      }
+      cleanup.run();
     },
   };
 }

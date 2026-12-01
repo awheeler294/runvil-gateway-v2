@@ -10,7 +10,8 @@
 // screen stops every watch, so no timer is left running
 // (OVERNIGHT-DECISIONS.md, entry 3).
 
-import type { Stop, Watchable } from "../../core/store.ts";
+import { makeCleanup } from "../../core/cleanup.ts";
+import type { Watchable } from "../../core/store.ts";
 import type { SettingsOutcome } from "../../services/stage-settings.ts";
 import { STALE } from "../../services/stage-settings.ts";
 import type { Edit } from "./edits.ts";
@@ -53,7 +54,7 @@ export function openModelFolders(sources: Sources, show: (view: FoldersView) => 
   let open = true;
   let busy = false;
   let suggested: readonly string[] | null = null;
-  const stops: Stop[] = [];
+  const cleanup = makeCleanup();
 
   const update = (): void => {
     if (open) {
@@ -61,7 +62,8 @@ export function openModelFolders(sources: Sources, show: (view: FoldersView) => 
     }
   };
 
-  stops.push(sources.folders.watch(update), sources.staged.watch(update));
+  cleanup.watch(sources.folders, update);
+  cleanup.watch(sources.staged, update);
   void sources.suggested().then((found) => {
     // No answer to use: its reason is shown, and no folder is suggested.
     suggested = found ?? [];
@@ -106,9 +108,7 @@ export function openModelFolders(sources: Sources, show: (view: FoldersView) => 
     },
     stop() {
       open = false;
-      for (const stop of stops.splice(0)) {
-        stop();
-      }
+      cleanup.run();
     },
   };
 }

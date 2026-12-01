@@ -8,7 +8,8 @@
 // typed. When the saved selection names no profile in effect it says so
 // once (PLAN-PROFILES.md decision 3). Closing the screen stops every watch.
 
-import type { Stop, Watchable } from "../../core/store.ts";
+import { makeCleanup } from "../../core/cleanup.ts";
+import type { Watchable } from "../../core/store.ts";
 import type { ProfilesState, SwitchOutcome } from "../../services/profiles.ts";
 import { RESTART_NOTICE } from "../../services/review.ts";
 import type { SettingsOutcome } from "../../services/stage-settings.ts";
@@ -106,16 +107,15 @@ export function openProfiles(sources: Sources, show: (view: ProfilesView) => voi
     });
   };
 
-  const stops: Stop[] = [
-    sources.profiles.watch((state) => {
-      const warning = danglingWarning(state);
-      if (warning !== null && warning !== warned) {
-        sources.notify(warning);
-      }
-      warned = warning;
-      update();
-    }),
-  ];
+  const cleanup = makeCleanup();
+  cleanup.watch(sources.profiles, (state) => {
+    const warning = danglingWarning(state);
+    if (warning !== null && warning !== warned) {
+      sources.notify(warning);
+    }
+    warned = warning;
+    update();
+  });
 
   const opened = (next: Draft): void => {
     key += 1;
@@ -249,9 +249,7 @@ export function openProfiles(sources: Sources, show: (view: ProfilesView) => voi
     },
     stop() {
       open = false;
-      for (const stop of stops.splice(0)) {
-        stop();
-      }
+      cleanup.run();
     },
   };
 }
