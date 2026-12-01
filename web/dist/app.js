@@ -1318,7 +1318,8 @@
     const attempt = (stop) => {
       try {
         stop();
-      } catch {
+      } catch (error) {
+        console.error("a clean-up failed", error);
       }
     };
     const cleanup = {
@@ -11766,10 +11767,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         showDetails.show(view.details);
       }
     );
-    return () => {
-      screen?.stop();
-      showDetails.stop();
-    };
+    const cleanup = makeCleanup();
+    cleanup.add(showDetails.stop);
+    cleanup.add(() => screen?.stop());
+    return cleanup.run;
   }
 
   // src/screens/discover/register.ts
@@ -13692,12 +13693,12 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         screen?.open(target);
       }
     });
+    const cleanup = makeCleanup();
+    cleanup.add(() => requests?.stop());
+    cleanup.add(() => screen?.stop());
+    cleanup.add(unwatch);
     show("logs");
-    return () => {
-      unwatch();
-      screen?.stop();
-      requests?.stop();
-    };
+    return cleanup.run;
   }
 
   // src/screens/logs/register.ts

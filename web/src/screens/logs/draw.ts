@@ -22,6 +22,7 @@ import { type LogsDeps, openLogs } from "./controller.ts";
 import { logsView } from "./draw-logs.ts";
 import { requestsView } from "./draw-requests.ts";
 import { type RequestsDeps, openRequests } from "./requests.ts";
+import { makeCleanup } from "../../core/cleanup.ts";
 
 import "./logs.css";
 import "./requests.css";
@@ -142,10 +143,11 @@ export function draw(host: HTMLElement, context: Context): Stop {
       screen?.open(target);
     }
   });
+  // Run last added first: the target watch stops first, then the screen, then the requests tab.
+  const cleanup = makeCleanup();
+  cleanup.add(() => requests?.stop());
+  cleanup.add(() => screen?.stop());
+  cleanup.add(unwatch);
   show("logs");
-  return () => {
-    unwatch();
-    screen?.stop();
-    requests?.stop();
-  };
+  return cleanup.run;
 }

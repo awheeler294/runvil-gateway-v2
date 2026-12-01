@@ -15,6 +15,7 @@ import { type Discover, type SearchAnswer, openDiscover } from "./controller.ts"
 import { drawDetails } from "./draw-details.ts";
 import { drawList } from "./draw-list.ts";
 import { ALL, CHIPS, SORTS } from "./search.ts";
+import { makeCleanup } from "../../core/cleanup.ts";
 
 import "./discover.css";
 import "./card.css";
@@ -164,8 +165,8 @@ export function draw(host: HTMLElement): Stop {
       showDetails.show(view.details);
     },
   );
-  return () => {
-    screen?.stop();
-    showDetails.stop();
-  };
+  const cleanup = makeCleanup();
+  cleanup.add(showDetails.stop);
+  cleanup.add(() => screen?.stop());
+  return cleanup.run;
 }

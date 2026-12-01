@@ -54,7 +54,9 @@ is built.** A read-only check of the page (web/) against five practices:
 Together about 6 to 7 milestones, one sprint.
 
 **Sprint 23, page structure and state ownership (the owner, 2026-12-01:
-first, as sprint 23; after Friday's reset; about 8 to 10 milestones).**
+first, as sprint 23; about 8 to 10 milestones). Done 2026-12-01 (started
+early, the owner's choice), milestones 23.1 to 23.8 (PLAN-23.md,
+STATE-OWNERSHIP.md).**
 Matching the old Gateway moves to sprint 24 and every later sprint moves
 one number on. Two parts:
 1. **The page (web/), the four gaps above:** one-way imports checked for

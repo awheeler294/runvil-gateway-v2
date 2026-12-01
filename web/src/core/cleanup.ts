@@ -20,8 +20,9 @@ export function makeCleanup(): Cleanup {
   const attempt = (stop: Stop): void => {
     try {
       stop();
-    } catch {
+    } catch (error) {
       // One failing clean-up must not stop the others.
+      console.error("a clean-up failed", error);
     }
   };
   const cleanup: Cleanup = {

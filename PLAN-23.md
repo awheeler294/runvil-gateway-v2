@@ -54,3 +54,6 @@
 
 ## Done: 23.7
 Shared clean-up helper web/src/core/cleanup.ts (add, watch, run: once, last added first, a throwing one does not stop the rest, late adds run at once) with unit tests; six screen controllers (local, model-folders, remote, providers, profiles, discover) and parts changes, secrets, security use it. Left as they are: downloads bar (never stopped, lives with the page), llama-cpp polling (started and stopped mid-life), system caches (nothing to stop).
+
+## Done: 23.8
+Cleanup logs a failing clean-up (console.error); logs and discover screens use it (logs: target watch stops first, as before); cargo xtask web-check refuses bare timers (also window./globalThis./self.), window/self/globalThis/document/document.body listeners and .watch( (also ?.watch() in screens and parts outside seven kept lines, each matching once, an unmatched one is an error (web_cleanup.rs).

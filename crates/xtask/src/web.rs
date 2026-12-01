@@ -354,6 +354,10 @@ pub(crate) fn static_checks(root: &Path) -> Vec<(&'static str, Vec<String>)> {
             crate::web_loose::loose_state(root, &files),
         ),
         (
+            "screens and parts undo timers, page listeners and watches through core/cleanup.ts",
+            crate::web_cleanup::bare_clean_up(root, &files),
+        ),
+        (
             "replies are read through the generated types, not hand-written shapes",
             crate::web_replies::reply_shapes(root, &files),
         ),

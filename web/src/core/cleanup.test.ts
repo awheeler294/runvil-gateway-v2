@@ -50,3 +50,29 @@ test("cleanup watch stops watching when it runs", () => {
   for (const watcher of watchers) watcher(3);
   assert.deepEqual(seen, [1, 2]);
 });
+
+test("cleanup logs a failing clean-up with console.error", (t) => {
+  const logged: unknown[][] = [];
+  t.mock.method(console, "error", (...args: unknown[]) => void logged.push(args));
+  const cleanup = makeCleanup();
+  const failure = new Error("boom");
+  cleanup.add(() => {
+    throw failure;
+  });
+  cleanup.run();
+  assert.equal(logged.length, 1);
+  assert.ok(logged[0]?.includes(failure));
+});
+
+test("cleanup does not pass on a throwing stop added after it ran", (t) => {
+  const logged: unknown[][] = [];
+  t.mock.method(console, "error", (...args: unknown[]) => void logged.push(args));
+  const cleanup = makeCleanup();
+  cleanup.run();
+  assert.doesNotThrow(() =>
+    cleanup.add(() => {
+      throw new Error("late");
+    }),
+  );
+  assert.equal(logged.length, 1);
+});

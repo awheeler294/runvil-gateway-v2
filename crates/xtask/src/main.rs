@@ -31,6 +31,7 @@ mod swap_scripts;
 mod ts;
 mod ts_gen;
 mod web;
+mod web_cleanup;
 mod web_dist;
 mod web_licenses;
 mod web_loose;
