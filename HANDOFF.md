@@ -1,4 +1,4 @@
-# Handoff: sprint 22 (the installer, then the share kit) is finished; sprint 23 (matching the old Gateway) is next (written 2026-11-30)
+# Handoff: sprint 22 (the installer, then the share kit) is finished; sprint 23 (page structure and state ownership) is next (written 2026-11-30, updated 2026-12-01)
 
 Read CLAUDE.md first. **Sprint 22 is finished**: 22.1 and 22.2 (the
 installer), then the owner's change (2026-11-30): the owner prefers the two
@@ -6,8 +6,8 @@ double-click files, so the installer is on LATER.md (code and tests kept,
 nothing deleted) and **22.3 made the share kit**: `cargo xtask share-kit`
 makes `target\share\Runvil-Gateway-Share-Kit.zip` with its `.sha256`
 (made 2026-11-30, 11:38 AM; SHA-256 and sending steps in
-SPRINT-22-BUILDS.md). Make it again with `cargo xtask share-kit` after
-sprint 23, so it holds that work.
+SPRINT-22-BUILDS.md). The owner chose not to send it (2026-11-30); it
+stays as it is.
 
 ## Done in sprint 22, the installer (PLAN-SWAP-INSTALLER.md, "Sprint 22 additions", "Done: 22.1", "Done: 22.2")
 
@@ -33,25 +33,35 @@ sprint 23, so it holds that work.
   in the root .cmd files).
 - The root .cmd files stay, with their tests (the owner, 2026-11-30).
 
-**Next: sprint 23, matching the old Gateway (after Friday's usage reset,
-in a fresh session; ROADMAP-ORDER.md):** first a sketch of Settings >
-General with the Stop button (update `sketches/stop-button.html`, never
-approved) shown to the owner; then 11 Loading and unloading, the rest
-(several models, needed first by 21); 21 Embeddings and rerank; 15 Request
-clean-up; the command queue's two cancel routes (S-18.36); last the General
-screen and Stop button, after the sketch's OK. Then `cargo xtask
-share-kit` again.
-- **Then the rest of the old Gateway's features (sprints 24 to 27),
-  before anything new from the spec (the owner, 2026-11-30, decision
-  632):** chat answers (16, 17, 18); downloads (23, 24); graphics cards
-  (13); pictures and helper models (19, 20).
-- **Then the new parts of the spec (sprints 28 and 29):** online extras
+**Next: sprint 23, page structure and state ownership (the owner,
+2026-12-01; after Friday's usage reset, in a fresh session;
+ROADMAP-ORDER.md, "Sprint 23"):** about 8 to 10 milestones, numbered 23.1
+on. The page: one-way imports checked for every import; loose shared
+variables moved into services; replies read with the types made from the
+Rust side; a shared clean-up helper every screen uses, with a check. The
+server: write the state-ownership rule down, add a check for it, and find
+out whether Apply and switching profiles can write the same settings file
+at the same time (profiles write the state file under their own lock); if
+they can, fix it with a failing test first.
+- **Then sprint 24, matching the old Gateway:** first the sketch of
+  Settings > General with the Stop button (update
+  `sketches/stop-button.html`) shown to the owner, who approves it
+  separately before that screen is built; then 11 Loading and unloading,
+  the rest; 21 Embeddings and rerank; 15 Request clean-up; the command
+  queue's two cancel routes (S-18.36); last the General screen.
+- **Then the rest of the old Gateway's features (sprints 25 to 28),
+  before anything new from the spec (decision 632):** chat answers (16,
+  17, 18); downloads (23, 24); graphics cards (13); pictures and helper
+  models (19, 20). Their roughly 50 items the old Gateway didn't have are
+  built with their feature (the owner, 2026-12-01).
+- **Then the new parts of the spec (sprints 29 and 30):** online extras
   and the page's rest (30 with 34b, 35's rest, 36); other engines and the
   spec's "later" items (33, 42).
-- **Then Vinnie's extras (sprint 30):** 39 Agent tools with the rest of
+- **Then Vinnie's extras (sprint 31):** 39 Agent tools with the rest of
   the admin API; the MCP client once the spec specifies it.
-- **Placed later by the owner, after talking to Andrew:** 40 Linux and
-  macOS, 41 releases and last checks, the old bugs' final check.
+- **Waiting until the owner has talked to Andrew (confirmed 2026-12-01):**
+  40 Linux and macOS, 41 releases and last checks, the old bugs' final
+  check.
 
 **Gemini (the owner, 2026-11-30, decision 630):** keep leaving out a
 message with empty text, and keep reading Google's stream error name from
@@ -153,22 +163,16 @@ rules still apply to it (dictation only).
 
 ## Waiting for the owner
 
-1. (Settled, the owner, 2026-11-30: the share kit is not sent; its code
-   and zip stay as they are.)
-2. Features 13, 16 to 20, 23 and 24 (sprints 24 to 27) also hold about 50
-   items the old Gateway didn't have: with their feature, or after sprint
-   27? Recommended: with their feature.
-3. The Settings > General sketch with the Stop button, at the start of
-   sprint 23: your OK before the page part is built.
-4. Where Linux and macOS, releases and the last checks go (after you talk
-   to Andrew).
-5. Sprint 23 starts after Friday's usage reset, in a fresh session.
-6. The page-structure sprint (the owner, 2026-11-30; ROADMAP-ORDER.md,
-   "a page-structure sprint", about 6 to 7 milestones) must come before
-   the next page is built: first, as sprint 23 (matching the old Gateway
-   then sprint 24, the rest shift by one), or after sprint 23's
-   behind-the-scenes work and before its General screen? Recommended:
-   first, as sprint 23.
+1. The Settings > General sketch with the Stop button, at the start of
+   sprint 24: the owner approves it separately before that screen is
+   built.
+2. Where Linux and macOS, releases and the last checks go (after the
+   owner talks to Andrew).
+3. Sprint 23 starts after Friday's usage reset, in a fresh session.
+
+Settled 2026-12-01: page-structure sprint first, as 23; server risks 1 and
+2 in it; the roughly 50 items with their feature. Settled 2026-11-30: the
+share kit is not sent.
 
 Open for the spec side (no answer needed): SPEC-QUESTIONS rows 57 to 85.
 To pass on: REPORT-TO-OTHERS.md row 5.

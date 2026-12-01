@@ -36,8 +36,8 @@ SWITCH-BACK-GATEWAY.cmd; they and their tests stay. The installer
 on LATER.md, its code kept. Milestone 22.3 (installer feature): the share
 kit, one zip for Vinnie with the new Gateway, the two double-click files
 working from wherever it is unpacked, a plain note and a checksum (`cargo
-xtask share-kit`). After sprint 23, the share kit is made again instead of
-the installer file.
+xtask share-kit`). The share kit is not sent (the owner, 2026-11-30); it
+stays as it is.
 
 **New (the owner, 2026-11-30): a page-structure sprint before the next page
 is built.** A read-only check of the page (web/) against five practices:
@@ -51,18 +51,35 @@ is built.** A read-only check of the page (web/) against five practices:
   replies with their own hand-written shapes). 2 to 3 milestones.
 - A shared clean-up helper every screen uses: **missing** (each screen
   stops its own listeners and timers by hand; about 30 files). 2 milestones.
-Together about 6 to 7 milestones, one sprint. The next page built is
-sprint 23's Settings > General screen, so this sprint comes before it;
-where exactly (first, as sprint 23, or between sprint 23's
-behind-the-scenes work and its page part) waits for the owner.
+Together about 6 to 7 milestones, one sprint.
 
-**Sprint 23, matching the old Gateway** (after Friday's reset; about 10 to 14 milestones; one
+**Sprint 23, page structure and state ownership (the owner, 2026-12-01:
+first, as sprint 23; after Friday's reset; about 8 to 10 milestones).**
+Matching the old Gateway moves to sprint 24 and every later sprint moves
+one number on. Two parts:
+1. **The page (web/), the four gaps above:** one-way imports checked for
+   every import, not only relative ones; the loose shared variables moved
+   into services (one store per subject); the page reading replies with
+   the types made from the Rust side instead of hand-written shapes; a
+   shared clean-up helper every screen uses, with a check.
+2. **The server's state ownership (the owner, 2026-12-01; the 2026-12-01
+   read-only review):** write the server-side ownership rule down (each
+   subject's state has one owner in the shared hub, changed only through
+   that owner, and which settings take effect at apply versus at restart),
+   add a check for it, and find out whether Apply and switching profiles
+   can write the same settings file at the same time (switching profiles
+   writes the state file under its own lock, not the settings lock). If
+   they can, fix it with a failing test first. About 1 to 2 milestones,
+   plus a fix if needed.
+
+**Sprint 24, matching the old Gateway** (after sprint 23; about 10 to 14 milestones; one
 long sprint, possibly spilling into a second). What Workshop and the old
 Gateway's contract (COMPATIBILITY.md) rely on that isn't built yet:
 1. A sketch of Settings > General with the Stop button first (S-20.25's
    General part, S-20.28), updating `sketches/stop-button.html`, which was
    never approved. Shown to the owner at the start; the page part is built
-   last, only after the OK. Behind-the-scenes work goes on meanwhile.
+   last, only after the OK, which the owner gives separately (the owner,
+   2026-12-01). Behind-the-scenes work goes on meanwhile.
 2. 11 Loading and unloading, the rest (3 to 4): several models side by
    side, a request loading the model it names, idle unload with
    conversations saved, the "would it load?" check, the full
@@ -102,7 +119,8 @@ a real-model check has to wait.
   then the rest of the old Gateway's features in sprints 24 to 27, before
   anything new from the spec (sprints 28 on). Those features also hold
   about 50 items the old Gateway didn't have; they are built with their
-  feature, the way every feature is built, unless the owner says otherwise.
+  feature, the way every feature is built (confirmed by the owner,
+  2026-12-01). Since 2026-12-01 these sprints are numbered 25 to 28.
 - The old Gateway's routes the owner kept off the first release (decision
   9, spec S-19.39): speech synthesis and voices, batch transcription, the
   file cache routes, `/admin/restart`, the `X-Runvil-Client` header
@@ -119,41 +137,42 @@ a real-model check has to wait.
 **Sprint 22, installer** (moved first by decision 633; see above): 22.1
 and 22.2 (PLAN-SWAP-INSTALLER.md), **done 2026-11-30**; then the owner
 chose the double-click files instead (installer on LATER.md) and 22.3, the
-share kit. The share kit is made again after sprint 23 (`cargo xtask
-share-kit`).
+share kit (not sent, the owner, 2026-11-30). It can be made again after
+sprint 24 (`cargo xtask share-kit`).
 
 **Then the rest of the spec, in themed sprints** (about 37 to 47
 milestones). Ordered so the parts the old Gateway had come first, and
 never ahead of what they need:
-- **Sprint 24, chat answers** (8 to 10): 16 Thinking and sampling (needs
+- **Sprint 25, chat answers** (8 to 10): 16 Thinking and sampling (needs
   15), 17 Tool-call repair (needs 14 and 15), 18 Streaming, waiting lines
   and stopping replies (needs 11 and 14).
-- **Sprint 25, downloads** (6 to 7): 23 Downloads, the rest, with the
+- **Sprint 26, downloads** (6 to 7): 23 Downloads, the rest, with the
   remembered download folders (S-19.19; needs 11 and 22), then 24
   ModelScope and faster downloads (needs 23).
-- **Sprint 26, graphics cards and memory** (4 to 6): 13 (needs 12). Much
+- **Sprint 27, graphics cards and memory** (4 to 6): 13 (needs 12). Much
   of it can only be fully tried on other hardware.
-- **Sprint 27, pictures and helper models** (7 to 8): 19 Pictures, audio
+- **Sprint 28, pictures and helper models** (7 to 8): 19 Pictures, audio
   and video (needs 12 and 15), 20 Adapters and helper models (needs 12,
   13 and 23).
-- **Sprint 28, online extras and the page's rest** (7 to 8): 30 Online
+- **Sprint 29, online extras and the page's rest** (7 to 8): 30 Online
   providers, extras, with 34b (needs 18); 35's remaining Settings sections
   (Workshop, Dominions, Tools, About); 36 Local and Discover extras (needs
   9, 12, 21, 22, 25; its pieces also show 13's and 23's work). Sketches
   first for anything not in the mock.
-- **Sprint 29, other engines and the spec's "later" items** (5 to 7): 33
+- **Sprint 30, other engines and the spec's "later" items** (5 to 7): 33
   SGLang, vLLM and AMD's NPU engine (needs 11, 12, 23, 28; needs hardware
   this laptop lacks), then 42 the spec's "later" items (was sprint 23's
   quality check; the old bugs' third check stays dropped, decision 628).
 
 **Then Vinnie's extras** (about 4 milestones, plus the MCP client):
-- **Sprint 30:** 39 Agent tools (3; needs 37 and 38, done), with the rest
+- **Sprint 31:** 39 Agent tools (3; needs 37 and 38, done), with the rest
   of the admin API (1): the problems list on three routes (E-1.5),
   capabilities (E-1.20) and the agent parts of E-1.15 and E-1.19.
 - **The MCP client:** not in the spec yet; sized and placed once the spec
   side specifies it.
 
-**Listed separately, to place after the owner talks to Andrew:**
+**Listed separately, to place after the owner talks to Andrew** (confirmed
+by the owner, 2026-12-01):
 - 40 Linux and macOS (3 to 4): needs those machines.
 - 41 Releases, CI and last checks (2): release files in the shape
   Workshop's tools fetch, `--version`, automatic checks, the contract's
@@ -168,7 +187,12 @@ never ahead of what they need:
 something it needs. Sprint 22 unblocks most of what follows (16 and 17
 need 15; 18 and 23 need 11; 36 needs 21). The old plan's sprint 22
 (Vinnie's extras) moves to sprint 30; its quality check (42) moves into
-sprint 29; the installer moves from 24 to 23.
+sprint 29; the installer moves from 24 to 23. **Since 2026-12-01 (the
+page-structure sprint is 23):** matching the old Gateway is 24, chat
+answers 25, downloads 26, graphics cards 27, pictures 28, online extras
+29, other engines 30, Vinnie's extras 31. Nothing comes before what it
+needs: sprint 23 needs nothing new, and the General screen (sprint 24)
+now comes after the page-structure work, as the owner asked.
 
 ## Today's sprints (the owner's plan, 2026-11-27; replaced from sprint 22 on by decision 629 above)
 
