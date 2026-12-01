@@ -317,3 +317,93 @@ import \"@playwright/test/reporter\";
         assert!(problem.contains("only relative paths"), "{found:?}");
     }
 }
+
+/// What the loose-state check says about one page file's text.
+fn loose(path: &str, text: &str) -> Vec<String> {
+    let fixture = Fixture::new("web-loose");
+    fixture.write(path, text);
+    let root = fixture.root();
+    let files = ts_files(&root.join("web")).unwrap();
+    crate::web_loose::loose_state(root, &files)
+}
+
+#[test]
+fn a_module_level_let_or_var_outside_services_fails_in_every_form() {
+    let screen = "web/src/screens/local/draw.ts";
+    for (text, name) in [
+        ("let open = true;\n", "open"),
+        ("let\topen = true;\n", "open"),
+        ("declare let open: boolean;\n", "open"),
+        ("export let open = 1;\n", "open"),
+        ("var open = 1;\n", "open"),
+        ("const a = 1; let open = 2;\n", "open"),
+        ("{\n  let open = 1;\n}\n", "open"),
+        (
+            "if (a) {\n  let open = 1;\n} else {\n  var other = 2;\n}\n",
+            "open",
+        ),
+        ("let a = 1, open = 2;\n", "open"),
+        ("let a, open;\n", "open"),
+        ("let { x, y: open } = z;\n", "open"),
+        ("let [first, open = f(1, 2)] = z;\n", "open"),
+        (
+            "let a: Map<string, number> = new Map(), open = 1;\n",
+            "open",
+        ),
+    ] {
+        let found = loose(screen, text);
+        assert!(
+            found.iter().any(|p| p.contains(&format!("`{name}`"))),
+            "{text:?}: {found:?}"
+        );
+    }
+}
+
+#[test]
+fn a_let_that_is_not_module_level_or_not_code_passes() {
+    let screen = "web/src/screens/local/draw.ts";
+    for text in [
+        "export function draw() {\n  let inner = 1;\n}\n",
+        "const f = () => {\n  let inner = 1;\n};\n",
+        "class A {\n  m() {\n    let inner = 1;\n  }\n}\n",
+        "for (let i = 0; i < 3; i++) {}\n",
+        "// let a = 1;\nconst s = \"let b = 2;\";\n/* var c = 3; */\n",
+        "const o = { f() { let x = 1; } };\n",
+        "let_it = 1;\nobj.let = 2;\n",
+    ] {
+        assert_eq!(loose(screen, text), Vec::<String>::new(), "{text:?}");
+    }
+    assert_eq!(
+        loose("web/src/services/a.ts", "let kept = 1;\n"),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        loose("web/src/core/a.test.ts", "let t = 1;\n"),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn a_kept_name_passes_once_in_its_own_file_only() {
+    assert_eq!(
+        loose("web/src/core/api.ts", "let state = 1;\nlet mode = 2;\n"),
+        Vec::<String>::new()
+    );
+    let twice = loose(
+        "web/src/core/api.ts",
+        "let state = 1;\nlet state = 2;\nlet stranger = 3;\n",
+    );
+    assert_eq!(twice.len(), 2, "{twice:?}");
+    assert!(
+        twice
+            .iter()
+            .any(|p| p.contains("api.ts:2") && p.contains("declared again"))
+    );
+    assert!(
+        twice
+            .iter()
+            .any(|p| p.contains("api.ts:3") && p.contains("stranger"))
+    );
+    let elsewhere = loose("web/src/core/other.ts", "let state = 1;\n");
+    assert_eq!(elsewhere.len(), 1, "{elsewhere:?}");
+}

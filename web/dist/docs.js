@@ -11162,8 +11162,16 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     };
   }
 
-  // src/screens/discover/draw-list.ts
+  // src/services/discover-pictures.ts
   var failed = /* @__PURE__ */ new Set();
+  function markPictureFailed(owner) {
+    failed.add(owner);
+  }
+  function failedPictures() {
+    return failed;
+  }
+
+  // src/screens/discover/draw-list.ts
   function avatar(owner, size3, className) {
     const box = element("span", className);
     const image = element("img", "rv-disc-avatar");
@@ -11172,14 +11180,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     image.height = size3;
     image.loading = "lazy";
     image.referrerPolicy = "no-referrer";
-    const source = pictureSource(owner, failed);
+    const source = pictureSource(owner, failedPictures());
     if (source === OWN_MARK) {
       box.classList.add("rv-disc-own");
     } else {
       image.addEventListener(
         "error",
         () => {
-          failed.add(owner);
+          markPictureFailed(owner);
           image.src = OWN_MARK;
           box.classList.add("rv-disc-own");
         },

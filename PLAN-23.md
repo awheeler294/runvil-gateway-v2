@@ -35,3 +35,9 @@
 
 ## Done: 23.3 (page structure: every import form checked)
 `cargo xtask web-check` now refuses any import that is not a relative path, a package listed in web/package.json (or a subpath of one) or a `node:` module (`src/...`, `@/...`, `/...`, unlisted packages), in every form (`import type`, `export ... from`, side-effect, dynamic `import()`, multi-line), so the layer rules see every import. No existing violations; no page code changed. Files: crates/xtask/src/web.rs, web-tests.rs. Left: nothing.
+
+## Done: 23.4 (sprint 23, page structure: loose module-level state)
+- Discover's set of failed publisher pictures moved to `web/src/services/discover-pictures.ts` (`markPictureFailed`, `failedPictures`, `resetPictures`; unit test added); the list draws through it.
+- Kept in core, as the one owner of each subject changed only through its own exported functions: api.ts's `state`, `mode`, `transport`, `announcer`, and notices.ts's `shown` (core must not import services; api, index and poll use notices).
+- `cargo xtask web-check` now refuses a module-level `let`/`var` in web/src outside services/ and test files. It reads the TypeScript tokens (every declarator and destructured name, tabs, `declare`, same-line, top-level blocks; not comments or strings). The five kept ones are on an allow-list in `crates/xtask/src/web_loose.rs` with one shared reason, each allowed once, in its own file.
+- Left: mutable consts in core (registry's lists, poll's route table, api's GET cache, notices' watchers) are not `let`s and stay.

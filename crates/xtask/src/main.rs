@@ -33,6 +33,7 @@ mod ts_gen;
 mod web;
 mod web_dist;
 mod web_licenses;
+mod web_loose;
 mod web_specs;
 mod workspace;
 

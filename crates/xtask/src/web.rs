@@ -350,6 +350,10 @@ pub(crate) fn static_checks(root: &Path) -> Vec<(&'static str, Vec<String>)> {
             registrations(root, &web, &files),
         ),
         (
+            "shared state lives in services: no loose module-level let or var in the page",
+            crate::web_loose::loose_state(root, &files),
+        ),
+        (
             "every browser test goes through the guarded fixtures",
             crate::web_specs::guarded_specs(root, &web, &files),
         ),

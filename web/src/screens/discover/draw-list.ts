@@ -7,11 +7,9 @@
 // avatars, falling back to the page's own mark (S-20.29).
 
 import { element } from "../../core/frame.ts";
+import { failedPictures, markPictureFailed } from "../../services/discover-pictures.ts";
 import type { DiscoverView, ResultRow } from "./controller.ts";
 import { OWN_MARK, pictureSource } from "./search.ts";
-
-/** Publishers whose picture failed: they are not asked again while the page is open. */
-const failed = new Set<string>();
 
 /** The publisher's picture of `owner`, `size` pixels, or the page's mark when it fails to load. */
 export function avatar(owner: string, size: number, className: string): HTMLElement {
@@ -22,14 +20,14 @@ export function avatar(owner: string, size: number, className: string): HTMLElem
   image.height = size;
   image.loading = "lazy";
   image.referrerPolicy = "no-referrer";
-  const source = pictureSource(owner, failed);
+  const source = pictureSource(owner, failedPictures());
   if (source === OWN_MARK) {
     box.classList.add("rv-disc-own");
   } else {
     image.addEventListener(
       "error",
       () => {
-        failed.add(owner);
+        markPictureFailed(owner);
         image.src = OWN_MARK;
         box.classList.add("rv-disc-own");
       },
