@@ -19,6 +19,8 @@ import { SYSTEM } from "../core/hardware.ts";
 import { type NoticeExtra, notify } from "../core/notices.ts";
 import { askAgain, every } from "../core/poll.ts";
 import { type Stop, type Watchable, makeStore } from "../core/store.ts";
+import type { LoadProgress, LoadedModel, RemovedModel } from "../types/api.ts";
+import { at, loose } from "./fields.ts";
 import { library } from "./library.ts";
 import { failedLoadExtra } from "./log-links.ts";
 import { readRefusal } from "./refusals.ts";
@@ -55,21 +57,15 @@ export type Loads = Readonly<Record<string, Pending>>;
 /** The phases whose fraction is the load's own (S-10.22). */
 const ACTIVE = new Set(["loading", "downloading"]);
 
-/** `value[key]` when `value` is an object. */
-function at(value: unknown, key: string): unknown {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)[key]
-    : undefined;
-}
-
 /** A `GET /admin/load-progress` answer, or `undefined` when it is none. */
 export function readProgress(value: unknown): Reading | undefined {
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
     return undefined;
   }
-  const phase = at(value, "phase");
-  const fraction = at(value, "fraction");
-  const error = at(value, "error");
+  const reply = loose<LoadProgress>(value);
+  const phase = reply.phase;
+  const fraction = reply.fraction;
+  const error = reply.error;
   return {
     phase: typeof phase === "string" ? phase : "loading",
     fraction: typeof fraction === "number" && Number.isFinite(fraction) ? Math.min(1, Math.max(0, fraction)) : null,
@@ -93,7 +89,7 @@ export function shownProgress(last: Progress | null, read: Progress): Progress {
 
 /** The names a load unloaded to make room (its `evicted`). */
 export function readEvicted(value: unknown): string[] {
-  const evicted = at(value, "evicted");
+  const evicted = loose<LoadedModel>(value).evicted;
   return Array.isArray(evicted)
     ? evicted.filter((name): name is string => typeof name === "string" && name !== "")
     : [];
@@ -101,7 +97,7 @@ export function readEvicted(value: unknown): string[] {
 
 /** The bytes a removal or its preview frees (`freed_bytes`, S-19.24, S-19.28), or `undefined`. */
 export function readFreed(value: unknown): number | undefined {
-  const freed = at(value, "freed_bytes");
+  const freed = loose<RemovedModel>(value).freed_bytes;
   return typeof freed === "number" && Number.isFinite(freed) && freed >= 0 ? freed : undefined;
 }
 

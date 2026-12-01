@@ -106,11 +106,11 @@
 
   // src/core/frame.ts
   var PRODUCT = "Runvil Gateway";
-  function element(tag, className, text10) {
+  function element(tag, className, text8) {
     const made = document.createElement(tag);
     made.className = className;
-    if (text10 !== void 0) {
-      made.textContent = text10;
+    if (text8 !== void 0) {
+      made.textContent = text8;
     }
     return made;
   }
@@ -215,11 +215,11 @@
       watcher(shown);
     }
   }
-  function notify(kind2, text10, extra = {}) {
-    if (shown.notices.some((notice) => notice.kind === kind2 && notice.text === text10)) {
+  function notify(kind2, text8, extra = {}) {
+    if (shown.notices.some((notice) => notice.kind === kind2 && notice.text === text8)) {
       return;
     }
-    change({ ...shown, notices: [...shown.notices, { kind: kind2, text: text10, ...extra }] });
+    change({ ...shown, notices: [...shown.notices, { kind: kind2, text: text8, ...extra }] });
   }
   function clearNotices() {
     if (shown.notices.length > 0) {
@@ -237,15 +237,15 @@
   function isUnreachable() {
     return shown.unreachable;
   }
-  function setAlert(text10) {
-    change({ ...shown, alert: text10, unreachable: false });
+  function setAlert(text8) {
+    change({ ...shown, alert: text8, unreachable: false });
   }
-  function setWaiting(text10) {
-    change({ ...shown, waiting: text10 });
+  function setWaiting(text8) {
+    change({ ...shown, waiting: text8 });
   }
-  function setRestart(text10) {
-    if (shown.restart !== text10) {
-      change({ ...shown, restart: text10 });
+  function setRestart(text8) {
+    if (shown.restart !== text8) {
+      change({ ...shown, restart: text8 });
     }
   }
   function clearRestart() {
@@ -308,10 +308,10 @@
   function part(name) {
     return name.replaceAll("~", "~0").replaceAll("/", "~1");
   }
-  function find(value, at7, hidden, writeOnly2) {
+  function find(value, at4, hidden, writeOnly2) {
     if (Array.isArray(value)) {
       for (const [index, one] of value.entries()) {
-        const found = find(one, `${at7}/${index}`, hidden, writeOnly2);
+        const found = find(one, `${at4}/${index}`, hidden, writeOnly2);
         if (found !== null) {
           return found;
         }
@@ -321,14 +321,14 @@
     if (value !== null && typeof value === "object") {
       for (const [name, one] of Object.entries(value)) {
         const keyPlace = hidden || namesAKey(name, writeOnly2) || hidesValues(name);
-        const found = find(one, `${at7}/${part(name)}`, keyPlace, writeOnly2);
+        const found = find(one, `${at4}/${part(name)}`, keyPlace, writeOnly2);
         if (found !== null) {
           return found;
         }
       }
       return null;
     }
-    return hidden && !allowed(value) ? at7 : null;
+    return hidden && !allowed(value) ? at4 : null;
   }
   function typedKeyAt(value, writeOnly2 = []) {
     return find(value, "", false, writeOnly2);
@@ -402,9 +402,9 @@
     const type = (contentType ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
     return type === "application/json" || type.endsWith("+json");
   }
-  function parsed(text10) {
+  function parsed(text8) {
     try {
-      return JSON.parse(text10);
+      return JSON.parse(text8);
     } catch {
       return void 0;
     }
@@ -696,7 +696,7 @@
   // src/core/store.ts
   function makeStore(initial, start2) {
     let value = initial;
-    let text10 = JSON.stringify(initial);
+    let text8 = JSON.stringify(initial);
     const watchers3 = /* @__PURE__ */ new Set();
     let working;
     return {
@@ -721,11 +721,11 @@
       },
       set(next) {
         const nextText = JSON.stringify(next);
-        if (nextText === text10) {
+        if (nextText === text8) {
           return;
         }
         value = next;
-        text10 = nextText;
+        text8 = nextText;
         for (const watcher of [...watchers3]) {
           watcher(value);
         }
@@ -751,6 +751,9 @@
   }
   function list(value) {
     return Array.isArray(value) ? value : [];
+  }
+  function loose(value) {
+    return objectOf(value) ?? {};
   }
 
   // src/services/sheet-words.ts
@@ -808,12 +811,12 @@
     if (generatedAt === null) {
       return null;
     }
-    const at7 = new Date(generatedAt);
-    if (Number.isNaN(at7.getTime())) {
+    const at4 = new Date(generatedAt);
+    if (Number.isNaN(at4.getTime())) {
       return `Sheet generated ${generatedAt}`;
     }
-    const date = `${at7.getUTCFullYear()}-${two(at7.getUTCMonth() + 1)}-${two(at7.getUTCDate())}`;
-    return `Sheet generated ${date} ${two(at7.getUTCHours())}:${two(at7.getUTCMinutes())} UTC`;
+    const date = `${at4.getUTCFullYear()}-${two(at4.getUTCMonth() + 1)}-${two(at4.getUTCDate())}`;
+    return `Sheet generated ${date} ${two(at4.getUTCHours())}:${two(at4.getUTCMinutes())} UTC`;
   }
   function modelCount(count6) {
     if (count6 === 0) {
@@ -1057,10 +1060,11 @@
   var APPLIED = "Settings applied";
   var REVERTED = "Changes reverted.";
   function readDirty(value) {
-    if (at(value, "dirty") === void 0) {
+    const read2 = loose(value);
+    if (read2.dirty === void 0) {
       return void 0;
     }
-    return { dirty: at(value, "dirty") === true, revision: filled(at(value, "revision")) };
+    return { dirty: read2.dirty === true, revision: filled(read2.revision) };
   }
   function changesStore(deps) {
     let asked2 = 0;
@@ -1136,7 +1140,7 @@
       return { kind: "refused", refusal };
     }
     async function done(action, answer, words) {
-      revision2 = filled(at(jsonBody(answer), "revision")) ?? revision2;
+      revision2 = filled(loose(jsonBody(answer)).revision) ?? revision2;
       change2({ review: null });
       deps.announce(action);
       deps.notify("success", words);
@@ -1163,18 +1167,18 @@
         if (!("status" in answer)) {
           return answer;
         }
-        const body = jsonBody(answer);
-        const applied = at(body, "applied");
+        const body = loose(jsonBody(answer));
+        const applied = body.applied;
         if (typeof applied !== "boolean") {
           deps.unreadable();
           return { kind: "failed" };
         }
         if (!applied) {
-          revision2 = filled(at(body, "revision")) ?? revision2;
+          revision2 = filled(body.revision) ?? revision2;
           await ask(true);
           return { kind: "nothing" };
         }
-        const restartRequired = at(body, "restart_required") === true;
+        const restartRequired = body.restart_required === true;
         if (restartRequired) {
           change2({ restart: true });
         }
@@ -1238,11 +1242,11 @@
     return Array.from(name, (one) => /^[A-Za-z0-9.-]$/.test(one) ? one : "_").join("");
   }
   function quotedLines(error) {
-    const at7 = error.indexOf(LAST_OUTPUT);
-    if (at7 < 0) {
+    const at4 = error.indexOf(LAST_OUTPUT);
+    if (at4 < 0) {
       return [];
     }
-    return error.slice(at7 + LAST_OUTPUT.length).split("\n").map((line3) => line3.replace(COLOUR, "").trim()).filter((line3) => line3 !== "");
+    return error.slice(at4 + LAST_OUTPUT.length).split("\n").map((line3) => line3.replace(COLOUR, "").trim()).filter((line3) => line3 !== "");
   }
   function failedLoadTarget(name, error) {
     return error.includes(LAST_OUTPUT) ? { kind: "model", name, quoted: quotedLines(error) } : { kind: "gateway" };
@@ -1614,16 +1618,16 @@
     const value = element("b", "rv-pill-value", NOT_YET);
     shown3.append(icon, value, element("span", "rv-pill-unit", look.unit));
     host.append(shown3);
-    return (text10) => {
-      value.textContent = text10;
+    return (text8) => {
+      value.textContent = text8;
     };
   }
   function hardwarePill(host, look, read2) {
     const set = pill(host, look);
     systemAnswers.watch((system) => {
-      const text10 = system === void 0 ? void 0 : read2(system);
-      if (text10 !== void 0) {
-        set(text10);
+      const text8 = system === void 0 ? void 0 : read2(system);
+      if (text8 !== void 0) {
+        set(text8);
       }
     });
   }
@@ -1678,38 +1682,33 @@
   // src/services/library.ts
   var LIBRARY = "/admin/library";
   var LIST_EVERY_MS = 5e3;
-  function at2(value, key) {
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value[key] : void 0;
-  }
-  function text2(value, fallback) {
-    return typeof value === "string" ? value : fallback;
-  }
   function readRow2(value) {
-    const name = at2(value, "name");
+    const m = loose(value);
+    const name = m.name;
     if (typeof name !== "string" || name === "") {
       return void 0;
     }
-    const title = text2(at2(value, "title"), "");
-    const size3 = at2(value, "size_bytes");
-    const files = at2(value, "files");
+    const title = text(m.title, "");
+    const size3 = m.size_bytes;
+    const files = m.files;
     const first = Array.isArray(files) ? files[0] : void 0;
     return {
       name,
       title: title === "" ? name : title,
-      author: text2(at2(value, "author"), ""),
-      quant: text2(at2(value, "quant"), ""),
-      repo: text2(at2(value, "repo"), null),
-      downloaded: at2(value, "downloaded") === true,
+      author: text(m.author, ""),
+      quant: text(m.quant, ""),
+      repo: text(m.repo, null),
+      downloaded: m.downloaded === true,
       sizeBytes: typeof size3 === "number" && Number.isFinite(size3) && size3 > 0 ? size3 : 0,
-      state: text2(at2(value, "state"), "unloaded"),
-      error: text2(at2(value, "error"), null),
-      loaded: at2(value, "loaded") === true,
-      removable: at2(value, "removable") === true,
+      state: text(m.state, "unloaded"),
+      error: text(m.error, null),
+      loaded: m.loaded === true,
+      removable: m.removable === true,
       file: typeof first === "string" && first !== "" ? first : null
     };
   }
   function readLibrary(value) {
-    const models = at2(value, "models");
+    const models = loose(value).models;
     if (!Array.isArray(models)) {
       return void 0;
     }
@@ -1751,31 +1750,26 @@
   var DOWNLOADS = "/admin/downloads";
   var RUNNING_EVERY_MS = 1e3;
   var IDLE_EVERY_MS = 5e3;
-  function at3(value, key) {
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value[key] : void 0;
-  }
-  function text3(value, fallback) {
-    return typeof value === "string" ? value : fallback;
-  }
   function readRow3(value) {
-    const source = at3(value, "source");
+    const m = loose(value);
+    const source = m.source;
     if (typeof source !== "string" || source === "") {
       return void 0;
     }
-    const id = at3(value, "id");
-    const fraction = at3(value, "fraction");
+    const id = m.id;
+    const fraction = m.fraction;
     return {
       id: typeof id === "number" && Number.isInteger(id) && id >= 0 ? id : null,
       source,
-      status: text3(at3(value, "status"), ""),
-      error: text3(at3(value, "error"), null),
+      status: text(m.status, ""),
+      error: text(m.error, null),
       fraction: typeof fraction === "number" && Number.isFinite(fraction) ? Math.min(1, Math.max(0, fraction)) : null,
-      model: text3(at3(value, "model"), null),
-      startedBy: text3(at3(value, "started_by"), "download")
+      model: text(m.model, null),
+      startedBy: text(m.started_by, "download")
     };
   }
   function readDownloads(value) {
-    const rows3 = at3(value, "downloads");
+    const rows3 = loose(value).downloads;
     return Array.isArray(rows3) ? rows3.map(readRow3).filter((row2) => row2 !== void 0) : void 0;
   }
   function dueToAsk(rows3, sinceMs) {
@@ -1882,7 +1876,7 @@
         try {
           const answer = await deps.send("POST", DOWNLOADS, JSON.stringify({ source }));
           const job = deps.report(answer);
-          const id = at3(job, "id");
+          const id = loose(job).id;
           if (answer !== void 0 && (answer.status === 200 || answer.status === 202)) {
             if (typeof id === "number" && Number.isInteger(id)) {
               seen.add(id);
@@ -2137,7 +2131,7 @@
   function fields(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
   }
-  function text4(value) {
+  function text2(value) {
     return typeof value === "string" ? value : null;
   }
   function count(value) {
@@ -2155,10 +2149,10 @@
     return {
       state: oneOf(job.state, STATES) ?? "idle",
       operation: oneOf(job.operation, OPERATIONS),
-      message: text4(job.message),
-      toTag: text4(job.to_tag),
+      message: text2(job.message),
+      toTag: text2(job.to_tag),
       reloadRequired: job.reload_required === true,
-      error: text4(job.error),
+      error: text2(job.error),
       progress: typeof progress === "number" && Number.isFinite(progress) ? Math.min(1, Math.max(0, progress)) : null
     };
   }
@@ -2168,30 +2162,30 @@
       return void 0;
     }
     return {
-      source: text4(answer.source) ?? "none",
-      reason: text4(answer.reason),
-      installedTag: text4(answer.installed_tag),
-      backend: text4(answer.backend),
-      latestTag: text4(answer.latest_tag),
+      source: text2(answer.source) ?? "none",
+      reason: text2(answer.reason),
+      installedTag: text2(answer.installed_tag),
+      backend: text2(answer.backend),
+      latestTag: text2(answer.latest_tag),
       updateAvailable: answer.update_available === true,
       ageDays: count(answer.age_days),
       updateSize: count(answer.update_size_bytes),
-      error: text4(answer.error),
+      error: text2(answer.error),
       job: readJob(answer.job)
     };
   }
   function readOption(value) {
     const option = fields(value);
-    const backend = text4(option?.backend);
+    const backend = text2(option?.backend);
     if (option === void 0 || backend === null || backend === "") {
       return void 0;
     }
     return {
       backend,
       available: option.available === true,
-      reason: text4(option.unavailable_reason),
-      tag: text4(option.release_tag) ?? "",
-      asset: text4(option.asset),
+      reason: text2(option.unavailable_reason),
+      tag: text2(option.release_tag) ?? "",
+      asset: text2(option.asset),
       size: count(option.download_size_bytes)
     };
   }
@@ -2202,11 +2196,11 @@
     }
     const options = Array.isArray(answer.options) ? answer.options : [];
     return {
-      source: text4(answer.source) ?? "none",
-      backend: text4(answer.backend),
-      automatic: text4(answer.automatic) ?? "auto",
+      source: text2(answer.source) ?? "none",
+      backend: text2(answer.backend),
+      automatic: text2(answer.automatic) ?? "auto",
       options: options.map(readOption).filter((option) => option !== void 0),
-      error: text4(answer.error),
+      error: text2(answer.error),
       job: readJob(answer.job)
     };
   }
@@ -2215,7 +2209,7 @@
   }
   function readChange(value) {
     const change2 = fields(value);
-    const summary = text4(change2?.summary);
+    const summary = text2(change2?.summary);
     if (change2 === void 0 || summary === null) {
       return void 0;
     }
@@ -2223,7 +2217,7 @@
     return {
       summary,
       links: links.flatMap((link) => {
-        const label = text4(fields(link)?.label);
+        const label = text2(fields(link)?.label);
         return label === null ? [] : [{ label, url: github(fields(link)?.url) }];
       })
     };
@@ -2240,13 +2234,13 @@
       total: count(answer.total_changes) ?? 0,
       truncated: answer.truncated === true,
       releaseUrl: github(answer.release_url),
-      error: text4(answer.error)
+      error: text2(answer.error)
     };
   }
   function readRefusal2(value) {
     const error = fields(fields(value)?.error);
-    const message = text4(error?.message);
-    return message === null ? void 0 : { code: text4(error?.code) ?? "", message };
+    const message = text2(error?.message);
+    return message === null ? void 0 : { code: text2(error?.code) ?? "", message };
   }
 
   // src/parts/llama-cpp/words.ts
@@ -2656,9 +2650,9 @@
   function place(host) {
     let shown3;
     return (key, draw16) => {
-      const text10 = JSON.stringify(key);
-      if (text10 !== shown3) {
-        shown3 = text10;
+      const text8 = JSON.stringify(key);
+      if (text8 !== shown3) {
+        shown3 = text8;
         host.replaceChildren(...draw16());
       }
     };
@@ -2692,10 +2686,10 @@
   });
 
   // src/parts/notices/draw.ts
-  function line2(className, role, text10) {
+  function line2(className, role, text8) {
     const shown3 = element("div", `rv-notice ${className}`);
     shown3.setAttribute("role", role);
-    shown3.append(element("span", "rv-notice-text", text10));
+    shown3.append(element("span", "rv-notice-text", text8));
     return shown3;
   }
   function lines(now) {
@@ -2788,37 +2782,40 @@
   var CONFIG = "/admin/config";
   var LIST_EVERY_MS2 = 5e3;
   function readRow4(value) {
-    const id = filled(at(value, "id"));
+    const row2 = loose(value);
+    const id = filled(row2.id);
     if (id === null) {
       return void 0;
     }
-    const status2 = at(value, "status");
+    const status2 = row2.status;
     return {
       id,
-      protocol: text(at(value, "protocol"), ""),
-      baseUrl: text(at(value, "base_url"), ""),
+      protocol: text(row2.protocol, ""),
+      baseUrl: text(row2.base_url, ""),
       status: status2 === "set" || status2 === "reenter" ? status2 : "missing",
-      hint: text(at(value, "hint"), null),
-      models: list(at(value, "models")).flatMap((model) => {
-        const name = filled(at(model, "name"));
-        return name === null ? [] : [{ name, upstream: text(at(model, "upstream"), "") }];
+      hint: text(row2.hint, null),
+      models: list(row2.models).flatMap((raw) => {
+        const model = loose(raw);
+        const name = filled(model.name);
+        return name === null ? [] : [{ name, upstream: text(model.upstream, "") }];
       })
     };
   }
   function readEndpoints(value) {
-    const endpoints2 = at(value, "endpoints");
+    const reply = loose(value);
+    const endpoints2 = reply.endpoints;
     if (!Array.isArray(endpoints2)) {
       return void 0;
     }
     const supported = {};
-    for (const [id, protocol] of Object.entries(objectOf(at(value, "supported")) ?? {})) {
+    for (const [id, protocol] of Object.entries(objectOf(reply.supported) ?? {})) {
       if (typeof protocol === "string") {
         supported[id] = protocol;
       }
     }
     return {
       known: true,
-      revision: filled(at(value, "revision")),
+      revision: filled(reply.revision),
       supported,
       rows: endpoints2.map(readRow4).filter((row2) => row2 !== void 0)
     };
@@ -2856,7 +2853,7 @@
       const path = `${ENDPOINTS}/${encodeURIComponent(id)}?revision=${encodeURIComponent(revision2)}`;
       const answer = method === "POST" ? await deps.send("POST", path, body) : await deps.send("DELETE", path, null);
       if (answer !== void 0 && answer.status === 200) {
-        const next = filled(at(jsonBody(answer), "revision"));
+        const next = filled(loose(jsonBody(answer)).revision);
         if (next !== null) {
           made.set({ ...made.store.now(), revision: next });
         }
@@ -2908,17 +2905,17 @@
   };
   var SPACE = /* @__PURE__ */ new Set([" ", "	", "\n", "\r"]);
   var LITERAL = /^(?:-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)$/;
-  function skip(text10, from) {
+  function skip(text8, from) {
     let i = from;
-    while (i < text10.length && SPACE.has(text10.charAt(i))) {
+    while (i < text8.length && SPACE.has(text8.charAt(i))) {
       i += 1;
     }
     return i;
   }
-  function stringEnd(text10, from) {
+  function stringEnd(text8, from) {
     let i = from + 1;
-    while (i < text10.length) {
-      const c = text10.charAt(i);
+    while (i < text8.length) {
+      const c = text8.charAt(i);
       if (c === "\\") {
         i += 2;
       } else if (c === '"') {
@@ -2929,64 +2926,64 @@
     }
     throw new NotJson();
   }
-  function members(text10, from) {
+  function members(text8, from) {
     const list2 = [];
-    let i = skip(text10, from + 1);
-    if (text10.charAt(i) === "}") {
+    let i = skip(text8, from + 1);
+    if (text8.charAt(i) === "}") {
       return { list: list2, close: i };
     }
     for (; ; ) {
-      if (text10.charAt(i) !== '"') {
+      if (text8.charAt(i) !== '"') {
         throw new NotJson();
       }
-      const keyEnd = stringEnd(text10, i);
-      const key = JSON.parse(text10.slice(i, keyEnd));
-      i = skip(text10, keyEnd);
-      if (text10.charAt(i) !== ":") {
+      const keyEnd = stringEnd(text8, i);
+      const key = JSON.parse(text8.slice(i, keyEnd));
+      i = skip(text8, keyEnd);
+      if (text8.charAt(i) !== ":") {
         throw new NotJson();
       }
-      const start2 = skip(text10, i + 1);
-      const end = valueEnd(text10, start2);
+      const start2 = skip(text8, i + 1);
+      const end = valueEnd(text8, start2);
       list2.push({ key, start: start2, end });
-      i = skip(text10, end);
-      if (text10.charAt(i) === "}") {
+      i = skip(text8, end);
+      if (text8.charAt(i) === "}") {
         return { list: list2, close: i };
       }
-      if (text10.charAt(i) !== ",") {
+      if (text8.charAt(i) !== ",") {
         throw new NotJson();
       }
-      i = skip(text10, i + 1);
+      i = skip(text8, i + 1);
     }
   }
-  function valueEnd(text10, from) {
-    const c = text10.charAt(from);
+  function valueEnd(text8, from) {
+    const c = text8.charAt(from);
     if (c === '"') {
-      return stringEnd(text10, from);
+      return stringEnd(text8, from);
     }
     if (c === "{") {
-      return members(text10, from).close + 1;
+      return members(text8, from).close + 1;
     }
     if (c === "[") {
-      let i2 = skip(text10, from + 1);
-      if (text10.charAt(i2) === "]") {
+      let i2 = skip(text8, from + 1);
+      if (text8.charAt(i2) === "]") {
         return i2 + 1;
       }
       for (; ; ) {
-        i2 = skip(text10, valueEnd(text10, i2));
-        if (text10.charAt(i2) === "]") {
+        i2 = skip(text8, valueEnd(text8, i2));
+        if (text8.charAt(i2) === "]") {
           return i2 + 1;
         }
-        if (text10.charAt(i2) !== ",") {
+        if (text8.charAt(i2) !== ",") {
           throw new NotJson();
         }
-        i2 = skip(text10, i2 + 1);
+        i2 = skip(text8, i2 + 1);
       }
     }
     let i = from;
-    while (i < text10.length && !SPACE.has(text10.charAt(i)) && !",]}".includes(text10.charAt(i))) {
+    while (i < text8.length && !SPACE.has(text8.charAt(i)) && !",]}".includes(text8.charAt(i))) {
       i += 1;
     }
-    if (!LITERAL.test(text10.slice(from, i))) {
+    if (!LITERAL.test(text8.slice(from, i))) {
       throw new NotJson();
     }
     return i;
@@ -2994,31 +2991,31 @@
   function find2(list2, key) {
     return list2.filter((member) => member.key === key).at(-1);
   }
-  function setIn(text10, from, path, value) {
+  function setIn(text8, from, path, value) {
     const [key, ...rest2] = path;
-    const { list: list2, close } = members(text10, from);
+    const { list: list2, close } = members(text8, from);
     const found = find2(list2, key);
     if (found !== void 0) {
       if (rest2.length === 0) {
-        return text10.slice(0, found.start) + value + text10.slice(found.end);
+        return text8.slice(0, found.start) + value + text8.slice(found.end);
       }
-      if (text10.charAt(found.start) !== "{") {
+      if (text8.charAt(found.start) !== "{") {
         throw new NotJson();
       }
-      return setIn(text10, found.start, rest2, value);
+      return setIn(text8, found.start, rest2, value);
     }
     const inner = rest2.reduceRight((made, name) => `{${JSON.stringify(name)}:${made}}`, value);
     const member = `${JSON.stringify(key)}:${inner}`;
     const last = list2.at(-1);
-    return last === void 0 ? text10.slice(0, close) + member + text10.slice(close) : `${text10.slice(0, last.end)},${member}${text10.slice(last.end)}`;
+    return last === void 0 ? text8.slice(0, close) + member + text8.slice(close) : `${text8.slice(0, last.end)},${member}${text8.slice(last.end)}`;
   }
-  function setAt(text10, path, value) {
+  function setAt(text8, path, value) {
     try {
-      const start2 = skip(text10, 0);
-      if (text10.charAt(start2) !== "{" || skip(text10, valueEnd(text10, start2)) !== text10.length) {
+      const start2 = skip(text8, 0);
+      if (text8.charAt(start2) !== "{" || skip(text8, valueEnd(text8, start2)) !== text8.length) {
         return void 0;
       }
-      return setIn(text10, start2, path, value);
+      return setIn(text8, start2, path, value);
     } catch {
       return void 0;
     }
@@ -3060,12 +3057,12 @@
       answer = read2;
       value = config;
     }
-    const text10 = configText(answer.body);
-    if (text10 === void 0) {
+    const text8 = configText(answer.body);
+    if (text8 === void 0) {
       deps.unreadable();
       return void 0;
     }
-    return { text: text10, config: at(value, "config"), revision: revision2 };
+    return { text: text8, config: at(value, "config"), revision: revision2 };
   }
   function settingsStager(deps) {
     return {
@@ -3613,8 +3610,8 @@
   var TUNNEL = "server.public_tunnel";
   var ORIGINS_PATH = ["server", "cors_origins"];
   var TUNNEL_PATH = ["server", "public_tunnel"];
-  function isOrigin(text10) {
-    const rest2 = text10.startsWith("http://") ? text10.slice(7) : text10.startsWith("https://") ? text10.slice(8) : void 0;
+  function isOrigin(text8) {
+    const rest2 = text8.startsWith("http://") ? text8.slice(7) : text8.startsWith("https://") ? text8.slice(8) : void 0;
     if (rest2 === void 0) {
       return false;
     }
@@ -3627,8 +3624,8 @@
     const portOk = port === null || /^\+?[0-9]+$/.test(port) && Number(port) > 0 && Number(port) <= 65535;
     return hostOk && portOk;
   }
-  function originProblem(text10) {
-    return isOrigin(text10) ? null : `server.cors_origins: "${text10}" is not a website origin (scheme://host[:port], no path; "*" is not allowed)`;
+  function originProblem(text8) {
+    return isOrigin(text8) ? null : `server.cors_origins: "${text8}" is not a website origin (scheme://host[:port], no path; "*" is not allowed)`;
   }
   function texts(value) {
     return list(value).filter((one) => typeof one === "string");
@@ -3846,10 +3843,10 @@
     return `Revoke "${name}"? Any program using it stops working at once. This can't be undone; you can make a new key.`;
   }
   var two2 = (value) => String(value).padStart(2, "0");
-  function when(text10, withTime = true) {
-    const time = new Date(text10);
-    if (text10 === "" || Number.isNaN(time.getTime())) {
-      return text10;
+  function when(text8, withTime = true) {
+    const time = new Date(text8);
+    if (text8 === "" || Number.isNaN(time.getTime())) {
+      return text8;
     }
     const day = `${time.getFullYear()}-${two2(time.getMonth() + 1)}-${two2(time.getDate())}`;
     return withTime ? `${day} ${two2(time.getHours())}:${two2(time.getMinutes())}` : day;
@@ -3883,8 +3880,8 @@
         return "The change was not staged.";
     }
   }
-  function button3(className, text10, onClick, disabled = false) {
-    const made = element("button", className, text10);
+  function button3(className, text8, onClick, disabled = false) {
+    const made = element("button", className, text8);
     made.type = "button";
     made.disabled = disabled;
     made.addEventListener("click", onClick);
@@ -4077,8 +4074,8 @@
     };
     const newKeyForm = () => {
       const form = element("div", "rv-secu-form");
-      const label = (text10, input) => {
-        const made = element("label", "rv-secu-flabel", text10);
+      const label = (text8, input) => {
+        const made = element("label", "rv-secu-flabel", text8);
         made.htmlFor = input.id;
         return made;
       };
@@ -4401,7 +4398,7 @@
   function fields2(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
   }
-  function text5(value) {
+  function text3(value) {
     return typeof value === "string" ? value : null;
   }
   function count2(value) {
@@ -4412,13 +4409,13 @@
   }
   function readRow5(value) {
     const row2 = fields2(value);
-    const key = text5(row2?.key);
+    const key = text3(row2?.key);
     if (row2 === void 0 || key === null || key === "") {
       return void 0;
     }
     return {
       key,
-      group: text5(row2.group) ?? "",
+      group: text3(row2.group) ?? "",
       paths: texts2(row2.paths),
       measuredPaths: texts2(row2.measured_paths),
       size: count2(row2.size_bytes) ?? 0,
@@ -4426,7 +4423,7 @@
       present: row2.present === true,
       clearable: row2.clearable === true,
       clearSize: count2(row2.clear_size_bytes) ?? 0,
-      blocked: text5(row2.blocked_reason)
+      blocked: text3(row2.blocked_reason)
     };
   }
   function readCaches(value) {
@@ -4444,11 +4441,11 @@
   }
   function readEntry(value) {
     const entry = fields2(value);
-    const name = text5(entry?.name);
+    const name = text3(entry?.name);
     if (entry === void 0 || name === null) {
       return void 0;
     }
-    return { name, path: text5(entry.path) ?? "", size: count2(entry.size_bytes) ?? 0 };
+    return { name, path: text3(entry.path) ?? "", size: count2(entry.size_bytes) ?? 0 };
   }
   function readEntries(value) {
     const answer = fields2(value);
@@ -4460,7 +4457,7 @@
   }
   function readResult(value) {
     const result = fields2(value);
-    const key = text5(result?.key);
+    const key = text3(result?.key);
     if (result === void 0 || key === null) {
       return void 0;
     }
@@ -4545,8 +4542,8 @@
   // src/parts/system/caches-controller.ts
   var GROUPS = ["gateway", "models"];
   function rank(row2) {
-    const at7 = GROUPS.indexOf(row2.group);
-    return at7 === -1 ? GROUPS.length : at7;
+    const at4 = GROUPS.indexOf(row2.group);
+    return at4 === -1 ? GROUPS.length : at4;
   }
   function tickable(row2) {
     return row2.clearable && row2.blocked === null;
@@ -4987,12 +4984,12 @@
     const whole = answerTypes(fields3(fields3(op)?.["responses"]) ?? {}).all.includes("text/event-stream");
     return { example: example2 === void 0 ? "{}" : JSON.stringify(starred(example2, writeOnly2), null, 2), writeOnly: writeOnly2, whole };
   }
-  function firstSentence(text10) {
-    if (typeof text10 !== "string") {
+  function firstSentence(text8) {
+    if (typeof text8 !== "string") {
       return "";
     }
-    const end = text10.indexOf(". ");
-    return end === -1 ? text10 : text10.slice(0, end + 1);
+    const end = text8.indexOf(". ");
+    return end === -1 ? text8 : text8.slice(0, end + 1);
   }
   function exampleValue(value) {
     if (typeof value === "string") {
@@ -5044,7 +5041,7 @@
   function fields4(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
   }
-  function text6(value) {
+  function text4(value) {
     return typeof value === "string" && value !== "" ? value : DASH;
   }
   function exampleText(value, indent) {
@@ -5120,10 +5117,10 @@
     }
     const where = param["in"];
     return {
-      name: text6(param["name"]),
+      name: text4(param["name"]),
       where: typeof where === "string" ? WHERE2[where] ?? DASH : DASH,
       required: param["required"] === true,
-      description: text6(param["description"]),
+      description: text4(param["description"]),
       example: exampleText(param["example"], 0) ?? DASH
     };
   }
@@ -5144,7 +5141,7 @@
         {
           status: status2,
           label: refusal ? "refusal or failure" : status2,
-          description: text6(answer["description"]),
+          description: text4(answer["description"]),
           body: example2 ?? (refusal && content !== void 0 ? ERROR_SAMPLE : null),
           noBody: content === void 0
         }
@@ -5153,7 +5150,7 @@
   }
   function readRoute(method, path, op, schemas) {
     const tags = op["tags"];
-    const group = Array.isArray(tags) ? text6(tags[0]) : DASH;
+    const group = Array.isArray(tags) ? text4(tags[0]) : DASH;
     const kind2 = signIn(op["security"]);
     const parameters2 = Array.isArray(op["parameters"]) ? op["parameters"] : [];
     const upper = method.toUpperCase();
@@ -5161,9 +5158,9 @@
       key: `${upper} ${path}`,
       method: upper,
       path,
-      name: text6(op["operationId"]),
+      name: text4(op["operationId"]),
       group,
-      description: text6(op["description"]),
+      description: text4(op["description"]),
       signIn: kind2,
       marks: marks(op, kind2),
       parameters: parameters2.map(readParam).filter((param) => param !== void 0),
@@ -5209,7 +5206,7 @@
     }
     order.push(DASH);
     const groups = order.map((name) => ({ name, routes: rows3.filter((row2) => row2.group === name) })).filter((group) => group.routes.length > 0);
-    return { version: text6(fields4(doc["info"])?.["version"]), openapi: openapiVersion(doc["openapi"]), groups, total: rows3.length };
+    return { version: text4(fields4(doc["info"])?.["version"]), openapi: openapiVersion(doc["openapi"]), groups, total: rows3.length };
   }
   function matches(route, filter) {
     const words = filter.toLowerCase().split(/\s+/).filter((word2) => word2 !== "");
@@ -5660,9 +5657,9 @@
 
 ${sent.body}`;
   }
-  function firstSentence2(text10) {
-    const end = text10.indexOf(". ");
-    return end === -1 ? text10 : text10.slice(0, end + 1);
+  function firstSentence2(text8) {
+    const end = text8.indexOf(". ");
+    return end === -1 ? text8 : text8.slice(0, end + 1);
   }
   function bodyFields(body) {
     try {
@@ -6288,13 +6285,13 @@ ${sent.body}`;
     }
     return [label, cell2];
   }
-  function bodyRows(text10, typed, act) {
+  function bodyRows(text8, typed, act) {
     const label = element("div", "rv-try-label rv-try-body-label", "body");
     label.append(element("small", "", "filled in from the example"));
     const box = element("textarea", "rv-try-input rv-try-body-box");
     box.spellcheck = false;
-    box.value = text10;
-    box.rows = Math.min(10, text10.split("\n").length + 1);
+    box.value = text8;
+    box.rows = Math.min(10, text8.split("\n").length + 1);
     box.dataset["id"] = BODY_ID;
     box.setAttribute("aria-label", "Request body (JSON)");
     box.addEventListener("input", () => typed(box.value));
@@ -6651,12 +6648,12 @@ ${sent.body}`;
     if (id === void 0 || box.tagName !== "INPUT" && box.tagName !== "TEXTAREA") {
       return null;
     }
-    const text10 = box.type !== "checkbox";
+    const text8 = box.type !== "checkbox";
     return {
       id,
-      start: text10 ? box.selectionStart : null,
-      end: text10 ? box.selectionEnd : null,
-      direction: text10 ? box.selectionDirection : null,
+      start: text8 ? box.selectionStart : null,
+      end: text8 ? box.selectionEnd : null,
+      direction: text8 ? box.selectionDirection : null,
       scroll: box.scrollTop
     };
   }
@@ -6732,8 +6729,8 @@ ${sent.body}`;
   }
 
   // src/screens/api/draw.ts
-  function copy(text10) {
-    void navigator.clipboard?.writeText(text10).catch(() => void 0);
+  function copy(text8) {
+    void navigator.clipboard?.writeText(text8).catch(() => void 0);
   }
   async function revision() {
     return readDirty(await call("GET", DIRTY))?.revision ?? void 0;
@@ -6853,90 +6850,90 @@ ${sent.body}`;
   // src/screens/discover/label.ts
   var digit = (code) => code !== void 0 && code >= "0" && code <= "9";
   var word = (code) => code !== void 0 && /^[A-Za-z0-9_]$/.test(code);
-  function literal(text10, at7, wanted) {
-    return text10.slice(at7, at7 + wanted.length).toLowerCase() === wanted ? at7 + wanted.length : void 0;
+  function literal(text8, at4, wanted) {
+    return text8.slice(at4, at4 + wanted.length).toLowerCase() === wanted ? at4 + wanted.length : void 0;
   }
-  function digits(text10, at7) {
-    if (at7 === void 0) {
+  function digits(text8, at4) {
+    if (at4 === void 0) {
       return void 0;
     }
-    let end = at7;
-    while (digit(text10[end])) {
+    let end = at4;
+    while (digit(text8[end])) {
       end += 1;
     }
-    return end > at7 ? end : void 0;
+    return end > at4 ? end : void 0;
   }
-  function rest(text10, at7) {
-    let end = at7;
-    while (word(text10[end])) {
+  function rest(text8, at4) {
+    let end = at4;
+    while (word(text8[end])) {
       end += 1;
     }
     return end;
   }
-  function someRest(text10, at7) {
-    if (at7 === void 0) {
+  function someRest(text8, at4) {
+    if (at4 === void 0) {
       return void 0;
     }
-    const end = rest(text10, at7);
-    return end > at7 ? end : void 0;
+    const end = rest(text8, at4);
+    return end > at4 ? end : void 0;
   }
-  var starts = (text10, at7) => at7 === 0 || "-_./\\ ".includes(text10[at7 - 1] ?? "");
-  var ends = (text10, at7) => at7 === text10.length || "-./\\".includes(text10[at7] ?? "");
-  function bpw(text10, at7) {
-    let end = digits(text10, literal(text10, at7, "-"));
+  var starts = (text8, at4) => at4 === 0 || "-_./\\ ".includes(text8[at4 - 1] ?? "");
+  var ends = (text8, at4) => at4 === text8.length || "-./\\".includes(text8[at4] ?? "");
+  function bpw(text8, at4) {
+    let end = digits(text8, literal(text8, at4, "-"));
     if (end === void 0) {
       return void 0;
     }
-    const dot = literal(text10, end, ".");
+    const dot = literal(text8, end, ".");
     if (dot !== void 0) {
-      end = digits(text10, dot);
+      end = digits(text8, dot);
     }
-    return end === void 0 ? void 0 : literal(text10, end, "bpw");
+    return end === void 0 ? void 0 : literal(text8, end, "bpw");
   }
-  function forms(text10, at7) {
-    const whole = (end) => end === text10.length ? end : void 0;
-    const after = (end, wanted) => end === void 0 ? void 0 : literal(text10, end, wanted);
-    const q2 = digits(text10, literal(text10, at7, "q"));
-    const mx = literal(text10, at7, "mxfp");
-    const nv = literal(text10, at7, "nvfp");
+  function forms(text8, at4) {
+    const whole = (end) => end === text8.length ? end : void 0;
+    const after = (end, wanted) => end === void 0 ? void 0 : literal(text8, end, wanted);
+    const q2 = digits(text8, literal(text8, at4, "q"));
+    const mx = literal(text8, at4, "mxfp");
+    const nv = literal(text8, at4, "nvfp");
     const found = [
-      [whole(mx === void 0 ? void 0 : rest(text10, mx)), false],
-      [whole(nv === void 0 ? void 0 : rest(text10, nv)), false],
-      [someRest(text10, after(digits(text10, literal(text10, at7, "iq")), "_")), false],
-      [digits(text10, after(digits(text10, literal(text10, at7, "tq")), "_")), false],
-      [someRest(text10, after(q2, "_k_")), false],
-      [digits(text10, after(q2, "_")), false],
+      [whole(mx === void 0 ? void 0 : rest(text8, mx)), false],
+      [whole(nv === void 0 ? void 0 : rest(text8, nv)), false],
+      [someRest(text8, after(digits(text8, literal(text8, at4, "iq")), "_")), false],
+      [digits(text8, after(digits(text8, literal(text8, at4, "tq")), "_")), false],
+      [someRest(text8, after(q2, "_k_")), false],
+      [digits(text8, after(q2, "_")), false],
       [after(q2, "_k"), false],
-      [literal(text10, at7, "bf16"), true],
-      [literal(text10, at7, "f16"), true],
-      [literal(text10, at7, "f32"), true]
+      [literal(text8, at4, "bf16"), true],
+      [literal(text8, at4, "f16"), true],
+      [literal(text8, at4, "f32"), true]
     ];
     return found.filter((one) => one[0] !== void 0);
   }
-  function quantAt(text10, at7) {
+  function quantAt(text8, at4) {
     const tryFrom = (core2) => {
-      for (const [end, float] of forms(text10, core2)) {
-        const suffix = bpw(text10, end);
-        const last = suffix !== void 0 && ends(text10, suffix) ? suffix : end;
-        if (ends(text10, last)) {
+      for (const [end, float] of forms(text8, core2)) {
+        const suffix = bpw(text8, end);
+        const last = suffix !== void 0 && ends(text8, suffix) ? suffix : end;
+        if (ends(text8, last)) {
           return [last, float];
         }
       }
       return void 0;
     };
-    const core = literal(text10, at7, "ud-") ?? at7;
-    return tryFrom(core) ?? (core !== at7 ? tryFrom(at7) : void 0);
+    const core = literal(text8, at4, "ud-") ?? at4;
+    return tryFrom(core) ?? (core !== at4 ? tryFrom(at4) : void 0);
   }
-  function firstQuant(text10) {
+  function firstQuant(text8) {
     const found = [];
-    let at7 = 0;
-    while (at7 < text10.length) {
-      const quant = starts(text10, at7) ? quantAt(text10, at7) : void 0;
+    let at4 = 0;
+    while (at4 < text8.length) {
+      const quant = starts(text8, at4) ? quantAt(text8, at4) : void 0;
       if (quant === void 0) {
-        at7 += 1;
+        at4 += 1;
       } else {
-        found.push({ text: text10.slice(at7, quant[0]), float: quant[1] });
-        at7 = quant[0];
+        found.push({ text: text8.slice(at4, quant[0]), float: quant[1] });
+        at4 = quant[0];
       }
     }
     return (found.find((one) => !one.float) ?? found[0])?.text;
@@ -6982,8 +6979,8 @@ ${sent.body}`;
   var SECTIONS = /* @__PURE__ */ new Set(["models", "datasets", "spaces", "collections", "blog", "docs", "posts"]);
   var named = (part2) => part2 !== void 0 && part2 !== "" && !/^\.+$/.test(part2);
   var PAIR = /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/;
-  function parseInput(text10) {
-    const trimmed = text10.trim();
+  function parseInput(text8) {
+    const trimmed = text8.trim();
     const link = /^https:\/\/(?:huggingface\.co|hf\.co)\/([^?#]*)/i.exec(trimmed);
     if (link !== null) {
       const parts2 = (link[1] ?? "").split("/").filter((part2) => part2 !== "");
@@ -7036,7 +7033,7 @@ ${sent.body}`;
     const base = `/admin/hf/search?${query.toString()}`;
     return tags.length === 0 ? [base] : tags.map((tag) => `${base}&pipeline_tag=${encodeURIComponent(tag)}`);
   }
-  function at4(value, key) {
+  function at2(value, key) {
     return value !== null && typeof value === "object" && !Array.isArray(value) ? value[key] : void 0;
   }
   function count3(value) {
@@ -7053,7 +7050,7 @@ ${sent.body}`;
     return value === null ? null : new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(value);
   }
   function readResult2(value) {
-    const raw = at4(value, "id") ?? at4(value, "modelId");
+    const raw = at2(value, "id") ?? at2(value, "modelId");
     const pair = typeof raw === "string" ? /^([^/]+)\/([^/]+)$/.exec(raw) : null;
     if (pair === null || !named(pair[1]) || !named(pair[2])) {
       return void 0;
@@ -7062,9 +7059,9 @@ ${sent.body}`;
       id: pair[0],
       owner: pair[1],
       name: pair[2],
-      likes: count3(at4(value, "likes")),
-      downloads: count3(at4(value, "downloads")),
-      updated: dateText(at4(value, "lastModified"))
+      likes: count3(at2(value, "likes")),
+      downloads: count3(at2(value, "downloads")),
+      updated: dateText(at2(value, "lastModified"))
     };
   }
   function mergeResults(answers3) {
@@ -7122,7 +7119,7 @@ ${sent.body}`;
     return Number.isFinite(billions) && billions > 0 ? billions * GUESS_PER_BILLION : null;
   }
   function sizeOf(file) {
-    for (const size3 of [at4(file, "size"), at4(at4(file, "lfs"), "size")]) {
+    for (const size3 of [at2(file, "size"), at2(at2(file, "lfs"), "size")]) {
       if (typeof size3 === "number" && Number.isFinite(size3) && size3 >= 0) {
         return size3;
       }
@@ -7130,13 +7127,13 @@ ${sent.body}`;
     return void 0;
   }
   function smallestVersion(page) {
-    const files = at4(page, "siblings");
+    const files = at2(page, "siblings");
     if (!Array.isArray(files)) {
       return null;
     }
     const byLabel = /* @__PURE__ */ new Map();
     for (const file of files) {
-      const path = at4(file, "rfilename");
+      const path = at2(file, "rfilename");
       const size3 = sizeOf(file);
       if (typeof path === "string" && size3 !== void 0 && isModelFile(path)) {
         const label = fileLabel(path).toLowerCase();
@@ -7181,24 +7178,24 @@ ${sent.body}`;
     return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : void 0;
   }
   function readVersions(value) {
-    const rows3 = at4(value, "versions");
+    const rows3 = at2(value, "versions");
     if (!Array.isArray(rows3)) {
       return void 0;
     }
     const versions = [];
     for (const row2 of rows3) {
-      const quant = at4(row2, "quant");
-      const sizeBytes = size2(at4(row2, "size_bytes"));
+      const quant = at2(row2, "quant");
+      const sizeBytes = size2(at2(row2, "size_bytes"));
       if (typeof quant !== "string" || quant === "" || sizeBytes === void 0) {
         continue;
       }
-      const file = at4(row2, "file");
+      const file = at2(row2, "file");
       versions.push({
         file: typeof file === "string" ? file : "",
         quant,
         sizeBytes,
-        downloadBytes: size2(at4(row2, "download_bytes")) ?? sizeBytes,
-        downloaded: at4(row2, "downloaded") === true
+        downloadBytes: size2(at2(row2, "download_bytes")) ?? sizeBytes,
+        downloaded: at2(row2, "downloaded") === true
       });
     }
     return versions.sort((a, b) => a.sizeBytes - b.sizeBytes);
@@ -7317,8 +7314,8 @@ ${sent.body}`;
         return;
       }
       cards2.set(id, null);
-      void sources.readme(result.owner, result.name).then((text10) => {
-        cards2.set(id, text10);
+      void sources.readme(result.owner, result.name).then((text8) => {
+        cards2.set(id, text8);
         update();
       });
     }
@@ -7367,7 +7364,7 @@ ${sent.body}`;
     function details2(result, mine) {
       const value = pageValues.get(key(result.id));
       const fresh = value === void 0 ? void 0 : readResult2(value);
-      const tags = at4(value, "tags");
+      const tags = at2(value, "tags");
       const state2 = versions.get(key(result.id)) ?? { kind: "loading" };
       const downloads2 = sources.downloads.now();
       let shown3;
@@ -7464,7 +7461,7 @@ ${sent.body}`;
           update();
         }
       };
-      for (let at7 = 0; at7 < AT_A_TIME; at7 += 1) {
+      for (let at4 = 0; at4 < AT_A_TIME; at4 += 1) {
         void worker();
       }
     }
@@ -7494,11 +7491,11 @@ ${sent.body}`;
     stops.push(sources.library.watch(update), sources.memory.watch(update), sources.diskFree.watch(update), sources.downloads.watch(downloadsChanged));
     search2();
     return {
-      type(text10) {
+      type(text8) {
         if (!open) {
           return;
         }
-        box = text10;
+        box = text8;
         searchSoon(TYPE_WAIT_MS);
       },
       sort(value) {
@@ -8075,7 +8072,7 @@ ${sent.body}`;
     "mprescripts",
     "none"
   ]);
-  var text7 = freeze(["#text"]);
+  var text5 = freeze(["#text"]);
   var html = freeze([
     "accept",
     "action",
@@ -8618,7 +8615,7 @@ ${sent.body}`;
       ...svg$1,
       ...svgFilters,
       ...mathMl$1,
-      ...text7
+      ...text5
     ]);
     let ALLOWED_ATTR = null;
     const DEFAULT_ALLOWED_ATTR = addToSet({}, [
@@ -8808,7 +8805,7 @@ ${sent.body}`;
       if (RETURN_DOM_FRAGMENT) RETURN_DOM = true;
       if (USE_PROFILES) {
         if ((objectHasOwnProperty(cfg, "ALLOWED_TAGS") || objectHasOwnProperty(cfg, "ALLOWED_ATTR")) && typeof console !== "undefined" && typeof console.warn === "function") console.warn("DOMPurify: USE_PROFILES overrides ALLOWED_TAGS and ALLOWED_ATTR. Do not use these options together.");
-        ALLOWED_TAGS = addToSet({}, text7);
+        ALLOWED_TAGS = addToSet({}, text5);
         ALLOWED_ATTR = create(null);
         if (USE_PROFILES.html === true) {
           addToSet(ALLOWED_TAGS, html$1);
@@ -9254,9 +9251,9 @@ ${sent.body}`;
         return true;
       }
       if (SAFE_FOR_TEMPLATES && nodeType === NODE_TYPE.text) {
-        const text10 = currentNode.textContent;
-        const content = _stripTemplateExpressions(text10);
-        if (text10 !== content) {
+        const text8 = currentNode.textContent;
+        const content = _stripTemplateExpressions(text8);
+        if (text8 !== content) {
           arrayPush(DOMPurify.removed, { element: currentNode.cloneNode() });
           currentNode.textContent = content;
         }
@@ -9641,7 +9638,7 @@ ${sent.body}`;
   var N = /[\s\p{P}\p{S}]/u;
   var Y = /[^\s\p{P}\p{S}]/u;
   var ot = g(/^((?![*_])punctSpace)/, "u").replace(/punctSpace/g, N).getRegex();
-  var at5 = /[\p{Pi}\p{Ps}"']/u;
+  var at3 = /[\p{Pi}\p{Ps}"']/u;
   var Ae = /(?!~)[\p{P}\p{S}]/u;
   var lt = /(?!~)[\s\p{P}\p{S}]/u;
   var ut = /(?:[^\s\p{P}\p{S}]|~)/u;
@@ -9650,7 +9647,7 @@ ${sent.body}`;
   var ct = g(Ee, "u").replace(/punct/g, L).getRegex();
   var ht = g(Ee, "u").replace(/punct/g, Ae).getRegex();
   var dt = /^(?:\*+(?:((?!\*)(?!openQuote)punct)|([^\s*]))?)|^_+(?:((?!_)(?!openQuote)punct)|([^\s_]))?/;
-  var gt = g(dt, "u").replace(/openQuote/g, at5).replace(/punct/g, L).getRegex();
+  var gt = g(dt, "u").replace(/openQuote/g, at3).replace(/punct/g, L).getRegex();
   var ze = "^[^_*]*?__[^_*]*?\\*[^_*]*?(?=__)|[^*]+(?=[^*])|(?!\\*)punct(\\*+)(?=[\\s]|$)|notPunctSpace(\\*+)(?!\\*)(?=punctSpace|$)|(?!\\*)punctSpace(\\*+)(?=notPunctSpace)|[\\s](\\*+)(?!\\*)(?=punct)|(?!\\*)punct(\\*+)(?!\\*)(?=punct)|notPunctSpace(\\*+)(?=notPunctSpace)";
   var kt = g(ze, "gu").replace(/notPunctSpace/g, Y).replace(/punctSpace/g, N).replace(/punct/g, L).getRegex();
   var ft = g(ze, "gu").replace(/notPunctSpace/g, ut).replace(/punctSpace/g, lt).replace(/punct/g, Ae).getRegex();
@@ -11112,13 +11109,13 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   var SIDEWAYS = "Scroll sideways for more";
   var BASE = "http://page.invalid/config/";
   var LINK_SCHEMES = /* @__PURE__ */ new Set(["http:", "https:", "mailto:"]);
-  function withoutFrontMatter(text10) {
-    const body = text10.startsWith("\uFEFF") ? text10.slice(1) : text10;
+  function withoutFrontMatter(text8) {
+    const body = text8.startsWith("\uFEFF") ? text8.slice(1) : text8;
     const lines2 = body.split("\n");
     if (lines2[0]?.trimEnd() !== "---") {
       return body;
     }
-    const end = lines2.findIndex((line3, at7) => at7 > 0 && line3.trimEnd() === "---");
+    const end = lines2.findIndex((line3, at4) => at4 > 0 && line3.trimEnd() === "---");
     return end === -1 ? body : lines2.slice(end + 1).join("\n");
   }
   function markdownToHtml(markdown) {
@@ -11228,8 +11225,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
 
   // src/core/card-anchors.ts
-  function headingName(text10) {
-    return text10.trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "").replace(/ /g, "-");
+  function headingName(text8) {
+    return text8.trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "").replace(/ /g, "-");
   }
   function headingNames(card3) {
     const names = /* @__PURE__ */ new Map();
@@ -11411,9 +11408,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       note.hidden = view.list.kind !== "note";
       note.textContent = view.list.kind === "note" ? view.list.text : "";
       head2.hidden = view.list.kind === "note";
-      const text10 = JSON.stringify(shown3);
-      if (text10 !== drawn) {
-        drawn = text10;
+      const text8 = JSON.stringify(shown3);
+      if (text8 !== drawn) {
+        drawn = text8;
         const ids = new Set(shown3.map((row2) => row2.id));
         for (const id of [...marks2.keys()].filter((one) => !ids.has(one))) {
           marks2.delete(id);
@@ -11429,7 +11426,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     none: "No GGUF files listed in this repo.",
     failed: "Could not load quant sizes for this repo."
   };
-  function text8(shown3, words) {
+  function text6(shown3, words) {
     if (shown3.textContent !== words) {
       shown3.textContent = words;
     }
@@ -11491,9 +11488,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
           name.append(element("span", "rv-q-parts", next.parts));
         }
       }
-      text8(size3, next.size);
+      text6(size3, next.size);
       fit.hidden = next.fit === null;
-      text8(fit, next.fit?.label ?? "");
+      text6(fit, next.fit?.label ?? "");
       fit.className = next.fit === null ? "rv-q-fit" : `rv-q-fit rv-q-fit-${next.fit.tone}`;
       const action = next.action;
       const bar = cell2.querySelector("progress");
@@ -11501,7 +11498,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       const progressKey = action.kind === "progress" ? `progress ${action.cancel} ${action.cancelling}` : "";
       if (action.kind === "progress" && actionShown === progressKey && bar !== null && pct !== null) {
         bar.value = action.percent;
-        text8(pct, `${action.percent}%`);
+        text6(pct, `${action.percent}%`);
       } else {
         const actionText = action.kind === "progress" ? progressKey : JSON.stringify(action);
         if (actionText !== actionShown) {
@@ -11534,11 +11531,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       table2.hidden = versions.kind !== "table";
       section.hidden = versions.kind !== "table";
       if (versions.kind !== "table") {
-        text8(note, NOTES[versions.kind]);
+        text6(note, NOTES[versions.kind]);
         return;
       }
       hiddenNote.hidden = versions.hidden === 0;
-      text8(hiddenNote, versions.hidden === 0 ? "" : `${versions.hidden} too large, hidden`);
+      text6(hiddenNote, versions.hidden === 0 ? "" : `${versions.hidden} too large, hidden`);
       const elements = [tableHead];
       const keep = /* @__PURE__ */ new Set();
       for (const row2 of versions.rows) {
@@ -11758,16 +11755,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   var PROGRESS_EVERY_MS = 700;
   var REFRESH_WAIT_MS = 1e4;
   var ACTIVE = /* @__PURE__ */ new Set(["loading", "downloading"]);
-  function at6(value, key) {
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value[key] : void 0;
-  }
   function readProgress(value) {
     if (value === null || typeof value !== "object" || Array.isArray(value)) {
       return void 0;
     }
-    const phase = at6(value, "phase");
-    const fraction = at6(value, "fraction");
-    const error = at6(value, "error");
+    const reply = loose(value);
+    const phase = reply.phase;
+    const fraction = reply.fraction;
+    const error = reply.error;
     return {
       phase: typeof phase === "string" ? phase : "loading",
       fraction: typeof fraction === "number" && Number.isFinite(fraction) ? Math.min(1, Math.max(0, fraction)) : null,
@@ -11782,11 +11777,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return { phase: read2.phase, fraction };
   }
   function readEvicted(value) {
-    const evicted = at6(value, "evicted");
+    const evicted = loose(value).evicted;
     return Array.isArray(evicted) ? evicted.filter((name) => typeof name === "string" && name !== "") : [];
   }
   function readFreed(value) {
-    const freed = at6(value, "freed_bytes");
+    const freed = loose(value).freed_bytes;
     return typeof freed === "number" && Number.isFinite(freed) && freed >= 0 ? freed : void 0;
   }
   function gbText(bytes) {
@@ -11805,7 +11800,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
   function isEnvelope(answer) {
     try {
-      return typeof at6(at6(JSON.parse(answer.body), "error"), "message") === "string";
+      return typeof at(at(JSON.parse(answer.body), "error"), "message") === "string";
     } catch {
       return false;
     }
@@ -12301,7 +12296,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       }
     };
   }
-  function text9(shown3, words) {
+  function text7(shown3, words) {
     if (shown3.textContent !== words) {
       shown3.textContent = words;
     }
@@ -12362,8 +12357,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       if (host.firstChild !== head2) {
         host.replaceChildren(...parts2);
       }
-      text9(title, view.title);
-      text9(author, view.author);
+      text7(title, view.title);
+      text7(author, view.author);
       const tagText = JSON.stringify(view.tags);
       if (tagText !== tagsShown) {
         tagsShown = tagText;
@@ -12372,38 +12367,38 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         );
       }
       showIf(tags, view.tags.length > 0);
-      text9(q2, view.quant);
-      text9(size3, view.size ?? "—");
+      text7(q2, view.quant);
+      text7(size3, view.size ?? "—");
       showIf(fit, view.fit !== null);
-      text9(fit, view.fit?.label ?? "");
+      text7(fit, view.fit?.label ?? "");
       fit.className = view.fit === null ? "rv-fit" : `rv-fit rv-fit-${view.fit.tone}`;
       action.set(view.button);
       action.element.classList.toggle("rv-on", view.button?.does === "unload" || view.button?.label === "✓ Loaded");
       showIf(note, view.button === null && view.note !== null);
-      text9(note, view.note ?? "");
+      text7(note, view.note ?? "");
       unload.set(view.unload);
       reveal2.set(view.reveal);
       showIf(revealed, view.revealed !== null);
-      text9(revealed, view.revealed ?? "");
+      text7(revealed, view.revealed ?? "");
       remove.set(view.remove);
       showIf(frees2, view.frees !== null);
-      text9(frees2, view.frees ?? "");
+      text7(frees2, view.frees ?? "");
       showIf(removeNote, view.removeNote !== null);
-      text9(removeNote, view.removeNote ?? "");
+      text7(removeNote, view.removeNote ?? "");
       showIf(manage, view.unload !== null || view.reveal !== null || view.remove !== null);
       showIf(confirm, view.confirm !== null);
-      text9(question4, view.confirm ?? "");
+      text7(question4, view.confirm ?? "");
       yes.set(view.confirm === null ? null : { label: "Remove", does: "confirm-remove" });
       no.set(view.confirm === null ? null : { label: "Cancel", does: "cancel-remove" });
       showIf(error, view.error !== null);
-      text9(error, view.error ?? "");
+      text7(error, view.error ?? "");
       const extra = view.error === null ? null : failedLoadExtra(view.name, view.error, mode2);
       showIf(errorLog, extra !== null);
       openLog2 = extra?.link?.open ?? null;
       showIf(logLink, extra?.link !== void 0);
-      text9(logLink, extra?.link === void 0 ? "" : `${extra.link.label} →`);
+      text7(logLink, extra?.link === void 0 ? "" : `${extra.link.label} →`);
       showIf(logAside, extra?.aside !== void 0);
-      text9(logAside, extra?.aside ?? "");
+      text7(logAside, extra?.aside ?? "");
     };
   }
 
@@ -12469,9 +12464,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         button13.setAttribute("aria-pressed", String(id === view.filter));
       }
       count6.textContent = view.known ? view.count : "";
-      const text10 = JSON.stringify(view.rows);
-      if (text10 !== drawn) {
-        drawn = text10;
+      const text8 = JSON.stringify(view.rows);
+      if (text8 !== drawn) {
+        drawn = text8;
         rows3.replaceChildren(...view.rows.map((row2) => rowElement2(row2, actions)));
       }
     };
@@ -12658,8 +12653,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return String(value).padStart(2, "0");
   }
   function clockText(seconds) {
-    const at7 = new Date(seconds * 1e3);
-    return `${two3(at7.getHours())}:${two3(at7.getMinutes())}:${two3(at7.getSeconds())}`;
+    const at4 = new Date(seconds * 1e3);
+    return `${two3(at4.getHours())}:${two3(at4.getMinutes())}:${two3(at4.getSeconds())}`;
   }
   function clearQuestion(finished) {
     return finished === 1 ? "Clear the 1 finished request? Its prompt and reply are gone for good. Requests still running stay." : `Clear the ${finished.toLocaleString("en-US")} finished requests? Their prompts and replies are gone for good. Requests still running stay.`;
@@ -12730,8 +12725,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const resetReason = own2(value, "reset_reason");
     const dropped = count5(own2(value, "dropped_bytes"));
     const truncatedHead = own2(value, "truncated_head");
-    const text10 = (field2) => field2 === null || typeof field2 === "string";
-    if (typeof status2 !== "string" || !STATUSES2.includes(status2) || !text10(reason) || !text10(path) || !text10(cursor) || !Array.isArray(lines2) || !lines2.every((line3) => typeof line3 === "string") || typeof reset !== "boolean" || dropped === void 0 || typeof truncatedHead !== "boolean") {
+    const text8 = (field2) => field2 === null || typeof field2 === "string";
+    if (typeof status2 !== "string" || !STATUSES2.includes(status2) || !text8(reason) || !text8(path) || !text8(cursor) || !Array.isArray(lines2) || !lines2.every((line3) => typeof line3 === "string") || typeof reset !== "boolean" || dropped === void 0 || typeof truncatedHead !== "boolean") {
       return void 0;
     }
     const why2 = reset && typeof resetReason === "string" && RESETS.includes(resetReason) ? resetReason : null;
@@ -12754,15 +12749,15 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     if (cursor !== null) {
       query.set("cursor", cursor);
     }
-    const text10 = query.toString();
-    return text10 === "" ? "/admin/logs" : `/admin/logs?${text10}`;
+    const text8 = query.toString();
+    return text8 === "" ? "/admin/logs" : `/admin/logs?${text8}`;
   }
   var GATEWAY_LEVEL = /^\S+\s+(ERROR|WARN|INFO|DEBUG|TRACE)\b/;
   var FAILED2 = /fail|error|out of memory|exiting/i;
   var WARNING = /\bwarn(ing)?\b/i;
-  function lineKind(family, text10) {
+  function lineKind(family, text8) {
     if (family === "gateway") {
-      const level = GATEWAY_LEVEL.exec(text10)?.[1];
+      const level = GATEWAY_LEVEL.exec(text8)?.[1];
       if (level === "ERROR") {
         return "err";
       }
@@ -12771,13 +12766,13 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       }
       return level === "DEBUG" || level === "TRACE" ? "dbg" : "";
     }
-    if (text10.startsWith("#")) {
+    if (text8.startsWith("#")) {
       return "cmd";
     }
-    if (FAILED2.test(text10)) {
+    if (FAILED2.test(text8)) {
       return "err";
     }
-    return WARNING.test(text10) ? "warn" : "";
+    return WARNING.test(text8) ? "warn" : "";
   }
   function sizeText5(bytes) {
     return bytes === 0 ? "empty" : `${Math.round(bytes / 1024).toLocaleString("en-US")} KB`;
@@ -12790,22 +12785,22 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
   }
   function whenText(seconds, now) {
-    const at7 = new Date(seconds * 1e3);
-    const time = `${two4(at7.getHours())}:${two4(at7.getMinutes())}`;
-    if (sameDay(at7, now)) {
+    const at4 = new Date(seconds * 1e3);
+    const time = `${two4(at4.getHours())}:${two4(at4.getMinutes())}`;
+    if (sameDay(at4, now)) {
       return time;
     }
     const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-    if (sameDay(at7, yesterday)) {
+    if (sameDay(at4, yesterday)) {
       return `Yesterday ${time}`;
     }
-    const year = at7.getFullYear() === now.getFullYear() ? "" : ` ${at7.getFullYear()}`;
-    return `${at7.getDate()} ${MONTHS[at7.getMonth()] ?? ""}${year} ${time}`;
+    const year = at4.getFullYear() === now.getFullYear() ? "" : ` ${at4.getFullYear()}`;
+    return `${at4.getDate()} ${MONTHS[at4.getMonth()] ?? ""}${year} ${time}`;
   }
   var REDACTED = "<redacted>";
-  function redactedParts(text10) {
+  function redactedParts(text8) {
     const parts2 = [];
-    text10.split(REDACTED).forEach((piece, index) => {
+    text8.split(REDACTED).forEach((piece, index) => {
       if (index > 0) {
         parts2.push(null);
       }
@@ -12914,8 +12909,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       if (divider !== null && added.length > 0) {
         dividers.push({ before: next, text: divider });
       }
-      for (const text10 of added) {
-        lines2.push({ n: next, text: text10, kind: lineKind(family, text10), marked: marked.has(text10.trim()) });
+      for (const text8 of added) {
+        lines2.push({ n: next, text: text8, kind: lineKind(family, text8), marked: marked.has(text8.trim()) });
         next += 1;
       }
       if (lines2.length > MAX_LINES) {
@@ -13061,8 +13056,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
 
   // src/screens/logs/draw-logs.ts
-  function button8(className, text10, run) {
-    const made = element("button", className, text10);
+  function button8(className, text8, run) {
+    const made = element("button", className, text8);
     made.type = "button";
     made.addEventListener("click", run);
     return made;
@@ -13070,8 +13065,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   function chip2() {
     return element("span", "rv-logs-red", "<redacted>");
   }
-  function withChips(text10) {
-    return redactedParts(text10).map((part2) => part2 === null ? chip2() : document.createTextNode(part2));
+  function withChips(text8) {
+    return redactedParts(text8).map((part2) => part2 === null ? chip2() : document.createTextNode(part2));
   }
   function lineRow(line3, fresh) {
     const classes = ["rv-logs-ln"];
@@ -13085,9 +13080,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       classes.push("rv-logs-new");
     }
     const row2 = element("div", classes.join(" "));
-    const text10 = element("span", "rv-logs-text");
-    text10.append(...withChips(line3.text));
-    row2.append(element("span", "rv-logs-no", String(line3.n)), text10);
+    const text8 = element("span", "rv-logs-text");
+    text8.append(...withChips(line3.text));
+    row2.append(element("span", "rv-logs-no", String(line3.n)), text8);
     return row2;
   }
   function rows(lines2, dividers, fresh) {
@@ -13218,8 +13213,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   // src/screens/logs/draw-requests.ts
   var PRIVACY = "The newest 50 chats sent to the Gateway (Workshop's and other programs', local and online models), kept in memory only and emptied when the Gateway restarts. Only this page, opened in a browser from the tray, can read them. Prompts are kept as text: pictures show as [image], and keys and headers are never kept.";
   var HEADINGS = ["Started", "Model", "Route", "From", "Status", "Time", "Tokens in → out", "Speed"];
-  function button9(className, text10, run) {
-    const made = element("button", className, text10);
+  function button9(className, text8, run) {
+    const made = element("button", className, text8);
     made.type = "button";
     made.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -13263,8 +13258,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     box.append(element("span", "rv-req-question", words), buttons);
     return box;
   }
-  function cell(className, text10) {
-    return element("td", className, text10);
+  function cell(className, text8) {
+    return element("td", className, text8);
   }
   function details(row2, detail2, act) {
     const box = element("div", "rv-req-detail");
@@ -13706,8 +13701,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     };
   }
   function readScanFolders(value) {
-    const config = objectOf(at(value, "config"));
-    const settings2 = objectOf(at(value, "settings"));
+    const reply = loose(value);
+    const config = objectOf(reply.config);
+    const settings2 = objectOf(reply.settings);
     if (config === void 0 || settings2 === void 0) {
       return void 0;
     }
@@ -13724,7 +13720,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return scanDirsOf(now.review.config);
   }
   function readSuggested(value) {
-    const folders = at(value, "folders");
+    const folders = loose(value).folders;
     if (!Array.isArray(folders)) {
       return void 0;
     }
@@ -13821,21 +13817,21 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       });
       return path2 === "" || listed ? null : [...entries2, path2];
     }
-    const at7 = placeOf(entries2, edit.index, edit.path);
-    if (at7 === null) {
+    const at4 = placeOf(entries2, edit.index, edit.path);
+    if (at4 === null) {
       return null;
     }
     const next = [...entries2];
     if (edit.kind === "remove") {
-      next.splice(at7, 1);
+      next.splice(at4, 1);
       return next;
     }
-    const entry = entries2[at7];
+    const entry = entries2[at4];
     const path = entryPath(entry);
     if (path === null || entrySubfolders(entry) === edit.on) {
       return null;
     }
-    next[at7] = edit.on ? { path, subfolders: true } : path;
+    next[at4] = edit.on ? { path, subfolders: true } : path;
     return next;
   }
   var SCAN_DIRS = ["local", "scan_dirs"];
@@ -13880,9 +13876,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         runOnly: false
       });
     });
-    saved.folders.filter((folder) => folder.source === "command_line").forEach((folder, at7) => {
+    saved.folders.filter((folder) => folder.source === "command_line").forEach((folder, at4) => {
       rows3.push({
-        key: `run:${at7}`,
+        key: `run:${at4}`,
         index: null,
         path: folder.path,
         status: statusView(folder.status),
@@ -14000,22 +13996,24 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return `${FOLDERS}?path=${encodeURIComponent(path)}${hidden ? "&show_hidden=1" : ""}`;
   }
   function readListing(value) {
-    const current = filled(at(value, "current"));
+    const reply = loose(value);
+    const current = filled(reply.current);
     if (current === null) {
       return void 0;
     }
     const entries2 = [];
-    for (const entry of list(at(value, "entries"))) {
-      const name = filled(at(entry, "name"));
+    for (const raw of list(reply.entries)) {
+      const entry = loose(raw);
+      const name = filled(entry.name);
       if (name !== null) {
-        entries2.push({ name, hidden: at(entry, "hidden") === true });
+        entries2.push({ name, hidden: entry.hidden === true });
       }
     }
     return {
       current,
-      parent: filled(at(value, "parent")),
+      parent: filled(reply.parent),
       entries: entries2,
-      suggestions: list(at(value, "suggestions")).filter((place2) => typeof place2 === "string" && place2 !== "")
+      suggestions: list(reply.suggestions).filter((place2) => typeof place2 === "string" && place2 !== "")
     };
   }
   function insideOf(current, name) {
@@ -14148,16 +14146,16 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   // src/screens/model-folders/folder-window-draw.ts
   var WINDOW_TITLE = "Choose a folder";
   function drawFolderWindow(doc, act) {
-    const made = (tag, className, text10) => {
+    const made = (tag, className, text8) => {
       const node = doc.createElement(tag);
       node.className = className;
-      if (text10 !== void 0) {
-        node.textContent = text10;
+      if (text8 !== void 0) {
+        node.textContent = text8;
       }
       return node;
     };
-    const button13 = (className, text10, onClick) => {
-      const node = made("button", className, text10);
+    const button13 = (className, text8, onClick) => {
+      const node = made("button", className, text8);
       node.type = "button";
       node.addEventListener("click", onClick);
       return node;
@@ -14309,11 +14307,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     let drawn = "";
     const show = (view) => {
       adding.busy(view.busy);
-      const text10 = JSON.stringify(view);
-      if (text10 === drawn) {
+      const text8 = JSON.stringify(view);
+      if (text8 === drawn) {
         return;
       }
-      drawn = text10;
+      drawn = text8;
       rows3.replaceChildren(...view.rows.map((row2) => rowLine(row2, view.busy, act)));
       chips.replaceChildren(
         ...view.chips.map((folder) => {
@@ -14337,7 +14335,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         },
         suggested: suggestedFolders,
         stage: (edit) => settings.stage(SCAN_DIRS, scanDirsChange(edit)),
-        notify: (text10) => notify("error", text10)
+        notify: (text8) => notify("error", text8)
       },
       show
     );
@@ -14397,15 +14395,17 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     });
   }
   function readState(answers3) {
-    const names = at(answers3.profiles, "profiles");
-    const live2 = readEntries2(at(answers3.config, "config"));
+    const names = loose(answers3.profiles).profiles;
+    const configAnswer = loose(answers3.config);
+    const live2 = readEntries2(configAnswer.config);
     if (!Array.isArray(names) || live2 === void 0 || objectOf(answers3.pending) === void 0) {
       return void 0;
     }
-    const pending2 = at(answers3.pending, "pending") === true;
-    const stagedConfig = at(answers3.pending, "config");
+    const pendingAnswer = loose(answers3.pending);
+    const pending2 = pendingAnswer.pending === true;
+    const stagedConfig = pendingAnswer.config;
     const staged = pending2 ? readEntries2(stagedConfig) ?? null : null;
-    const edited2 = staged === null ? at(answers3.config, "config") : stagedConfig;
+    const edited2 = staged === null ? configAnswer.config : stagedConfig;
     const inEffect = names.filter((name) => typeof name === "string" && name !== "").map((name) => ({ name, models: live2.find((entry) => entry.name === name)?.models ?? [] }));
     return {
       known: true,
@@ -14413,8 +14413,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       staged,
       localModels: readLocalModels(edited2),
       speechModels: readSpeechModels(edited2),
-      running: filled(at(answers3.status, "profile")),
-      saved: filled(at(at(answers3.pending, "profile"), "active_profile"))
+      running: filled(loose(answers3.status).profile),
+      saved: filled(at(pendingAnswer.profile, "active_profile"))
     };
   }
   function profilesStore(deps) {
@@ -14451,7 +14451,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     if (answer?.status !== 200 || value === void 0) {
       return { kind: "failed" };
     }
-    const restart = at(value, "restart_required");
+    const restart = loose(value).restart_required;
     if (typeof restart !== "boolean") {
       odd();
       return { kind: "failed" };
@@ -14496,21 +14496,21 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const accurate = of("final");
     if (on) {
       if (role === "final" && fast.length === 0) {
-        const text10 = `Tick a fast speech model first. ${model} is an accurate one: it only corrects what a fast one has typed, so a profile can't have it on its own.`;
-        return { models: [...models], hint: { kind: "stop", text: text10, first: null } };
+        const text8 = `Tick a fast speech model first. ${model} is an accurate one: it only corrects what a fast one has typed, so a profile can't have it on its own.`;
+        return { models: [...models], hint: { kind: "stop", text: text8, first: null } };
       }
       const other = (role === "interim" ? fast : accurate)[0];
       if (other !== void 0 && other !== model) {
-        const text10 = `A profile has only one ${role === "interim" ? "fast" : "accurate"} speech model, so ${model} takes the place of ${other}.`;
-        return { models: models.map((one) => one === other ? model : one), hint: { kind: "info", text: text10, first: null } };
+        const text8 = `A profile has only one ${role === "interim" ? "fast" : "accurate"} speech model, so ${model} takes the place of ${other}.`;
+        return { models: models.map((one) => one === other ? model : one), hint: { kind: "info", text: text8, first: null } };
       }
       return { models: ticked(models, model, true), hint: null };
     }
     const first = accurate[0];
     if (role === "interim" && first !== void 0) {
       const another = speech.some((one) => one.role === "interim" && one.name !== model);
-      const text10 = `Untick ${first} first. It is the accurate one, and a profile can't have an accurate speech model without a fast one.${another ? " To change the fast one instead, just tick the other fast one." : ""}`;
-      return { models: [...models], hint: { kind: "stop", text: text10, first } };
+      const text8 = `Untick ${first} first. It is the accurate one, and a profile can't have an accurate speech model without a fast one.${another ? " To change the fast one instead, just tick the other fast one." : ""}`;
+      return { models: [...models], hint: { kind: "stop", text: text8, first } };
     }
     return { models: ticked(models, model, false), hint: null };
   }
@@ -14651,8 +14651,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       reading: !state2.known,
       error: draft.error,
       ticks: state2.localModels.map((model) => {
-        const at7 = shownTicked.indexOf(model.name);
-        return { name: model.name, source: model.source, order: at7 === -1 ? null : at7 + 1 };
+        const at4 = shownTicked.indexOf(model.name);
+        return { name: model.name, source: model.source, order: at4 === -1 ? null : at4 + 1 };
       }),
       speech: speechTicks(state2, draft.models, hint?.first ?? null),
       hint,
@@ -14756,9 +14756,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         draft = null;
         update();
       },
-      typeName(text10) {
+      typeName(text8) {
         if (draft !== null) {
-          draft = { ...draft, name: text10, error: null };
+          draft = { ...draft, name: text8, error: null };
           update();
         }
       },
@@ -15056,7 +15056,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         if (panel === null || panel.key !== view.edit.key) {
           panel?.element.remove();
           panel = makePanel(view.edit, {
-            typeName: (text11) => act()?.typeName(text11),
+            typeName: (text9) => act()?.typeName(text9),
             tick: (model, on) => act()?.tick(model, on),
             save: () => void act()?.save(),
             cancel: () => act()?.cancel(),
@@ -15071,11 +15071,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
           panel.show(view.edit, view.busy);
         }
       }
-      const text10 = JSON.stringify([view.cards, view.busy]);
-      if (text10 === drawn) {
+      const text8 = JSON.stringify([view.cards, view.busy]);
+      if (text8 === drawn) {
         return;
       }
-      drawn = text10;
+      drawn = text8;
       list2.replaceChildren(...view.cards.map((card3) => cardLine(card3, view.busy, act)));
     };
     opened3 = openProfiles(
@@ -15089,8 +15089,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         },
         switchTo: switchProfile,
         applyNeedsRestart: () => changes.now().restart,
-        restart: (text10) => text10 === null ? clearRestart() : setRestart(text10),
-        notify: (text10) => notify("error", text10)
+        restart: (text8) => text8 === null ? clearRestart() : setRestart(text8),
+        notify: (text8) => notify("error", text8)
       },
       show
     );
@@ -15244,8 +15244,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     soniox: { tile: "dark", rounded: true }
   };
   function letters(shown3, name = "") {
-    for (const text10 of [shown3, name]) {
-      const found = text10.match(/[\p{L}\p{N}]/gu);
+    for (const text8 of [shown3, name]) {
+      const found = text8.match(/[\p{L}\p{N}]/gu);
       if (found !== null) {
         return found.slice(0, 2).join("").toUpperCase();
       }
@@ -15642,9 +15642,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       }
       note.hidden = view.empty === null;
       note.textContent = view.empty ?? "";
-      const text10 = JSON.stringify(view.rows);
-      if (text10 !== drawn) {
-        drawn = text10;
+      const text8 = JSON.stringify(view.rows);
+      if (text8 !== drawn) {
+        drawn = text8;
         rows3.replaceChildren(...view.rows.map((row2) => rowElement3(row2, choose2)));
       }
     };
@@ -15779,10 +15779,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const main = element("div", "rv-prov-mmain");
     main.append(name, meta);
     const right = element("div", "rv-prov-mright");
-    const at7 = row2.context.lastIndexOf(" ");
-    if (at7 > 0) {
+    const at4 = row2.context.lastIndexOf(" ");
+    if (at4 > 0) {
       const context = element("div", "rv-prov-mctx");
-      context.append(element("b", "", row2.context.slice(0, at7)), row2.context.slice(at7));
+      context.append(element("b", "", row2.context.slice(0, at4)), row2.context.slice(at4));
       right.append(context);
     }
     if (row2.abilities.length > 0) {
@@ -15871,11 +15871,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const keyBox = makeKeyBox(actions);
     let entering = false;
     return (view) => {
-      const text10 = JSON.stringify(view);
-      if (text10 === drawn) {
+      const text8 = JSON.stringify(view);
+      if (text8 === drawn) {
         return;
       }
-      drawn = text10;
+      drawn = text8;
       const focused3 = document.activeElement;
       const key = focused3 instanceof HTMLElement && host.contains(focused3) ? focused3.getAttribute(FOCUS) : null;
       const open = view !== null && view.keyBox !== null;
@@ -15916,11 +15916,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       refresh.textContent = view.refresh.label;
       refresh.disabled = !view.refresh.enabled;
       chips.hidden = view.chips.length === 0;
-      const text10 = JSON.stringify(view.chips);
-      if (text10 === drawn) {
+      const text8 = JSON.stringify(view.chips);
+      if (text8 === drawn) {
         return;
       }
-      drawn = text10;
+      drawn = text8;
       chips.replaceChildren(
         ...view.chips.map((chip3) => {
           const button13 = element("button", chip3.on ? "rv-prov-chip rv-on" : "rv-prov-chip", `${chip3.label} ${chip3.count}`);
@@ -15981,7 +15981,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       refresh: () => void sheet.refresh(),
       connect: (id, body) => endpoints.connect(id, body),
       remove: (id) => endpoints.remove(id),
-      notify: (text10) => notify("error", text10)
+      notify: (text8) => notify("error", text8)
     };
     screen = openProviders(sources, (view) => {
       showControls(view);
@@ -16023,7 +16023,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     };
   }
   function readOnlineModels(value) {
-    const config = objectOf(at(value, "config"));
+    const config = objectOf(loose(value).config);
     if (config === void 0) {
       return void 0;
     }
@@ -16319,11 +16319,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       }
       empty.hidden = view.empty === null;
       empty.textContent = view.empty ?? "";
-      const text10 = JSON.stringify([view.connections, view.others]);
-      if (text10 === drawn) {
+      const text8 = JSON.stringify([view.connections, view.others]);
+      if (text8 === drawn) {
         return;
       }
-      drawn = text10;
+      drawn = text8;
       rows3.replaceChildren(
         ...view.connections.flatMap((connection) => [
           connectionElement(connection, actions),
@@ -16397,11 +16397,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   function drawPanel2(host, actions) {
     let drawn;
     return (view) => {
-      const text10 = JSON.stringify(view);
-      if (text10 === drawn) {
+      const text8 = JSON.stringify(view);
+      if (text8 === drawn) {
         return;
       }
-      drawn = text10;
+      drawn = text8;
       if (view === null) {
         host.replaceChildren();
       } else {
@@ -16422,11 +16422,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     host.append(top, chips);
     let drawn = "";
     return (view) => {
-      const text10 = JSON.stringify(view.chips);
-      if (text10 === drawn) {
+      const text8 = JSON.stringify(view.chips);
+      if (text8 === drawn) {
         return;
       }
-      drawn = text10;
+      drawn = text8;
       chips.replaceChildren(
         ...view.chips.map((chip3) => {
           const button13 = element("button", chip3.on ? "rv-remote-chip rv-on" : "rv-remote-chip", `${chip3.label} ${chip3.count}`);
@@ -16462,7 +16462,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       endpoints,
       staged: stagedConnections,
       remove: (id) => endpoints.remove(id),
-      notify: (text10) => notify("error", text10)
+      notify: (text8) => notify("error", text8)
     };
     screen = openRemote(sources, (view) => {
       showControls(view);
@@ -16600,14 +16600,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const parts2 = host.split(".");
     return parts2.length === 4 && parts2[0] === "127" && parts2.every((part2) => /^(0|[1-9][0-9]{0,2})$/.test(part2) && Number(part2) <= 255);
   }
-  function loopbackOrigin(text10) {
-    const afterScheme = text10.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "");
-    if (afterScheme === text10 || /[/?#@\\]/.test(afterScheme)) {
+  function loopbackOrigin(text8) {
+    const afterScheme = text8.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "");
+    if (afterScheme === text8 || /[/?#@\\]/.test(afterScheme)) {
       return null;
     }
     let url;
     try {
-      url = new URL(text10);
+      url = new URL(text8);
     } catch {
       return null;
     }

@@ -14,7 +14,8 @@ import { forget, get, report, send, unreadable } from "../core/api.ts";
 import { notify } from "../core/notices.ts";
 import { askAgain, every } from "../core/poll.ts";
 import { type Stop, type Watchable, makeStore } from "../core/store.ts";
-import { at, filled, list, objectOf, text } from "./fields.ts";
+import type { Endpoint, EndpointList, EndpointModel } from "../types/api.ts";
+import { filled, list, loose, objectOf, text } from "./fields.ts";
 import { changes } from "./changes.ts";
 import { type Refusal, STALE, jsonBody, readRefusal } from "./refusals.ts";
 
@@ -56,39 +57,42 @@ export interface Endpoints {
 
 /** One row, or `undefined` without an id. */
 function readRow(value: unknown): EndpointRow | undefined {
-  const id = filled(at(value, "id"));
+  const row = loose<Endpoint>(value);
+  const id = filled(row.id);
   if (id === null) {
     return undefined;
   }
-  const status = at(value, "status");
+  const status = row.status;
   return {
     id,
-    protocol: text(at(value, "protocol"), ""),
-    baseUrl: text(at(value, "base_url"), ""),
+    protocol: text(row.protocol, ""),
+    baseUrl: text(row.base_url, ""),
     status: status === "set" || status === "reenter" ? status : "missing",
-    hint: text(at(value, "hint"), null),
-    models: list(at(value, "models")).flatMap((model) => {
-      const name = filled(at(model, "name"));
-      return name === null ? [] : [{ name, upstream: text(at(model, "upstream"), "") }];
+    hint: text(row.hint, null),
+    models: list(row.models).flatMap((raw) => {
+      const model = loose<EndpointModel>(raw);
+      const name = filled(model.name);
+      return name === null ? [] : [{ name, upstream: text(model.upstream, "") }];
     }),
   };
 }
 
 /** A `GET /admin/endpoints` answer, or `undefined` without an `endpoints` list. */
 export function readEndpoints(value: unknown): Endpoints | undefined {
-  const endpoints = at(value, "endpoints");
+  const reply = loose<EndpointList>(value);
+  const endpoints = reply.endpoints;
   if (!Array.isArray(endpoints)) {
     return undefined;
   }
   const supported: Record<string, string> = {};
-  for (const [id, protocol] of Object.entries(objectOf(at(value, "supported")) ?? {})) {
+  for (const [id, protocol] of Object.entries(objectOf(reply.supported) ?? {})) {
     if (typeof protocol === "string") {
       supported[id] = protocol;
     }
   }
   return {
     known: true,
-    revision: filled(at(value, "revision")),
+    revision: filled(reply.revision),
     supported,
     rows: endpoints.map(readRow).filter((row) => row !== undefined),
   };
@@ -171,7 +175,7 @@ export function endpointsStore(deps: EndpointsDeps): EndpointsStore {
     const path = `${ENDPOINTS}/${encodeURIComponent(id)}?revision=${encodeURIComponent(revision)}` as const;
     const answer = method === "POST" ? await deps.send("POST", path, body) : await deps.send("DELETE", path, null);
     if (answer !== undefined && answer.status === 200) {
-      const next = filled(at(jsonBody(answer), "revision"));
+      const next = filled(loose<EndpointList>(jsonBody(answer)).revision);
       if (next !== null) {
         made.set({ ...made.store.now(), revision: next });
       }

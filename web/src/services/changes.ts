@@ -17,7 +17,8 @@ import { announce, forget, get, report, send, unreadable } from "../core/api.ts"
 import { notify } from "../core/notices.ts";
 import { askAgain, every } from "../core/poll.ts";
 import { type Stop, type Watchable, makeStore } from "../core/store.ts";
-import { at, filled } from "./fields.ts";
+import type { ApplyAnswer, ConfigDirty, RevertAnswer } from "../types/api.ts";
+import { filled, loose } from "./fields.ts";
 import { stagedEndpointIds } from "./providers.ts";
 import { type Refusal, jsonBody, readRefusal } from "./refusals.ts";
 import { type Review, readReview } from "./review.ts";
@@ -73,10 +74,11 @@ export type RevertOutcome = Exclude<ApplyOutcome, { readonly kind: "applied" } |
 
 /** A dirty check: whether something is staged, and its revision. */
 export function readDirty(value: unknown): { dirty: boolean; revision: string | null } | undefined {
-  if (at(value, "dirty") === undefined) {
+  const read = loose<ConfigDirty>(value);
+  if (read.dirty === undefined) {
     return undefined;
   }
-  return { dirty: at(value, "dirty") === true, revision: filled(at(value, "revision")) };
+  return { dirty: read.dirty === true, revision: filled(read.revision) };
 }
 
 /** What the store needs: the page's own, or a test's. */
@@ -196,7 +198,7 @@ export function changesStore(deps: ChangesDeps): ChangesStore {
 
   /** After a done Apply or Revert: tells Workshop, shows the notice, reads again. */
   async function done(action: "apply" | "revert", answer: Answer, words: string): Promise<void> {
-    revision = filled(at(jsonBody(answer), "revision")) ?? revision;
+    revision = filled(loose<ApplyAnswer | RevertAnswer>(jsonBody(answer)).revision) ?? revision;
     change({ review: null });
     deps.announce(action);
     deps.notify("success", words);
@@ -227,18 +229,18 @@ export function changesStore(deps: ChangesDeps): ChangesStore {
         if (!("status" in answer)) {
           return answer;
         }
-        const body = jsonBody(answer);
-        const applied = at(body, "applied");
+        const body = loose<ApplyAnswer>(jsonBody(answer));
+        const applied = body.applied;
         if (typeof applied !== "boolean") {
           deps.unreadable();
           return { kind: "failed" };
         }
         if (!applied) {
-          revision = filled(at(body, "revision")) ?? revision;
+          revision = filled(body.revision) ?? revision;
           await ask(true);
           return { kind: "nothing" };
         }
-        const restartRequired = at(body, "restart_required") === true;
+        const restartRequired = body.restart_required === true;
         if (restartRequired) {
           change({ restart: true });
         }

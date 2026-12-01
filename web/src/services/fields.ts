@@ -35,3 +35,16 @@ export function positive(value: unknown): number | null {
 export function list(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
 }
+
+/**
+ * A reply's fields named as the Gateway documents them (`T` is a type made
+ * from `docs/openapi.json`, `web/src/types/api.ts`): `tsc` checks each name
+ * read, while every value stays unchecked (`unknown`) until the reader has
+ * validated it, since an answer can be malformed (decision 456).
+ */
+export type Loose<T> = { readonly [K in keyof T]?: unknown };
+
+/** `value`'s fields as `Loose<T>` (none when it is not an object). */
+export function loose<T>(value: unknown): Loose<T> {
+  return (objectOf(value) ?? {}) as Loose<T>;
+}

@@ -17,6 +17,8 @@ import { SYSTEM } from "../core/hardware.ts";
 import { notify } from "../core/notices.ts";
 import { askAgain, every } from "../core/poll.ts";
 import { type Stop, type Watchable, makeStore } from "../core/store.ts";
+import type { Download, DownloadList } from "../types/api.ts";
+import { type Loose, loose, text } from "./fields.ts";
 import { library } from "./library.ts";
 
 /** The route (S-18.16). */
@@ -50,38 +52,29 @@ export interface Downloads {
   readonly cancelling: readonly number[];
 }
 
-/** `value[key]` when `value` is an object. */
-function at(value: unknown, key: string): unknown {
-  return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>)[key] : undefined;
-}
-
-/** `value` when it is text, else `fallback`. */
-function text<T>(value: unknown, fallback: T): string | T {
-  return typeof value === "string" ? value : fallback;
-}
-
 /** One row, or `undefined` without a source. */
 function readRow(value: unknown): DownloadRow | undefined {
-  const source = at(value, "source");
+  const m: Loose<Download> = loose<Download>(value);
+  const source = m.source;
   if (typeof source !== "string" || source === "") {
     return undefined;
   }
-  const id = at(value, "id");
-  const fraction = at(value, "fraction");
+  const id = m.id;
+  const fraction = m.fraction;
   return {
     id: typeof id === "number" && Number.isInteger(id) && id >= 0 ? id : null,
     source,
-    status: text(at(value, "status"), ""),
-    error: text(at(value, "error"), null),
+    status: text(m.status, ""),
+    error: text(m.error, null),
     fraction: typeof fraction === "number" && Number.isFinite(fraction) ? Math.min(1, Math.max(0, fraction)) : null,
-    model: text(at(value, "model"), null),
-    startedBy: text(at(value, "started_by"), "download"),
+    model: text(m.model, null),
+    startedBy: text(m.started_by, "download"),
   };
 }
 
 /** The rows of a `GET /admin/downloads` answer; `undefined` without a `downloads` list. */
 export function readDownloads(value: unknown): DownloadRow[] | undefined {
-  const rows = at(value, "downloads");
+  const rows = loose<DownloadList>(value).downloads;
   return Array.isArray(rows) ? rows.map(readRow).filter((row) => row !== undefined) : undefined;
 }
 
@@ -241,7 +234,7 @@ export function downloadsStore(deps: DownloadsDeps): DownloadsStore {
       try {
         const answer = await deps.send("POST", DOWNLOADS, JSON.stringify({ source }));
         const job = deps.report(answer);
-        const id = at(job, "id");
+        const id = loose<Download>(job).id;
         if (answer !== undefined && (answer.status === 200 || answer.status === 202)) {
           if (typeof id === "number" && Number.isInteger(id)) {
             seen.add(id);

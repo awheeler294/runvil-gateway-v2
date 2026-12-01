@@ -10,7 +10,8 @@ import { notify } from "../core/notices.ts";
 import { every } from "../core/poll.ts";
 import { type Stop, type Watchable, makeStore } from "../core/store.ts";
 import { readEndpoints } from "./endpoints.ts";
-import { at, filled, list, objectOf, positive, text } from "./fields.ts";
+import type { ConfigAnswer } from "../types/api.ts";
+import { at, filled, list, loose, objectOf, positive, text } from "./fields.ts";
 
 /** The routes (S-2.6, S-16.26). */
 export const CONFIG = "/admin/config";
@@ -66,7 +67,7 @@ function readModel(value: unknown): OnlineModel | undefined {
 
 /** The online models of a `GET /admin/config` answer, in its order; `undefined` without a `config` object. */
 export function readOnlineModels(value: unknown): OnlineModel[] | undefined {
-  const config = objectOf(at(value, "config"));
+  const config = objectOf(loose<ConfigAnswer>(value).config);
   if (config === undefined) {
     return undefined;
   }

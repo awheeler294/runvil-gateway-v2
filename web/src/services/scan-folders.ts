@@ -12,7 +12,9 @@ import { forget, get, unreadable } from "../core/api.ts";
 import { notify } from "../core/notices.ts";
 import { every } from "../core/poll.ts";
 import { type Stop, type Watchable, makeStore } from "../core/store.ts";
-import { at, filled, list, objectOf } from "./fields.ts";
+import type { ConfigAnswer } from "../types/api.ts";
+import type { SuggestFoldersAnswer } from "../types/operations.ts";
+import { at, filled, list, loose, objectOf } from "./fields.ts";
 
 /** The routes (S-2.6, S-19.20). */
 export const CONFIG = "/admin/config";
@@ -65,8 +67,9 @@ function readFolder(value: unknown): FolderReport | undefined {
 
 /** A `GET /admin/config` answer, or `undefined` without its `config` and `settings` objects. */
 export function readScanFolders(value: unknown): ScanFolders | undefined {
-  const config = objectOf(at(value, "config"));
-  const settings = objectOf(at(value, "settings"));
+  const reply = loose<ConfigAnswer>(value);
+  const config = objectOf(reply.config);
+  const settings = objectOf(reply.settings);
   if (config === undefined || settings === undefined) {
     return undefined;
   }
@@ -98,7 +101,7 @@ export function stagedScanDirs(now: StagedEdit): unknown[] | null {
 
 /** A `GET /admin/folders/suggested` answer's folders, or `undefined` without a `folders` list. */
 export function readSuggested(value: unknown): string[] | undefined {
-  const folders = at(value, "folders");
+  const folders = loose<SuggestFoldersAnswer>(value).folders;
   if (!Array.isArray(folders)) {
     return undefined;
   }

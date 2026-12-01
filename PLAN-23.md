@@ -41,3 +41,8 @@
 - Kept in core, as the one owner of each subject changed only through its own exported functions: api.ts's `state`, `mode`, `transport`, `announcer`, and notices.ts's `shown` (core must not import services; api, index and poll use notices).
 - `cargo xtask web-check` now refuses a module-level `let`/`var` in web/src outside services/ and test files. It reads the TypeScript tokens (every declarator and destructured name, tabs, `declare`, same-line, top-level blocks; not comments or strings). The five kept ones are on an allow-list in `crates/xtask/src/web_loose.rs` with one shared reason, each allowed once, in its own file.
 - Left: mutable consts in core (registry's lists, poll's route table, api's GET cache, notices' watchers) are not `let`s and stay.
+
+## Done: 23.5 (sprint 23, page structure: reply types from the Rust side, first half)
+- New `loose<T>()` in services/fields.ts: reads a reply's fields by the names of the generated types (web/src/types), so `tsc` checks every name; each value stays `unknown` and is still validated by its reader.
+- Switched to the generated types (readers and their validation kept): library, downloads, changes, folder-browser (BrowseFoldersAnswer matches), scan-folders, loads, endpoints, online, profiles. Their local `at` copies are gone; entries inside the untyped `config` object still use `at`.
+- Left for 23.6: secrets, security, stage-settings, review, providers, model-folders/edits, profiles/edits, discover/versions, and the check. Sheet and Hugging Face search/model replies stay hand-read (the owner's answer).

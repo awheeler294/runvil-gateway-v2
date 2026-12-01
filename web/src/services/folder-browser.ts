@@ -11,7 +11,8 @@
 import type { PathOf } from "../core/api.ts";
 import { readHere, send, unreadable } from "../core/api.ts";
 import type { Answer } from "../core/bridge.ts";
-import { at, filled, list } from "./fields.ts";
+import type { BrowseFoldersAnswer } from "../types/operations.ts";
+import { type Loose, filled, list, loose } from "./fields.ts";
 
 export type { Answer };
 
@@ -48,22 +49,24 @@ export function folderAddress(path: string, hidden: boolean): PathOf<"GET"> {
 
 /** A folder answer, or `undefined` without its `current` folder. */
 export function readListing(value: unknown): Listing | undefined {
-  const current = filled(at(value, "current"));
+  const reply = loose<BrowseFoldersAnswer>(value);
+  const current = filled(reply.current);
   if (current === null) {
     return undefined;
   }
   const entries: Subfolder[] = [];
-  for (const entry of list(at(value, "entries"))) {
-    const name = filled(at(entry, "name"));
+  for (const raw of list(reply.entries)) {
+    const entry: Loose<BrowseFoldersAnswer["entries"][number]> = loose<BrowseFoldersAnswer["entries"][number]>(raw);
+    const name = filled(entry.name);
     if (name !== null) {
-      entries.push({ name, hidden: at(entry, "hidden") === true });
+      entries.push({ name, hidden: entry.hidden === true });
     }
   }
   return {
     current,
-    parent: filled(at(value, "parent")),
+    parent: filled(reply.parent),
     entries,
-    suggestions: list(at(value, "suggestions")).filter((place): place is string => typeof place === "string" && place !== ""),
+    suggestions: list(reply.suggestions).filter((place): place is string => typeof place === "string" && place !== ""),
   };
 }
 

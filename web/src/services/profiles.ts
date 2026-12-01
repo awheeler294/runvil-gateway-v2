@@ -14,7 +14,8 @@ import { forget, get, report, send, unreadable } from "../core/api.ts";
 import { notify } from "../core/notices.ts";
 import { every } from "../core/poll.ts";
 import { type Stop, type Watchable, makeStore } from "../core/store.ts";
-import { at, filled, list, objectOf, text } from "./fields.ts";
+import type { ConfigAnswer, PendingConfig, Profiles, StatusReport, SwitchAnswer } from "../types/api.ts";
+import { at, filled, list, loose, objectOf, text } from "./fields.ts";
 
 export type { Answer };
 
@@ -114,15 +115,17 @@ function readSpeechModels(config: unknown): SpeechModel[] {
 
 /** The four answers read into one state; `undefined` when one is not the answer expected. */
 export function readState(answers: { profiles: unknown; config: unknown; pending: unknown; status: unknown }): ProfilesState | undefined {
-  const names = at(answers.profiles, "profiles");
-  const live = readEntries(at(answers.config, "config"));
+  const names = loose<Profiles>(answers.profiles).profiles;
+  const configAnswer = loose<ConfigAnswer>(answers.config);
+  const live = readEntries(configAnswer.config);
   if (!Array.isArray(names) || live === undefined || objectOf(answers.pending) === undefined) {
     return undefined;
   }
-  const pending = at(answers.pending, "pending") === true;
-  const stagedConfig = at(answers.pending, "config");
+  const pendingAnswer = loose<PendingConfig>(answers.pending);
+  const pending = pendingAnswer.pending === true;
+  const stagedConfig = pendingAnswer.config;
   const staged = pending ? (readEntries(stagedConfig) ?? null) : null;
-  const edited = staged === null ? at(answers.config, "config") : stagedConfig;
+  const edited = staged === null ? configAnswer.config : stagedConfig;
   const inEffect = names
     .filter((name) => typeof name === "string" && name !== "")
     .map((name: string) => ({ name, models: live.find((entry) => entry.name === name)?.models ?? [] }));
@@ -132,8 +135,8 @@ export function readState(answers: { profiles: unknown; config: unknown; pending
     staged,
     localModels: readLocalModels(edited),
     speechModels: readSpeechModels(edited),
-    running: filled(at(answers.status, "profile")),
-    saved: filled(at(at(answers.pending, "profile"), "active_profile")),
+    running: filled(loose<StatusReport>(answers.status).profile),
+    saved: filled(at(pendingAnswer.profile, "active_profile")),
   };
 }
 
@@ -201,7 +204,7 @@ export function readSwitch(answer: Answer | undefined, show: (answer: Answer | u
   if (answer?.status !== 200 || value === undefined) {
     return { kind: "failed" };
   }
-  const restart = at(value, "restart_required");
+  const restart = loose<SwitchAnswer>(value).restart_required;
   if (typeof restart !== "boolean") {
     odd();
     return { kind: "failed" };

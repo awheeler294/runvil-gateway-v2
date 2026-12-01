@@ -5,6 +5,8 @@
 // (S-20.11). A bad or missing field never breaks the list.
 
 import { forget, get, unreadable } from "../core/api.ts";
+import type { LibraryList, LibraryModel } from "../types/api.ts";
+import { type Loose, loose, text } from "./fields.ts";
 import { notify } from "../core/notices.ts";
 import { every } from "../core/poll.ts";
 import { type Stop, type Watchable, makeStore } from "../core/store.ts";
@@ -46,40 +48,29 @@ export interface Library {
   readonly rows: readonly LibraryRow[];
 }
 
-/** `value[key]` when `value` is an object. */
-function at(value: unknown, key: string): unknown {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)[key]
-    : undefined;
-}
-
-/** `value` when it is text, else `fallback`. */
-function text<T>(value: unknown, fallback: T): string | T {
-  return typeof value === "string" ? value : fallback;
-}
-
 /** One row, or `undefined` when it has no name to act on. */
 function readRow(value: unknown): LibraryRow | undefined {
-  const name = at(value, "name");
+  const m: Loose<LibraryModel> = loose<LibraryModel>(value);
+  const name = m.name;
   if (typeof name !== "string" || name === "") {
     return undefined;
   }
-  const title = text(at(value, "title"), "");
-  const size = at(value, "size_bytes");
-  const files = at(value, "files");
+  const title = text(m.title, "");
+  const size = m.size_bytes;
+  const files = m.files;
   const first: unknown = Array.isArray(files) ? files[0] : undefined;
   return {
     name,
     title: title === "" ? name : title,
-    author: text(at(value, "author"), ""),
-    quant: text(at(value, "quant"), ""),
-    repo: text(at(value, "repo"), null),
-    downloaded: at(value, "downloaded") === true,
+    author: text(m.author, ""),
+    quant: text(m.quant, ""),
+    repo: text(m.repo, null),
+    downloaded: m.downloaded === true,
     sizeBytes: typeof size === "number" && Number.isFinite(size) && size > 0 ? size : 0,
-    state: text(at(value, "state"), "unloaded"),
-    error: text(at(value, "error"), null),
-    loaded: at(value, "loaded") === true,
-    removable: at(value, "removable") === true,
+    state: text(m.state, "unloaded"),
+    error: text(m.error, null),
+    loaded: m.loaded === true,
+    removable: m.removable === true,
     file: typeof first === "string" && first !== "" ? first : null,
   };
 }
@@ -90,7 +81,7 @@ function readRow(value: unknown): LibraryRow | undefined {
  * other field that is missing or of another kind reads as empty.
  */
 export function readLibrary(value: unknown): LibraryRow[] | undefined {
-  const models = at(value, "models");
+  const models = loose<LibraryList>(value).models;
   if (!Array.isArray(models)) {
     return undefined;
   }
