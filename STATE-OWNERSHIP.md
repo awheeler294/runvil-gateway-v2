@@ -74,7 +74,7 @@ Paths are under `crates/gateway/src`. Every writer replaces whole-then-rename
 | `settings/change_log/file.rs` | The settings change log | `ChangeLog`'s state mutex |
 | `auth/named_keys/file.rs` | The named keys file | `NamedKeys::writing()` mutex |
 | `download/sheet.rs` | The local copy of the cloud model sheet | One download at a time (`running`) |
-| `llama/server/template_file.rs` | A model's chat template file, before it loads | None. A known race: an evicted server's stop deletes the file while a new load of the same model reuses it (`llama/models/usage.rs` evict sets Unloaded before the old server stops); to be fixed in milestone 23.2 |
+| `llama/server/template_file.rs` | A model's chat template file, before it loads | A process-wide owner registry in the same file (one lock). Each start of a model numbers itself and becomes the file's owner as it writes; a stop or let-go deletes the file only while it is still the owner. A slow stop of an old server therefore never deletes the file a newer start of the same model wrote, in either order (fixed in 23.2) |
 
 ## Apply and switching profiles
 

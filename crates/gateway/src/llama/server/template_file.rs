@@ -15,10 +15,12 @@
 //! server is let go of. Only this file is ever deleted, never one the
 //! settings name.
 
+use std::collections::HashMap;
 use std::ffi::OsString;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
 use sha2::{Digest, Sha256};
 
@@ -58,17 +60,39 @@ pub(crate) fn path_for(folder: &Path, name: &str) -> PathBuf {
     folder.join(format!("override-{safe}-{hash}.jinja"))
 }
 
-/// The template file a model server was started with, if any; deleted
-/// once, by [`TemplateFile::remove`] or when let go of.
+/// Each file's current owner: the start that last wrote it. A stop deletes
+/// the file only while it is still the owner, so a slow stop of an old
+/// server never deletes the file a newer start of the same model wrote
+/// (S-11.19). One lock covers an owner's change plus its write, and a
+/// check plus its delete, so the two never interleave.
+static OWNERS: LazyLock<Mutex<HashMap<PathBuf, u64>>> = LazyLock::new(Mutex::default);
+
+/// The next start's number.
+static STARTS: AtomicU64 = AtomicU64::new(1);
+
+fn owners() -> MutexGuard<'static, HashMap<PathBuf, u64>> {
+    OWNERS.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The template file a model server was started with, if any, and the
+/// start's number; deleted once, by [`TemplateFile::remove`] or when let go
+/// of, unless a newer start owns the file by then.
 #[derive(Debug, Default)]
-pub(crate) struct TemplateFile(Mutex<Option<PathBuf>>);
+pub(crate) struct TemplateFile(Mutex<Option<(PathBuf, u64)>>);
 
 impl TemplateFile {
-    /// Deletes the file, if there is one still.
+    /// Deletes the file, if there is one still and this start still owns it.
     pub(crate) fn remove(&self) {
         let taken = self.0.lock().unwrap_or_else(PoisonError::into_inner).take();
-        if let Some(path) = taken
-            && let Err(error) = std::fs::remove_file(&path)
+        let Some((path, start)) = taken else {
+            return;
+        };
+        let mut owners = owners();
+        if owners.get(&path) != Some(&start) {
+            return;
+        }
+        owners.remove(&path);
+        if let Err(error) = std::fs::remove_file(&path)
             && error.kind() != std::io::ErrorKind::NotFound
         {
             tracing::warn!(
@@ -95,6 +119,8 @@ pub(crate) fn put(name: &str, options: &LoadOptions) -> (Vec<OsString>, Template
     let Some(template) = &options.template else {
         return (args, TemplateFile::default());
     };
+    let start = STARTS.fetch_add(1, Ordering::Relaxed);
+    let mut owners = owners();
     if let Err(error) = write_if_changed(&template.path, &template.text) {
         tracing::warn!(
             "model \"{name}\": its chat template could not be written to {} ({error}); it starts with its own template",
@@ -102,6 +128,7 @@ pub(crate) fn put(name: &str, options: &LoadOptions) -> (Vec<OsString>, Template
         );
         return (args, TemplateFile::default());
     }
+    owners.insert(template.path.clone(), start);
     let at = template.at.min(args.len());
     args.splice(
         at..at,
@@ -110,7 +137,10 @@ pub(crate) fn put(name: &str, options: &LoadOptions) -> (Vec<OsString>, Template
             template.path.clone().into_os_string(),
         ],
     );
-    (args, TemplateFile(Mutex::new(Some(template.path.clone()))))
+    (
+        args,
+        TemplateFile(Mutex::new(Some((template.path.clone(), start)))),
+    )
 }
 
 /// Writes `text` to `path` unless it holds that text already.

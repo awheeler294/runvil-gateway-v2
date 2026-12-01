@@ -15,3 +15,20 @@
   names the known race (23.2); the switch row says writes or deletes; the
   check now also counts `use` imports (names, `{}` lists, `as` renames) and
   calls split across lines, and Gate fields of any visibility.
+
+## Done: 23.2 (server state ownership: template-file race)
+
+- Bug: an old server's slow stop deleted the model's chat template file after
+  a new load of the same model had (not) rewritten it, so the new llama-server
+  got a missing --chat-template-file. Unload, evict and cancel all had it.
+- Fix (llama/server/template_file.rs): an owner registry under one lock; each
+  start numbers itself and owns the file as it writes; remove and drop delete
+  only while still the owner. Closes the race in both orders.
+- Tests (inside, s11_19_...): late old delete keeps the new file (seen failing
+  first); early delete then new start rewrites it. No outside test: it would
+  need the stop and the next load to overlap within 5 s (timing luck).
+- STATE-OWNERSHIP.md template_file row updated.
+- Left: nothing.
+- Review fix: a start whose write failed no longer erases the file's live
+  owner (the owner is recorded only after the write succeeds); test
+  s11_19_a_failed_write_leaves_the_files_owner_in_place (Windows; seen failing first).

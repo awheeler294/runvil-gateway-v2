@@ -139,3 +139,73 @@ fn s11_18_a_stopped_model_servers_template_file_is_deleted() {
     server.stop();
     assert!(!path.exists());
 }
+
+/// A start of `m` writing `path`.
+fn start(path: &std::path::Path) -> super::TemplateFile {
+    put(
+        "m",
+        &options(Some(Override {
+            path: path.to_owned(),
+            text: "{{ messages }}".to_owned(),
+            at: 0,
+        })),
+    )
+    .1
+}
+
+#[test]
+fn s11_19_an_old_servers_delete_after_a_new_start_keeps_the_file() {
+    let scratch = Scratch::new("template-owner-late-delete");
+    let path = scratch.join("override-m-62c66a7a.jinja");
+    let old = start(&path);
+    // The new start's write is skipped (same text); then the old stop deletes.
+    let new = start(&path);
+    old.remove();
+    assert!(path.exists(), "the new start's file was deleted");
+    new.remove();
+    assert!(!path.exists());
+}
+
+#[test]
+fn s11_19_a_new_start_after_the_old_delete_writes_the_file_again() {
+    let scratch = Scratch::new("template-owner-early-delete");
+    let path = scratch.join("override-m-62c66a7a.jinja");
+    let old = start(&path);
+    old.remove();
+    assert!(!path.exists());
+    let new = start(&path);
+    assert!(path.exists());
+    drop(old);
+    assert!(path.exists(), "a second removal deleted the new file");
+    drop(new);
+    assert!(!path.exists());
+}
+
+#[test]
+#[cfg(windows)]
+fn s11_19_a_failed_write_leaves_the_files_owner_in_place() {
+    use std::os::windows::fs::OpenOptionsExt as _;
+
+    let scratch = Scratch::new("template-owner-failed-write");
+    let path = scratch.join("override-m-62c66a7a.jinja");
+    let a = start(&path);
+    // A handle sharing nothing makes the next start's write fail.
+    let held = fs::File::options()
+        .read(true)
+        .share_mode(0)
+        .open(&path)
+        .unwrap();
+    let (args, b) = put(
+        "m",
+        &options(Some(Override {
+            path: path.clone(),
+            text: "{{ other }}".to_owned(),
+            at: 0,
+        })),
+    );
+    assert_eq!(texts(&args), ["--a", "1", "--b", "2"], "the write worked");
+    drop(held);
+    drop(b);
+    a.remove();
+    assert!(!path.exists(), "A's file was left behind");
+}
