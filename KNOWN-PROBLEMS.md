@@ -996,3 +996,19 @@ rerun-and-ignored.
   pass over the held audio failed before the over-limit append arrived,
   so the earlier refusal won. Not fixed in this planning session; for the
   next building session to look at, test-first.
+
+## A load-settings test failed once in 24.2's push (2026-12-02)
+
+- **Which test:** `gateway-conformance::models
+  load_route_settings::s10_6_a_failed_call_puts_the_earlier_settings_back`.
+- **What it printed:** the third start, set up to crash at start
+  (`crash_at_start: Some(1)`), was answered as loaded: `assertion left ==
+  right failed: {"status":"loaded","model":"m",...} left: 200 right: 502`
+  (load_route_settings.rs:238), after 10.7 s instead of the usual 5.5 s.
+- **What else was running:** only the full pre-push run (3,872 tests in
+  parallel) for milestone 24.2's push; the 24.3 helper was reading only.
+  The same test passed in the 24.2 builder's whole `models` run, and 5 runs
+  out of 5 on its own afterwards.
+- **Cause (not yet checked):** probably timing under load: the fake model
+  server's planned crash came after the Gateway had already seen it ready.
+  To be made independent of timing, test-first, in feature 11's work.
