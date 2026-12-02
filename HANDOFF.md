@@ -108,6 +108,10 @@ never delete it; the R-95 rules still apply (dictation only).
 
 ## Waiting for the owner
 
+0. 22.4 (2026-12-02, the owner asked for it): `GET-NEW-GATEWAY.cmd`
+   downloads the share kit's zip from a Google Drive link, checks it and
+   swaps it in (SPRINT-22-BUILDS.md, "22.4"). Waiting for the owner's Drive
+   link; then `cargo xtask get-file <link>` and the owner's own try.
 1. The Settings > General sketch with the Stop button, at the start of
    sprint 24: the owner approves it separately before that screen is
    built.

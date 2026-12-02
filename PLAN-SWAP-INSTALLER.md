@@ -567,3 +567,72 @@ real zip (not run here).
   The existing tests' stand-in "new" Gateway now carries the mark.
 - `.gitattributes`: the kit's .txt is CRLF; a test checks the zip's text files.
 - READ-ME-FIRST.txt wording as asked; `make_zip` takes the Gateway as a slice.
+
+## 22.4, one file that downloads the new Gateway (installer feature; the owner, 2026-12-02)
+
+The owner asked for a single double-click file, `GET-NEW-GATEWAY.cmd`, that
+fetches the share kit's zip from a shared Google Drive link and swaps it in,
+so nobody unpacks a zip and everyone gets the newest build.
+
+Source: `crates/xtask/share-kit/GET-NEW-GATEWAY.cmd` (CRLF). Made with the
+Drive link filled in by `cargo xtask get-file <drive share link>`, which
+writes `target\share\GET-NEW-GATEWAY.cmd`; it accepts a Drive file link
+(`https://drive.google.com/file/d/<id>/view...` or `...open?id=<id>`), takes
+the file id (letters, digits, `-`, `_` only) and refuses anything else. The
+file's download address is `https://drive.google.com/uc?export=download&id=<id>`.
+
+What it does, in order, with plain messages:
+1. Runvil must be in `%LOCALAPPDATA%\Runvil` and its Gateway must not be
+   running (same checks and messages as the kit's files); otherwise stop,
+   change nothing.
+2. Say which Gateway is in use now (the swap mark decides), then ask:
+   S = swap in the newest new Gateway, B = switch back to Runvil's own,
+   Q = quit. B works exactly like the kit's SWITCH-BACK-GATEWAY.cmd.
+3. For S: download the zip with Windows PowerShell (`Invoke-WebRequest
+   -UseBasicParsing`, TLS 1.2, a time limit, never default credentials)
+   into a new folder under `%TEMP%`; then unpack it there (`Expand-Archive`).
+4. Check it before touching Runvil: the zip unpacked; `runvil-gateway.exe`
+   is there, carries the swap mark, and matches its line in
+   `SHA256SUMS.txt`. This catches a broken or wrong download (a Drive page
+   instead of the file, a cut-off download); it does not guard against
+   someone changing the Drive file (only the owner edits it).
+5. Swap in exactly as the kit's SWAP-IN-NEW-GATEWAY.cmd (the backup offer,
+   keeping Runvil's own as `.original`, the after-update rule), then delete
+   the temporary folder, also on failure.
+Plain messages for: no internet or the address can't be reached; the link
+doesn't lead to the file (not shared with "anyone with the link", or a
+Google page came back); too slow (time limit); the check failed.
+
+Tests (stand-in folders through `SWAP_TEST_INSTALL` / `SWAP_TEST_HOME`, and
+`SWAP_TEST_LINK` pointing at a stand-in web server on 127.0.0.1 inside the
+test that never asks for a sign-in): swap from a good zip; switch back;
+refused when the zip is bad, has no marked Gateway, or its checksum is wrong
+(nothing in Runvil changes, temp folder gone); a server that answers with an
+HTML page; a server that never answers (time limit); Runvil missing; the
+link maker accepts both Drive link shapes and refuses others. Only the owner
+tries it against the real Drive link.
+
+## Done: 22.4 (milestone 22.4)
+
+`crates/xtask/share-kit/GET-NEW-GATEWAY.cmd` (CRLF) is built: it checks Runvil
+is installed and its Gateway not running, says which Gateway is in use, and
+asks S (download and swap), B (switch back) or Q. S downloads with Windows
+PowerShell (TLS 1.2, 120 s limit, no sign-in) into a new `%TEMP%` folder,
+unpacks, checks (marked `runvil-gateway.exe`, matches `SHA256SUMS.txt`), then
+swaps as the kit does; the temp folder is always removed. `cargo xtask
+get-file <Drive link>` (new `get_file.rs`) fills the address in and writes
+`target\share\GET-NEW-GATEWAY.cmd`. Test-only variables: SWAP_TEST_LINK,
+SWAP_TEST_TIMEOUT, SWAP_TEST_CHOICE (plus the existing two). 18 new tests (21 after the review fixes) in
+`get_file-tests.rs` against stand-in folders and a 127.0.0.1 stand-in server.
+Never run for real. Left: the owner tries it with the real Drive link.
+
+### 22.4 review fixes
+
+- The download's time limit now covers the whole download (10 minutes; the
+  first answer within 120 s), so a trickling or stalling server gives "too
+  slow". PowerShell missing and unexpected PowerShell failures have their own
+  plain messages (an unexpected exit is never read as success).
+- Runvil's Gateway is checked again just before the swap, after the download.
+- 21 tests (was 18 here): trickling server, PowerShell missing, Gateway
+  started during the download. The unexpected-exit case is not tested.
+  The stand-in server moved to `get_file-server.rs` (file size limit).

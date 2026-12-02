@@ -31,7 +31,7 @@ const KIT_FILES: [&str; 3] = [
 ///
 /// A plain sentence when a kit file cannot be read or the zip cannot be
 /// written.
-fn make_zip(gateway: &[u8], kit: &Path) -> Result<Made, String> {
+pub(crate) fn make_zip(gateway: &[u8], kit: &Path) -> Result<Made, String> {
     let sums = format!("{}  {GATEWAY}\n", hex(&payload::sha256(gateway)));
     let mut files = Vec::new();
     for name in KIT_FILES {

@@ -112,7 +112,7 @@ fn read(path: &Path) -> Result<Vec<u8>, String> {
 
 /// Where cargo puts builds: `CARGO_TARGET_DIR` (a relative one is taken
 /// from the repository root, as the build below is), else `target`.
-fn target_dir(root: &Path, variable: Option<std::ffi::OsString>) -> PathBuf {
+pub(crate) fn target_dir(root: &Path, variable: Option<std::ffi::OsString>) -> PathBuf {
     variable.map_or_else(|| root.join("target"), |dir| root.join(dir))
 }
 

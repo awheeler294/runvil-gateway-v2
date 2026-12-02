@@ -72,3 +72,19 @@ Windows warnings, swap in, switch back). Made 2026-11-30, 11:38 AM, with the
 same Gateway as the installer file above. After a Runvil update, swapping
 again keeps the updated Runvil Gateway as the one to go back to (also fixed
 in the root .cmd files).
+
+## 22.4, one file that downloads the new Gateway (installer feature, 2026-12-02)
+
+- **22.4: `GET-NEW-GATEWAY.cmd`, one double-click file that fetches the share kit's zip from your Google Drive link, checks it and swaps it in, or switches back.**
+  It says which Gateway is in use, asks S (swap in the newest), B (switch back) or Q (quit), and changes nothing in Runvil unless the download passed its checks.
+
+How to make and try it:
+1. Upload `target\share\Runvil-Gateway-Share-Kit.zip` to Google Drive and
+   share it as "Anyone with the link".
+2. Give the conductor the link; it runs `cargo xtask get-file <link>`,
+   which writes `target\share\GET-NEW-GATEWAY.cmd` with the link inside.
+3. Quit Runvil from the tray icon and close Workshop, double-click
+   `GET-NEW-GATEWAY.cmd`, choose S. Windows may first say "Windows
+   protected your PC" (More info, Run anyway).
+4. To put a newer build out later: replace the zip on Drive with the new
+   one, keeping the same file (Manage versions), so the link stays the same.

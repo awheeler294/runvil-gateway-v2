@@ -13,11 +13,14 @@
 //! Gateway and the page's types made from the document ([`openapi_check`],
 //! [`ts_gen`]). `cargo xtask swap-installer` makes the one file for the owner
 //! to try, `target\swap\Swap-In-New-Gateway.exe` ([`swap_installer`]).
+//! `cargo xtask get-file <Drive link>` makes the share kit's one
+//! download-and-swap file ([`get_file`]).
 
 mod checks;
 mod coverage;
 #[cfg(test)]
 mod fixture;
+mod get_file;
 mod harness;
 mod ids;
 mod lexer;
@@ -235,9 +238,27 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        Some("get-file") => {
+            let made = match std::env::args().nth(2) {
+                Some(link) => get_file::run(&root, &link),
+                None => {
+                    Err("give the Google Drive file link: cargo xtask get-file <link>".to_owned())
+                }
+            };
+            match made {
+                Ok(done) => {
+                    println!("{done}");
+                    ExitCode::SUCCESS
+                }
+                Err(problem) => {
+                    eprintln!("{problem}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         Some(other) => {
             eprintln!(
-                "unknown command {other:?}; use `tidy`, `web-check`, `docs`, `init-not-yet-built`, `harness-tests`, `swap-installer` or `share-kit`"
+                "unknown command {other:?}; use `tidy`, `web-check`, `docs`, `init-not-yet-built`, `harness-tests`, `swap-installer`, `share-kit` or `get-file`"
             );
             ExitCode::FAILURE
         }
