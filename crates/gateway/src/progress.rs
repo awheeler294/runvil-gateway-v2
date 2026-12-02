@@ -55,6 +55,27 @@ impl Default for Progress {
     }
 }
 
+/// Whether a summary's text is `<verb><name>`, or that and a percent
+/// (`<verb><name> 42%`), so a task clears only its own text, never
+/// another's, even one whose name starts with this one's.
+pub(crate) fn own_text<'a>(verb: &'a str, name: &'a str) -> impl Fn(&Summary) -> bool + 'a {
+    move |summary| {
+        summary
+            .text
+            .strip_prefix(verb)
+            .and_then(|rest| rest.strip_prefix(name))
+            .is_some_and(|tail| {
+                tail.is_empty()
+                    || tail
+                        .strip_prefix(' ')
+                        .and_then(|percent| percent.strip_suffix('%'))
+                        .is_some_and(|digits| {
+                            !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
+                        })
+            })
+    }
+}
+
 impl Progress {
     /// Idle: not busy, no text.
     pub(crate) fn new() -> Self {

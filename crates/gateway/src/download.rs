@@ -118,21 +118,7 @@ pub(crate) fn progress_text(name: &str, done: u64, total: Option<u64>) -> String
 /// `name` downloads, so a load clears only its own (S-1.2: speech loads
 /// beside it).
 pub(crate) fn own_text(name: &str) -> impl Fn(&Summary) -> bool + '_ {
-    move |summary| {
-        summary
-            .text
-            .strip_prefix("Downloading ")
-            .and_then(|rest| rest.strip_prefix(name))
-            .is_some_and(|tail| {
-                tail.is_empty()
-                    || tail
-                        .strip_prefix(' ')
-                        .and_then(|percent| percent.strip_suffix('%'))
-                        .is_some_and(|digits| {
-                            !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
-                        })
-            })
-    }
+    crate::progress::own_text("Downloading ", name)
 }
 
 /// Whether `source` names a file on this computer or a link rather than a

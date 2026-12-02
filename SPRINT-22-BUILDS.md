@@ -88,3 +88,15 @@ How to make and try it:
    protected your PC" (More info, Run anyway).
 4. To put a newer build out later: replace the zip on Drive with the new
    one, keeping the same file (Manage versions), so the link stays the same.
+
+## 22.5, Workshop's progress bar stops after a model loads (feature 11, bug fix, 2026-12-02)
+
+- **22.5: after a model loads (or fails to), the Gateway's "busy" signal clears, so Workshop's "Gateway activity" bar stops.**
+  It used to stay busy for good once the loading text had shown a percent (the owner's try of 22.4).
+
+New zip, made 2026-12-02 at 12:31 PM with this fix and sprint 23's work:
+`target\share\Runvil-Gateway-Share-Kit.zip`, SHA-256
+`a9a28eff5f02a83d268c05cf68bb859fec80557a89d96be824463c58cdc0e310`.
+Replace the file on Google Drive with it (right-click the file, File
+information, Manage versions, Upload new version), so the link inside
+GET-NEW-GATEWAY.cmd stays the same.

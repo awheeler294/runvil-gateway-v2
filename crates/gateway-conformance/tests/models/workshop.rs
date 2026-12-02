@@ -16,7 +16,7 @@ use gateway_fakes::llama::Reply;
 use serde_json::{Value, json};
 
 use super::chat::{blocks, chat, data, open, ready_model};
-use super::tests::NAME;
+use super::tests::{NAME, finish, get, wait_until};
 
 /// One call as Workshop's `forward` makes it: the key, and
 /// `Content-Type: application/json` exactly when there is a body.
@@ -110,4 +110,16 @@ fn c4_1_c4_2_c5_1_c7_4_c3_7_workshops_own_calls_pass_the_security_checks() {
     let finished = gateway.wait(std::time::Duration::from_secs(30)).unwrap();
     assert!(finished.status.success(), "{}", finished.stdout);
     setup.home.remove().unwrap();
+}
+
+#[test]
+fn s10_23_c7_4_once_a_model_has_loaded_the_progress_is_idle() {
+    // Workshop's progress bar ran on after a load finished.
+    let (setup, gateway, found) = ready_model("progress_idle_after_load", Reply::default(), "");
+    let status = wait_until("the progress idle", || {
+        let status = get(&found, "/admin/status");
+        (status["progress"]["busy"] == json!(false)).then_some(status)
+    });
+    assert_eq!(status["progress"]["text"], json!(""), "{status}");
+    finish(setup, gateway);
 }

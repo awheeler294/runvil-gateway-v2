@@ -636,3 +636,8 @@ Never run for real. Left: the owner tries it with the real Drive link.
 - 21 tests (was 18 here): trickling server, PowerShell missing, Gateway
   started during the download. The unexpected-exit case is not tested.
   The stand-in server moved to `get_file-server.rs` (file size limit).
+
+## Done: 22.5 (sprint 22, bug fix in feature 11, loading)
+The progress summary now goes idle after every load. The load clears its text when it is "Starting <name>" or that and a percent ("Starting <name> 42%"), on success, failure and cancel; another model's text (even one whose name starts with this one's) and the speech load's text stay. The text check is one shared helper (progress.rs own_text), which the download's check now also uses.
+Files: crates/gateway/src/progress.rs, llama/load.rs, llama/load-tests.rs, download.rs, crates/gateway-conformance/tests/models/workshop.rs.
+Left: nothing. Other clear_if calls checked; none had the same bug.

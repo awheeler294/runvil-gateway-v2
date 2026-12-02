@@ -121,6 +121,13 @@ pub(crate) fn bytes_total(file: &Path, projector: Option<&Path>) -> u64 {
     models.saturating_add(projector.map_or(0, size))
 }
 
+/// Ends the progress text of the load of `name`, whatever percent it
+/// reached (S-10.23): only its own text, as the speech load may be showing
+/// (S-1.2) and another model's name may start with this one's.
+fn clear_own(progress: &crate::progress::Progress, name: &str) {
+    progress.clear_if(crate::progress::own_text("Starting ", name));
+}
+
 impl Loader {
     /// Loads `model` from `file` with the model server `program`, on this
     /// thread, until it is ready, has failed or is cancelled. `projector`
@@ -235,9 +242,7 @@ impl Loader {
                 Outcome::Failed(reason)
             }
         };
-        // Only its own text: the speech load may be showing (S-1.2).
-        let starting = format!("Starting {name}");
-        self.progress.clear_if(|summary| summary.text == starting);
+        clear_own(&self.progress, name);
         outcome
     }
 
