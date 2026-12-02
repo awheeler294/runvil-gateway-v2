@@ -4832,6 +4832,7 @@
     return { offered: true, kind: applies === "none" ? "light" : "ask" };
   }
   var START_EMPTY = ["query:revision", "header:If-Match"];
+  var START_EMPTY_ON = { get_status: ["query:model"] };
   function isDryRun(box) {
     return box.place === "query" && box.name === "dry_run";
   }
@@ -4886,6 +4887,7 @@
     const operation = objectOf(op);
     const list2 = operation === void 0 ? void 0 : params(operation);
     const boxes = [];
+    const emptied = START_EMPTY_ON[String(operation?.["operationId"])] ?? [];
     for (const param of list2 ?? []) {
       const name = param["name"];
       const place2 = param["in"];
@@ -4899,7 +4901,7 @@
         place: place2,
         required: place2 === "path" || param["required"] === true,
         help: firstSentence(param["description"]),
-        value: secret || START_EMPTY.includes(`${place2}:${name}`) || place2 === "query" && name === "dry_run" ? "" : exampleValue(param["example"]),
+        value: secret || START_EMPTY.includes(`${place2}:${name}`) || emptied.includes(`${place2}:${name}`) || place2 === "query" && name === "dry_run" ? "" : exampleValue(param["example"]),
         secret
       });
     }

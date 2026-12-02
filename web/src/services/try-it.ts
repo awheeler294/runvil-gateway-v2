@@ -185,6 +185,9 @@ export function tryItFor(method: string, path: string, op: unknown, schemas: unk
 /** The boxes that start empty whatever the example: filled from the page's read, or left empty (the sketch's). */
 const START_EMPTY: readonly string[] = ["query:revision", "header:If-Match"];
 
+/** Routes whose boxes start empty whatever the example, by operation id: the status's `model` names one model, and the whole status is what Try it should read. */
+const START_EMPTY_ON: Readonly<Record<string, readonly string[]>> = { get_status: ["query:model"] };
+
 /** Whether `box` is the dry run's tick box. */
 export function isDryRun(box: TryBox): boolean {
   return box.place === "query" && box.name === "dry_run";
@@ -260,6 +263,7 @@ export function tryBoxes(op: unknown): TryBox[] {
   const operation = objectOf(op);
   const list = operation === undefined ? undefined : params(operation);
   const boxes: TryBox[] = [];
+  const emptied = START_EMPTY_ON[String(operation?.["operationId"])] ?? [];
   for (const param of list ?? []) {
     const name = param["name"];
     const place = param["in"];
@@ -273,7 +277,7 @@ export function tryBoxes(op: unknown): TryBox[] {
       place,
       required: place === "path" || param["required"] === true,
       help: firstSentence(param["description"]),
-      value: secret || START_EMPTY.includes(`${place}:${name}`) || (place === "query" && name === "dry_run") ? "" : exampleValue(param["example"]),
+      value: secret || START_EMPTY.includes(`${place}:${name}`) || emptied.includes(`${place}:${name}`) || (place === "query" && name === "dry_run") ? "" : exampleValue(param["example"]),
       secret,
     });
   }

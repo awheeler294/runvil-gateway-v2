@@ -122,6 +122,16 @@ test("e2_4_try_it_key_headers_get_no_box", () => {
   assert.deepEqual(tryBoxes(null), []);
 });
 
+test("e2_4_s10_24_status_model_box_starts_empty_so_try_it_reads_the_whole_status", () => {
+  // A model named there would answer that model's entry, not the status.
+  const model = { name: "model", in: "query", required: false, example: "Qwen/Qwen3-8B-GGUF:Q4_K_M" };
+  const status = tryBoxes({ operationId: "get_status", parameters: [model] });
+  assert.equal(status[0]?.value, "");
+  // Another route's `model` keeps its example.
+  const other = tryBoxes({ operationId: "get_load_progress", parameters: [model] });
+  assert.equal(other[0]?.value, "Qwen/Qwen3-8B-GGUF:Q4_K_M");
+});
+
 test("e2_4_try_it_body_box_starts_from_the_example_with_keys_as_stars", () => {
   const schemas = {
     Patch: {
