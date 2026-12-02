@@ -2,9 +2,75 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
-import type { Card, Cpu, Disk, DryRunAnswer } from "./api.ts";
-import type { NamedEntry } from "./api-2.ts";
-import type { Ram } from "./api-3.ts";
+import type { Applies, Card, Cpu, Disk, DryRunAnswer, EndpointRow } from "./api.ts";
+import type { LocalModelEntry2 } from "./api-2.ts";
+import type { NamedEntry, ProgressSummary, Ram, SpeechStatus, StagedBy } from "./api-3.ts";
+
+/** Who a caller is (E-1.19's `kind`). */
+export type StagedByKind = "page" | "gateway_key" | "named_key";
+
+/** One change a staged edit makes (S-2.8). */
+export interface StagedChange {
+  path: string;
+  running: string | number | boolean | null | unknown[] | Record<string, unknown>;
+  pending: string | number | boolean | null | unknown[] | Record<string, unknown>;
+  applies: Applies;
+  staged_by: StagedBy | null;
+  restart_required: boolean;
+  needs_secret: boolean;
+  secret?: boolean;
+}
+
+/** How a change came (E-1.19's `via`). */
+export type StagedVia = "admin_api";
+
+/** The tunnel's state, as `GET /admin/config` reports it (S-3.21). */
+export type State = "off" | "starting" | "running" | "failed";
+
+/** What a read found (S-21.6, S-21.9). */
+export type Status = "ok" | "empty" | "unreadable";
+
+/** Where a row stands (S-21.19). */
+export type Status2 = "running" | "completed" | "error" | "cancelled";
+
+/** The running command that started last (S-18.36). */
+export interface StatusActive {
+  name: string;
+  started_at: number;
+}
+
+/** Another running or waiting command (S-18.36). */
+export interface StatusPending {
+  name: string;
+  queued_at: number;
+}
+
+/** The command queue's running and waiting commands (S-18.36). */
+export interface StatusQueue {
+  active: StatusActive | null;
+  pending: StatusPending[];
+}
+
+/** `GET /admin/status`'s body: the contract's minimum (C-7.2), the fields of S-10.24, `speech` (S-23.6) and `version` (S-4.14). */
+export interface StatusReport {
+  profile: string | null;
+  progress: ProgressSummary;
+  models: string[];
+  loading_models: string[];
+  config_generation: string;
+  supervised: boolean;
+  model_allowlist: string[] | null;
+  local_children: number;
+  vram_gb: number;
+  queue: StatusQueue;
+  endpoints: EndpointRow[];
+  speech: SpeechStatus;
+  version: string;
+  local_models: LocalModelEntry2[];
+  loaded: string[];
+  max_loaded_models: number;
+  co_residency: string;
+}
 
 /** One entry (E-1.13). */
 export interface SttModel {

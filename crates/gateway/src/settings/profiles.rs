@@ -229,6 +229,8 @@ pub(crate) struct Selection {
     /// The defined names, replaced at apply (S-2.9, C-7.3).
     names: std::sync::RwLock<Vec<String>>,
     running: Option<String>,
+    /// The running profile's `models`, as they were at start (S-2.9).
+    running_models: Option<Vec<String>>,
     state_file: PathBuf,
     /// Held while the file is written, so switches are saved one at a time.
     writing: Mutex<()>,
@@ -238,11 +240,16 @@ impl Selection {
     /// The profiles `defined`, with `running` chosen at start, saved in
     /// `state_file` (written safely, S-2.33).
     pub(crate) fn new(defined: &[Profile], running: Option<String>, state_file: PathBuf) -> Self {
+        let running_models = defined
+            .iter()
+            .find(|profile| Some(&profile.name) == running.as_ref())
+            .map(|profile| profile.models.clone());
         Self {
             names: std::sync::RwLock::new(
                 defined.iter().map(|profile| profile.name.clone()).collect(),
             ),
             running,
+            running_models,
             state_file,
             writing: Mutex::new(()),
         }
@@ -266,6 +273,12 @@ impl Selection {
     /// The running profile's name, or `None` (C-7.2).
     pub(crate) fn running(&self) -> Option<&str> {
         self.running.as_deref()
+    }
+
+    /// The running profile's `models` list as it was at start, or `None`
+    /// with no profile (`model_allowlist`, S-10.24).
+    pub(crate) fn allowlist(&self) -> Option<&[String]> {
+        self.running_models.as_deref()
     }
 
     /// Saves `wanted` as the selection, or deletes the file for `None`

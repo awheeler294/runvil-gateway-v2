@@ -31,12 +31,14 @@ mod body;
 mod files;
 pub(crate) mod gate;
 mod hold;
+mod named;
 pub(crate) mod provisioning;
 mod removed;
 mod restart;
 mod room;
 mod router;
 mod routes;
+mod settings;
 
 use std::fmt;
 use std::path::PathBuf;
@@ -95,6 +97,8 @@ pub(crate) struct Loads {
     job: super::manage::job::Job,
     /// One room decision at a time (S-10.11).
     room: Arc<Mutex<()>>,
+    /// The `[local]` loading keys in effect (S-2.23).
+    loading: std::sync::Mutex<crate::settings::Loading>,
 }
 
 /// A load route's answer (S-10.5).
@@ -172,6 +176,7 @@ impl Loads {
             program: watch::Sender::new(None),
             job,
             room: Arc::new(Mutex::new(())),
+            loading: std::sync::Mutex::default(),
         }
     }
 
@@ -424,8 +429,8 @@ impl Loads {
     ) -> Result<(String, Option<LoadProgress>), ApiError> {
         let models = &self.loader.models;
         let name = match given {
-            Some(given) if models.state(given).is_some() => given.to_owned(),
-            _ => self.find(given).await?.name,
+            Some(given) => self.known(given).await?,
+            None => self.find(None).await?.name,
         };
         let progress = models.progress(&name);
         Ok((name, progress))

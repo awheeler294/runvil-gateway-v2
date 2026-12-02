@@ -8822,7 +8822,7 @@
     "/admin/status": {
       "get": {
         "operationId": "get_status",
-        "description": "Reports the running profile, what the Gateway is busy with now, the models that can answer, the models still loading, which model routes can answer, live transcription's state, and the Gateway's version. It changes nothing. To be told of each change as it happens rather than asking again, use stream_progress instead.",
+        "description": "Reports the running profile, what the Gateway is busy with now, the models that can answer, the models still loading, which model routes can answer, live transcription's state, the Gateway's version, the running profile's model list, how many model servers run, the loading limits in effect, and an entry for each local model (its state, error, requests in progress, idle seconds, restarts, load bytes and context). With `model`, it answers that local model's entry alone, whatever its state (404 model_not_found; 400 model_not_local for an online model). It changes nothing. To be told of each change as it happens rather than asking again, use stream_progress instead.",
         "tags": [
           "Profiles, status and progress"
         ],
@@ -8842,9 +8842,21 @@
             "cookie": []
           }
         ],
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "description": "A local model's name, as list_library gives it: the answer is that model's entry alone.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "Qwen/Qwen3-8B-GGUF:Q4_K_M"
+          }
+        ],
         "responses": {
           "200": {
-            "description": "The Gateway's status now.",
+            "description": "The Gateway's status now; with `model`, that local model's entry.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8862,6 +8874,19 @@
                     "whisper-small-en"
                   ],
                   "loading_models": [],
+                  "config_generation": "1767225600-4242",
+                  "supervised": false,
+                  "model_allowlist": [
+                    "Qwen3-8B-Q4_K_M",
+                    "whisper-base-en",
+                    "whisper-small-en"
+                  ],
+                  "local_children": 1,
+                  "vram_gb": 0.0,
+                  "queue": {
+                    "active": null,
+                    "pending": []
+                  },
                   "endpoints": [
                     {
                       "path": "/v1/chat/completions",
@@ -8893,7 +8918,35 @@
                     "ready": true,
                     "gpu": false
                   },
-                  "version": "0.4.0"
+                  "version": "0.4.0",
+                  "local_models": [
+                    {
+                      "name": "Qwen3-8B-Q4_K_M",
+                      "state": "ready",
+                      "error": null,
+                      "loaded": true,
+                      "pid": 12345,
+                      "in_progress": 0,
+                      "idle_seconds": 42,
+                      "restarts": 0,
+                      "bytes_loaded": 5027782656,
+                      "bytes_total": 5027782656,
+                      "slots": 1,
+                      "running": 0,
+                      "waiting": 0,
+                      "reload_required": false,
+                      "recommended_sampling": null,
+                      "context": 32768,
+                      "max_context": null,
+                      "memory_warning": null,
+                      "cpu_fallback": null
+                    }
+                  ],
+                  "loaded": [
+                    "Qwen3-8B-Q4_K_M"
+                  ],
+                  "max_loaded_models": 1,
+                  "co_residency": "off"
                 }
               }
             }
@@ -15187,6 +15240,165 @@
         ],
         "description": "One entry as the settings show it (`env` values as `\"***\"`, references\nas written), with how it differs from what runs."
       },
+      "LocalModelEntry2": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The model's name; a location is shown as its code to key holders."
+          },
+          "state": {
+            "type": "string",
+            "description": "`unloaded`, `downloading`, `loading`, `ready` or `failed`."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The last failure's message."
+          },
+          "loaded": {
+            "type": "boolean",
+            "description": "Its model server runs and it is ready."
+          },
+          "pid": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint32",
+            "minimum": 0,
+            "description": "Its model server's process id."
+          },
+          "in_progress": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0,
+            "description": "Requests in progress on it."
+          },
+          "idle_seconds": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0,
+            "description": "Whole seconds since it was last used."
+          },
+          "restarts": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "How many times its model server was started again after dying."
+          },
+          "bytes_loaded": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0,
+            "description": "The bytes loaded (S-10.22)."
+          },
+          "bytes_total": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0,
+            "description": "The bytes to load, 0 when not known."
+          },
+          "slots": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint32",
+            "minimum": 0,
+            "description": "Its request slots; null until its first load."
+          },
+          "running": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint",
+            "minimum": 0,
+            "description": "The slots in use."
+          },
+          "waiting": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint",
+            "minimum": 0,
+            "description": "The requests waiting in its line."
+          },
+          "reload_required": {
+            "type": "boolean",
+            "description": "Whether it runs with other load settings than a load would use now\n(S-10.7)."
+          },
+          "recommended_sampling": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecommendedSampling"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Always null in this version (S-6.11)."
+          },
+          "context": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint32",
+            "minimum": 0,
+            "description": "The context its model server runs with; null when not running."
+          },
+          "max_context": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint32",
+            "minimum": 0,
+            "description": "Always null in this version (S-12)."
+          },
+          "memory_warning": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The load report's warning (S-12.37)."
+          },
+          "cpu_fallback": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it runs on the processor (S-13.40)."
+          }
+        },
+        "required": [
+          "name",
+          "state",
+          "error",
+          "loaded",
+          "pid",
+          "in_progress",
+          "idle_seconds",
+          "restarts",
+          "bytes_loaded",
+          "bytes_total",
+          "slots",
+          "running",
+          "waiting",
+          "reload_required",
+          "recommended_sampling",
+          "context",
+          "max_context",
+          "memory_warning",
+          "cpu_fallback"
+        ],
+        "description": "One local model's entry (S-10.25)."
+      },
       "LocalModelPending": {
         "oneOf": [
           {
@@ -16421,6 +16633,39 @@
           "free_bytes"
         ],
         "description": "The computer's memory: total, and available (\"free\")."
+      },
+      "RecommendedSampling": {
+        "type": "object",
+        "properties": {
+          "temperature": {
+            "type": "number",
+            "format": "double"
+          },
+          "top_p": {
+            "type": "number",
+            "format": "double"
+          },
+          "top_k": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "min_p": {
+            "type": "number",
+            "format": "double"
+          },
+          "presence_penalty": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "required": [
+          "temperature",
+          "top_p",
+          "top_k",
+          "min_p",
+          "presence_penalty"
+        ],
+        "description": "The five sampling values recommended for a model (S-6.3, S-6.11); built\nwith section 6's recommendation."
       },
       "RemovalPreview": {
         "type": "object",
@@ -17658,6 +17903,74 @@
         ],
         "description": "Where a row stands (S-21.19)."
       },
+      "StatusActive": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The progress text's name for it (S-18.35)."
+          },
+          "started_at": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0,
+            "description": "Seconds since 1970 when it started."
+          }
+        },
+        "required": [
+          "name",
+          "started_at"
+        ],
+        "description": "The running command that started last (S-18.36)."
+      },
+      "StatusPending": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The progress text's name for it (S-18.35)."
+          },
+          "queued_at": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0,
+            "description": "Seconds since 1970 when it was queued or started."
+          }
+        },
+        "required": [
+          "name",
+          "queued_at"
+        ],
+        "description": "Another running or waiting command (S-18.36)."
+      },
+      "StatusQueue": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatusActive"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The running command that started last."
+          },
+          "pending": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatusPending"
+            },
+            "description": "Every other running or waiting command, oldest first."
+          }
+        },
+        "required": [
+          "active",
+          "pending"
+        ],
+        "description": "The command queue's running and waiting commands (S-18.36)."
+      },
       "StatusReport": {
         "type": "object",
         "properties": {
@@ -17675,13 +17988,48 @@
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "The ids `GET /v1/models` lists now, in its order."
           },
           "loading_models": {
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "The public names of the local models loading or downloading."
+          },
+          "config_generation": {
+            "type": "string",
+            "description": "A text that changes at every start of the Gateway."
+          },
+          "supervised": {
+            "type": "boolean",
+            "description": "Always false: the Gateway is restarted only by its owner."
+          },
+          "model_allowlist": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The running profile's `models` list, or null with no profile. It\ndoes not limit which models may be loaded (S-10.26)."
+          },
+          "local_children": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0,
+            "description": "How many model servers run now."
+          },
+          "vram_gb": {
+            "type": "number",
+            "format": "double",
+            "description": "The graphics-card memory planned by the running local models, in\nGB; 0 until memory is planned (S-12)."
+          },
+          "queue": {
+            "$ref": "#/components/schemas/StatusQueue",
+            "description": "The command queue (S-18.36)."
           },
           "endpoints": {
             "type": "array",
@@ -17697,6 +18045,30 @@
           "version": {
             "type": "string",
             "description": "The Gateway's version, as `--version` gives it (S-4.14)."
+          },
+          "local_models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LocalModelEntry2"
+            },
+            "description": "Each configured local model's entry in the file's order, then each\nother local model not unloaded (S-10.25)."
+          },
+          "loaded": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the local models that are ready."
+          },
+          "max_loaded_models": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0,
+            "description": "`[local] max_loaded_models` in effect; 0 means no limit."
+          },
+          "co_residency": {
+            "type": "string",
+            "description": "`[local] co_residency` in effect: `off`, `fit` or `always`."
           }
         },
         "required": [
@@ -17704,11 +18076,21 @@
           "progress",
           "models",
           "loading_models",
+          "config_generation",
+          "supervised",
+          "model_allowlist",
+          "local_children",
+          "vram_gb",
+          "queue",
           "endpoints",
           "speech",
-          "version"
+          "version",
+          "local_models",
+          "loaded",
+          "max_loaded_models",
+          "co_residency"
         ],
-        "description": "`GET /admin/status`'s body: the contract's minimum (C-7.2),\n`models`, `loading_models` and `endpoints` (S-10.24), `speech` (S-23.6)\nand `version` (S-4.14)."
+        "description": "`GET /admin/status`'s body: the contract's minimum (C-7.2), the\nfields of S-10.24, `speech` (S-23.6) and `version` (S-4.14)."
       },
       "SttModel": {
         "type": "object",

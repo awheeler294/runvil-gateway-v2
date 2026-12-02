@@ -3,6 +3,12 @@
   "progress": {"busy": false, "text": ""},
   "models": ["Qwen3-8B-Q4_K_M", "whisper-base-en", "whisper-small-en"],
   "loading_models": [],
+  "config_generation": "1767225600-4242",
+  "supervised": false,
+  "model_allowlist": ["Qwen3-8B-Q4_K_M", "whisper-base-en", "whisper-small-en"],
+  "local_children": 1,
+  "vram_gb": 0.0,
+  "queue": {"active": null, "pending": []},
   "endpoints": [
     {"path": "/v1/chat/completions", "name": "Chat completions", "ready": true, "provisioning": false},
     {"path": "/v1/embeddings", "name": "Embeddings", "ready": false, "provisioning": false},
@@ -10,5 +16,31 @@
     {"path": "/v1/realtime", "name": "Live transcription", "ready": true, "provisioning": false}
   ],
   "speech": {"configured": true, "ready": true, "gpu": false},
-  "version": "0.4.0"
+  "version": "0.4.0",
+  "local_models": [
+    {
+      "name": "Qwen3-8B-Q4_K_M",
+      "state": "ready",
+      "error": null,
+      "loaded": true,
+      "pid": 12345,
+      "in_progress": 0,
+      "idle_seconds": 42,
+      "restarts": 0,
+      "bytes_loaded": 5027782656,
+      "bytes_total": 5027782656,
+      "slots": 1,
+      "running": 0,
+      "waiting": 0,
+      "reload_required": false,
+      "recommended_sampling": null,
+      "context": 32768,
+      "max_context": null,
+      "memory_warning": null,
+      "cpu_fallback": null
+    }
+  ],
+  "loaded": ["Qwen3-8B-Q4_K_M"],
+  "max_loaded_models": 1,
+  "co_residency": "off"
 }

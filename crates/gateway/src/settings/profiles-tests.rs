@@ -264,3 +264,32 @@ fn c7_3_a_selection_that_cannot_be_saved_is_a_write_error_and_changes_nothing() 
     // The temporary file is gone.
     assert_eq!(folder.files(), 1);
 }
+
+#[test]
+fn s10_24_the_allowlist_is_the_running_profiles_models_fixed_at_start() {
+    let folder = Folder::new("allowlist");
+    let profiles = vec![
+        Profile {
+            name: "a".to_owned(),
+            models: vec!["x".to_owned(), "y".to_owned()],
+        },
+        Profile {
+            name: "b".to_owned(),
+            models: Vec::new(),
+        },
+    ];
+    let selection = Selection::new(&profiles, Some("a".to_owned()), folder.state());
+    assert_eq!(
+        selection.allowlist(),
+        Some(&["x".to_owned(), "y".to_owned()][..])
+    );
+    // An apply that changes the models waits for the next start (S-2.9).
+    selection.set_defined(&profiles[1..]);
+    assert_eq!(selection.allowlist().map(<[String]>::len), Some(2));
+    // No profile: none.
+    let none = Selection::new(&profiles, None, folder.state());
+    assert_eq!(none.allowlist(), None);
+    // An empty profile: an empty list, not none.
+    let empty = Selection::new(&profiles, Some("b".to_owned()), folder.state());
+    assert_eq!(empty.allowlist(), Some(&[][..]));
+}

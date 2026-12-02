@@ -365,129 +365,50 @@ mod tests {
 }
 
 #[cfg(test)]
-#[path = "models/failures.rs"]
-mod failures;
-
-#[cfg(test)]
-#[path = "models/real.rs"]
-mod real;
-
-#[cfg(test)]
-#[path = "models/chat.rs"]
-mod chat;
-
-#[cfg(test)]
-#[path = "models/speed.rs"]
-mod speed;
-
-#[cfg(test)]
-#[path = "models/chat_errors.rs"]
-mod chat_errors;
-
-#[cfg(test)]
-#[path = "models/early.rs"]
-mod early;
-
-#[cfg(test)]
-#[path = "models/options.rs"]
-mod options;
-
-#[cfg(test)]
-#[path = "models/extra_args.rs"]
-mod extra_args;
-
-#[cfg(test)]
-#[path = "models/harness_client.rs"]
-mod harness_client;
-
-#[cfg(test)]
-#[path = "models/harness_errors.rs"]
-mod harness_errors;
-
-#[cfg(test)]
-#[path = "models/loads.rs"]
-mod loads;
-
-#[cfg(test)]
-#[path = "models/workshop.rs"]
-mod workshop;
-
-#[cfg(test)]
-#[path = "models/limits.rs"]
-mod limits;
-
-#[cfg(test)]
-#[path = "models/thinking.rs"]
-mod thinking;
-
-#[cfg(test)]
-#[path = "models/profiles.rs"]
-mod profiles;
-
-#[cfg(test)]
-#[path = "models/keyless.rs"]
-mod keyless;
-
-#[cfg(test)]
-#[path = "models/record.rs"]
-mod record;
-
-#[cfg(test)]
-#[path = "models/restarts.rs"]
-mod restarts;
-
-#[cfg(test)]
-#[path = "models/old_list.rs"]
-mod old_list;
-
-#[cfg(test)]
-#[path = "models/old_load.rs"]
-mod old_load;
-
-#[cfg(test)]
-#[path = "models/old_template.rs"]
-mod old_template;
-
+#[path = "models/aliases.rs"]
+mod aliases;
 #[cfg(test)]
 #[path = "models/applied.rs"]
 mod applied;
-
 #[cfg(test)]
-#[path = "models/list_names.rs"]
-mod list_names;
-
+#[path = "models/chat.rs"]
+mod chat;
 #[cfg(test)]
-#[path = "models/aliases.rs"]
-mod aliases;
-
-#[cfg(test)]
-#[path = "models/forgiving.rs"]
-mod forgiving;
-
-#[cfg(test)]
-#[path = "models/entry_context.rs"]
-mod entry_context;
-
-#[cfg(test)]
-#[path = "models/one_model.rs"]
-mod one_model;
-
+#[path = "models/chat_errors.rs"]
+mod chat_errors;
 #[cfg(test)]
 #[path = "models/chat_template.rs"]
 mod chat_template;
-
 #[cfg(test)]
-#[path = "models/short_alias.rs"]
-mod short_alias;
-
+#[path = "models/early.rs"]
+mod early;
 #[cfg(test)]
-#[path = "models/load_settings.rs"]
-mod load_settings;
-
+#[path = "models/entry_context.rs"]
+mod entry_context;
 #[cfg(test)]
-#[path = "models/template_at_load.rs"]
-mod template_at_load;
-
+#[path = "models/extra_args.rs"]
+mod extra_args;
+#[cfg(test)]
+#[path = "models/failures.rs"]
+mod failures;
+#[cfg(test)]
+#[path = "models/forgiving.rs"]
+mod forgiving;
+#[cfg(test)]
+#[path = "models/harness_client.rs"]
+mod harness_client;
+#[cfg(test)]
+#[path = "models/harness_errors.rs"]
+mod harness_errors;
+#[cfg(test)]
+#[path = "models/keyless.rs"]
+mod keyless;
+#[cfg(test)]
+#[path = "models/limits.rs"]
+mod limits;
+#[cfg(test)]
+#[path = "models/list_names.rs"]
+mod list_names;
 #[cfg(test)]
 #[path = "models/load_route_races.rs"]
 mod load_route_races;
@@ -497,3 +418,54 @@ mod load_route_restart;
 #[cfg(test)]
 #[path = "models/load_route_settings.rs"]
 mod load_route_settings;
+#[cfg(test)]
+#[path = "models/load_settings.rs"]
+mod load_settings;
+#[cfg(test)]
+#[path = "models/loads.rs"]
+mod loads;
+#[cfg(test)]
+#[path = "models/old_list.rs"]
+mod old_list;
+#[cfg(test)]
+#[path = "models/old_load.rs"]
+mod old_load;
+#[cfg(test)]
+#[path = "models/old_template.rs"]
+mod old_template;
+#[cfg(test)]
+#[path = "models/one_model.rs"]
+mod one_model;
+#[cfg(test)]
+#[path = "models/options.rs"]
+mod options;
+#[cfg(test)]
+#[path = "models/profiles.rs"]
+mod profiles;
+#[cfg(test)]
+#[path = "models/real.rs"]
+mod real;
+#[cfg(test)]
+#[path = "models/record.rs"]
+mod record;
+#[cfg(test)]
+#[path = "models/restarts.rs"]
+mod restarts;
+#[cfg(test)]
+#[path = "models/short_alias.rs"]
+mod short_alias;
+#[cfg(test)]
+#[path = "models/speed.rs"]
+mod speed;
+#[cfg(test)]
+#[path = "models/status.rs"]
+mod status;
+#[cfg(test)]
+#[path = "models/template_at_load.rs"]
+mod template_at_load;
+#[cfg(test)]
+#[path = "models/thinking.rs"]
+mod thinking;
+#[cfg(test)]
+#[path = "models/workshop.rs"]
+mod workshop;

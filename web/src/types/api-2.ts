@@ -2,9 +2,9 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
-import type { AnyModelListEntry, ConfigLogEntry, DryRunAnswer, Entry, EntryPending } from "./api.ts";
-import type { Operation, Queue, Reset, SecretStatus, ShownLayers, Source, Source2, Status } from "./api-3.ts";
-import type { Thinking } from "./api-4.ts";
+import type { AnyModelListEntry, ConfigLogEntry, DryRunAnswer, Entry } from "./api.ts";
+import type { Operation, Queue, RecommendedSampling, Reset, SecretStatus, ShownLayers, Source, Source2 } from "./api-3.ts";
+import type { Status, Thinking } from "./api-4.ts";
 
 /** `GET /admin/hf/token`'s answer (S-17.8). */
 export interface HfToken {
@@ -295,6 +295,29 @@ export interface LocalModelEntry {
   pending: LocalModelPending | null;
 }
 
+/** One local model's entry (S-10.25). */
+export interface LocalModelEntry2 {
+  name: string;
+  state: string;
+  error: string | null;
+  loaded: boolean;
+  pid: number | null;
+  in_progress: number;
+  idle_seconds: number;
+  restarts: number;
+  bytes_loaded: number;
+  bytes_total: number;
+  slots: number | null;
+  running: number | null;
+  waiting: number | null;
+  reload_required: boolean;
+  recommended_sampling: RecommendedSampling | null;
+  context: number | null;
+  max_context: number | null;
+  memory_warning: string | null;
+  cpu_fallback: string | null;
+}
+
 /** How an entry differs from what runs (E-1.6). */
 export type LocalModelPending = "added" | "changed" | "removed";
 
@@ -408,34 +431,4 @@ export interface ModelListEntry {
 export interface ModelPath {
   path: string;
   folder: boolean;
-}
-
-/** One row of the version list (S-17.17), in its order. */
-export interface ModelVersion {
-  file: string;
-  quant: string;
-  size_bytes: number;
-  download_bytes: number;
-  downloaded: boolean;
-  partly_downloaded: boolean;
-  remaining_bytes: number | null;
-  unfinished_transport: string | null;
-  resumable: boolean;
-  has_update: boolean;
-  missing_helper_file: string | null;
-  missing_helper_bytes: number;
-}
-
-/** The version list (S-17.17). */
-export interface ModelVersions {
-  repo: string;
-  versions: ModelVersion[];
-  vision: boolean;
-  default_version: string | null;
-  from_disk: boolean;
-}
-
-/** One entry as the settings show it, with how it differs from what runs. */
-export interface NamedEntry {
-  pending: EntryPending | null;
 }

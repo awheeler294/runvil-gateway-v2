@@ -105,7 +105,7 @@ fn occupies(entry: &Entry) -> bool {
 
 impl Models {
     /// Reads the entries.
-    fn read<T>(&self, read: impl FnOnce(&[Entry]) -> T) -> T {
+    pub(super) fn read<T>(&self, read: impl FnOnce(&[Entry]) -> T) -> T {
         let entries = self
             .0
             .entries

@@ -182,6 +182,14 @@ impl Server {
         &self.output
     }
 
+    /// Its process id.
+    pub(crate) fn pid(&self) -> u32 {
+        self.child
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .id()
+    }
+
     /// How it exited, if it has.
     pub(crate) fn exited(&self) -> Option<ExitStatus> {
         let mut child = self.child.lock().unwrap_or_else(PoisonError::into_inner);

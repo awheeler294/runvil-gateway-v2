@@ -63,6 +63,7 @@ mod folders;
 mod hide;
 pub(crate) mod keys;
 pub(crate) mod live;
+pub(crate) mod loading;
 mod lock;
 mod model;
 mod model_edits;
@@ -96,6 +97,7 @@ pub(crate) use first_run::Speech;
 pub(crate) use first_run::first_run_text;
 pub(crate) use first_run::{first_run_state_text, new_key};
 pub(crate) use folders::Folders;
+pub(crate) use loading::Loading;
 pub(crate) use model::{GpuLayers, Hold, LocalModel, Written, same_variable};
 pub(crate) use model_paths::{TemplateFile, refused_now as template_refused_now, template_path};
 pub(crate) use network::{is_network_path, network_path_problem, settings_file_place, untouchable};
@@ -231,6 +233,8 @@ pub(crate) struct Settings {
     /// `[local] pin_in_memory` and `reserve_ram`: how model files are held
     /// in memory (S-2.23, S-11.10).
     pub(crate) hold: Hold,
+    /// The other `[local]` loading keys (S-2.23).
+    pub(crate) loading: Loading,
     /// `[stt]` (S-23.2).
     pub(crate) stt: speech::Stt,
     /// The `[[stt_model]]` entries, in the file's order (S-23.3).
@@ -302,6 +306,8 @@ struct Local {
     stats_interval_seconds: Option<i64>,
     pin_in_memory: Option<bool>,
     reserve_ram: Option<bool>,
+    #[serde(flatten)]
+    loading: loading::Written,
 }
 
 /// Reads the settings file at `path`. When there is none and `may_create`
@@ -468,6 +474,7 @@ pub(crate) fn parse_against(
                 pin_in_memory: document.local.pin_in_memory.unwrap_or(false),
                 reserve_ram: document.local.reserve_ram.unwrap_or(true),
             },
+            loading: document.local.loading.read(),
             stt: speech::Stt::of(document.stt.as_ref()),
             stt_models: speech::models(&document.stt_model),
         }),

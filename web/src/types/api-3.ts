@@ -2,8 +2,38 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
-import type { ApiKeyScope, Applies, DryRunAnswer, EndpointRow, EntryPending, Family } from "./api.ts";
-import type { NamedEntry } from "./api-2.ts";
+import type { ApiKeyScope, Applies, DryRunAnswer, EntryPending, Family } from "./api.ts";
+import type { StagedByKind, StagedChange, StagedVia, State } from "./api-4.ts";
+
+/** One row of the version list (S-17.17), in its order. */
+export interface ModelVersion {
+  file: string;
+  quant: string;
+  size_bytes: number;
+  download_bytes: number;
+  downloaded: boolean;
+  partly_downloaded: boolean;
+  remaining_bytes: number | null;
+  unfinished_transport: string | null;
+  resumable: boolean;
+  has_update: boolean;
+  missing_helper_file: string | null;
+  missing_helper_bytes: number;
+}
+
+/** The version list (S-17.17). */
+export interface ModelVersions {
+  repo: string;
+  versions: ModelVersion[];
+  vision: boolean;
+  default_version: string | null;
+  from_disk: boolean;
+}
+
+/** One entry as the settings show it, with how it differs from what runs. */
+export interface NamedEntry {
+  pending: EntryPending | null;
+}
 
 /** One key as the list shows it: never the key or its hash. */
 export interface NamedKey {
@@ -158,6 +188,15 @@ export interface Queue {
 export interface Ram {
   total_bytes: number;
   free_bytes: number;
+}
+
+/** The five sampling values recommended for a model (S-6.3, S-6.11); built with section 6's recommendation. */
+export interface RecommendedSampling {
+  temperature: number;
+  top_p: number;
+  top_k: number;
+  min_p: number;
+  presence_penalty: number;
 }
 
 /** `POST /admin/library/remove-preview`'s answer (S-19.28). */
@@ -403,42 +442,4 @@ export interface StagedBy {
   kind: StagedByKind;
   name: string | null;
   via: StagedVia;
-}
-
-/** Who a caller is (E-1.19's `kind`). */
-export type StagedByKind = "page" | "gateway_key" | "named_key";
-
-/** One change a staged edit makes (S-2.8). */
-export interface StagedChange {
-  path: string;
-  running: string | number | boolean | null | unknown[] | Record<string, unknown>;
-  pending: string | number | boolean | null | unknown[] | Record<string, unknown>;
-  applies: Applies;
-  staged_by: StagedBy | null;
-  restart_required: boolean;
-  needs_secret: boolean;
-  secret?: boolean;
-}
-
-/** How a change came (E-1.19's `via`). */
-export type StagedVia = "admin_api";
-
-/** The tunnel's state, as `GET /admin/config` reports it (S-3.21). */
-export type State = "off" | "starting" | "running" | "failed";
-
-/** What a read found (S-21.6, S-21.9). */
-export type Status = "ok" | "empty" | "unreadable";
-
-/** Where a row stands (S-21.19). */
-export type Status2 = "running" | "completed" | "error" | "cancelled";
-
-/** `GET /admin/status`'s body: the contract's minimum (C-7.2), `models`, `loading_models` and `endpoints` (S-10.24), `speech` (S-23.6) and `version` (S-4.14). */
-export interface StatusReport {
-  profile: string | null;
-  progress: ProgressSummary;
-  models: string[];
-  loading_models: string[];
-  endpoints: EndpointRow[];
-  speech: SpeechStatus;
-  version: string;
 }

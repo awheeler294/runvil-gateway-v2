@@ -43,6 +43,11 @@ impl Launched {
         }
     }
 
+    /// Its request slots: its `parallel`, else 1 (S-21.21, S-8.16).
+    pub(crate) fn slots(&self) -> u32 {
+        self.model.parallel.unwrap_or(1).max(1)
+    }
+
     /// Whether a load of `now` would start the model server otherwise:
     /// another file, command line or environment (S-11.3).
     fn differs(&self, now: &LocalModel) -> bool {
@@ -183,12 +188,7 @@ impl Models {
             })
             .map(|entry| {
                 let context = entry.listing.as_ref().and_then(|listing| listing.context);
-                let slots = entry
-                    .launched
-                    .as_ref()
-                    .and_then(|launched| launched.model.parallel)
-                    .unwrap_or(1)
-                    .max(1);
+                let slots = entry.launched.as_ref().map_or(1, Launched::slots);
                 (entry.name.clone(), context, slots)
             })
             .collect()

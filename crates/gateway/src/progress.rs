@@ -9,6 +9,7 @@
 //! always matches the Gateway's state.
 
 mod routes;
+mod status;
 
 use std::convert::Infallible;
 use std::sync::Arc;

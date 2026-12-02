@@ -1,7 +1,7 @@
 //! The routes the progress area signs up: `GET /admin/status` (C-7.2) and
 //! the event stream `GET /admin/progress` (C-7.4). `/admin/status` has the
-//! contract's minimum, `models`, `loading_models` and `endpoints`
-//! (S-10.24), `speech` (S-23.6), and the Gateway's `version` (S-4.14).
+//! contract's minimum and the fields of S-10.24, with `?model=` for one
+//! local model's entry (S-10.25); its body is built in [`super::status`].
 
 use std::sync::Arc;
 
@@ -15,11 +15,14 @@ use linkme::distributed_slice;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use super::{HEARTBEAT, Summary};
+use super::HEARTBEAT;
+use super::status::{Status, build, entry};
+use crate::auth::query_value;
+use crate::chat::online::not_local;
 use crate::http::Gate;
 use crate::http::error::json;
-use crate::http::registry::operation::{Answer, Content, Marks, Operation, Tag, schema};
-use crate::http::registry::{Access, ROUTES, Route, Scope};
+use crate::http::registry::operation::{Answer, Content, Marks, Operation, Parameter, Tag, schema};
+use crate::http::registry::{Access, Credential, ROUTES, Route, Scope};
 use crate::llama::models::ModelKind;
 
 #[distributed_slice(ROUTES)]
@@ -36,18 +39,25 @@ static STATUS: Route = Route {
     lists_problems: false,
     doc: Operation {
         id: "get_status",
-        description: "Reports the running profile, what the Gateway is busy with now, the models that can answer, the models still loading, which model routes can answer, live transcription's state, and the Gateway's version. \
+        description: "Reports the running profile, what the Gateway is busy with now, the models that can answer, the models still loading, which model routes can answer, live transcription's state, the Gateway's version, the running profile's model list, how many model servers run, the loading limits in effect, and an entry for each local model (its state, error, requests in progress, idle seconds, restarts, load bytes and context). \
+            With `model`, it answers that local model's entry alone, whatever its state (404 model_not_found; 400 model_not_local for an online model). \
             It changes nothing. \
             To be told of each change as it happens rather than asking again, use stream_progress instead.",
         tag: Tag::Status,
         marks: Marks::READ,
         path: &[],
-        query: &[],
+        query: &[Parameter {
+            name: "model",
+            description: "A local model's name, as list_library gives it: the answer is that model's entry alone.",
+            required: false,
+            schema: schema::<String>,
+            example: "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+        }],
         headers: &[],
         body: None,
         answers: &[Answer {
             status: 200,
-            description: "The Gateway's status now.",
+            description: "The Gateway's status now; with `model`, that local model's entry.",
             content: Content::Json {
                 schema: schema::<Status>,
                 example: include_str!("examples/get_status.json"),
@@ -90,50 +100,26 @@ static PROGRESS: Route = Route {
     },
 };
 
-/// `GET /admin/status`'s body: the contract's minimum (C-7.2),
-/// `models`, `loading_models` and `endpoints` (S-10.24), `speech` (S-23.6)
-/// and `version` (S-4.14).
-#[derive(Serialize, JsonSchema)]
-#[schemars(rename = "StatusReport")]
-pub(crate) struct Status {
-    /// The running profile's name, or null with no profile (C-7.2).
-    profile: Option<String>,
-    progress: Summary,
-    models: Vec<String>,
-    loading_models: Vec<String>,
-    /// One row per capability route (S-10.24, S-23.6).
-    endpoints: Vec<Row>,
-    /// Live transcription's state (S-23.6).
-    speech: crate::speech::Report,
-    /// The Gateway's version, as `--version` gives it (S-4.14).
-    version: &'static str,
-}
-
-/// `GET /admin/status`: the running profile and the progress summary
-/// (C-7.2).
-fn status(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/status`: the running profile, the progress summary and the
+/// rest of S-10.24 (C-7.2); with `?model=`, that local model's entry alone.
+fn status(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+    let (parts, _) = request.into_parts();
+    let paths = parts.extensions.get::<Credential>() == Some(&Credential::Cookie);
+    let given = query_value(parts.uri.query().unwrap_or_default(), "model");
     Box::pin(async move {
-        let (order, online) = (gate.library.order(), gate.chat.providers.get());
-        let (aliases, speech) = (gate.library.aliases(), gate.speech.listed());
-        let (models, kinds) = (gate.models).listed_now(&order, &online.models, &aliases, &speech);
-        let body = Status {
-            profile: gate.profiles.running().map(str::to_owned),
-            progress: gate.progress.snapshot(),
-            models,
-            loading_models: gate
-                .models
-                .loading_names()
-                .iter()
-                .map(|name| crate::library::hide::public_name(name))
-                .collect(),
-            endpoints: endpoints(&gate, &kinds),
-            speech: gate.speech.report(),
-            version: env!("CARGO_PKG_VERSION"),
+        let body = match given {
+            None => serde_json::to_vec(&build(&gate, paths)),
+            Some(model) => {
+                if gate.chat.providers.has(&model) {
+                    return not_local(&model, true).into_response();
+                }
+                match gate.loads.known(&model).await {
+                    Ok(name) => serde_json::to_vec(&entry(&gate, &name, paths)),
+                    Err(error) => return error.into_response(),
+                }
+            }
         };
-        json(
-            StatusCode::OK,
-            serde_json::to_vec(&body).unwrap_or_default(),
-        )
+        json(StatusCode::OK, body.unwrap_or_default())
     })
 }
 
@@ -172,12 +158,12 @@ pub(crate) struct Row {
 }
 
 /// `endpoints` (S-10.24, S-23.6), with `listed` the kinds of the models
-/// `GET /v1/models` lists now. A model route's row is `ready` while it lists
-/// a model of its kind, and `provisioning` while a local model of that kind is downloading
-/// or loading; a loading model's kind is its entry's `kind` key, else
-/// `chat` (S-9.16's rules read the file only when it loads). The
-/// live-transcription row follows the speech load (S-23.6).
-fn endpoints(gate: &Gate, listed: &[String]) -> Vec<Row> {
+/// `GET /v1/models` lists now. A model route's row is `ready` while it
+/// lists a model of its kind, and `provisioning` while a local model of
+/// that kind is downloading or loading; a loading model's kind is its
+/// entry's `kind` key, else `chat` (S-9.16's rules read the file only when
+/// it loads). The live-transcription row follows the speech load (S-23.6).
+pub(super) fn endpoints(gate: &Gate, listed: &[String]) -> Vec<Row> {
     let entries = gate.library.local_models();
     let loading: Vec<&str> = gate
         .models

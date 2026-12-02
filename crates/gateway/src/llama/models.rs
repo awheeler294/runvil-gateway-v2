@@ -16,6 +16,7 @@ mod one;
 mod remembered;
 pub(crate) mod router;
 mod routes;
+pub(crate) mod status;
 mod stopping;
 mod usage;
 mod writing;

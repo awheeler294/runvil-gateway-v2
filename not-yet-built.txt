@@ -19,15 +19,15 @@
 
 S-1.1  partly built: a request that would start a model server waiting for step 6
 S-1.2  partly built: local sources that are a link
-S-1.3  partly built: the `failed` state and its reason shown in `/admin/status` (`local_models`, S-10.25); it is only logged and left out of `/v1/models`; loading it again later (no load route yet, S-10)
+S-1.3  partly built: loading it again later (no load route yet, S-10)
 S-1.7  partly built: the projector (`--mmproj`, S-14); the load options of S-11.10's and S-11.12's branches for a model wholly on a card of its own, and those of sections 6, 12, 14 and 15
 S-1.11  partly built: the resident memory on Linux and macOS (read on Windows only)
 S-1.13  partly built: sending a request once more when it could not connect at all is built but has no test (no fake model server refuses connections while alive)
 S-1.14  partly built: Linux and macOS (start times are not read there yet, so they are recorded as 0)
 S-1.15  partly built: Linux and macOS (with start times unknown, no leftover is ever stopped there)
 S-1.16  partly built: Linux and macOS (nothing removed there yet)
-S-1.17  partly built: the restart count shown in `/admin/status` (`local_models`, S-10.25; it is counted); the other routes that use a model (chat, `/tokenize`, `/detokenize`, `/props` and `POST /models/load` are built)
-S-1.18  partly built: the `failed` state and its error shown in `/admin/status` (`local_models`, S-10.25) and on the Settings page
+S-1.17  partly built: the other routes that use a model (chat, `/tokenize`, `/detokenize`, `/props` and `POST /models/load` are built)
+S-1.18  partly built: the `failed` state and its error on the Settings page
 S-1.19  partly built: only the load a chat request starts to restart a dead model server (S-1.17) is abandoned; loads by a request (`load_on_request`, S-10.2); other requests do not wait on a load (they are answered `model_loading`), so none starts a fresh one
 S-1.20  partly built: the warning when one does not exit within 5 seconds is built but has no test
 S-1.21
@@ -44,7 +44,7 @@ S-2.18  partly built: only `[local] cache_dir`, `model_storage_dir`, `llama_serv
 S-2.19  partly built: the resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); a path inside another app's private folder is refused from its text only for `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs` (also where a folder a staged edit adds resolves), `--scan-dir` (also where it resolves), `[hf] cache_dir`, `chat_template_file` (its links judged before each load), the file options of `extra_args` (S-11.15 step 6) and the settings file's own path, not yet where S-2.18's line above still lists paths; the system list is used with S-2.17 and S-18.22 (and with S-19.16 step 9 for `--scan-dir` folders and folders a staged edit adds), the credential list with S-2.17 and S-18.22 (scan folders use it)
 S-2.20  partly built: the folders are compared from their text only (links are not followed yet, as with S-2.19)
 S-2.22  partly built: `queue_wait_seconds` is read and checked but not used yet (S-8.12)
-S-2.23  partly built: every key is read and checked, but only `cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs`, `stats_interval_seconds`, `reserve_ram` and `pin_in_memory` (for S-11.10's memory options only; never unloading for idleness is S-10.17's) are used; the others wait for their sections (S-8, S-10, S-11, S-12, S-15, S-19, S-21)
+S-2.23  partly built: every key is read and checked, but only `cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs`, `stats_interval_seconds`, `reserve_ram` and `pin_in_memory` (for S-11.10's memory options only; never unloading for idleness is S-10.17's) are used, and `max_loaded_models` and `co_residency` are read and shown in `/admin/status` (they act from milestone 24.3), as are `load_on_request` and the idle keys (read; they act from 24.4 and 24.6); the others wait for their sections (S-8, S-10, S-11, S-12, S-15, S-19, S-21)
 S-2.24  partly built: every key is read and checked, none used yet (S-17, S-18)
 S-2.26  partly built: the entries' keys are read and checked; the sampling defaults (S-6), aliases (S-9), companions (S-14, S-15) and most load settings (S-11) are not used yet
 S-2.28  partly built: `addresses` in `GET /admin/config` and switching it on, off or to another port at apply (S-2.9); IPv6 addresses (OVERNIGHT-DECISIONS.md 145); an outside test (it would listen where other computers reach, which could make Windows ask about its firewall)
@@ -58,7 +58,7 @@ S-3.6  partly built: keyless requests never reach the routes built so far that n
 S-3.7  partly built: embeddings (feature 21); chats, old-style completions, Responses and Anthropic Messages are built
 S-3.8  partly built: `GET /admin/download-progress` (S-18.26)
 S-3.9  partly built: `GET /admin/library`, `GET /admin/system`, `GET /admin/load-progress` and the load and unload answers hide paths; `GET /admin/status` and the download routes come with those routes
-S-3.11  partly built: codes are made and shown in the library and taken back by the load, unload and load-progress routes and by `POST /models/load` and `POST /models/unload`; codes taken back by `GET /admin/status?model=` (S-10.24) come with that route
+S-3.11  partly built: codes are made and shown in the library and `/admin/status`, and taken back by the load, unload and load-progress routes, by `GET /admin/status?model=` and by `POST /models/load` and `POST /models/unload`; the routes of later features that take a model (validate, S-9.20) come with them
 S-3.15  partly built: hiding the sign-in cookie, provider keys and the `.env` values (keys saved from the page are hidden as soon as read); the `key` of `/auth?key=` logged as `<redacted>`
 S-3.16  partly built: on Linux and macOS, `api-keys.toml` readable by its owner only is in the code (the shared safe writer) but untested on this Windows laptop (stage 6, other platforms); the 403 for another computer has only an inside test (an outside test needs an address other computers reach)
 S-3.17  partly built: the 403 for another computer has only an inside test (an outside test needs an address other computers reach)
@@ -184,15 +184,15 @@ S-9.18  partly built: `recommended_sampling` for the repo (S-6.3, OVERNIGHT-DECI
 S-9.20
 S-9.21
 S-9.23
-S-10.1  partly built: `unloaded` after idleness (S-10.14) and an abandoned load (S-1.19), which do not exist yet; the states shown in `/admin/status` `local_models` (S-10.25)
+S-10.1  partly built: `unloaded` after idleness (S-10.14) and an abandoned load (S-1.19), which do not exist yet
 S-10.2
 S-10.3  partly built: `[local] load_on_request` (S-10.2) is not built, so an `unloaded` model that the start-up profile is not about to load, or a `failed` one (except one whose model server died, which a request starts again, S-1.17), answers `model_not_loaded` as with the setting off
 S-10.4  partly built: only loads by the load route and the start-up profile (one load of a model at a time; a load route call waits for one running); requests waiting for a load (S-10.2, S-10.10) and their fresh loads after a failure
 S-10.5  partly built: `recommended_sampling` (S-6.11, OVERNIGHT-DECISIONS.md 8) and the load report's fields of sections 11 to 13 and 15 other than S-11.4's note in `memory_warning` (`max_context` is `null`, no plan is made, S-12); `keep_loaded` and `allow_partial_fit` act only with `co_residency` (S-10.12)
-S-10.7  partly built: `reload_required` in `/admin/status` (S-10.25); the cards (S-12) among what is compared, with section 12 (feature 13)
+S-10.7  partly built: the cards (S-12) among what is compared, with section 12 (feature 13)
 S-10.8  partly built: with `force`, cut-off replies get S-8.7's `model_unloaded` event and waiting requests S-8.21's answer (the reply is now simply cut); deleting the kept saved conversations (S-10.20; none are kept yet); the default embedding model's own route (S-15)
 S-10.9  partly built: requests waiting on the cancelled load starting a fresh one (S-10.4)
-S-10.10  partly built: only chat requests are counted; requests waiting for a load (S-10.4), in a line or holding a slot (S-8.11, S-8.12), the routes that take no slot, embeddings and several answers come with those; the count in `/admin/status` (S-10.25); idle unload (S-10.14)
+S-10.10  partly built: only chat requests are counted; requests waiting for a load (S-10.4), in a line or holding a slot (S-8.11, S-8.12), the routes that take no slot, embeddings and several answers come with those; idle unload (S-10.14)
 S-10.11  partly built: `[local] max_loaded_models` is not read (its default, 1, applies); loads by a request (S-10.2); the default embedding model (S-10.13); `POST /admin/validate-model` (S-9.21)
 S-10.12
 S-10.13
@@ -205,8 +205,8 @@ S-10.19
 S-10.20
 S-10.21
 S-10.22  partly built: the resident memory on Linux and macOS (S-1.11); an abandoned load resetting the numbers (S-1.19)
-S-10.24  partly built: only `profile`, `progress`, `models` and `loading_models` are answered; `?model=`, `config_generation`, `supervised`, `model_allowlist`, `local_children`, `vram_gb`, `queue`, `local_models`, `loaded`, `max_loaded_models`, `co_residency` and the Settings page's fields
-S-10.25
+S-10.24  partly built: `vram_gb` is 0 until memory is planned (S-12, feature 13) and `queue` is empty until the command queue exists (S-18.36, feature 18); the Settings page's fields
+S-10.25  partly built: `recommended_sampling` (S-6.11) and `max_context` and the load report's fields of sections 12 to 15 are null (feature 13 and later); `slots`, `running` and `waiting` count no waiting line until S-8.11 to S-8.13
 S-10.28  partly built: the refusals of cards, `co_residency` and engines (S-12, S-10.12, S-22.14); loads by a request (S-10.2)
 S-10.29  partly built: from an entry or the load route it gives `--fit on` with no layer count, the same options as `"auto"` (OVERNIGHT-DECISIONS.md 332); the difference from `"auto"` (never a plan, never a shortened context, no card chosen) shows once section 12's fitting exists
 S-10.31
@@ -282,7 +282,7 @@ S-13.36  partly built: S-12.5's Vulkan reading is feature 13; until then every r
 S-13.37  partly built: the stall replay and a `none` reading starting on the processor at once (need S-12.5); the retries that come first (S-15.25, S-12.43, S-12.38) and replaying the start with its helper model first (S-15)
 S-13.38  partly built: `--no-mmproj-offload` with a projector (projectors are not passed to the model server yet) and the helper model's options (S-15); leaving out S-12's offload plan comes with section 12
 S-13.39  partly built: "or `gpu_layers` 0" (no such setting yet, S-11); idle unload and a change of cards forgetting it (S-10.14, S-12)
-S-13.40  partly built: the model's entry in `/admin/status` (S-10.25); `fit` null and no card memory held (S-12.32, S-12.37); `vulkan_startup_stall` and `vulkan_no_device` (S-12.5)
+S-13.40  partly built: `fit` null and no card memory held (S-12.32, S-12.37); `vulkan_startup_stall` and `vulkan_no_device` (S-12.5)
 S-13.41  partly built: the progress summary is busy only once GitHub has named the release, not while the hardware is looked at and the release list read
 S-14.1
 S-14.2
@@ -404,7 +404,7 @@ S-17.1
 S-17.2
 S-17.3  partly built: listing from ModelScope (S-17.1 always gives Hugging Face in the MVP); callers other than the start-up download and the question about a repo not on the computer (S-15.41, S-17.17, request loads)
 S-17.6  partly built: the Xet check (S-18.10), not built yet
-S-17.7  partly built: the notice in `/admin/status` (S-10.25); falling back to the files on the computer (S-18.7)
+S-17.7  partly built: falling back to the files on the computer (S-18.7)
 S-17.15  partly built: ModelScope's fields (S-17.29) are not built yet
 S-17.16  partly built: calibration files other than names starting `imatrix`
 S-17.17  partly built: the list built from the computer when Hugging Face cannot be read (S-17.22, `from_disk` is always false); helper files in `download_bytes` (S-15.28); ModelScope (S-17.1)

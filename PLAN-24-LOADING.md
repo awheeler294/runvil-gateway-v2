@@ -1,0 +1,378 @@
+# Plan: feature 11, "Loading and unloading: the rest" (sprint 24, milestones 24.2 to 24.8)
+
+Written 2026-12-02 by a planning helper, from the spec only (SPEC.md section 10,
+S-9.20, S-9.21, S-1.2, S-1.3, C-5.1, C-5.2, C-7.2, C-7.4, C-2.2, DECISIONS.md D-51)
+and this repo's code. 24.1 is another task. Nothing here is built yet.
+
+## First, the picker question (settled with spec quotes)
+
+**What `GET /v1/models` lists.** Only models that are `ready` (loaded, model
+server answering). A downloaded model that is not loaded is NOT listed, and a
+request that would load it (`load_on_request`) does not change that.
+- S-9.1: "local models whose state is `ready` (S-10): loaded, with their model
+  server running. Models that are `unloaded`, `downloading`, `loading` or
+  `failed` (S-1.18) are not listed".
+- C-5.1: "The list holds only models that can answer now." D-51 (owner's
+  decision 8): "`/v1/models` lists only the models ready to answer now ...
+  every model on the computer appears on the Settings page instead."
+- S-9.6 agrees: a known model not in the list answers 404 "is not ready to
+  answer now". The code already does exactly this (`llama/models/list.rs`).
+- C-5.2: Workshop "shows the model picker only when at least one [chat model]
+  exists". So an empty list means "no models found".
+
+**So what makes the owner's Qwen3-4B Q4_K_M show up in Workshop's picker?** It
+must be `ready`. The spec gives exactly three ways, and feature 11 adds none:
+1. The start-up profile (S-1.2): "each local model named in the chosen
+   profile's `models` list is loaded ... With no profile chosen, no model loads
+   at start." The first-run file does this for the owner's very model: S-2.1/
+   D-134 puts the starter `Qwen/Qwen3-4B-GGUF:Q4_K_M` first in profile
+   `default`, and writes `gateway.state.toml` choosing `default` (built:
+   `settings/first_run.rs`). It does not on a settings file made earlier,
+   by hand, or with the profile unselected or without that model in it.
+2. `POST /admin/load-model` (the Settings page's Load button): what the owner did.
+3. Never by a request: S-10.2's load is for a caller that already names a
+   model. A picker cannot name one it cannot see.
+
+So nothing in the spec lets a downloaded, unloaded model appear. I cannot see
+the owner's settings file, so the cause on that laptop is not known (no profile
+chosen, `default` not naming the model, or the start-up load failing). Milestone
+24.2 proves the first-run path from outside and makes the cause visible in
+`/admin/status` (`profile`, `local_models[].state`, `error`). Question 1 below.
+
+## What the Gateway will do when done (owner terms)
+
+- A request that names a model that is not loaded loads it first (when
+  `load_on_request` is on), waits for it, and is answered; many requests for
+  the same model share one load.
+- Several models can sit side by side up to `max_loaded_models`; loading one
+  more gives way to the least recently used one that is idle. Never one that is
+  answering. `co_residency` and "keep the others" work as far as graphics
+  memory can be measured; the card part waits for feature 13.
+- After the idle time, a model unloads by itself and its conversations are
+  saved to disk, then put back at its next load (only with `load_on_request`
+  on, as S-10.15 says). Leftover saves are cleared at start-up.
+- `POST /admin/validate-model` says whether a model would load and which models
+  it would push out, without doing it.
+- `/admin/status` tells everything: each model's state, error, requests in
+  progress, idle time, restarts, load progress, plus the queue, endpoints and
+  limits. Workshop's status bar follows loads (`Starting NAME 40%`) and a fast
+  burst of changes is merged into the newest one.
+- A real model proves it all once at the end.
+
+## Cross-cutting rules (every milestone)
+
+- Test first, see it fail; test names start with the spec ID.
+- Any change under `llama/` or loads: run the WHOLE conformance files `llama`
+  and `models` (`crates/gateway-conformance/tests/llama.rs`, `models.rs`), plus
+  `requests`, `routes`, `access`, `page`, `serving`, `config` where touched.
+- Files near 500 lines: `llama/loads.rs` (448), `llama/models.rs` (492),
+  `llama/models/list.rs` (500), `llama/server.rs` (470), `chat.rs` (468),
+  `llama/manage/routes.rs` (446). New code goes into NEW files beside them
+  (inside the same areas; no new top-level area, so no approval needed; I name
+  each split in the milestone's note). Tests go in `-tests.rs` files.
+- STATE-OWNERSHIP.md: no new `Gate` field is planned. The kept save, the idle
+  watcher and the settings in effect live inside the existing `loads` field
+  (owner `llama::loads`); update the "What it holds" and "When it changes"
+  text of the `loads` row by hand. If a helper finds it needs a new field, it
+  adds its Table A row first and runs `cargo test -p xtask`. The saved files in
+  `runtime/llama-slots` are written by llama-server, not `safe_write`: no
+  Table B row. Idle checks read settings from the apply's snapshot only, so
+  the apply-versus-switch-profiles rule is not touched.
+- A route's answer changes: run `cargo xtask docs`, web `npm run typecheck`,
+  `npm run test:unit`; the new route `POST /admin/validate-model` needs its line
+  in `web/tests/try-it-guard.test.ts` (key required, so not in the `keyless`
+  list). Browser tests that read `/admin/status` or `/v1/models`: search
+  `web/tests/` and name each file to the conductor (the helper does not run them).
+- No page work until a sketch is approved (see "Page parts").
+
+## Milestones, in order
+
+### 24.2 (feature 11): Status in full, the settings read, and the picker proof
+- **IDs:** S-10.24, S-10.25, S-10.1, S-3.11 (codes on `?model=`), C-7.2,
+  S-2.23 (the `[local]` keys), S-1.3, S-1.17/S-1.18 (shown fields), S-1.2.
+- **What:** `GET /admin/status` answers every field of S-10.24 (`config_generation`,
+  `supervised`, `model_allowlist`, `local_children`, `vram_gb` (0 until
+  feature 13 plans memory), `queue`, `endpoints`, `speech`, `version`,
+  `local_models`, `loaded`, `max_loaded_models`, `co_residency`) and
+  `?model=NAME` (404 `model_not_found`, 400 `model_not_local`). Each
+  `local_models` entry has S-10.25's fields (`in_progress`, `idle_seconds`, `restarts`,
+  `slots/running/waiting`, `reload_required`, `context`, `bytes_*`; fields of
+  sections 12 to 15 stay `null`). The `[local]` keys `max_loaded_models`,
+  `co_residency`, `load_on_request`, `idle_unload_seconds`,
+  `idle_unload_save_slots`, `idle_unload_requested_only`, `pin_in_memory` are
+  read into the loads' settings at start and at apply (read and shown only; they
+  act from 24.3 on). Picker proof: first-run home, fake llama server, start,
+  wait: the starter model is `ready`, listed in `/v1/models` with `context` and
+  `thinking`, and `/admin/status` agrees; also with `profile` null: nothing loads,
+  and `local_models[0].state` is `unloaded`. If the proof exposes a real defect in
+  the start-up load, fix it test-first.
+- **Main files:** `progress/routes.rs` (211 lines: split the status builder out),
+  new `llama/models/status.rs`, `llama/loads/settings.rs`, `settings/apply/effects.rs`.
+- **Tests inside:** one per new field; apply changes `max_loaded_models`. **Outside:**
+  new `tests/models/status.rs` (every field, `?model=`, codes hidden from key
+  holders S-3.9/S-3.11), `first_run` picker test in `tests/models/profiles.rs` or
+  `workshop.rs`; the Harness client and `/v1/models` files unchanged and run whole.
+- **Risks:** `/admin/status` is read by Workshop (`profile`, `progress`) and the page;
+  existing keys must not change. Web `.spec.ts`/unit tests read it: name them.
+
+### 24.3 (feature 11): Making room and several models side by side
+- **IDs:** S-10.11, S-10.12 (steps 1 to 3 and the "cannot be measured" ends of
+  4; 5 and 6 act once cards are measurable, feature 13), S-10.32, S-10.5
+  (`keep_loaded`, `allow_partial_fit`, `evicted`), S-10.7/S-10.8 (busy models are
+  never chosen), S-9.5 (the cap of the listed local models), S-10.13 (the
+  helper flag: not counted, never evicted, tested inside; its own model comes
+  with feature 21), S-2.23.
+- **What:** `max_loaded_models` (default 1, 0 = no limit) is read instead of the
+  built-in 1; room is made as S-10.11; `co_residency` `off`/`fit`/`always`
+  with `keep_loaded` and `allow_partial_fit` on the load route (400 for a
+  non-boolean); `evicted` in the answer; the start-up profile's loads never
+  evict or refuse (S-10.32); 503 `model_busy` when every model is answering.
+  `co_residency_refused` is built and tested inside now (a fake "no room"
+  measure) and stays "partly built" for the card measure (S-10.28, feature 13).
+- **Main files:** `llama/loads/room.rs` (37 lines now; grows) and a new
+  `llama/loads/plan.rs` (a pure "what would a load unload" function, reused by 24.5),
+  `llama/models/usage.rs` (468: split the candidate choice out).
+- **Tests inside:** limits 0/1/2, least recently used, a busy model skipped,
+  start-up exempt, helper not counted. **Outside:** extend `tests/models/loads.rs`
+  family with new `tests/models/room.rs` (two fake models, eviction order,
+  `evicted`, 503 `model_busy`, start-up profile of 2 with a limit of 1).
+- **Risks:** one decision at a time across models (a lock already exists in
+  `loads.rs`); races with an unload mid-load (S-10.9); `loads.rs` is 448 lines.
+
+### 24.4 (feature 11): A request loads the model it names
+- **IDs:** S-10.2, S-10.3, S-10.4 (the rest), S-10.9 (waiters start fresh),
+  S-10.10 (waiters count), S-10.28 (request cases), S-4.10, S-4.11,
+  S-1.19 (loads a request waited on), S-8.5 (load time counts against the
+  first-word limit), S-2.23, S-5.1 (a request that fails its checks loads
+  nothing).
+- **What:** with `load_on_request` on, a chat (and the other model routes:
+  `/tokenize`, `/detokenize`, `/props`, token count, completions, Anthropic,
+  Responses) naming a model that is not ready loads it by the same steps as the
+  load route, counted as `keep_loaded: true` (so it first makes room under
+  `max_loaded_models`), waits, then is served; a streamed request gets the early
+  stream with keep-alives. Many requests share one load and are counted as in
+  progress while waiting; if it fails, each waiter tries a fresh load. With it
+  off, S-10.3's three refusals (`model_loading`, `model_provisioning`,
+  `model_not_loaded`) by what started the load: needs a "who started it"
+  field (the `Whose` type exists; add start-up/route/request). Today
+  `chat.rs` only answers `model_not_loaded`; a model whose server died
+  already restarts (S-1.17, `loads/restart.rs`) and is the pattern to extend.
+- **Main files:** new `chat/on_request.rs` (chat.rs is 468 lines), `llama/loads/restart.rs`
+  (generalise "restart" to "start for a request"), `llama/models/usage.rs`.
+- **Tests inside:** waiters share one load, fresh load after failure, abandoned
+  caller leaves the load running, 5 refusal cases. **Outside:** new
+  `tests/models/on_request.rs` (fake server with a slow start): first request pays,
+  a second joins, a streamed request gets keep-alives, failure to all waiters,
+  `model_not_loaded` with the setting off, 503 `Retry-After: 5`, Harness client
+  reads 503 as overloaded. `tests/models/early.rs`, `restarts.rs` run whole.
+- **Risks:** biggest milestone (may need two sessions: chat route first, then
+  the other routes); request counting must end on drops (S-10.10 "sent or
+  dropped"); interplay with the llama.cpp update gate (`loads/gate.rs`).
+
+### 24.5 (feature 11): "Would it load?"
+- **IDs:** S-9.20, S-9.21, S-3.4, S-3.9.
+- **What:** `POST /admin/validate-model`: all of S-9.20's checks in order and
+  S-9.21's answer: `valid`, `loaded`, `gguf`, `vision`, `embedding`,
+  `native_context`, `layer_count`, `expert_layer_count`, `chat_template` (with
+  `return_chat_template`), `quant`, `downloaded`, `would_unload`, `busy`.
+  `fits` and `estimate` are `null` until feature 13's estimate exists (S-9.20
+  says null only for a file not on disk, so S-9.21 stays "partly built" and
+  gets a line in not-yet-built.txt). Uses 24.3's plan function; nothing is
+  loaded, downloaded or unloaded.
+- **Main files:** new `llama/loads/validate.rs`, reuse the model-info reader
+  (S-9.16/S-9.17, built).
+- **Tests inside:** every error code and order. **Outside:** `tests/models/validate.rs`
+  including "nothing changed" (states and children before and after), keyless
+  401, location codes.
+- **Risks:** a new route: openapi, try-it-guard, Try it verdict; header reading
+  must not load the file; `invalid_gpus`/`invalid_load_settings` reuse the
+  load route's checks.
+
+### 24.6 (feature 11): Idle unload and saved conversations
+- **IDs:** S-10.14, S-10.15, S-10.16, S-10.17, S-10.18, S-10.19, S-10.20,
+  S-10.21, S-10.8 (the delete rule), S-1.1 step 6 (leftover `resume-*.bin`
+  deleted at start-up; LATER.md's item), S-19.38 (the kept save dropped by
+  "clear"), S-2.9 (apply deletes the save by S-10.20's rule). S-10.31 stays
+  on the "later" list (not built, as the spec says).
+- **What:** a watcher checks every 15 s (every half of the idle time if shorter)
+  and unloads idle ready models; idle time is 0 unless `load_on_request` is on
+  and `pin_in_memory` is off (S-10.15); `idle_unload_requested_only` spares
+  owner-loaded models (needs "what loaded it" from 24.4). Before unloading:
+  the save's skip rules, size and disk checks (limit 10 GiB or
+  `RUNVIL_SLOT_SAVE_MAX_BYTES`, free space + 1 GiB), `GET /slots`, one
+  `POST /slots/<id>?action=save` per slot with the model server's key and a
+  30 s limit, the "still idle" re-check, the kept-with fingerprint (file path,
+  size, modified time, program, command line minus port). At the next load
+  of that model the slots are restored before `ready`, then the files are
+  deleted. One kept save at a time, deleted at every load and every unload route call.
+  The log line `unloaded after <N> s idle`.
+- **Main files:** new `llama/loads/idle.rs`, `llama/loads/saves.rs`,
+  `llama/loads/save_check.rs` (size estimate via the built memory-formula pieces;
+  S-12's full estimate is feature 13, so the size check uses what exists and
+  is listed as "partly built" if it cannot be the full formula: ask the
+  conductor, see question 3), `startup/` clean-up.
+- **Tests inside:** the fake server's `/slots` answers (200 with `n_saved`, 0,
+  non-JSON, timeout), the limit, the stop-when-used rule, the fingerprint
+  mismatch, apply deleting. **Outside:** `tests/models/idle.rs` with a short
+  idle (60 s is the lowest setting: use a test-only environment override
+  only if the spec allows; otherwise drive the clock by the fake: see risk),
+  and `tests/models/saves.rs`; leftover-file clean-up at start-up
+  from outside (a `resume-x.bin` placed in the test home's `llama-slots` is gone).
+- **Risks:** the 60-second minimum makes outside tests slow: the watcher needs
+  a clock the tests can move inside; outside tests then check only what does not
+  need the wait (the delete rules, start-up clean-up, `GET /slots` use at the
+  forced path). The real check (24.8) covers the true wait once. A save racing with a
+  new request (S-10.18's re-checks). Never a real `~/.runvil`.
+
+### 24.7 (feature 11): Progress stream and load progress
+- **IDs:** S-10.23, C-7.4, S-10.22 (the reset on an abandoned load), C-3.9
+  (tray line, tested inside).
+- **What:** `Starting NAME` / `Starting NAME NN%` while loading (fraction from
+  S-10.22, whole percent rounded down, changes only when the percent does); with
+  several things running (loads, downloads, applies) the text is the last
+  started one; when the last ends, `busy` false and `text` `""`. The stream
+  merges changes that arrive faster than the reader takes them into the newest
+  (C-7.4; built inside, now proven from outside with a slow reader). The 22.5
+  fix (a load clears its own text) stays covered. Abandoned load sets
+  `bytes_loaded` back to 0.
+- **Main files:** `progress.rs` (171), `llama/load.rs` (337), the shared own-text helper.
+- **Tests inside:** stack of "last started wins". **Outside:** new
+  `tests/models/progress.rs` or extend the existing progress file: event
+  sequence with a fake slow start, a slow reader gets only the newest,
+  Workshop's golden shape `{busy,text}` only.
+- **Risks:** Workshop's bar must stop after every load (22.5): keep that test.
+
+### 24.8 (feature 11): The real-model check
+See next section. No code except the real test file `tests/models/real_loads.rs`
+additions (and a new `real_on_request.rs` if the file would pass 500 lines).
+
+## The real-model check (end of the feature, runs alone)
+
+- **Proves:** with the real llama-server and a real GGUF: (1) the first-run
+  home loads the starter model at start and `/v1/models` lists it with real
+  `context` and `thinking` (the owner's picker case); (2) with
+  `load_on_request` on, a request naming an unloaded model loads it and is
+  answered; (3) two models side by side with `max_loaded_models = 2`, then a
+  third gives way to the least recently used, with real `evicted`; (4) idle
+  unload with real `POST /slots/<id>?action=save`, a restore at the next load,
+  files gone afterwards (needs the short idle by a test-only way, see 24.6 risk);
+  (5) `validate-model` on a real file says `would_unload` correctly; (6) the
+  progress text reaches `Starting NAME NN%`, then `""`.
+- **Model:** the project's usual `Qwen3-1.7B-Q4_K_M.gguf` (about 1.1 GB, under
+  the 3 GB limit; two copies under two names for the side-by-side step, so no
+  second download). Fetched by the existing real-download test pattern
+  (`real_downloads.rs`) into a temporary folder that is removed and checked
+  gone afterwards. The real Hugging Face cache and `~/.runvil` are never used.
+  Needs at least 5 GB free first (the test checks and skips with a clear message).
+- **Runs:** `cargo nextest run --profile real`, only by the conductor, alone:
+  never together with the quick suite or a browser run.
+
+## Page parts: what needs a sketch first (build only behind the scenes until then)
+
+Nothing in 24.2 to 24.8 needs a page change to be correct. These would be
+new screens or controls not in the owner's mock; each needs a sketch and the
+owner's OK first, and none is built now:
+1. A "this would unload X" confirmation on the Local page's Load button,
+   from `validate-model` (S-20.10 describes it; the layout is "to be decided
+   by the owner").
+2. Showing a model's state, error and load percent on its row beyond what the
+   Local page shows today (`local_models` makes it possible).
+3. Settings entries for the seven `[local]` keys: the keys already appear in the
+   generic Settings list (`settings/keys/sections.rs`, `view/entries.rs`);
+   a nicer layout (a "Loading" group) would be new.
+4. A banner or hint when no profile is active and no model is loaded ("no
+   model is loaded, so Workshop's picker is empty"): not in the spec; only on
+   the owner's request (it would also be a spec question, see question 1).
+
+## Questions for the owner
+
+1. Is profile `default` marked "Active" on the Profiles page of the Gateway
+   you tried, and does it name Qwen3-4B Q4_K_M? Recommendation: tell me;
+   the spec says no model loads with no profile, and I will not change that.
+   If it was not active, switching to it and restarting makes the picker work
+   today; 24.2 proves the first-run case.
+2. Do you want the spec side asked to change D-51 so the picker also lists
+   downloaded-but-unloaded models? Recommendation: no. Workshop reads the
+   list as "can answer now" and an unloaded model would answer 503.
+3. The size check before saving conversations (S-10.21) wants S-12's memory
+   estimate, which comes with feature 13. Recommendation: use the
+   simple estimate from the model file's header that exists, mark S-10.21
+   "partly built" until feature 13, and stay safe (do not save when unsure,
+   since saving is only a speed-up).
+
+## Proposed decisions (easy to change later)
+
+- `[local] load_on_request` stays `false` by default, as the spec says; with
+  it off, idle unload never runs (S-10.15) and saved conversations are never made.
+- `/admin/status` `vram_gb` is `0` and `max_context` `null` until feature 13.
+- `validate-model`'s `fits` and `estimate` are `null` until feature 13.
+- Idle unload's clock is a test-movable clock inside the Gateway, not a
+  settings change (the 60 s minimum of S-10.15 is kept).
+- The "who started a load" mark is kept per load in memory only, never written
+  anywhere.
+
+## Left "partly built" after this feature
+
+Card refusals of `co_residency` and `invalid_gpus` (S-10.12 steps 4 to 6, S-10.28,
+feature 13); `fits`/`estimate` and `vram_gb` (13); S-10.8's `model_unloaded` event
+and S-8.21 answer (feature 18's waiting lines); S-10.10's line and slot counts
+(S-8.11, S-8.12, feature 18); S-10.13's own model (feature 21); S-10.29's
+difference from "auto" (13); S-10.31 (later list).
+
+## Done: 24.2 (milestone 24.2)
+
+**What the Gateway now does (feature 11).** `GET /admin/status` answers every
+field of S-10.24: `config_generation` (start time and process id, so it
+changes at every start), `supervised` (false), `model_allowlist` (the running
+profile's `models` as they were at start, null with no profile),
+`local_children`, `vram_gb` (0), `queue` (`{"active": null, "pending": []}`),
+`local_models`, `loaded`, `max_loaded_models` and `co_residency`; with
+`?model=NAME` it answers that model's entry alone (404 `model_not_found`, 400
+`model_not_local`; a location code is taken back; keyless 401). Each entry has
+S-10.25's fields; `recommended_sampling` and `max_context` are null. Names are
+location codes and error texts have paths replaced for key holders; the
+sign-in cookie sees both as they are. The `[local]` keys `max_loaded_models`,
+`co_residency`, `load_on_request`, `idle_unload_seconds`,
+`idle_unload_save_slots` and `idle_unload_requested_only` are read at start and
+at apply into the loads' settings (`Loads::loading`); `pin_in_memory` stays in
+the existing `Hold`. They only show in the status; they act from 24.3 on.
+Picker proof: the first-run home with the fake server lists the starter model
+in `/v1/models` and `/admin/status` agrees (`ready`, `loaded`, same context);
+with no profile chosen nothing loads, `/v1/models` is empty and every entry is
+`unloaded`. The proof found no defect in the start-up load.
+
+**Files.** New: `settings/loading.rs` (+tests), `llama/loads/settings.rs`
+(+tests), `llama/loads/named.rs`, `llama/models/status.rs` (+tests),
+`progress/status.rs` (the status builder, split out of `progress/routes.rs`),
+outside `tests/models/status.rs`. Changed: `settings.rs`, `settings/profiles.rs`
+(`allowlist`), `settings/apply/effects.rs`, `startup/services.rs`,
+`llama/loads.rs`, `llama/models.rs`, `llama/models/launched.rs` (`slots`),
+`llama/server.rs` (`pid`), `progress.rs`, `progress/routes.rs` (+tests,
+example), `STATE-OWNERSHIP.md` (the `loads` row), `not-yet-built.txt`,
+generated `docs/openapi.json` and `web/src/types`. `tests/models.rs` lost its
+blank lines between module lines to make room for the new one (it stayed
+under 500).
+
+**Left.** `queue` and `vram_gb` stay empty (features 18 and 13); `slots`,
+`running` and `waiting` count no waiting line (S-8.11 to S-8.13); the keys act
+from 24.3 (limits), 24.4 (`load_on_request`) and 24.6 (idle).
+
+**Proposed decisions (24.2).** `running` is the requests in progress capped at
+the slots and `waiting` is 0, both until feature 18's waiting lines
+(S-8.11 to S-8.13); S-8.16's "keep the last values after an unload" comes
+with them. `queue` is empty and `vram_gb` 0 until features 18 and 13;
+`config_generation` is the start time and process id.
+
+### 24.2 review fixes
+
+- `queue` commands now have the spec's shapes: `active` is `{name,
+  started_at}`, `pending` is `[{name, queued_at}]` (schemas `StatusActive`,
+  `StatusPending`); openapi and web types regenerated; a test reads the
+  published shape (failed first).
+- `model_allowlist` names go through `Loads::shown`, so a key holder sees a
+  location code (outside test with a profile naming a model by its file path;
+  settings accept it).
+- An empty `?model=` is a name: 404 `model_not_found` (unit and outside tests).
+- `Loads::progress` uses `named.rs`'s `known` (one copy); `Written::read` in
+  `settings/loading.rs` no longer converts negatives: the checks refuse them
+  first (`s2_4_s2_22_s2_23_every_problem_is_reported_in_one_message`).

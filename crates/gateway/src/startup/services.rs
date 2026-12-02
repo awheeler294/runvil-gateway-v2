@@ -213,6 +213,7 @@ pub(super) fn services(
         },
         manage.job.clone(),
     ));
+    loads.set_loading(settings.loading);
     Ok((
         models, system, library, loader, loads, token, downloads, manage,
     ))

@@ -133,6 +133,26 @@ fn s1_2_s11_4_c5_1_the_first_run_model_is_listed_with_the_context_workshops_chat
     );
     assert_first_run_model(&written);
     assert_downloaded(home, &setup.bytes);
+    // `/admin/status` agrees (S-10.24, S-10.25): the starter model is the
+    // profile's, ready, and the one `loaded` names.
+    let status: Value = request(found.port, "GET", "/admin/status", &[&found.bearer()])
+        .unwrap()
+        .json()
+        .unwrap();
+    assert_eq!(status["profile"], "default", "{status}");
+    assert!(
+        status["models"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|id| id == MODEL),
+        "{status}"
+    );
+    assert_eq!(status["loaded"], serde_json::json!([MODEL]), "{status}");
+    let row = &status["local_models"][0];
+    assert_eq!(row["name"], MODEL, "{status}");
+    assert_eq!(row["state"], "ready", "{status}");
+    assert_eq!(row["context"], entry["context"], "{status}");
     finish(setup, gateway);
 }
 
