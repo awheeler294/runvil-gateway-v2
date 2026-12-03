@@ -21,7 +21,7 @@ use super::port::Ports;
 use super::server::{Launch, Limits, STOPPING, Server};
 use super::template::{Template, Thinking};
 use super::{help, options};
-use crate::progress::{Progress, Summary};
+use crate::progress::{Progress, Task};
 use crate::settings::LocalModel;
 
 /// How often a ready model server is checked for having exited (S-1.18).
@@ -123,26 +123,21 @@ pub(crate) fn bytes_total(file: &Path, projector: Option<&Path>) -> u64 {
     models.saturating_add(projector.map_or(0, size))
 }
 
-/// Ends the progress text of the load of `name`, whatever percent it
-/// reached (S-10.23): only its own text, as the speech load may be showing
-/// (S-1.2) and another model's name may start with this one's.
-fn clear_own(progress: &crate::progress::Progress, name: &str) {
-    progress.clear_if(crate::progress::own_text("Starting ", name));
-}
-
 impl Loader {
     /// Loads `model` from `file` with the model server `program`, on this
     /// thread, until it is ready, has failed or is cancelled. `projector`
     /// counts toward the bytes to load (S-10.22). `own_limit` is a model
     /// found on disk's own context limit below 32,768 tokens, for its load
     /// report's note (S-11.4, S-12.37); `quant` the quant of the name it
-    /// was downloaded or cached as, for the model list (S-9.16).
+    /// was downloaded or cached as, for the model list (S-9.16). `earlier`
+    /// is the progress entry of the download that fetched the file.
     pub(crate) fn load(
         &self,
         program: &Path,
         model: &LocalModel,
         file: &Path,
         (projector, own_limit, quant): (Option<&Path>, Option<u32>, Option<&str>),
+        earlier: Option<Task>,
     ) -> Outcome {
         let name = model.name.as_str();
         if self.models.is_stopping() {
@@ -161,10 +156,11 @@ impl Loader {
         let bytes_total = bytes_total(file, projector);
         self.models.loading(name);
         self.models.load_bytes(name, bytes_total);
-        self.progress.set(Summary {
-            busy: true,
-            text: format!("Starting {name}"),
-        });
+        // Its text ends when this load does, however it ends (S-10.23).
+        let task = self.progress.begin(format!("Starting {name}"));
+        // The download's entry, if there was one, ends only now: no idle
+        // moment between the two (S-10.23).
+        drop(earlier);
         let help = self
             .help
             .get(program, |program| help::read(program, help::HELP_LIMIT));
@@ -184,7 +180,7 @@ impl Loader {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner),
             bytes_total,
-            progress: &self.progress,
+            task: &task,
             record: &self.record,
             card: None,
             copy: None,
@@ -196,7 +192,7 @@ impl Loader {
                 format!("model \"{name}\": cannot start the load's async runtime ({error})")
             })
             .and_then(|runtime| runtime.block_on(self.fallback.start(&launch, &self.models)));
-        let outcome = match started {
+        match started {
             Ok(started) => {
                 // What the list shows of its file, read now (decision 506).
                 let facts = crate::library::facts::at_load(model, file, quant);
@@ -243,9 +239,7 @@ impl Loader {
                 self.fail(name, &reason);
                 Outcome::Failed(reason)
             }
-        };
-        clear_own(&self.progress, name);
-        outcome
+        }
     }
 
     /// Restores the kept saved conversations if they belong to this start

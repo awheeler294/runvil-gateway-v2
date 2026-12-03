@@ -184,7 +184,6 @@ impl Manage {
             hold: Some(&self.hold),
         };
         let installed = install::blocking(&self.folders, &self.environment, progress, request);
-        progress.clear_if(|summary| install::is_install_text(&summary.text));
         self.latest.forget();
         match (installed, record::read(&self.folders.install)) {
             (Ok(_), Some(record)) => {

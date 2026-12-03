@@ -30,7 +30,7 @@ no setting changes it.
 | `session` | auth | This run's sign-in secret | not a setting |
 | `check_host` | http | Whether the Host check applies | at restart |
 | `trust_loopback` | http | Whether this computer may skip the key | at restart |
-| `progress` | progress | The progress summary | not a setting |
+| `progress` | progress | The progress summary: the text of the running thing that began last (a load, a download, an apply, the speech load, a llama.cpp install), idle when none runs (S-10.23). Each holds a `Task` from `Progress::begin`, can change only its own text and ends only its own entry, on drop too, so a panic or early return cannot leave it busy | not a setting |
 | `models` | llama::models | The local models' states, and whether the start-up profile began each one's latest load (`started_up`, in memory only, S-10.3) | at apply (known models, listings); `started_up` is set by each load's begin, not a setting |
 | `stop` | startup::stop | Where `POST /shutdown` asks to stop | not a setting |
 | `chat` | chat | The chat relay (online models, web search, limits) | at apply |

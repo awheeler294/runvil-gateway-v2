@@ -406,6 +406,7 @@ fn s11_23_a_launchs_debug_output_never_shows_env_values() {
         crate::llama::port::Ports::default(),
         crate::progress::Progress::new(),
     );
+    let task = progress.begin("Starting m");
     let limit = Duration::from_secs(1);
     let launch = Launch {
         program: Path::new("llama-server"),
@@ -421,7 +422,7 @@ fn s11_23_a_launchs_debug_output_never_shows_env_values() {
             max: limit,
         },
         bytes_total: 0,
-        progress: &progress,
+        task: &task,
         record: &crate::llama::children::Record::default(),
         card: None,
         copy: None,

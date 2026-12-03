@@ -333,8 +333,9 @@ fn s10_23_c7_4_the_progress_says_applying_settings_while_it_runs() {
         busy: true,
         text: "Starting m".to_owned(),
     };
+    let started = std::sync::Mutex::new(None);
     let start_load = |_: Point| {
-        home.progress.set(load.clone());
+        *started.lock().unwrap() = Some(home.progress.begin("Starting m"));
         Flow::Go
     };
     home.apply_with(&start_load).unwrap();

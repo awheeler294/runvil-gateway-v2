@@ -439,7 +439,7 @@ S-18.31
 S-18.32
 S-18.33
 S-18.34  partly built: a download started by a load route (no load routes yet, S-10.5)
-S-18.35  partly built: several things at once (S-10.23's rule); the names for jobs from the download routes or a request (`source`)
+S-18.35  partly built: the names for jobs from the download routes or a request (`source`)
 S-18.36
 S-18.37  partly built: the projector's and helper model's own links and pinned files (their tables' `source` and `sha256` are checked at start-up only; `--mmproj` and helper models are not built, S-14.34, S-15.30); the speed limit (S-18.12, not built for any download)
 S-18.38

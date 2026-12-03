@@ -82,7 +82,7 @@ fn s2_18_s11_19_a_load_whose_template_file_has_no_device_starts_no_model_server(
     let reason = format!("model \"m\": chat_template_file ({path}): Path does not exist");
     let program = scratch.join("llama-server.exe");
     assert_eq!(
-        loader.load(&program, &model, &file, (None, None, None)),
+        loader.load(&program, &model, &file, (None, None, None), None),
         Outcome::Failed(reason.clone())
     );
     assert_eq!(models.state("m"), Some((State::Failed, Some(reason))));
@@ -130,44 +130,8 @@ fn s11_18_s1_18_a_crashed_model_servers_template_file_is_deleted() {
     assert!(!template.exists());
 }
 
-fn shown(text: &str) -> crate::progress::Summary {
-    crate::progress::Summary {
-        busy: true,
-        text: text.to_owned(),
-    }
-}
-
 #[test]
-fn s10_23_a_load_that_showed_a_percent_ends_with_the_progress_idle() {
-    let progress = crate::progress::Progress::default();
-    for text in ["Starting m", "Starting m 42%", "Starting m 100%"] {
-        progress.set(shown(text));
-        super::clear_own(&progress, "m");
-        assert_eq!(progress.snapshot(), crate::progress::Summary::default());
-    }
-}
-
-#[test]
-fn s10_23_s1_2_a_load_leaves_another_models_and_the_speech_text_alone() {
-    let progress = crate::progress::Progress::default();
-    for text in [
-        "Starting a-b",
-        "Starting a-b 42%",
-        "Starting a 4x%",
-        "Starting a %",
-        "Starting a 42",
-        "Starting a 42% more",
-        "Starting the speech engine",
-        "Downloading a 42%",
-    ] {
-        progress.set(shown(text));
-        super::clear_own(&progress, "a");
-        assert_eq!(progress.snapshot(), shown(text), "{text}");
-    }
-}
-
-#[test]
-fn s10_23_a_failed_load_that_showed_a_percent_ends_with_the_progress_idle() {
+fn s10_23_s1_2_a_failed_load_ends_its_own_progress_text_and_leaves_another_s() {
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
@@ -177,6 +141,7 @@ fn s10_23_a_failed_load_that_showed_a_percent_ends_with_the_progress_idle() {
     let scratch = Scratch::new("load-failed-idle");
     let models = Models::new(["m".to_owned()], 0);
     let progress = crate::progress::Progress::default();
+    let speech = progress.begin("Getting the speech runtime");
     let loader = Loader {
         logs_dir: scratch.join("logs"),
         secrets: crate::log::Secrets::default(),
@@ -208,23 +173,11 @@ fn s10_23_a_failed_load_that_showed_a_percent_ends_with_the_progress_idle() {
         source: file.display().to_string(),
         ..LocalModel::default()
     };
-    // The percent comes from a watcher while the model server starts; this
-    // one writes it as soon as the load shows its start.
-    let watcher = {
-        let progress = progress.clone();
-        std::thread::spawn(move || {
-            for _ in 0..2000 {
-                if progress.snapshot().text == "Starting m" {
-                    progress.set(shown("Starting m 42%"));
-                    return;
-                }
-                std::thread::sleep(Duration::from_millis(1));
-            }
-        })
-    };
     let program = scratch.join("no-such-llama-server.exe");
-    let outcome = loader.load(&program, &model, &file, (None, None, None));
-    watcher.join().unwrap();
+    let outcome = loader.load(&program, &model, &file, (None, None, None), None);
     assert!(matches!(outcome, Outcome::Failed(_)), "{outcome:?}");
+    // The speech load's text, begun before, shows again and is not touched.
+    assert_eq!(progress.snapshot().text, "Getting the speech runtime");
+    drop(speech);
     assert_eq!(progress.snapshot(), crate::progress::Summary::default());
 }

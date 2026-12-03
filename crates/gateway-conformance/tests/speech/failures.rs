@@ -233,8 +233,9 @@ fn s1_2_speech_loads_beside_a_local_model_s_download() {
     finish(kit, gateway);
 }
 
-/// S-1.2, C-7.4: a local model's load ending while speech loads clears
-/// only its own progress text; speech's stays.
+/// S-1.2, S-10.23, C-7.4: while a local model and speech load together the
+/// text is that of the one that began last (the local model's, whatever
+/// speech does meanwhile); when the local load ends, speech's text shows.
 #[test]
 fn s1_2_c7_4_a_local_load_ending_leaves_the_speech_load_s_text() {
     let (runtime_gate, vad_gate) = ("release-the-runtime", "release-the-vad");
@@ -259,12 +260,16 @@ fn s1_2_c7_4_a_local_load_ending_leaves_the_speech_load_s_text() {
     });
     fs::write(hf_root(&kit.home).join(runtime_gate), b"").unwrap();
     let speech = "Getting the voice-activity model";
-    wait_for_status(&found, "getting the voice-activity model", |status| {
-        status["progress"]["text"] == speech
-    });
+    // Speech goes on to its next step (its voice-activity file is asked
+    // for, and held), but the local load began last, so its text stays
+    // while it loads. Were the last writer to win, the status would now
+    // be speech's.
+    super::kit::wait_for_get(&kit.home, super::kit::VAD_FILE);
+    let status = read(&found, "/admin/status");
+    assert_eq!(status["progress"]["text"], starting.as_str(), "{status}");
     gateway_fakes::llama::release_load(&state).unwrap();
     let status = wait_for_status(&found, "done loading the local model", |status| {
-        status["loading_models"] == json!([])
+        status["loading_models"] == json!([]) && status["progress"]["text"] == speech
     });
     assert_eq!(
         status["progress"],

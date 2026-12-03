@@ -449,6 +449,9 @@ mod options;
 #[path = "models/profiles.rs"]
 mod profiles;
 #[cfg(test)]
+#[path = "models/progress.rs"]
+mod progress;
+#[cfg(test)]
 #[path = "models/real.rs"]
 mod real;
 #[cfg(test)]

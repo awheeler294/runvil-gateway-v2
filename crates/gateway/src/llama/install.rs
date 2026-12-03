@@ -32,7 +32,7 @@ use super::record::{self, Record};
 use super::remember::{self, unavailable_text};
 use super::size;
 use super::unpack::{unpack, unpack_beside};
-use crate::progress::{Progress, Summary};
+use crate::progress::{Progress, Task};
 use crate::system::hardware::{self, Hardware};
 
 /// The folder, inside the download folder, that NVIDIA's libraries file
@@ -127,7 +127,7 @@ pub(crate) fn github(environment: &Environment, request: &Request<'_>) -> Result
 }
 
 /// Installs as `plan` says; the installed program on success, the reason
-/// otherwise. The progress summary is left as the last step set it. A
+/// otherwise. Its progress text ends with it, whichever way it ends (S-10.23). A
 /// failure cleans up only what this run started (OVERNIGHT-DECISIONS.md
 /// 182).
 pub(crate) async fn install(plan: &Plan<'_>) -> Result<PathBuf, String> {
@@ -154,11 +154,6 @@ pub(crate) fn downloading_text(tag: &str, backend: &str, percent: u64) -> String
 /// The summary after the download, in `phase`.
 pub(crate) fn phase_text(tag: &str, phase: &str) -> String {
     format!("Installing llama.cpp {tag}: {phase}")
-}
-
-/// Whether `text` is one of the install's own progress texts.
-pub(crate) fn is_install_text(text: &str) -> bool {
-    text.starts_with("Installing llama.cpp ")
 }
 
 /// The whole number percentage of `done` out of `total` (0 without a
@@ -285,14 +280,15 @@ async fn steps(plan: &Plan<'_>, downloading: &mut bool) -> Result<PathBuf, Strin
         plan.request.confirm_with,
     )?;
     *downloading = true;
-    let busy = |text: String| plan.progress.set(Summary { busy: true, text });
-    busy(downloading_text(tag, backend, 0));
+    // Dropped when the install ends, whichever way (S-10.23).
+    let task = plan.progress.begin(downloading_text(tag, backend, 0));
     let total = size::download_bytes(&picked);
     let archive = download(
         plan,
         (tag, backend),
         (picked.build, &sha256),
         (&folders.download, 0, total),
+        &task,
     )
     .await?;
     // NVIDIA's libraries file is downloaded and checked before anything
@@ -309,6 +305,7 @@ async fn steps(plan: &Plan<'_>, downloading: &mut bool) -> Result<PathBuf, Strin
                     picked.build.size,
                     total,
                 ),
+                &task,
             )
             .await?,
         ),
@@ -316,7 +313,7 @@ async fn steps(plan: &Plan<'_>, downloading: &mut bool) -> Result<PathBuf, Strin
     };
     let phase = |name: &str, short: &str, progress: f64| {
         tracing::info!("{name}");
-        busy(phase_text(tag, name));
+        task.say(phase_text(tag, name));
         step(plan.request.job, short, name.to_owned(), progress);
     };
     phase("unpacking", "unpacking", job::UNPACKING);
@@ -364,6 +361,7 @@ async fn download(
     (tag, backend): (&str, &str),
     (file, sha256): (&Asset, &str),
     (folder, done, total): (&Path, u64, u64),
+    task: &Task,
 ) -> Result<PathBuf, String> {
     let message = format!("downloading {} ({} MB)", file.name, megabytes(file.size));
     tracing::info!("{message}");
@@ -372,10 +370,7 @@ async fn download(
         let percent = percent(done + now, total);
         let fraction = job::downloading(done + now, total);
         step(plan.request.job, "downloading", message.clone(), fraction);
-        plan.progress.set(Summary {
-            busy: true,
-            text: downloading_text(tag, backend, percent),
-        });
+        task.say(downloading_text(tag, backend, percent));
         if percent / 10 > logged {
             logged = percent / 10;
             tracing::info!("downloading: {}%", logged * 10);

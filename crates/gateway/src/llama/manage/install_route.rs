@@ -174,9 +174,6 @@ impl Manage {
             hold: Some(&self.hold),
         };
         let installed = install::blocking(&self.folders, &self.environment, progress, request);
-        // Only its own text, never a model load's (OVERNIGHT-DECISIONS.md
-        // 195).
-        progress.clear_if(|summary| install::is_install_text(&summary.text));
         self.latest.forget();
         match (installed, record::read(&self.folders.install)) {
             (Ok(_), Some(record)) => {

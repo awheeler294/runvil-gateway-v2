@@ -5,12 +5,11 @@
 
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use super::warm_up::warm_up_samples;
 use super::*;
 use crate::llama::scratch::Scratch;
-use crate::progress::Summary;
+use crate::progress::{Progress, Summary};
 
 const WINDOW_SECONDS: u64 = 15;
 const SPOKEN: &str = "ask not what your country can do for you";
@@ -69,7 +68,8 @@ fn s23_5_reading_a_model_shows_its_percent_in_the_progress_summary() {
     let path = scratch.join("model.bin");
     std::fs::write(&path, vec![0u8; 1024]).unwrap();
     let progress = Progress::new();
-    prewarm(&path, DecodeMode::Interim, Some(&progress)).unwrap();
+    let task = progress.begin("Starting");
+    prewarm(&path, DecodeMode::Interim, Some(&task.voice())).unwrap();
     assert_eq!(
         progress.snapshot(),
         Summary {
@@ -81,18 +81,25 @@ fn s23_5_reading_a_model_shows_its_percent_in_the_progress_summary() {
 
 #[test]
 fn s23_5_a_model_read_after_the_load_ended_shows_nothing() {
-    let progress = Arc::new(Progress::new());
+    let progress = Progress::new();
+    let task = progress.begin("Starting");
     let live = WhisperConfig::new(
         "unused-library".into(),
         "unused.bin".into(),
         None,
         WINDOW_SECONDS,
-        Some(Arc::downgrade(&progress)),
+        Some(task.voice()),
     );
-    assert!(live.live_progress().is_some(), "while the load holds it");
-    drop(progress);
-    assert!(live.live_progress().is_none(), "once the load let it go");
-    assert!(config("unused.bin".into(), None).live_progress().is_none());
+    // The load ends while a decoder is still reading: the entry ends with
+    // the load, and the late reading says nothing.
+    drop(task);
+    assert_eq!(progress.snapshot(), Summary::default());
+    let dir = Scratch::new("s23_5_a_model_read_after_the_load_ended");
+    let path = dir.join("model.bin");
+    std::fs::write(&path, vec![0u8; 1024]).unwrap();
+    prewarm(&path, DecodeMode::Interim, live.voice()).unwrap();
+    assert_eq!(progress.snapshot(), Summary::default());
+    assert!(config("unused.bin".into(), None).voice().is_none());
 }
 
 #[test]

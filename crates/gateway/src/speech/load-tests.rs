@@ -2,9 +2,8 @@ use std::fs;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use super::{Step, cuda_message, failure_line, ours};
+use super::{Step, cuda_message, failure_line};
 use crate::llama::scratch::Scratch;
-use crate::progress::Summary;
 use crate::settings::speech::Backend;
 use crate::speech::Speech;
 use crate::speech::engine::EnginePolicy;
@@ -38,40 +37,6 @@ fn s23_4_d121_an_explicit_cuda_that_cannot_start_says_what_to_set() {
     );
     for backend in [Backend::Auto, Backend::Cpu] {
         assert_eq!(cuda_message(backend, "why".to_owned()), "why");
-    }
-}
-
-#[test]
-fn s23_5_c7_4_the_load_clears_only_its_own_progress_text() {
-    for text in [
-        "Getting the speech runtime",
-        "Downloading the speech runtime 42%",
-        "Getting the voice-activity model",
-        "Downloading the voice-activity model",
-        "Getting the fast speech model",
-        "Downloading the accurate speech model 3%",
-        "Reading the fast speech model",
-        "Reading the accurate speech model (42%)",
-        "Starting the speech engine",
-    ] {
-        let summary = Summary {
-            busy: true,
-            text: text.to_owned(),
-        };
-        assert!(ours(&summary), "{text}");
-    }
-    // Local models' texts, even for models named like speech.
-    for text in [
-        "Downloading Qwen/Qwen3-4B-GGUF:Q4_K_M 10%",
-        "Starting speech",
-        "Downloading my speech model 10%",
-        "Starting the fast speech model",
-    ] {
-        let other = Summary {
-            busy: true,
-            text: text.to_owned(),
-        };
-        assert!(!ours(&other), "{text}");
     }
 }
 

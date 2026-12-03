@@ -2,6 +2,10 @@
 //! text saying with what. `GET /admin/status` shows it as `progress` (C-7.2)
 //! and `GET /admin/progress` streams it.
 //!
+//! Things that run (loads, downloads, applies, the speech load, a llama.cpp
+//! install) each hold a [`Task`]; the summary is the text of the task that
+//! began last, and idle (`busy` false, `text` "") when none runs (S-10.23).
+//!
 //! The stream sends the summary at once, then one event each time it
 //! changes, and a `: heartbeat` comment after each quiet spell of
 //! [`HEARTBEAT`]. It never ends by itself: only when the Gateway stops. A
@@ -12,7 +16,7 @@ mod routes;
 mod status;
 
 use std::convert::Infallible;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::Stream;
@@ -46,9 +50,37 @@ impl Summary {
     }
 }
 
-/// The Gateway's one progress summary; clones share it.
+/// What is running now, oldest first: each task's id and its own text.
+#[derive(Debug, Default)]
+struct Running {
+    next_id: u64,
+    entries: Vec<(u64, String)>,
+}
+
+impl Running {
+    /// The summary these show: the text of the one that started last
+    /// (S-10.23), idle when none runs.
+    fn summary(&self) -> Summary {
+        self.entries
+            .last()
+            .map_or_else(Summary::default, |(_, text)| Summary {
+                busy: true,
+                text: text.clone(),
+            })
+    }
+}
+
+/// The Gateway's one progress summary; clones share it. Things that run
+/// (a load, a download, an apply, the speech load) each hold a [`Task`]
+/// from [`Progress::begin`]; the summary is the text of the task that began
+/// last, and when the last ends it is idle (S-10.23). A task ends only its
+/// own entry, and ends it when dropped, so nothing can leave the summary
+/// busy.
 #[derive(Debug, Clone)]
-pub(crate) struct Progress(Arc<watch::Sender<Summary>>);
+pub(crate) struct Progress {
+    summary: Arc<watch::Sender<Summary>>,
+    running: Arc<Mutex<Running>>,
+}
 
 impl Default for Progress {
     fn default() -> Self {
@@ -56,65 +88,110 @@ impl Default for Progress {
     }
 }
 
-/// Whether a summary's text is `<verb><name>`, or that and a percent
-/// (`<verb><name> 42%`), so a task clears only its own text, never
-/// another's, even one whose name starts with this one's.
-pub(crate) fn own_text<'a>(verb: &'a str, name: &'a str) -> impl Fn(&Summary) -> bool + 'a {
-    move |summary| {
-        summary
-            .text
-            .strip_prefix(verb)
-            .and_then(|rest| rest.strip_prefix(name))
-            .is_some_and(|tail| {
-                tail.is_empty()
-                    || tail
-                        .strip_prefix(' ')
-                        .and_then(|percent| percent.strip_suffix('%'))
-                        .is_some_and(|digits| {
-                            !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
-                        })
-            })
+/// One running thing's entry in the [`Progress`] summary; dropping it ends
+/// the entry.
+#[derive(Debug)]
+#[must_use = "dropping a task ends its progress text"]
+pub(crate) struct Task {
+    voice: Voice,
+}
+
+/// A task's way to change its own text, for work on threads that may
+/// outlive it. It never keeps the entry alive: once the task has ended, it
+/// says nothing, and it can never change another task's text (ids are not
+/// reused).
+#[derive(Debug, Clone)]
+pub(crate) struct Voice {
+    progress: Progress,
+    id: u64,
+}
+
+impl Voice {
+    /// Changes the task's own text; the summary shows it only while no
+    /// task that began later is running.
+    pub(crate) fn say(&self, text: impl Into<String>) {
+        let text = text.into();
+        self.progress.change(|running| {
+            if let Some((_, own)) = running.entries.iter_mut().find(|(id, _)| *id == self.id) {
+                *own = text;
+            }
+        });
+    }
+}
+
+impl Task {
+    /// Changes this task's own text.
+    pub(crate) fn say(&self, text: impl Into<String>) {
+        self.voice.say(text);
+    }
+
+    /// A [`Voice`] for this task, which does not keep it alive.
+    pub(crate) fn voice(&self) -> Voice {
+        self.voice.clone()
+    }
+}
+
+impl Drop for Task {
+    fn drop(&mut self) {
+        let id = self.voice.id;
+        self.voice
+            .progress
+            .change(|running| running.entries.retain(|(entry, _)| *entry != id));
     }
 }
 
 impl Progress {
     /// Idle: not busy, no text.
     pub(crate) fn new() -> Self {
-        Self(Arc::new(watch::Sender::new(Summary::default())))
+        Self {
+            summary: Arc::new(watch::Sender::new(Summary::default())),
+            running: Arc::default(),
+        }
     }
 
     /// The summary now.
     pub(crate) fn snapshot(&self) -> Summary {
-        self.0.borrow().clone()
+        self.summary.borrow().clone()
     }
 
     /// A receiver of the summary, for a reader off the runtime (the tray's
     /// status line, C-3.9).
     pub(crate) fn watch(&self) -> watch::Receiver<Summary> {
-        self.0.subscribe()
+        self.summary.subscribe()
     }
 
-    /// Replaces the summary; readers hear of it only when it differs.
-    pub(crate) fn set(&self, summary: Summary) {
-        self.0.send_if_modified(|current| {
+    /// Starts something that runs, showing `text` until a task that begins
+    /// later takes the place (S-10.23).
+    pub(crate) fn begin(&self, text: impl Into<String>) -> Task {
+        let text = text.into();
+        let mut id = 0;
+        self.change(|running| {
+            id = running.next_id;
+            running.next_id += 1;
+            running.entries.push((id, text));
+        });
+        Task {
+            voice: Voice {
+                progress: self.clone(),
+                id,
+            },
+        }
+    }
+
+    /// Changes what runs and tells readers when the summary differs.
+    fn change(&self, edit: impl FnOnce(&mut Running)) {
+        let mut running = self
+            .running
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        edit(&mut running);
+        let summary = running.summary();
+        self.summary.send_if_modified(|current| {
             if *current == summary {
                 false
             } else {
                 *current = summary;
                 true
-            }
-        });
-    }
-
-    /// Clears the summary only while `own` says it is the caller's own,
-    /// so another task's text stays (OVERNIGHT-DECISIONS.md 195).
-    pub(crate) fn clear_if(&self, own: impl Fn(&Summary) -> bool) {
-        self.0.send_if_modified(|current| {
-            if own(current) && *current != Summary::default() {
-                *current = Summary::default();
-                true
-            } else {
-                false
             }
         });
     }
@@ -128,7 +205,7 @@ impl Progress {
         heartbeat: Duration,
     ) -> impl Stream<Item = Result<String, Infallible>> + Send + 'static {
         let state = Events {
-            summary: self.0.subscribe(),
+            summary: self.summary.subscribe(),
             stopping: stop.watch(),
             heartbeat,
             first: true,

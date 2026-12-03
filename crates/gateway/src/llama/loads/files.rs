@@ -21,6 +21,7 @@ use crate::http::error::{ApiError, ErrorType};
 use crate::library::target::{Source, Target};
 use crate::llama::load::Outcome;
 use crate::llama::server::CANCELLED;
+use crate::progress::Task;
 
 /// 400 `hf_token_rejected` (S-17.7): Hugging Face refused the token, and
 /// the read without it failed too.
@@ -33,15 +34,15 @@ pub(super) fn token_rejected() -> ApiError {
     )
 }
 
+/// The files a load starts with: the model file, its projector and the
+/// progress entry of the download that fetched them, if one did.
+type Files = (PathBuf, Option<PathBuf>, Option<Task>);
+
 impl Loads {
     /// The model file and projector `target`'s load starts with, on the
     /// load's thread; a download uses `whose` Hugging Face token (S-10.30,
     /// S-18.13). Else how the load ended.
-    pub(super) fn files(
-        &self,
-        target: &Target,
-        whose: &Whose,
-    ) -> Result<(PathBuf, Option<PathBuf>), Outcome> {
+    pub(super) fn files(&self, target: &Target, whose: &Whose) -> Result<Files, Outcome> {
         let name = &target.name;
         let failed = |reason: String| {
             let reason = format!("model \"{name}\": {reason}");
@@ -57,7 +58,7 @@ impl Loads {
             advice: whose.advice(),
         };
         let fetched = |what: What<'_>| match download::for_load(&place, &self.loader, name, what) {
-            Ok(file) => Ok((file, target.projector.clone())),
+            Ok((file, task)) => Ok((file, target.projector.clone(), Some(task))),
             Err(reason) if reason == CANCELLED => Err(Outcome::Cancelled),
             Err(reason) if reason == TOKEN_REJECTED => Err(Outcome::TokenRejected),
             Err(reason) => Err(Outcome::Failed(format!("model \"{name}\": {reason}"))),
@@ -66,7 +67,7 @@ impl Loads {
         match (&target.file, &target.source) {
             (_, Source::Ollama(tag)) => {
                 match crate::llama::links::prepare(&self.hub.ollama_links, tag) {
-                    Ok(made) => Ok((made.model, made.projector)),
+                    Ok(made) => Ok((made.model, made.projector, None)),
                     Err(reason) => failed(reason.to_string()),
                 }
             }
@@ -83,7 +84,7 @@ impl Loads {
                 // An unload stops the check at once (S-18.2).
                 let stop = || self.loader.models.is_cancelled(name);
                 match check_path(file, &model.source, pin, &stop) {
-                    Ok(()) => Ok((file.clone(), target.projector.clone())),
+                    Ok(()) => Ok((file.clone(), target.projector.clone(), None)),
                     Err(reason) if reason == CANCELLED => {
                         self.loader.models.cancelled(name, false);
                         Err(Outcome::Cancelled)
@@ -91,7 +92,7 @@ impl Loads {
                     Err(reason) => failed(reason),
                 }
             }
-            (Some(file), _) => Ok((file.clone(), target.projector.clone())),
+            (Some(file), _) => Ok((file.clone(), target.projector.clone(), None)),
             (None, Source::Hub(source)) => fetched(What::Hub(source)),
             // Refused before the load began (`check_files`).
             (None, _) => Err(Outcome::Failed(format!("model \"{name}\": no file"))),
@@ -156,7 +157,7 @@ impl Loads {
             self.loader.fail(&target.name, &reason);
             return Outcome::Failed(reason);
         }
-        let (file, projector) = match self.files(target, whose) {
+        let (file, projector, earlier) = match self.files(target, whose) {
             Ok(files) => files,
             Err(outcome) => return outcome,
         };
@@ -169,6 +170,7 @@ impl Loads {
                 target.own_limit,
                 target.quant.as_deref(),
             ),
+            earlier,
         )
     }
 }

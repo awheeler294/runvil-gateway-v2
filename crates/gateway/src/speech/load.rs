@@ -29,7 +29,7 @@ use super::runtime::{Silero, SpeechRuntime};
 use crate::download::hub::Hub;
 use crate::download::progress_text;
 use crate::hf::OwnToken;
-use crate::progress::{Progress, Summary};
+use crate::progress::{Progress, Task};
 use crate::settings::speech::{Backend, Role, SpeechModel, Stt};
 use crate::speech::Speech;
 use crate::speech::backend::{WhisperConfig, WhisperModelFactory};
@@ -101,27 +101,9 @@ const RUNTIME: &str = "the speech runtime";
 const VOICE_ACTIVITY: &str = "the voice-activity model";
 const FAST: &str = "the fast speech model";
 const ACCURATE: &str = "the accurate speech model";
-const SHOWN: [&str; 4] = [RUNTIME, VOICE_ACTIVITY, FAST, ACCURATE];
 
 /// The progress text while the speech engine starts.
 const STARTING: &str = "Starting the speech engine";
-
-/// Whether the progress summary's text is the speech load's own: it
-/// starts with "Getting", "Downloading" or "Reading" (the back end's)
-/// and then what the load gets, or is [`STARTING`]; a local model's text
-/// never is, whatever its name.
-fn ours(summary: &Summary) -> bool {
-    let text = summary.text.as_str();
-    text == STARTING
-        || ["Getting ", "Downloading ", "Reading "].iter().any(|verb| {
-            text.strip_prefix(verb).is_some_and(|rest| {
-                SHOWN.iter().any(|shown| {
-                    rest.strip_prefix(shown)
-                        .is_some_and(|tail| tail.is_empty() || tail.starts_with(' '))
-                })
-            })
-        })
-}
 
 /// A speech model, as the progress text names it for its role.
 fn model_shown(role: Role) -> &'static str {
@@ -194,8 +176,11 @@ impl Speech {
 
     /// The job: the files, the engine, publication; its end logged.
     fn load(&self, setup: &Setup, progress: &Progress) {
-        let outcome = self.steps(setup, progress);
-        progress.clear_if(ours);
+        // The load's text, ended with it (S-10.23); the first step's text
+        // is its first.
+        let task = progress.begin(format!("Getting {RUNTIME}"));
+        let outcome = self.steps(setup, &task);
+        drop(task);
         match outcome {
             Ok(Some(runtime)) => self.publish(runtime),
             Ok(None) => tracing::info!("the speech load was cancelled by the stop"),
@@ -219,7 +204,7 @@ impl Speech {
     }
 
     /// Every step; `None` when the stop cancelled them.
-    fn steps(&self, setup: &Setup, progress: &Progress) -> Result<Option<SpeechRuntime>, Failure> {
+    fn steps(&self, setup: &Setup, progress: &Task) -> Result<Option<SpeechRuntime>, Failure> {
         let opening = |reason: String| (Step::Opening, reason);
         std::fs::create_dir_all(&setup.whisper_dir)
             .map_err(|error| opening(format!("saving {}: {error}", setup.whisper_dir.display())))?;
@@ -249,10 +234,7 @@ impl Speech {
         if self.stopping() {
             return Ok(None);
         }
-        progress.set(Summary {
-            busy: true,
-            text: STARTING.to_owned(),
-        });
+        progress.say(STARTING);
         let engine = engine(setup, build, &files, stand_in.is_some(), progress)
             .map_err(|reason| (Step::Engine, cuda_message(setup.stt.backend, reason)))?;
         Ok(Some(engine))
@@ -265,7 +247,7 @@ impl Speech {
         hub: &Hub,
         setup: &Setup,
         (build, (runtime_pin, voice_pin)): (&Build, (&str, &str)),
-        progress: &Progress,
+        progress: &Task,
     ) -> Result<Files, Failure> {
         let cancelled = || self.stopping();
         let library = files::runtime(
@@ -321,17 +303,9 @@ impl Speech {
 
 /// Shows `what` in `progress` now, and returns what tells it the bytes on
 /// the computer as they arrive.
-fn showing<'a>(progress: &'a Progress, what: &'a str) -> impl FnMut(u64, u64) + 'a {
-    progress.set(Summary {
-        busy: true,
-        text: format!("Getting {what}"),
-    });
-    move |done, total| {
-        progress.set(Summary {
-            busy: true,
-            text: progress_text(what, done, Some(total)),
-        });
-    }
+fn showing<'a>(progress: &'a Task, what: &'a str) -> impl FnMut(u64, u64) + 'a {
+    progress.say(format!("Getting {what}"));
+    move |done, total| progress.say(progress_text(what, done, Some(total)))
 }
 
 /// Starts the speech engine from `files`: the stand-in's in a test build
@@ -342,21 +316,21 @@ fn engine(
     build: &Build,
     files: &Files,
     stand_in: bool,
-    progress: &Progress,
+    progress: &Task,
 ) -> Result<SpeechRuntime, String> {
     if let Some(started) = stand_in_engine(setup, build, files, stand_in) {
         return started;
     }
     let (window, interval) = (setup.stt.window_seconds, setup.stt.interval_ms);
-    // Held only while the load runs: a decoder still loading after the
-    // load gave up writes nothing.
-    let shared = Arc::new(progress.clone());
+    // A voice, not the task: the load's end ends the entry even while a
+    // decoder is still loading, which then says nothing.
+    let shared = progress.voice();
     let config = WhisperConfig::new(
         files.library.clone(),
         files.interim.clone(),
         files.final_model.clone(),
         window,
-        Some(Arc::downgrade(&shared)),
+        Some(shared),
     );
     let factory = WhisperModelFactory::new(config).map_err(|error| error.to_string())?;
     let gpu = factory.library().gpu_available().unwrap_or(false);
@@ -366,10 +340,7 @@ fn engine(
     );
     let policy = EnginePolicy::new(window, interval, gpu).map_err(|error| error.to_string())?;
     let guidance = setup.stt.vocabulary.clone();
-    let started = SpeechRuntime::build(factory, policy, guidance, detector)
-        .map_err(|error| error.to_string());
-    drop(shared);
-    started
+    SpeechRuntime::build(factory, policy, guidance, detector).map_err(|error| error.to_string())
 }
 
 /// The stand-in engine (debug builds only), when `stand_in`: its `gpu` is

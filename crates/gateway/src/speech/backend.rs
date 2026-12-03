@@ -20,8 +20,8 @@ mod words;
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Weak};
 
 use guard::{TokenStats, guard_interim};
 use profile::{RoleProfile, available_cores};
@@ -29,7 +29,7 @@ pub(crate) use prompt::MAX_PROMPT_CHARS;
 use prompt::{GLOSSARY_TOKEN_BUDGET, final_prompt, fit_glossary, interim_prompt, sanitize_prompt};
 use words::pass_word_ends;
 
-use crate::progress::{Progress, Summary};
+use crate::progress::Voice;
 use crate::speech::engine::{
     DecodeMode, DecodeOutput, DecodeRequest, Decoder, EnginePolicy, ModelFactory, TranscribeError,
 };
@@ -49,9 +49,9 @@ pub(crate) struct WhisperConfig {
     final_model: Option<PathBuf>,
     /// `[stt] window_seconds`, which sizes the interim passes.
     window_seconds: u64,
-    /// The progress summary, held weakly: a decoder still loading after the
+    /// The load's progress entry, held weakly: a decoder still loading after the
     /// load gave up (its start-up limit) writes nothing.
-    progress: Option<Weak<Progress>>,
+    progress: Option<Voice>,
 }
 
 impl WhisperConfig {
@@ -63,7 +63,7 @@ impl WhisperConfig {
         interim_model: PathBuf,
         final_model: Option<PathBuf>,
         window_seconds: u64,
-        progress: Option<Weak<Progress>>,
+        progress: Option<Voice>,
     ) -> Self {
         Self {
             library,
@@ -82,9 +82,9 @@ impl WhisperConfig {
         }
     }
 
-    /// The progress summary while the load still holds it.
-    fn live_progress(&self) -> Option<Arc<Progress>> {
-        self.progress.as_ref().and_then(Weak::upgrade)
+    /// The load's progress entry while the load still holds it.
+    fn voice(&self) -> Option<&Voice> {
+        self.progress.as_ref()
     }
 }
 
@@ -127,9 +127,8 @@ impl ModelFactory for WhisperModelFactory {
             DecodeMode::Final => RoleProfile::final_pass(cores),
         };
         let path = self.config.model(mode);
-        let progress = self.config.live_progress();
         let mut decoder =
-            WhisperDecoder::load(&self.library, path, mode, profile, progress.as_deref())?;
+            WhisperDecoder::load(&self.library, path, mode, profile, self.config.voice())?;
         decoder
             .warm_up()
             .map_err(|source| load_model_error(path, source))?;
@@ -154,7 +153,7 @@ impl WhisperDecoder {
         path: &Path,
         mode: DecodeMode,
         profile: RoleProfile,
-        progress: Option<&Progress>,
+        progress: Option<&Voice>,
     ) -> Result<Self, TranscribeError> {
         prewarm(path, mode, progress)?;
         say(
@@ -276,20 +275,16 @@ fn role(mode: DecodeMode) -> &'static str {
     }
 }
 
-/// Shows `text` as busy in `progress`, if any.
-fn say(progress: Option<&Progress>, text: String) {
+/// Shows `text` as the load's text in `progress`, if any.
+fn say(progress: Option<&Voice>, text: String) {
     if let Some(progress) = progress {
-        progress.set(Summary { busy: true, text });
+        progress.say(text);
     }
 }
 
 /// Reads the model file once so the system has it cached before whisper
 /// loads it, showing the percent read in `progress` at each whole percent.
-fn prewarm(
-    path: &Path,
-    mode: DecodeMode,
-    progress: Option<&Progress>,
-) -> Result<(), TranscribeError> {
+fn prewarm(path: &Path, mode: DecodeMode, progress: Option<&Voice>) -> Result<(), TranscribeError> {
     let total = std::fs::metadata(path)
         .map_err(|source| load_model_error(path, source))?
         .len();

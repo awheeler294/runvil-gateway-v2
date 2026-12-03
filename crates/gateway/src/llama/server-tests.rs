@@ -294,6 +294,7 @@ fn s10_23_s10_22_s1_11_memory_loaded_shows_as_the_bytes_and_the_percent_below_th
     models.try_begin("m", State::Loading);
     models.load_bytes("m", 1000);
     let (ports, progress) = (Ports::default(), Progress::new());
+    let task = progress.begin("Starting m");
     let launch = Launch {
         program: Path::new("llama-server"),
         name: "m",
@@ -308,7 +309,7 @@ fn s10_23_s10_22_s1_11_memory_loaded_shows_as_the_bytes_and_the_percent_below_th
             max: Duration::from_secs(1),
         },
         bytes_total: 1000,
-        progress: &progress,
+        task: &task,
         record: &crate::llama::children::Record::default(),
         card: None,
         copy: None,
@@ -326,10 +327,10 @@ fn s10_23_s10_22_s1_11_memory_loaded_shows_as_the_bytes_and_the_percent_below_th
         }
     );
     // Past the total, the bytes still count but the text has no percent.
-    progress.set(Summary::default());
+    task.say("Starting m");
     loaded(&launch, &models, 1500);
     assert_eq!(models.progress("m").map(|p| p.loaded), Some(1500));
-    assert_eq!(progress.snapshot(), Summary::default());
+    assert_eq!(progress.snapshot().text, "Starting m");
 }
 
 #[test]
@@ -422,6 +423,7 @@ fn s1_20_s1_24_the_stop_sequence_waits_for_a_model_server_start_under_way() {
         move || {
             let (ports, progress, options) =
                 (Ports::default(), Progress::new(), LoadOptions::default());
+            let task = progress.begin("Starting m");
             let launch = Launch {
                 program: Path::new("ping"),
                 name: "m",
@@ -436,7 +438,7 @@ fn s1_20_s1_24_the_stop_sequence_waits_for_a_model_server_start_under_way() {
                     max: Duration::from_secs(30),
                 },
                 bytes_total: 0,
-                progress: &progress,
+                task: &task,
                 record: &record,
                 card: None,
                 copy: None,

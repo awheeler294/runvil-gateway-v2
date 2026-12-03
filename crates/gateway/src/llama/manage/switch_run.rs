@@ -123,7 +123,6 @@ impl Manage {
                 hold: Some(&self.hold),
             };
             let installed = install::blocking(&self.folders, &self.environment, progress, request);
-            progress.clear_if(|summary| install::is_install_text(&summary.text));
             installed.map(|_| ())
         };
         self.latest.forget();

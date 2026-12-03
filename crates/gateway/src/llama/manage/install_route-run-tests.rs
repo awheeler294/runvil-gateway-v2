@@ -6,11 +6,10 @@ use std::fs;
 use super::{Asked, FAILED};
 use crate::llama::find::Source;
 use crate::llama::github::Release;
-use crate::llama::install;
 use crate::llama::manage::Manage;
 use crate::llama::manage::job::JobState;
 use crate::llama::scratch::Scratch;
-use crate::progress::{Progress, Summary};
+use crate::progress::Progress;
 
 /// A Gateway whose program was found on `PATH`, its llama.cpp folder in
 /// `scratch` holding files that are not its own install, GitHub out of
@@ -92,21 +91,9 @@ fn s13_42_the_install_clears_only_its_own_progress_text() {
     };
     start(&manage, &asked);
     let progress = Progress::new();
-    let loading = Summary {
-        busy: true,
-        text: "Loading tiny: 40%".to_owned(),
-    };
-    progress.set(loading.clone());
+    let _loading = progress.begin("Loading tiny: 40%");
+    let loading = progress.snapshot();
     manage.run_install(&asked, &progress, || false, |_| {});
     assert_eq!(manage.job.view().state, JobState::Error);
     assert_eq!(progress.snapshot(), loading);
-    // Its own texts are the ones it clears.
-    assert!(install::is_install_text(&install::downloading_text(
-        "b1", "cpu", 5
-    )));
-    assert!(install::is_install_text(&install::phase_text(
-        "b1",
-        "unpacking"
-    )));
-    assert!(!install::is_install_text(&loading.text));
 }

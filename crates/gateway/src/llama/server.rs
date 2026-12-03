@@ -35,7 +35,7 @@ use super::options::LoadOptions;
 use super::output::{self, Output};
 use super::{job, memory, port::Ports};
 use crate::llama::install::percent;
-use crate::progress::{Progress, Summary};
+use crate::progress::Task;
 use props::props;
 use stopping::Stopping;
 use template_file::TemplateFile;
@@ -98,8 +98,8 @@ pub(crate) struct Launch<'a> {
     pub(crate) limits: Limits,
     /// The load's `bytes_total` (S-10.22), for the progress text.
     pub(crate) bytes_total: u64,
-    /// The progress summary (S-10.23).
-    pub(crate) progress: &'a Progress,
+    /// The load's progress entry (S-10.23).
+    pub(crate) task: &'a Task,
     /// The record of running model servers (S-1.14).
     pub(crate) record: &'a Record,
     /// For a start on the card that may fall back (S-13.37): set to how
@@ -466,10 +466,11 @@ fn loaded(launch: &Launch<'_>, models: &Models, bytes: u64) {
     models.loaded_bytes(launch.name, bytes);
     let total = launch.bytes_total;
     if total > 0 && bytes < total {
-        launch.progress.set(Summary {
-            busy: true,
-            text: format!("Starting {} {}%", launch.name, percent(bytes, total)),
-        });
+        launch.task.say(format!(
+            "Starting {} {}%",
+            launch.name,
+            percent(bytes, total)
+        ));
     }
 }
 

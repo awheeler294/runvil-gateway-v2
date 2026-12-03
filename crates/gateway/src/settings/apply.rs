@@ -37,7 +37,7 @@ use std::path::Path;
 use std::time::Instant;
 
 use crate::log::Secrets;
-use crate::progress::{Progress, Summary};
+use crate::progress::Progress;
 use crate::settings::Settings;
 use crate::settings::stage::review::{self, Review};
 use crate::settings::stage::{self, Place, files};
@@ -145,16 +145,6 @@ pub(crate) enum Refusal {
     ReloadFailed(String),
 }
 
-/// Clears the progress summary when the apply ends, unless another task's
-/// text took its place.
-struct Busy<'a>(&'a Progress);
-
-impl Drop for Busy<'_> {
-    fn drop(&mut self) {
-        self.0.clear_if(|summary| summary.text == APPLYING);
-    }
-}
-
 /// Applies the staged edit as the module says, asking `hook` before each
 /// write ([`write::go`] outside tests).
 pub(crate) fn apply(
@@ -192,11 +182,8 @@ pub(crate) fn apply(
             changes: Vec::new(),
         });
     };
-    job.progress.set(Summary {
-        busy: true,
-        text: APPLYING.to_owned(),
-    });
-    let _busy = Busy(job.progress);
+    // Its text ends with the apply, however it ends (S-10.23).
+    let _busy = job.progress.begin(APPLYING);
     let (disk_text, disk) = config::read_text(path).map_err(Refusal::Unreadable)?;
     // A hand edit since staging is the owner's own: an apply never undoes it
     // (the conductor's decision, 13.5 review).

@@ -53,7 +53,7 @@ use crate::llama::load::Loader;
 use crate::llama::loads::Loads;
 use crate::llama::models::State;
 use crate::llama::server::CANCELLED;
-use crate::progress::Summary;
+use crate::progress::Task;
 use crate::settings::LocalModel;
 use hub::{Hub, Noted, Retry};
 use pick::HfSource;
@@ -112,13 +112,6 @@ pub(crate) fn progress_text(name: &str, done: u64, total: Option<u64>) -> String
         }
         _ => format!("Downloading {name}"),
     }
-}
-
-/// Whether a progress summary is the text [`progress_text`] gives while
-/// `name` downloads, so a load clears only its own (S-1.2: speech loads
-/// beside it).
-pub(crate) fn own_text(name: &str) -> impl Fn(&Summary) -> bool + '_ {
-    crate::progress::own_text("Downloading ", name)
 }
 
 /// Whether `source` names a file on this computer or a link rather than a
@@ -200,7 +193,7 @@ pub(crate) fn start_up_models(start: &StartUp, program: &Result<PathBuf, String>
             token: token.as_deref(),
             advice: list::Advice::Settings,
         };
-        let file = if on_disk {
+        let (file, earlier) = if on_disk {
             let file = PathBuf::from(&model.source);
             // A file with a pin is checked before each load (S-18.37); an
             // unload stops the check (S-18.2).
@@ -218,11 +211,11 @@ pub(crate) fn start_up_models(start: &StartUp, program: &Result<PathBuf, String>
                     loader.fail(name, &format!("model \"{name}\": {reason}"));
                     continue;
                 }
-                Some(Ok(())) | None => file,
+                Some(Ok(())) | None => (file, None),
             }
         } else if let Some(pinned) = pinned {
             match for_load(&place, loader, name, What::Link(pinned)) {
-                Ok(file) => file,
+                Ok((file, task)) => (file, Some(task)),
                 Err(_) => continue,
             }
         } else if let Some(reason) = loader.jobs.refuses_load(&start.models_dir, &model.source) {
@@ -231,11 +224,11 @@ pub(crate) fn start_up_models(start: &StartUp, program: &Result<PathBuf, String>
             continue;
         } else {
             match for_load(&place, loader, name, What::Hub(&model.source)) {
-                Ok(file) => file,
+                Ok((file, task)) => (file, Some(task)),
                 Err(_) => continue,
             }
         };
-        loader.load(program, model, &file, (None, None, None));
+        loader.load(program, model, &file, (None, None, None), earlier);
     }
 }
 
@@ -270,19 +263,20 @@ impl fmt::Debug for Place<'_> {
 /// link's file); the first model file. An unload cancels it (S-10.9): the
 /// model is then `unloaded` and the partial file kept (S-18.4). A failure
 /// leaves the model `failed` with the reason; either way the reason is
-/// given back.
+/// given back. With the file comes the download's progress entry, which
+/// the load that follows drops once its own begins, so the summary is never
+/// idle between them (S-10.23).
 pub(crate) fn for_load(
     place: &Place<'_>,
     loader: &Loader,
     name: &str,
     what: What<'_>,
-) -> Result<PathBuf, String> {
-    let progress = &loader.progress;
-    progress.set(Summary {
-        busy: true,
-        text: progress_text(&what.shown(name), 0, None),
-    });
-    let (fetched, noted) = in_runtime(place, loader, name, what);
+) -> Result<(PathBuf, Task), String> {
+    // Its text ends with the download, however it ends (S-10.23).
+    let task = loader
+        .progress
+        .begin(progress_text(&what.shown(name), 0, None));
+    let (fetched, noted) = in_runtime(place, loader, &task, name, what);
     let fetched = match (fetched, noted, what) {
         (Err(reason), Noted::FailedToo, What::Hub(source)) if reason != CANCELLED => {
             // S-17.7: the load failed on Hugging Face's 401 after "failed
@@ -301,14 +295,12 @@ pub(crate) fn for_load(
         }
         Err(reason) if reason == CANCELLED => {
             loader.models.cancelled(name, false);
-            progress.clear_if(own_text(&what.shown(name)));
         }
         Err(reason) => {
             loader.fail(name, &format!("model \"{name}\": {reason}"));
-            progress.clear_if(own_text(&what.shown(name)));
         }
     }
-    fetched
+    fetched.map(|file| (file, task))
 }
 
 /// What [`in_runtime`] fetches, once read.
@@ -325,6 +317,7 @@ enum Fetching<'a> {
 fn in_runtime(
     place: &Place<'_>,
     loader: &Loader,
+    task: &Task,
     name: &str,
     what: What<'_>,
 ) -> (Result<PathBuf, String>, Noted) {
@@ -333,15 +326,14 @@ fn in_runtime(
         Ok(hub) => hub,
         Err(reason) => return (Err(reason), Noted::Nothing),
     };
-    let fetched = fetch_in_runtime(&hub, place, loader, name, what);
+    let fetched = fetch_in_runtime(&hub, (place, loader, task), name, what);
     (fetched, hub.noted())
 }
 
 /// [`in_runtime`]'s work through `hub`.
 fn fetch_in_runtime(
     hub: &Hub,
-    place: &Place<'_>,
-    loader: &Loader,
+    (place, loader, task): (&Place<'_>, &Loader, &Task),
     name: &str,
     what: What<'_>,
 ) -> Result<PathBuf, String> {
@@ -356,10 +348,7 @@ fn fetch_in_runtime(
     let shown = what.shown(name);
     let mut on_progress = |done: u64, total: u64| {
         loader.models.download_progress(name, done, total);
-        loader.progress.set(Summary {
-            busy: true,
-            text: progress_text(&shown, done, Some(total)),
-        });
+        task.say(progress_text(&shown, done, Some(total)));
     };
     let mut changes = loader.models.changes();
     runtime.block_on(async {

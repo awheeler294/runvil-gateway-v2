@@ -196,9 +196,6 @@ fn in_background(
     }
     tracing::info!("installing llama.cpp automatically: no llama-server found");
     let installed = automatic::automatic_install(folders, environment, progress, manage);
-    // Only its own text: the speech load may be showing meanwhile
-    // (OVERNIGHT-DECISIONS.md 195).
-    progress.clear_if(|summary| install::is_install_text(&summary.text));
     match installed {
         Ok(_) => {
             let found = look(folders, setting, environment);

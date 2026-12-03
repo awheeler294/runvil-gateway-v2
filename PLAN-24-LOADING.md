@@ -702,3 +702,49 @@ model's last-used time back (`Models::age`, test-only).
   did not happen deletes nothing (S-10.20 names unloads).
 - Tidy: `idle_models` gives names only; the zero idle time is checked once
   (in `due`); one `impl Saves`; `Launched::new` takes the file and program.
+
+## Done: 24.7 (milestone 24.7)
+
+Feature 11, progress stream and load progress (S-10.23, C-7.4, S-10.22).
+`Progress` is now a stack of tasks: every thing that runs (a model load, a
+load's download, an apply of settings, the speech load, a llama.cpp install)
+holds a `Task` from `Progress::begin`. The summary is the text of the task
+that began last (`busy` true), and `busy` false with `text` `""` when the
+last one ends. A task can change only its own text (`say`) and ends only its
+own entry, on drop too, so a panic or early return cannot leave Workshop's
+bar busy. This replaces the 22.5 `own_text` helper and every `set` and
+`clear_if` call (removed: `download::own_text`, `load::clear_own`,
+`speech::load::ours`, `install::is_install_text`, `apply::Busy`). The stream
+shape is unchanged (`{busy,text}`, first snapshot, one event per change,
+merged for a slow reader, heartbeat). The abandoned-load reset of
+`bytes_loaded` (S-10.22, S-1.19) was already built and tested
+(`s1_19_an_abandoned_load_...`).
+
+**Files.** `progress.rs` (+tests), `download.rs`, `llama/load.rs`,
+`llama/server.rs` (`Launch.task`), `llama/install.rs`, `llama.rs`,
+`llama/manage/{install_route,switch_run,update}.rs`, `settings/apply.rs`,
+`speech/{load,backend}.rs`, their tests, `STATE-OWNERSHIP.md` (the
+`progress` row), outside `tests/models/progress.rs`, `tests/models.rs`.
+
+**Left.** Downloads started from the download routes (`downloads/`) show no
+progress text (S-18.35, still "partly built" in not-yet-built.txt). A slow
+reader's merge is proven inside only: a socket on this computer never
+back-pressures a few small events.
+
+A load that follows a download takes over the download's entry (`download::for_load`
+hands its `Task` to `Loader::load`, which drops it once its own "Starting NAME"
+begins), so the summary never goes idle between the two.
+
+### 24.7 review fixes
+
+- The speech load's end always ends its progress entry. The load owns the
+  `Task` alone; decoders get a `Voice` (new, in `progress.rs`), a say-only
+  handle that never keeps the entry alive and says nothing once it ended.
+  Replaces the `Arc<Task>` and `Weak` of the first version. Tests (seen
+  failing first: no `voice` yet): `s10_23_a_voice_never_keeps_its_task_alive...`
+  and the reworked `s23_5_a_model_read_after_the_load_ended_shows_nothing`
+  (a late read after the load's end leaves the summary idle).
+- `s1_2_c7_4_a_local_load_ending_leaves_the_speech_load_s_text` waits until
+  speech has asked for its voice-activity file before checking that the local
+  load's text still shows, so the order is fixed and the check fails if the
+  last writer won.

@@ -241,7 +241,7 @@ fn c3_9_c7_4_the_feed_reads_the_progress_the_start_up_and_a_failure() {
     assert_eq!(feed.line(), "Starting");
     feed.started().done();
     assert_eq!(feed.line(), "Running - ready");
-    progress.set(busy("Starting Qwen3 12%"));
+    let _task = progress.begin("Starting Qwen3 12%");
     assert_eq!(feed.line(), "Running - Starting Qwen3 12%");
     assert!(!feed.closing());
     assert!(feed.serving());
@@ -267,7 +267,7 @@ fn c3_9_s1_24_a_stop_keeps_the_icon_unchanged_until_the_exit() {
     let stop = Stop::new();
     let feed = Feed::new(&progress);
     feed.started().done();
-    progress.set(busy("Downloading Qwen3 12%"));
+    let _task = progress.begin("Downloading Qwen3 12%");
     let tray = Tray::spawn(&feed, |feed| {
         while !feed.closing() {
             std::thread::sleep(Duration::from_millis(10));
