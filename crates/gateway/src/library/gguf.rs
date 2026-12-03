@@ -43,12 +43,16 @@ const NESTING_LIMIT: u32 = 3;
 const DIMENSIONS_LIMIT: u32 = 8;
 
 /// The ends of the keys `<arch>.<field>` that are kept.
-const FIELDS: [&str; 5] = [
+const FIELDS: [&str; 9] = [
     ".context_length",
     ".pooling_type",
     ".block_count",
     ".leading_dense_block_count",
     ".expert_count",
+    ".embedding_length",
+    ".attention.head_count",
+    ".attention.head_count_kv",
+    ".attention.sliding_window",
 ];
 
 /// Value types of GGUF.
@@ -75,6 +79,14 @@ pub(crate) struct Header {
     pub(crate) leading_dense_block_count: Option<u64>,
     /// `<arch>.expert_count`.
     pub(crate) expert_count: Option<u64>,
+    /// `<arch>.embedding_length` (S-10.21).
+    pub(crate) embedding_length: Option<u64>,
+    /// `<arch>.attention.head_count` (S-10.21).
+    pub(crate) head_count: Option<u64>,
+    /// `<arch>.attention.head_count_kv` (S-10.21).
+    pub(crate) head_count_kv: Option<u64>,
+    /// `<arch>.attention.sliding_window` (S-10.18).
+    pub(crate) sliding_window: Option<u64>,
     /// Whether a tensor is named `cls.*`; `None` when the tensor names were
     /// not all read.
     pub(crate) cls_tensor: Option<bool>,
@@ -315,6 +327,10 @@ pub(crate) fn parse(source: impl Read) -> Option<Header> {
         header.block_count = value("block_count");
         header.leading_dense_block_count = value("leading_dense_block_count");
         header.expert_count = value("expert_count");
+        header.embedding_length = value("embedding_length");
+        header.head_count = value("attention.head_count");
+        header.head_count_kv = value("attention.head_count_kv");
+        header.sliding_window = value("attention.sliding_window");
     }
     header.cls_tensor = cls_tensor(&mut reader, tensor_count).ok();
     Some(header)

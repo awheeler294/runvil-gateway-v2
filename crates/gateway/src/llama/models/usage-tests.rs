@@ -1,5 +1,5 @@
 use super::Unload;
-use crate::llama::models::{Fields, Listing, Models, State, Upstream};
+use crate::llama::models::{Fields, Listing, Models, Starter, State, Upstream};
 use crate::llama::template::Thinking;
 
 fn ready(models: &Models, name: &str) -> bool {
@@ -316,7 +316,7 @@ fn s10_3_a_load_remembers_whether_the_start_up_profile_began_it() {
     assert_eq!(models.find("a").map(|f| f.started_up), Some(true));
     // A load route call's or a request's.
     assert_eq!(
-        models.begin_for("b", State::Loading, None, false),
+        models.begin_for("b", State::Loading, None, Starter::Route),
         Some(true)
     );
     assert_eq!(models.find("b").map(|f| f.started_up), Some(false));
@@ -324,7 +324,7 @@ fn s10_3_a_load_remembers_whether_the_start_up_profile_began_it() {
     assert!(ready(&models, "a"));
     assert!(matches!(models.unload("a", false), Unload::Nothing));
     assert_eq!(
-        models.begin_for("a", State::Loading, None, false),
+        models.begin_for("a", State::Loading, None, Starter::Route),
         Some(true)
     );
     assert_eq!(models.find("a").map(|f| f.started_up), Some(false));

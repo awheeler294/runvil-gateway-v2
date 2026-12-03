@@ -2,6 +2,20 @@
 
 use super::{State, Upstream};
 
+/// What began a load (S-10.3, S-10.16): the start-up profile, a load route
+/// (`POST /admin/load-model`, `POST /models/load`) or a request that names
+/// the model, a restart of a dead model server included (S-1.17). In
+/// memory only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Starter {
+    /// The start-up profile.
+    StartUp,
+    /// A load route.
+    Route,
+    /// A request.
+    Request,
+}
+
 /// A known model as a request finds it (S-10.3).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Found {

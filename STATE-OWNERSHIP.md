@@ -39,7 +39,7 @@ no setting changes it.
 | `hf` | hf | Hugging Face through the Gateway (own token) | at apply |
 | `request_limit` | http | Largest request body | at apply |
 | `allowed_sites` | http::sites | Websites allowed to call from a browser | at apply |
-| `loads` | llama::loads | Loading and unloading models (limits, hold, the `[local]` loading keys in effect, which decide how room is made for a load) | at apply (`set_loading`: `max_loaded_models`, `co_residency`, `load_on_request` and the idle keys; read at start too) |
+| `loads` | llama::loads | Loading and unloading models (limits, hold, the `[local]` loading keys in effect, which decide how room is made for a load and whether idle unload applies, and the one kept save of conversations, `Saves`, held in the loader: replaced at an idle unload, deleted at every load, every unload route call, an apply that turns keeping or idle unload off, and clearing `gateway_runtime`) | at apply (`set_loading`: `max_loaded_models`, `co_residency`, `load_on_request` and the idle keys; read at start too; it also deletes the kept save by the S-10.20 rule) |
 | `downloads` | downloads | The download manager | not a setting |
 | `llama` | llama::manage | The program's own llama.cpp | not a setting |
 | `profiles` | settings::profiles | Defined profile names, running profile, saved selection | at apply (defined names, `set_defined`); the running profile at restart |

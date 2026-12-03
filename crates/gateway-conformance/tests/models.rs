@@ -461,6 +461,9 @@ mod restarts;
 #[path = "models/room.rs"]
 mod room;
 #[cfg(test)]
+#[path = "models/saves.rs"]
+mod saves;
+#[cfg(test)]
 #[path = "models/short_alias.rs"]
 mod short_alias;
 #[cfg(test)]

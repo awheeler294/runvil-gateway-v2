@@ -223,6 +223,7 @@ fn clear(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
             Err(error) => return error.into_response(),
         };
         let loads_held = gate.loads.held().await;
+        let drops_saves = keys.iter().any(|key| key == "gateway_runtime");
         let downloads_held = keys
             .iter()
             .any(|key| key == "gateway_models")
@@ -234,6 +235,10 @@ fn clear(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
             Ok(results) => results,
             Err(reason) => return task_failed(&reason).into_response(),
         };
+        // The working files held the kept saved conversations (S-19.38).
+        if drops_saves {
+            gate.loads.drop_kept_save();
+        }
         match Arc::clone(&gate.library).cache_sizes(true).await {
             Ok(sizes) => answer(
                 StatusCode::OK,

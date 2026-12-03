@@ -11,6 +11,7 @@
 
 pub(crate) mod fields;
 mod found;
+mod idle;
 mod launched;
 pub(crate) mod list;
 mod one;
@@ -24,7 +25,8 @@ mod usage;
 mod writing;
 
 pub(crate) use fields::{Fields, FileFacts, ModelKind};
-pub(crate) use found::Found;
+pub(crate) use found::{Found, Starter};
+pub(crate) use idle::SaveFacts;
 pub(crate) use launched::Launched;
 pub(crate) use remembered::Given;
 use remembered::Kept;
@@ -138,6 +140,8 @@ struct Entry {
     restarts: u32,
     /// Whether the start-up profile began its latest load (S-10.3).
     started_up: bool,
+    /// Whether a request began its latest load (S-10.16).
+    requested: bool,
     /// Whether the request that started its load went away (S-1.19).
     abandoned: bool,
     /// Why it runs on the processor, kept until unloaded (S-13.39).
@@ -172,6 +176,7 @@ impl Entry {
             fetching_since: None,
             restarts: 0,
             started_up: true,
+            requested: false,
             abandoned: false,
             cpu_fallback: None,
             launched: None,

@@ -44,7 +44,7 @@ S-2.18  partly built: only `[local] cache_dir`, `model_storage_dir`, `llama_serv
 S-2.19  partly built: the resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); a path inside another app's private folder is refused from its text only for `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs` (also where a folder a staged edit adds resolves), `--scan-dir` (also where it resolves), `[hf] cache_dir`, `chat_template_file` (its links judged before each load), the file options of `extra_args` (S-11.15 step 6) and the settings file's own path, not yet where S-2.18's line above still lists paths; the system list is used with S-2.17 and S-18.22 (and with S-19.16 step 9 for `--scan-dir` folders and folders a staged edit adds), the credential list with S-2.17 and S-18.22 (scan folders use it)
 S-2.20  partly built: the folders are compared from their text only (links are not followed yet, as with S-2.19)
 S-2.22  partly built: `queue_wait_seconds` is read and checked but not used yet (S-8.12)
-S-2.23  partly built: every key is read and checked, but only `cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs`, `stats_interval_seconds`, `reserve_ram` and `pin_in_memory` (for S-11.10's memory options only; never unloading for idleness is S-10.17's) are used, and `max_loaded_models` and `co_residency` are read and shown in `/admin/status` (they act from milestone 24.3), as are `load_on_request` and the idle keys (read; they act from 24.4 and 24.6); the others wait for their sections (S-8, S-10, S-11, S-12, S-15, S-19, S-21)
+S-2.23  partly built: every key is read and checked, but only `cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs`, `stats_interval_seconds`, `reserve_ram` and `pin_in_memory` (for S-11.10's memory options only; never unloading for idleness is S-10.17's) are used, and `max_loaded_models`, `co_residency`, `load_on_request` and the idle keys are read, shown in `/admin/status` and act (milestones 24.3, 24.4, 24.6); the others wait for their sections (S-8, S-10, S-11, S-12, S-15, S-19, S-21)
 S-2.24  partly built: every key is read and checked, none used yet (S-17, S-18)
 S-2.26  partly built: the entries' keys are read and checked; the sampling defaults (S-6), aliases (S-9), companions (S-14, S-15) and most load settings (S-11) are not used yet
 S-2.28  partly built: `addresses` in `GET /admin/config` and switching it on, off or to another port at apply (S-2.9); IPv6 addresses (OVERNIGHT-DECISIONS.md 145); an outside test (it would listen where other computers reach, which could make Windows ask about its firewall)
@@ -182,22 +182,15 @@ S-9.18  partly built: `recommended_sampling` for the repo (S-6.3, OVERNIGHT-DECI
 S-9.20  partly built: `invalid_gpus`, `invalid_load_settings` and `co_residency_refused` (S-12 and the card measure, feature 13): `gpus`, `tensor_split`, `context`, `parallel`, `cache_type_k` and `cache_type_v` are not read, `allow_partial_fit` is read and checked only
 S-9.21  partly built: `fits` and `estimate` are always null (the memory estimate, S-12, feature 13; the simple estimate from the file size does not give the whole `estimate` answer); `would_unload` and `busy` follow S-10.11 and S-10.12 steps 1 and 2 only (steps 3 to 6 need the cards); the default embedding model is not named or spared yet (S-10.13, feature 21)
 S-9.23
-S-10.1  partly built: `unloaded` after idleness (S-10.14) and an abandoned load (S-1.19), which do not exist yet
+S-10.1  partly built: `unloaded` after an abandoned load (S-1.19), which does not exist yet
 S-10.5  partly built: `recommended_sampling` (S-6.11, OVERNIGHT-DECISIONS.md 8) and the load report's fields of sections 11 to 13 and 15 other than S-11.4's note in `memory_warning` (`max_context` is `null`, no plan is made, S-12); `allow_partial_fit` acts only with the card's part of S-10.12 (feature 13)
 S-10.7  partly built: the cards (S-12) among what is compared, with section 12 (feature 13)
-S-10.8  partly built: with `force`, cut-off replies get S-8.7's `model_unloaded` event and waiting requests S-8.21's answer (the reply is now simply cut); deleting the kept saved conversations (S-10.20; none are kept yet); the default embedding model's own route (S-15)
-S-10.10  partly built: only chat requests are counted; in a line or holding a slot (S-8.11, S-8.12), the routes that take no slot, embeddings and several answers come with those; idle unload (S-10.14)
+S-10.8  partly built: with `force`, cut-off replies get S-8.7's `model_unloaded` event and waiting requests S-8.21's answer (the reply is now simply cut); the default embedding model's own route (S-15)
+S-10.10  partly built: only chat requests are counted; in a line or holding a slot (S-8.11, S-8.12), the routes that take no slot, embeddings and several answers come with those
 S-10.11  partly built: the default embedding model (S-10.13, feature 21)
 S-10.12  partly built: steps 3 to 6, `allow_partial_fit` and the graphics card's part, which need S-12's estimate (feature 13)
 S-10.13
-S-10.14
-S-10.15
-S-10.16
-S-10.17
-S-10.18
-S-10.19
-S-10.20
-S-10.21
+S-10.21  partly built: the size of the conversation memory is worked out from the model file's header alone (layers, cache width, context, memory formats), not by S-12's estimate, which comes with feature 13
 S-10.22  partly built: the resident memory on Linux and macOS (S-1.11); an abandoned load resetting the numbers (S-1.19)
 S-10.24  partly built: `vram_gb` is 0 until memory is planned (S-12, feature 13) and `queue` is empty until the command queue exists (S-18.36, feature 18); the Settings page's fields
 S-10.25  partly built: `recommended_sampling` (S-6.11) and `max_context` and the load report's fields of sections 12 to 15 are null (feature 13 and later); `slots`, `running` and `waiting` count no waiting line until S-8.11 to S-8.13
@@ -275,7 +268,7 @@ S-13.35  partly built: of the model's own placement settings only `gpu_layers` (
 S-13.36  partly built: S-12.5's Vulkan reading is feature 13; until then every reading counts as "other" (OVERNIGHT-DECISIONS.md 166), so the suspect limits and "only memory growth counts as progress" are never used
 S-13.37  partly built: the stall replay and a `none` reading starting on the processor at once (need S-12.5); the retries that come first (S-15.25, S-12.43, S-12.38) and replaying the start with its helper model first (S-15)
 S-13.38  partly built: `--no-mmproj-offload` with a projector (projectors are not passed to the model server yet) and the helper model's options (S-15); leaving out S-12's offload plan comes with section 12
-S-13.39  partly built: "or `gpu_layers` 0" (no such setting yet, S-11); idle unload and a change of cards forgetting it (S-10.14, S-12)
+S-13.39  partly built: "or `gpu_layers` 0" (no such setting yet, S-11); a change of cards forgetting it (S-12)
 S-13.40  partly built: `fit` null and no card memory held (S-12.32, S-12.37); `vulkan_startup_stall` and `vulkan_no_device` (S-12.5)
 S-13.41  partly built: the progress summary is busy only once GitHub has named the release, not while the hardware is looked at and the release list read
 S-14.1
@@ -469,7 +462,7 @@ S-19.24  partly built: versions downloaded into folders the owner chose (S-19.19
 S-19.26  partly built: Remove from disk in remembered download folders (S-19.19, feature 23)
 S-19.28  partly built: versions in remembered download folders, which are not listed yet (feature 23)
 S-19.35  partly built: on Linux and macOS, a hard-linked file counted once all its names are seen and `system_disk_bytes` by the device of `/` (feature 40)
-S-19.38  partly built: a save being written is not kept and the kept saved conversations (S-10.20) are not dropped, since saving before an idle unload is not built yet (S-10.18, feature 11); files already in `runtime/llama-slots` are cleared
+S-19.38  partly built: a save being written while the files are cleared is still kept afterwards (its files are gone, so its restore fails and is only logged); the kept save is dropped and files already in `runtime/llama-slots` are cleared
 S-19.39
 S-19.40  partly built: only the default cache when another is set; the earlier locations in `hf-cache-history.toml` (S-2.17 says that list is used only for cache sizes: asked) and "an older cache location some tools used" (not named in the spec: asked)
 S-19.42

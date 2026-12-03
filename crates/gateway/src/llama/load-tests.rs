@@ -71,6 +71,7 @@ fn s2_18_s11_19_a_load_whose_template_file_has_no_device_starts_no_model_server(
         home: scratch.join("home"),
         templates_dir: scratch.join("chat-templates"),
         hold: Mutex::default(),
+        saves: crate::llama::loads::Saves::default(),
     };
     let model = LocalModel {
         name: "m".to_owned(),
@@ -198,6 +199,7 @@ fn s10_23_a_failed_load_that_showed_a_percent_ends_with_the_progress_idle() {
         home: scratch.join("home"),
         templates_dir: scratch.join("chat-templates"),
         hold: Mutex::default(),
+        saves: crate::llama::loads::Saves::default(),
     };
     let file = scratch.join("m.gguf");
     fs::write(&file, b"GGUF").unwrap();

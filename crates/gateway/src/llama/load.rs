@@ -69,6 +69,8 @@ pub(crate) struct Loader {
     /// `[local] pin_in_memory` and `reserve_ram` (S-11.10), replaced at
     /// apply and read at each load (S-2.23).
     pub(crate) hold: std::sync::Mutex<crate::settings::Hold>,
+    /// The one kept save of conversations (S-10.20).
+    pub(crate) saves: super::loads::Saves,
 }
 
 /// How a load ended.
@@ -220,8 +222,8 @@ impl Loader {
                     key: started.key.clone(),
                     template: started.template.as_deref().map(Template::read),
                 };
-                self.models
-                    .launched_as(name, Launched::new(model, inputs, options.clone()));
+                let launched = Launched::new(model, inputs, options.clone(), (file, program));
+                self.restore_and_record(name, launched, (started.port, &started.key));
                 if self.models.ready(name, listing, upstream) {
                     watch(self.models.clone(), name.to_owned(), started.server);
                     Outcome::Ready
@@ -246,20 +248,30 @@ impl Loader {
         outcome
     }
 
+    /// Restores the kept saved conversations if they belong to this start
+    /// of `name` (S-10.19), before it is marked ready, and records how its
+    /// model server was started (S-10.7).
+    fn restore_and_record(&self, name: &str, launched: Launched, (port, key): (u16, &str)) {
+        let (file, program, options) = launched.run();
+        self.saves
+            .restore_blocking((name, file, program, &options.args), (port, key));
+        self.models.launched_as(name, launched);
+    }
+
     /// What a load's options are worked out from with the build's `help`,
     /// kept with the model to compare later loads with this one (S-11.3).
     fn inputs(&self, help: std::sync::Arc<help::Help>) -> options::Inputs {
         options::Inputs {
             slots: help::slots_folder(&help, &self.slots_dir),
             help,
-            hold: self.hold(),
+            hold: self.hold_now(),
             home: self.home.clone(),
             templates: self.templates_dir.clone(),
         }
     }
 
     /// `[local] pin_in_memory` and `reserve_ram` now (S-11.10).
-    fn hold(&self) -> crate::settings::Hold {
+    pub(crate) fn hold_now(&self) -> crate::settings::Hold {
         *self
             .hold
             .lock()

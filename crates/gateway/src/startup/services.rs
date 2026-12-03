@@ -249,6 +249,7 @@ fn loader(
         home: places.home.clone(),
         templates_dir: places.runtime_dir.join("chat-templates"),
         hold: std::sync::Mutex::new(settings.hold),
+        saves: llama::loads::Saves::default(),
     })
 }
 
@@ -345,6 +346,7 @@ pub(super) fn speech(
 /// address (S-3.21).
 pub(super) fn serving_started(gate: &Arc<crate::http::Gate>, settings: &settings::Settings) {
     gate.sheets.start();
+    gate.loads.watch_idle();
     gate.speech.start(&gate.progress);
     gate.tunnel.launch(gate, settings.public_tunnel);
 }

@@ -15,6 +15,7 @@
 //! ([`Models::refresh_listing`]). A removed entry's name is not found while
 //! it waits to be unloaded (S-10.27).
 
+use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
 
 use super::{Fields, Models, State};
@@ -31,16 +32,32 @@ pub(crate) struct Launched {
     inputs: Inputs,
     /// Its options and environment.
     options: LoadOptions,
+    /// The model file it was started with, and the model server program
+    /// (S-10.18's fingerprint).
+    files: (PathBuf, PathBuf),
 }
 
 impl Launched {
-    /// A start of `model` whose `options` came from `inputs`.
-    pub(crate) fn new(model: &LocalModel, inputs: Inputs, options: LoadOptions) -> Self {
+    /// A start of `model` whose `options` came from `inputs`, from the
+    /// model file and by the model server program `files` name.
+    pub(crate) fn new(
+        model: &LocalModel,
+        inputs: Inputs,
+        options: LoadOptions,
+        (file, program): (&Path, &Path),
+    ) -> Self {
         Self {
             model: model.clone(),
             inputs,
             options,
+            files: (file.to_path_buf(), program.to_path_buf()),
         }
+    }
+
+    /// Its model file, program and command line, for saving its
+    /// conversations (S-10.18).
+    pub(crate) fn run(&self) -> (&Path, &Path, &LoadOptions) {
+        (&self.files.0, &self.files.1, &self.options)
     }
 
     /// Its request slots: its `parallel`, else 1 (S-21.21, S-8.16).
@@ -111,7 +128,9 @@ impl Models {
     pub(crate) fn launched(&self, name: &str, model: &LocalModel) {
         let inputs = Inputs::default();
         let options = inputs.options(model);
-        self.launched_as(name, Launched::new(model, inputs, options));
+        let nowhere = Path::new("");
+        let launched = Launched::new(model, inputs, options, (nowhere, nowhere));
+        self.launched_as(name, launched);
     }
 
     /// Whether `name` is ready and runs other than a load of `now`, its

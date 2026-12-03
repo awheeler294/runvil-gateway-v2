@@ -181,6 +181,8 @@ fn in_background(
     // (S-1.15), and the removal of its processor-only copies (S-1.16).
     let stopped = record.stop_leftovers();
     fallback::leftovers::remove(runtime, stopped > 0);
+    // And the saved conversations an earlier Gateway left (S-10.18).
+    loads::saves::remove_leftovers(&runtime.join("llama-slots"));
     let found = look(folders, setting, environment);
     manage.found(source_of(&found, setting));
     if found != Found::Nothing {

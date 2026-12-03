@@ -117,10 +117,7 @@ the code).
     `cache_type_k` and `cache_type_v` (S-11.8, the owner's decision of
     2026-11-19), but not their `extra_args` exceptions, `flash_attention`
     or `GET /admin/llama/options` (S-11.14). The MVP still passes `--fit on`
-    without reading the help, which the pinned build b12503 has. Saved
-    conversations (S-10.18) are not built, so the `llama-slots` folder
-    stays empty, and leftover `resume-*.bin` files are not deleted at
-    start-up;
+    without reading the help, which the pinned build b12503 has;
   - the model's `extra_args` and `env` keys (S-1.7, S-11.3, S-11.23) and the
     other load settings of S-11.1;
   - the resident memory counting as load progress and published as the

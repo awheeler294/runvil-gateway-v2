@@ -403,3 +403,25 @@ fn s9_21_reads_the_block_count_the_leading_dense_blocks_and_the_expert_count() {
     let other = parse(&qwen3().u32("llama.block_count", 9).bytes()[..]).unwrap();
     assert_eq!(other.block_count, None);
 }
+
+#[test]
+fn s10_18_s10_21_the_header_gives_the_sizes_the_saved_conversations_need() {
+    let header = parse(
+        &Builder::new()
+            .string("general.architecture", "llama")
+            .u32("llama.embedding_length", 64)
+            .u32("llama.attention.head_count", 4)
+            .u32("llama.attention.head_count_kv", 2)
+            .u32("llama.attention.sliding_window", 512)
+            .u32("llama.block_count", 2)
+            .bytes()[..],
+    )
+    .unwrap();
+    assert_eq!(header.embedding_length, Some(64));
+    assert_eq!(header.head_count, Some(4));
+    assert_eq!(header.head_count_kv, Some(2));
+    assert_eq!(header.sliding_window, Some(512));
+    let plain = parse(&qwen3().bytes()[..]).unwrap();
+    assert_eq!(plain.sliding_window, None);
+    assert_eq!(plain.head_count, None);
+}

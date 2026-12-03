@@ -24,15 +24,18 @@
 //!
 //! An unload stops a ready model's server, or cancels its load (S-10.9),
 //! refused while it answers requests unless `force` is given (S-10.10).
-//! The kept saved conversations an unload deletes (S-10.20) do not exist
-//! yet: idle unload is not built. While llama.cpp is updated or switched,
+//! An unload through the routes deletes the kept saved conversations
+//! (S-10.20, [`saves`]); idle unload is in [`idle`]. While llama.cpp is updated or switched,
 //! new loads are refused ([`gate`], S-13.27). A `chat_template` that
 //! cannot be used refuses a load first of all (S-11.21).
 
 mod body;
+#[cfg(test)]
+mod fake_slots;
 mod files;
 pub(crate) mod gate;
 mod hold;
+mod idle;
 mod named;
 pub(crate) mod plan;
 pub(crate) mod provisioning;
@@ -41,6 +44,8 @@ mod restart;
 mod room;
 mod router;
 mod routes;
+mod save_check;
+pub(crate) mod saves;
 mod settings;
 mod validate;
 
@@ -60,7 +65,9 @@ use crate::hf::Whose;
 use crate::http::error::{ApiError, ErrorType};
 use crate::library::Library;
 use crate::library::target::{Named, Target};
+use idle::starter;
 use provisioning::NoProgram;
+pub(crate) use saves::Saves;
 
 /// Where downloads go and come from, and the Gateway's own Hugging Face
 /// token (S-18.13).
@@ -214,6 +221,7 @@ impl Loads {
             home: PathBuf::new(),
             templates_dir: PathBuf::new(),
             hold: std::sync::Mutex::default(),
+            saves: saves::Saves::default(),
         };
         let hub = Hub {
             models_dir: PathBuf::new(),
@@ -382,10 +390,10 @@ impl Loads {
             self.not_stopping()?;
             // Checked and begun at once: the start-up profile may begin it
             // meanwhile (S-10.4). From here it reads `loading` (S-10.1).
-            let Some(launched) = models.begin_for(&name, State::Loading, call, false) else {
+            let Some(mine) = models.begin_for(&name, State::Loading, call, starter(call)) else {
                 return Err(load_cancelled(&name)); // ended by an unload
             };
-            if !launched {
+            if !mine {
                 drop(room);
                 self.wait_for_load(&name, &mut changes).await;
                 continue;
@@ -440,6 +448,9 @@ impl Loads {
     ) -> Result<(String, bool), ApiError> {
         let name = self.find(Some(given)).await?.name;
         let stopped = self.unload_known(&name, force).await?;
+        // Whether or not it was running, and whichever model the kept save
+        // belongs to (S-10.20).
+        self.loader.saves.delete();
         Ok((name, stopped))
     }
 

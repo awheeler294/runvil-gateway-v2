@@ -36,7 +36,7 @@ pub(crate) mod disk;
 pub(crate) mod facts;
 pub(crate) mod forgiving;
 pub(crate) mod found;
-mod gguf;
+pub(crate) mod gguf;
 pub(crate) mod hide;
 mod known;
 mod load_settings;

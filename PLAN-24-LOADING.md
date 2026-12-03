@@ -614,3 +614,91 @@ fields null. A key holder sees a model by its public name and no path.
   `<model>` cannot be read.`` (public name, never a path).
 - S-12's load-setting checks (`invalid_gpus`, `invalid_load_settings`) stay
   for feature 13, built once and shared with the estimate route.
+
+## Done: 24.6 (milestone 24.6)
+
+Feature 11, idle unload and saved conversations. With `[local] load_on_request`
+on, `pin_in_memory` off and `idle_unload_seconds` of 60 or more, a watcher
+(every 15 s, or every half of the idle time if shorter; every second while the
+idle time that applies is 0) unloads every ready model that answers nothing and
+has been unused for the idle time, as an ordinary unload without `force`, and
+logs `unloaded after N s idle` (S-10.14, S-10.15, S-10.17).
+`idle_unload_requested_only` spares models a load route or the start-up profile
+began (S-10.16: each load now records whether a request, a route or the
+start-up profile began it; a restart counts as a request). Before the unload,
+with `idle_unload_save_slots` on, the model's conversations are saved
+(S-10.18): the skip rules (no save folder, prompt cache off, sliding window
+without `--swa-full`), S-10.21's size and disk checks (limit 10 GiB or
+`RUNVIL_SLOT_SAVE_MAX_BYTES`, free space plus 1 GiB), `GET /slots`, one
+`POST /slots/<id>?action=save` per slot with the model server's key and a 30 s
+limit, the stop-when-used re-check before each slot, the limit on the total,
+and after the save a re-check (still idle, still applies, not spared now, else
+the save is deleted and the model stays; saving turned off meanwhile deletes the
+save and unloads). One save is kept with its fingerprint; at the next load of
+any model, once the model server is ready and before `ready`, it is taken:
+restored (`POST /slots/<id>?action=restore`) if it is that model's and nothing
+changed, then deleted either way (S-10.19). It is also deleted by every unload
+route call, by an apply that changes saving, `idle_unload_seconds` or
+`load_on_request` and leaves one of them off, and by clearing `gateway_runtime`
+(S-10.20, S-19.38). Leftover `resume-*.bin` files in `llama-slots` are deleted
+at start-up in step 6's background work (S-1.1, S-10.18).
+
+**Files.** New: `llama/loads/idle.rs`, `saves.rs`, `save_check.rs` (+ their
+`-tests`), `fake_slots.rs` (test-only fake model server), `llama/models/idle.rs`
+(+tests), outside `tests/models/saves.rs`. Changed: `llama/models/found.rs`
+(`Starter`), `models.rs`, `models/usage.rs`, `models/remembered.rs`,
+`models/launched.rs` (file and program kept), `llama/load.rs` (restore, `saves`
+field), `llama/loads.rs`, `loads/settings.rs`, `llama.rs`, `library.rs` (`gguf`
+module made `pub(crate)`), `library/gguf.rs` (4 header keys),
+`library/caches/routes.rs`, `startup/services.rs`, `STATE-OWNERSHIP.md` (the
+`loads` row; no `Gate` field, no Table B row: the model server writes the
+files), `not-yet-built.txt`, `LATER.md`.
+
+**Left.** S-10.21 stays "partly built": the size is worked out from the file's
+header alone (no S-12 estimate until feature 13; flash attention, micro-batch
+and shared-pool terms add nothing). The default embedding model's own save
+(S-10.19, S-10.14) comes with feature 21. A save under way when the working
+files are cleared is still kept afterwards (restore then fails and is logged).
+The restore inside `Loader::load` is tested through `Saves::restore_at_load`
+only; the true wait and a real `/slots` are proved once in 24.8.
+
+**For 24.8.** The real-model check must cover the true idle wait (60 s is the
+lowest setting, no test-only override exists): idle unload with real
+`POST /slots/<id>?action=save`, restore at the next load, files gone afterwards.
+
+**Proposed decisions (24.6).** S-10.21's estimate is header-only as above. A
+header that cannot be read counts as an unknown estimate (limit plus 1 GiB must
+be free) and no sliding-window rule. An empty `GET /slots` list saves nothing
+(only a failed listing falls back to slot 0). A body read that fails or times
+out counts as no answer (stops saving); a body that is not JSON deletes that
+slot's file and goes on. The idle clock has no production seam: tests move a
+model's last-used time back (`Models::age`, test-only).
+
+### 24.6 review fixes
+
+- R-7: what a save reads off the disk (the file's header, the fingerprint's
+  file looks, the save folder's free space) is one blocking job inside a
+  60 s limit; past it the save is skipped (logged) and the model is still
+  unloaded, and the next due model is not held up. Inside test with a reader
+  that never returns (seen failing first).
+- S-10.20 races: the save is now kept before the unload (a reload right
+  after finds it) and only if nothing deleted meanwhile: the kept save has a
+  count of deletes and keeps; a save begun before a delete is dropped, and a
+  keep that finds its model no longer due is withdrawn. The keep setting and
+  whether idle unload still applies are read after the save, before keeping;
+  an apply that turns keeping off while the server is being stopped deletes
+  the kept save. Three tests seen failing first (keep order with an apply
+  during the stop, a delete during the save, the count itself).
+- The `--chat-template-file` path cannot vary: it is `path_for(name)`, the
+  model name and a hash of it, and it is not even in the fingerprint (the
+  fingerprint's command line is the load's options before the template file
+  is spliced in). A test saves, unloads and restores a model with a
+  `chat_template` through two separate workings-out of its options; it passed
+  at once, since nothing varied, so it only pins the behaviour.
+- An unload-route call refused with `model_busy` deletes nothing: a kept save
+  for that model cannot exist then (every load of a model deletes the kept
+  save, and a ready model has loaded since; an idle save is only kept as the
+  model goes unloaded). A save of another model is left, as an unload that
+  did not happen deletes nothing (S-10.20 names unloads).
+- Tidy: `idle_models` gives names only; the zero idle time is checked once
+  (in `due`); one `impl Saves`; `Launched::new` takes the file and program.

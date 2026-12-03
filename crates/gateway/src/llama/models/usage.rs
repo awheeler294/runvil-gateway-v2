@@ -73,7 +73,7 @@ impl Drop for InProgress {
 
 /// [`Models::unload`] of `entry`, forgetting its processor fallback unless
 /// `keep` (a reload, S-13.39); in one step under the entries' lock.
-fn unload_entry(entry: &mut Entry, force: bool, keep: bool) -> Unload {
+pub(super) fn unload_entry(entry: &mut Entry, force: bool, keep: bool) -> Unload {
     match entry.state {
         State::Ready if entry.in_progress > 0 && !force => Unload::Busy(entry.in_progress),
         State::Loading | State::Downloading => {
@@ -124,7 +124,9 @@ impl Models {
     /// once, so two loads of one model never start (S-10.4). Whether it
     /// began; a begun load is not cancelled yet.
     pub(crate) fn try_begin(&self, name: &str, state: State) -> bool {
-        self.change(name, |entry| begin_entry(entry, state, true))
+        self.change(name, |entry| {
+            begin_entry(entry, state, super::Starter::StartUp)
+        })
     }
 
     /// `name`, begun `loading`, must first download its files (S-18).
@@ -397,7 +399,7 @@ impl Models {
 }
 
 /// [`Models::try_begin`] on `entry`: whether it began.
-pub(super) fn begin_entry(entry: &mut Entry, state: State, started_up: bool) -> bool {
+pub(super) fn begin_entry(entry: &mut Entry, state: State, starter: super::Starter) -> bool {
     if matches!(
         entry.state,
         State::Ready | State::Loading | State::Downloading
@@ -409,7 +411,8 @@ pub(super) fn begin_entry(entry: &mut Entry, state: State, started_up: bool) -> 
         entry.restarts = entry.restarts.saturating_add(1);
     }
     entry.state = state;
-    entry.started_up = started_up;
+    entry.started_up = starter == super::Starter::StartUp;
+    entry.requested = starter == super::Starter::Request;
     entry.error = None;
     entry.read_without_token = false;
     entry.listing = None;
