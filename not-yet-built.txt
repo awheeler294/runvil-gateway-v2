@@ -58,7 +58,7 @@ S-3.6  partly built: keyless requests never reach the routes built so far that n
 S-3.7  partly built: embeddings (feature 21); chats, old-style completions, Responses and Anthropic Messages are built
 S-3.8  partly built: `GET /admin/download-progress` (S-18.26)
 S-3.9  partly built: `GET /admin/library`, `GET /admin/system`, `GET /admin/load-progress` and the load and unload answers hide paths; `GET /admin/status` and the download routes come with those routes
-S-3.11  partly built: codes are made and shown in the library and `/admin/status`, and taken back by the load, unload and load-progress routes, by `GET /admin/status?model=` and by `POST /models/load` and `POST /models/unload`; the routes of later features that take a model (validate, S-9.20) come with them
+S-3.11  partly built: codes are made and shown in the library and `/admin/status`, and taken back by the load, unload and load-progress routes, by `GET /admin/status?model=` and by `POST /models/load` and `POST /models/unload`; `POST /admin/validate-model` (S-9.20) takes them too; the routes of later features that take a model come with them
 S-3.15  partly built: hiding the sign-in cookie, provider keys and the `.env` values (keys saved from the page are hidden as soon as read); the `key` of `/auth?key=` logged as `<redacted>`
 S-3.16  partly built: on Linux and macOS, `api-keys.toml` readable by its owner only is in the code (the shared safe writer) but untested on this Windows laptop (stage 6, other platforms); the 403 for another computer has only an inside test (an outside test needs an address other computers reach)
 S-3.17  partly built: the 403 for another computer has only an inside test (an outside test needs an address other computers reach)
@@ -179,16 +179,16 @@ S-9.15  partly built: a model name that would start a download on request (S-18)
 S-9.16  partly built: the entry's `extra_args` and `[local_model.multimodal_projector]` (not read by the MVP; its `kind` is read only for the model list, S-9.2); the keys `general.type`, `block_count`, `leading_dense_block_count`, and `expert_count` (for later features); use by loading (S-10, S-15)
 S-9.17  partly built: `recommended_sampling` (S-6.11) is left out; in `load_settings`, `gpus` and `tensor_split` are always `null` until section 12's cards (feature 13)
 S-9.18  partly built: `recommended_sampling` for the repo (S-6.3, OVERNIGHT-DECISIONS.md 8) is left out; the file list from ModelScope when it is the source (S-17.1)
-S-9.20
-S-9.21
+S-9.20  partly built: `invalid_gpus`, `invalid_load_settings` and `co_residency_refused` (S-12 and the card measure, feature 13): `gpus`, `tensor_split`, `context`, `parallel`, `cache_type_k` and `cache_type_v` are not read, `allow_partial_fit` is read and checked only
+S-9.21  partly built: `fits` and `estimate` are always null (the memory estimate, S-12, feature 13; the simple estimate from the file size does not give the whole `estimate` answer); `would_unload` and `busy` follow S-10.11 and S-10.12 steps 1 and 2 only (steps 3 to 6 need the cards); the default embedding model is not named or spared yet (S-10.13, feature 21)
 S-9.23
 S-10.1  partly built: `unloaded` after idleness (S-10.14) and an abandoned load (S-1.19), which do not exist yet
 S-10.5  partly built: `recommended_sampling` (S-6.11, OVERNIGHT-DECISIONS.md 8) and the load report's fields of sections 11 to 13 and 15 other than S-11.4's note in `memory_warning` (`max_context` is `null`, no plan is made, S-12); `allow_partial_fit` acts only with the card's part of S-10.12 (feature 13)
 S-10.7  partly built: the cards (S-12) among what is compared, with section 12 (feature 13)
 S-10.8  partly built: with `force`, cut-off replies get S-8.7's `model_unloaded` event and waiting requests S-8.21's answer (the reply is now simply cut); deleting the kept saved conversations (S-10.20; none are kept yet); the default embedding model's own route (S-15)
 S-10.10  partly built: only chat requests are counted; in a line or holding a slot (S-8.11, S-8.12), the routes that take no slot, embeddings and several answers come with those; idle unload (S-10.14)
-S-10.11  partly built: the default embedding model (S-10.13, feature 21); `POST /admin/validate-model` (S-9.21, 24.5)
-S-10.12  partly built: steps 3 to 6, `allow_partial_fit` and the graphics card's part, which need S-12's estimate (feature 13); `validate-model` (S-9.21, 24.5)
+S-10.11  partly built: the default embedding model (S-10.13, feature 21)
+S-10.12  partly built: steps 3 to 6, `allow_partial_fit` and the graphics card's part, which need S-12's estimate (feature 13)
 S-10.13
 S-10.14
 S-10.15

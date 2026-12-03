@@ -376,3 +376,30 @@ fn s9_19_s9_16_the_built_in_chat_template_is_read_up_to_512_kib() {
     );
     assert_eq!(super::read_template(&scratch.join("missing.gguf")), None);
 }
+
+#[test]
+fn s9_21_reads_the_block_count_the_leading_dense_blocks_and_the_expert_count() {
+    // Whatever their place: the architecture comes after them.
+    let header = parse(
+        &Builder::new()
+            .u32("qwen3moe.block_count", 36)
+            .u32("qwen3moe.leading_dense_block_count", 2)
+            .u32("qwen3moe.expert_count", 128)
+            .string("general.architecture", "qwen3moe")
+            .bytes()[..],
+    )
+    .unwrap();
+    assert_eq!(header.block_count, Some(36));
+    assert_eq!(header.leading_dense_block_count, Some(2));
+    assert_eq!(header.expert_count, Some(128));
+    // A dense model has neither of the last two.
+    let dense = parse(&qwen3().u32("qwen3.block_count", 28).bytes()[..]).unwrap();
+    assert_eq!(dense.block_count, Some(28));
+    assert_eq!(
+        (dense.leading_dense_block_count, dense.expert_count),
+        (None, None)
+    );
+    // Another architecture's keys are not read.
+    let other = parse(&qwen3().u32("llama.block_count", 9).bytes()[..]).unwrap();
+    assert_eq!(other.block_count, None);
+}

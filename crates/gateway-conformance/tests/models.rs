@@ -476,5 +476,8 @@ mod template_at_load;
 #[path = "models/thinking.rs"]
 mod thinking;
 #[cfg(test)]
+#[path = "models/validate.rs"]
+mod validate;
+#[cfg(test)]
 #[path = "models/workshop.rs"]
 mod workshop;

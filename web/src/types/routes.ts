@@ -95,6 +95,7 @@ export interface Routes {
     | "/admin/switch-profile"
     | "/admin/unload-model"
     | "/admin/validate-chat-template"
+    | "/admin/validate-model"
     | "/detokenize"
     | "/models/load"
     | "/models/unload"

@@ -150,6 +150,7 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         ("POST", "/admin/unload-model", Access::KeyOrCookie),
         ("GET", "/admin/load-progress", Access::KeyOrCookie),
         ("POST", "/admin/validate-chat-template", Access::KeyOrCookie),
+        ("POST", "/admin/validate-model", Access::KeyOrCookie),
         ("GET", "/admin/hf/search", Access::ThisComputerKeyOrCookie),
         ("GET", "/admin/hf/token", Access::ThisComputerKeyOrCookie),
         ("PUT", "/admin/hf/token", Access::ThisComputerKeyOrCookie),

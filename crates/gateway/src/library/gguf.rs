@@ -42,6 +42,15 @@ const NESTING_LIMIT: u32 = 3;
 /// The most dimensions a tensor may have (GGML's own limit is 4).
 const DIMENSIONS_LIMIT: u32 = 8;
 
+/// The ends of the keys `<arch>.<field>` that are kept.
+const FIELDS: [&str; 5] = [
+    ".context_length",
+    ".pooling_type",
+    ".block_count",
+    ".leading_dense_block_count",
+    ".expert_count",
+];
+
 /// Value types of GGUF.
 const STRING: u32 = 8;
 const ARRAY: u32 = 9;
@@ -60,6 +69,12 @@ pub(crate) struct Header {
     pub(crate) context_length: Option<u64>,
     /// `<arch>.pooling_type`.
     pub(crate) pooling_type: Option<u64>,
+    /// `<arch>.block_count`.
+    pub(crate) block_count: Option<u64>,
+    /// `<arch>.leading_dense_block_count`.
+    pub(crate) leading_dense_block_count: Option<u64>,
+    /// `<arch>.expert_count`.
+    pub(crate) expert_count: Option<u64>,
     /// Whether a tensor is named `cls.*`; `None` when the tensor names were
     /// not all read.
     pub(crate) cls_tensor: Option<bool>,
@@ -278,7 +293,7 @@ pub(crate) fn parse(source: impl Read) -> Option<Header> {
             }
             ("general.file_type", Some(Value::Number(number))) => header.file_type = Some(number),
             (key, Some(Value::Number(number)))
-                if (key.ends_with(".context_length") || key.ends_with(".pooling_type"))
+                if FIELDS.iter().any(|field| key.ends_with(field))
                     && by_architecture.len() < 64
                     && key.len() <= ARCHITECTURE_KEY_LIMIT =>
             {
@@ -297,6 +312,9 @@ pub(crate) fn parse(source: impl Read) -> Option<Header> {
         };
         header.context_length = value("context_length");
         header.pooling_type = value("pooling_type");
+        header.block_count = value("block_count");
+        header.leading_dense_block_count = value("leading_dense_block_count");
+        header.expert_count = value("expert_count");
     }
     header.cls_tensor = cls_tensor(&mut reader, tensor_count).ok();
     Some(header)

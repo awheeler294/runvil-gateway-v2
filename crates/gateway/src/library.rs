@@ -49,6 +49,7 @@ pub(crate) mod shared;
 mod suggested;
 pub(crate) mod target;
 mod template;
+pub(crate) mod validate;
 
 pub(crate) use context_note::{FOUND_CONTEXT, short_context_note};
 

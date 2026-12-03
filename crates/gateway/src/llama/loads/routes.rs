@@ -17,6 +17,7 @@ use serde::Serialize;
 
 use super::Loads;
 use super::body::{LoadRequest, UnloadRequest, parse, read as read_body, settings};
+use super::validate::{ValidateRequest, Validated};
 use crate::auth::query_value;
 use crate::chat::online::not_local;
 use crate::hf::{TOKEN_PARAMETER, Whose};
@@ -148,6 +149,44 @@ static LOAD_PROGRESS: Route = Route {
     },
 };
 
+#[distributed_slice(ROUTES)]
+#[expect(
+    unsafe_code,
+    reason = "linkme puts the route in the linker section the registry reads"
+)]
+static VALIDATE_MODEL: Route = Route {
+    method: "POST",
+    pattern: "/admin/validate-model",
+    access: Access::KeyOrCookie,
+    scope: Scope::Read,
+    handler: super::validate::validate_model,
+    lists_problems: false,
+    doc: Operation {
+        id: "validate_model",
+        description: "Checks that a local model would load, without loading, downloading or unloading anything: its file is read for its details (vision, embedding, native context, layer counts, quantization and, when asked for, its chat template), and the steps a load takes to make room are worked out and not done (`would_unload` names the models that would give way, `busy` is true when a load now would be refused 503 model_busy because every model is answering). \
+            A model not downloaded yet is valid, with the file's details null. `fits` and `estimate` are null in this version, and the load settings in the body are not read. \
+            It changes nothing. \
+            To load it, use load_model.",
+        tag: Tag::Loading,
+        marks: Marks::READ,
+        path: &[],
+        query: &[],
+        headers: &[],
+        body: Some(RequestBody {
+            schema: schema::<ValidateRequest>,
+            example: include_str!("examples/validate_model-request.json"),
+        }),
+        answers: &[Answer {
+            status: 200,
+            description: "The model is valid.",
+            content: Content::Json {
+                schema: schema::<Validated>,
+                example: include_str!("examples/validate_model.json"),
+            },
+        }],
+    },
+};
+
 /// `POST /admin/load-model`'s answer (S-10.5).
 #[derive(Serialize, JsonSchema)]
 #[schemars(rename = "LoadedModel")]
@@ -219,7 +258,7 @@ pub(super) fn whose(request: &Request) -> Result<Whose, ApiError> {
 }
 
 /// `value` as a JSON answer with 200.
-fn ok(value: &impl Serialize) -> Response {
+pub(super) fn ok(value: &impl Serialize) -> Response {
     answer(
         StatusCode::OK,
         serde_json::to_vec(value).unwrap_or_default(),

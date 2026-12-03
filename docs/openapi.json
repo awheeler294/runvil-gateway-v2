@@ -9780,6 +9780,86 @@
         }
       }
     },
+    "/admin/validate-model": {
+      "post": {
+        "operationId": "validate_model",
+        "description": "Checks that a local model would load, without loading, downloading or unloading anything: its file is read for its details (vision, embedding, native context, layer counts, quantization and, when asked for, its chat template), and the steps a load takes to make room are worked out and not done (`would_unload` names the models that would give way, `busy` is true when a load now would be refused 503 model_busy because every model is answering). A model not downloaded yet is valid, with the file's details null. `fits` and `estimate` are null in this version, and the load settings in the body are not read. It changes nothing. To load it, use load_model.",
+        "tags": [
+          "Loading and unloading models"
+        ],
+        "x-applies": "none",
+        "x-scope": "read",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidateRequest"
+              },
+              "example": {
+                "model": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                "return_chat_template": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The model is valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidatedModel"
+                },
+                "example": {
+                  "valid": true,
+                  "message": "Model identifier is valid.",
+                  "model": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                  "loaded": false,
+                  "gguf": true,
+                  "vision": false,
+                  "embedding": false,
+                  "native_context": 40960,
+                  "layer_count": 36,
+                  "expert_layer_count": 0,
+                  "chat_template": null,
+                  "quant": "Q4_K_M",
+                  "downloaded": true,
+                  "fits": null,
+                  "estimate": null,
+                  "would_unload": [],
+                  "busy": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auth": {
       "get": {
         "operationId": "sign_in_browser",
@@ -18404,6 +18484,158 @@
           "was_loaded"
         ],
         "description": "`POST /admin/unload-model`'s answer (S-10.8)."
+      },
+      "ValidateRequest": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "The model's name, as list_library gives it."
+          },
+          "keep_loaded": {
+            "type": "boolean",
+            "description": "Count the load as keeping the other models (S-10.12).",
+            "default": false
+          },
+          "allow_partial_fit": {
+            "type": "boolean",
+            "description": "Read and ignored by this version.",
+            "default": false
+          },
+          "return_chat_template": {
+            "type": "boolean",
+            "description": "Give the model's built-in chat template in the answer.",
+            "default": false
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "description": "The model to check (S-9.20)."
+      },
+      "ValidatedModel": {
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "boolean",
+            "description": "Always true."
+          },
+          "message": {
+            "type": "string",
+            "description": "Always `Model identifier is valid.`."
+          },
+          "model": {
+            "type": "string",
+            "description": "The model's name as the model lists show it."
+          },
+          "loaded": {
+            "type": "boolean",
+            "description": "Whether it is loaded now."
+          },
+          "gguf": {
+            "type": "boolean",
+            "description": "Always true."
+          },
+          "vision": {
+            "type": "boolean",
+            "description": "Whether it has a vision part."
+          },
+          "embedding": {
+            "type": "boolean",
+            "description": "Whether it is an embedding model."
+          },
+          "native_context": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0,
+            "description": "The header's context length; null when its file is not on the computer."
+          },
+          "layer_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0,
+            "description": "The header's block count; null when its file is not on the computer."
+          },
+          "expert_layer_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0,
+            "description": "The block count less the leading dense blocks when it has experts,\nelse 0; null when its file is not on the computer."
+          },
+          "chat_template": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its built-in chat template, only with `return_chat_template`."
+          },
+          "quant": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its quantization, when known."
+          },
+          "downloaded": {
+            "type": "boolean",
+            "description": "Whether its file is on the computer."
+          },
+          "fits": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "The memory estimate's verdict: always null in this version."
+          },
+          "estimate": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true,
+            "description": "The memory estimate: always null in this version."
+          },
+          "would_unload": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The models a load would unload, by the names the model lists show."
+          },
+          "busy": {
+            "type": "boolean",
+            "description": "Whether a load now would be refused as busy."
+          }
+        },
+        "required": [
+          "valid",
+          "message",
+          "model",
+          "loaded",
+          "gguf",
+          "vision",
+          "embedding",
+          "native_context",
+          "layer_count",
+          "expert_layer_count",
+          "chat_template",
+          "quant",
+          "downloaded",
+          "fits",
+          "estimate",
+          "would_unload",
+          "busy"
+        ],
+        "description": "`POST /admin/validate-model`'s answer (S-9.21)."
       },
       "Variable": {
         "type": "object",

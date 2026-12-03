@@ -156,6 +156,35 @@ export interface UnloadedModel {
   was_loaded: boolean;
 }
 
+/** The model to check (S-9.20). */
+export interface ValidateRequest {
+  model: string;
+  allow_partial_fit?: boolean;
+  keep_loaded?: boolean;
+  return_chat_template?: boolean;
+}
+
+/** `POST /admin/validate-model`'s answer (S-9.21). */
+export interface ValidatedModel {
+  valid: boolean;
+  message: string;
+  model: string;
+  loaded: boolean;
+  gguf: boolean;
+  vision: boolean;
+  embedding: boolean;
+  native_context: number | null;
+  layer_count: number | null;
+  expert_layer_count: number | null;
+  chat_template: string | null;
+  quant: string | null;
+  downloaded: boolean;
+  fits: boolean | null;
+  estimate: Record<string, unknown> | null;
+  would_unload: string[];
+  busy: boolean;
+}
+
 /** One variable (S-2.3). */
 export interface Variable {
   name: string;

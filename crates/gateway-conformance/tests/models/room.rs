@@ -181,7 +181,7 @@ fn s10_7_s10_8_s10_11_a_model_answering_is_skipped_for_room_and_all_busy_gives_5
 }
 
 /// A chat to `model` that the fake holds open, on a thread of its own.
-fn held_chat(found: &Discovery, model: &str) -> std::thread::JoinHandle<u16> {
+pub(super) fn held_chat(found: &Discovery, model: &str) -> std::thread::JoinHandle<u16> {
     let caller = found.clone();
     let body = json!({"model": model, "messages": []}).to_string();
     std::thread::spawn(move || {
@@ -190,7 +190,7 @@ fn held_chat(found: &Discovery, model: &str) -> std::thread::JoinHandle<u16> {
 }
 
 /// Waits until the fake has received `count` chats.
-fn wait_for_chats(setup: &Setup, count: usize) {
+pub(super) fn wait_for_chats(setup: &Setup, count: usize) {
     wait_until("the chats at the model servers", || {
         let chats = llama::requests(&setup.state)
             .unwrap_or_default()

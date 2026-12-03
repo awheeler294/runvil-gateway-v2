@@ -1,0 +1,1 @@
+{"valid": true, "message": "Model identifier is valid.", "model": "Qwen/Qwen3-8B-GGUF:Q4_K_M", "loaded": false, "gguf": true, "vision": false, "embedding": false, "native_context": 40960, "layer_count": 36, "expert_layer_count": 0, "chat_template": null, "quant": "Q4_K_M", "downloaded": true, "fits": null, "estimate": null, "would_unload": [], "busy": false}

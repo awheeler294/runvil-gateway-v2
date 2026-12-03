@@ -42,6 +42,7 @@ mod room;
 mod router;
 mod routes;
 mod settings;
+mod validate;
 
 use std::fmt;
 use std::path::PathBuf;

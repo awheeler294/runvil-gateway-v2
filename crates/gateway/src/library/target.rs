@@ -26,7 +26,7 @@ use crate::settings::{FIRST_RUN_MEMORY_FORMAT, LocalModel, Written};
 
 /// How long a load waits for its model file's header, which gives its
 /// own maximum context.
-const HEADER_WAIT: Duration = Duration::from_secs(60);
+pub(super) const HEADER_WAIT: Duration = Duration::from_secs(60);
 
 /// Where a model's files come from.
 #[derive(Debug, Clone, PartialEq, Eq)]

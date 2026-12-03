@@ -563,3 +563,54 @@ and S-18.13 are unchanged.
 - A refusal that arrives only after `keepalive_seconds` (a load that ends
   `model_busy`, `gateway_stopping`, a failed load) goes out as the route's
   error event inside the stream, with status 200 (S-8.2).
+
+## Done: 24.5 (milestone 24.5)
+
+Feature 11, "would it load?". `POST /admin/validate-model` (S-9.20, S-9.21)
+answers for any computer with the key or the cookie (read scope). It checks, in
+S-9.20's order: the body and its three flags (`keep_loaded`,
+`allow_partial_fit`, `return_chat_template`), the model (404, or 400
+`model_not_local`), `model_file_missing` (a `source` file that is gone),
+`model_unreadable` (cannot be opened or read in time) and `not_gguf`. The answer
+reads the file's header without loading it (now also `block_count`,
+`leading_dense_block_count`, `expert_count`) and uses 24.3's pure
+`plan::would_unload` for `would_unload` and `busy`; nothing is loaded,
+downloaded or unloaded. A model not downloaded yet is valid with the header
+fields null. A key holder sees a model by its public name and no path.
+
+- Files: `llama/loads/validate.rs` (route, body, answer, plan), new
+  `library/validate.rs` (what the file gives) with `-tests`, `library/gguf.rs`
+  (three keys), `loads/examples/validate_model*.json`, `tests/models/validate.rs`
+  (outside), route lists (`http-routes-tests.rs`, `try-it-guard.test.ts`),
+  generated docs and page types.
+- Left (partly built, feature 13): `fits` and `estimate` are `null` (the spec's
+  `estimate` is the whole estimate-memory answer, which needs the cards, so the
+  simple file-size estimate has no field to go in); `invalid_gpus`,
+  `invalid_load_settings` and `co_residency_refused` (S-12; the fake no-room
+  measure stays removed); `gpus`, `tensor_split`, `context`, `parallel`,
+  `cache_type_*` are not read.
+- Proposed decisions: a file that opens but whose header is not GGUF is
+  `not_gguf`, one that cannot be opened or read in 60 s is `model_unreadable`;
+  for a model with no file on the computer `vision`/`embedding` are worked out
+  from what exists (false/by name), the other header fields are `null`;
+  `model` in the answer is the public name; `allow_partial_fit` is checked as a
+  flag and otherwise unused.
+
+### 24.5 review fixes
+
+- R-7: the file's open now runs inside the same 60 s deadline as the header
+  read (`opened`, a timeout around the open; a file that does not answer is
+  `model_unreadable`). Inside test with an opener that never returns (seen
+  failing first: it did not compile).
+- Order: the checks now run in S-9.20's literal order: `not_gguf`, then
+  `model_unreadable`, then `model_file_missing`. They cannot differ in effect
+  (a missing file has no header to be unreadable or not GGUF); the code
+  matches the spec anyway.
+- New outside test for `model_unreadable` (Windows only: the test holds the
+  file open with no sharing). It passed at once (behaviour already built). A
+  folder named like a model file is read as "file missing", not unreadable.
+- Proposed decisions: the texts of `not_gguf` and `model_unreadable` are not
+  in the spec: ``The file of `<model>` is not a GGUF file.`` and ``The file of
+  `<model>` cannot be read.`` (public name, never a path).
+- S-12's load-setting checks (`invalid_gpus`, `invalid_load_settings`) stay
+  for feature 13, built once and shared with the estimate route.
