@@ -20,106 +20,225 @@ fn timed(template: &str) -> (Result<(), String>, Duration) {
     (found, started.elapsed())
 }
 
-/// A chat template in the shape of a common one with tools and thinking.
-const TOOLS: &str = r##"{%- if tools %}
-    {{- '<|im_start|>system\n' }}
-    {%- if messages[0].role == 'system' %}
-        {{- messages[0].content + '\n\n' }}
-    {%- endif %}
-    {{- "# Tools\n\nYou may call one or more functions.\n<tools>" }}
-    {%- for tool in tools %}
-        {{- "\n" }}
-        {{- tool | tojson }}
-    {%- endfor %}
-    {{- "\n</tools>\n" }}
-{%- elif messages[0].role == 'system' %}
-    {{- '<|im_start|>system\n' + messages[0].content + '<|im_end|>\n' }}
-{%- endif %}
-{%- set ns = namespace(multi_step_tool=true, last_query_index=messages|length - 1) %}
-{%- for message in messages[::-1] %}
-    {%- set index = (messages|length - 1) - loop.index0 %}
-    {%- if ns.multi_step_tool and message.role == "user" and message.content is string and not(message.content.startswith('<tool_response>') and message.content.endswith('</tool_response>')) %}
-        {%- set ns.multi_step_tool = false %}
-        {%- set ns.last_query_index = index %}
-    {%- endif %}
-{%- endfor %}
-{%- for message in messages %}
-    {%- if (message.role == "user") or (message.role == "system" and not loop.first) %}
-        {{- '<|im_start|>' + message.role + '\n' + message.content + '<|im_end|>' + '\n' }}
-    {%- elif message.role == "assistant" %}
-        {%- set content = message.content %}
-        {%- if '</think>' in content %}
-            {%- set reasoning = content.split('</think>')[0].rstrip('\n').split('<think>')[-1].lstrip('\n') %}
-            {%- set content = content.split('</think>')[-1].lstrip('\n') %}
-        {%- endif %}
-        {%- if loop.index0 > ns.last_query_index and (loop.last or reasoning) %}
-            {{- '<|im_start|>' + message.role + '\n<think>\n' + reasoning.strip('\n') + '\n</think>\n\n' + content.lstrip('\n') }}
-        {%- else %}
-            {{- '<|im_start|>' + message.role + '\n' + content }}
-        {%- endif %}
-        {%- if message.tool_calls %}
-            {%- for tool_call in message.tool_calls %}
-                {%- if (loop.first and content) or (not loop.first) %}{{- '\n' }}{%- endif %}
-                {%- if tool_call.function %}{%- set tool_call = tool_call.function %}{%- endif %}
-                {{- '<tool_call>\n{"name": "' }}{{- tool_call.name }}{{- '", "arguments": ' }}
-                {%- if tool_call.arguments is string %}{{- tool_call.arguments }}{%- else %}{{- tool_call.arguments | tojson }}{%- endif %}
-                {{- '}\n</tool_call>' }}
-            {%- endfor %}
-        {%- endif %}
-        {{- '<|im_end|>\n' }}
-    {%- elif message.role == "tool" %}
-        {%- if loop.first or (messages[loop.index0 - 1].role != "tool") %}{{- '<|im_start|>user' }}{%- endif %}
-        {{- '\n<tool_response>\n' }}{{- message.content }}{{- '\n</tool_response>' }}
-        {%- if loop.last or (messages[loop.index0 + 1].role != "tool") %}{{- '<|im_end|>\n' }}{%- endif %}
-    {%- endif %}
-{%- endfor %}
-{%- if add_generation_prompt %}
-    {{- '<|im_start|>assistant\n' }}
-    {%- if enable_thinking is defined and enable_thinking is false %}{{- '<think>\n\n</think>\n\n' }}{%- endif %}
-{%- endif %}
-"##;
+/// A running "ledger" of notes: an instrument list written out with
+/// `tojson`, notes listed newest first (`[::-1]`) with a tally kept in a
+/// `namespace` filled inside the loop, `trim`, `length`, `is string`,
+/// `is iterable`, `is defined`, `.startswith`, `.split`, subscripts and
+/// attribute chains (`tools[0].function.name`), `loop.first` and
+/// `loop.index0`, and a refusal with `raise_exception`. Written fresh for
+/// this repo, not based on any model's template.
+const TOOLS: &str = r#"{{ bos_token }}{% set shown = messages|length %}{% set shown = shown + 1 %}
+{%- set tally = namespace(chars=0, flagged=0, latest='none') -%}
+{%- if tools is defined and tools is iterable and tools | length > 0 -%}
+    {{- 'INSTRUMENTS ' ~ tools | length ~ ' first=' ~ tools[0].function.name ~ '\\n' -}}
+    {%- for tool in tools -%}
+        {{- loop.index0 ~ ') ' ~ tool.function.name ~ ' ' -}}
+        {{- '<spec>' + tool.function | tojson + '</spec>' ~ "\n" -}}
+    {%- endfor -%}
+{%- endif -%}
+{%- for note in messages[::-1] -%}
+    {%- if note.content is string -%}
+        {%- set body = note.content | trim -%}
+    {%- elif note.content is iterable -%}
+        {%- set body = note.content | map(attribute='text') | join(' ') | trim -%}
+    {%- else -%}
+        {{- raise_exception('a note must be text or a list of parts') -}}
+    {%- endif -%}
+    {%- set tally.chars = tally.chars + body | length -%}
+    {%- if body.startswith('!') -%}
+        {%- set tally.flagged = tally.flagged + 1 -%}
+    {%- endif -%}
+    {%- if loop.first -%}
+        {%- set tally.latest = note.role -%}
+    {%- endif -%}
+    {{- '#' ~ loop.index0 ~ ' [' ~ note.role ~ '] ' ~ body.split('\\n')[0] ~ '\\n' -}}
+    {%- if note.tool_calls is defined and note.tool_calls -%}
+        {{- ' call ' + note.tool_calls[0].function.name + ' ' + note.tool_calls[0].function.arguments | tojson + '\\n' -}}
+    {%- endif -%}
+{%- endfor -%}
+{{- "TALLY chars=" ~ tally.chars ~ ' flagged=' ~ tally.flagged ~ ' latest=' ~ tally.latest ~ ' shown=' ~ shown ~ "\n" -}}
+{%- if add_generation_prompt -%}
+    {{- 'NEXT NOTE: ' -}}
+{%- endif -%}"#;
 
-/// A chat template in the shape of one with headers, dates and macros.
-const HEADERS: &str = r#"{{- bos_token }}
-{%- macro header(role) -%}<|start_header_id|>{{ role }}<|end_header_id|>{{ "\n\n" }}{%- endmacro -%}
-{%- if custom_tools is defined %}{%- set tools = custom_tools %}{%- endif %}
-{%- if not tools_in_user_message is defined %}{%- set tools_in_user_message = true %}{%- endif %}
-{%- if not date_string is defined %}{%- set date_string = "26 Jul 2024" %}{%- endif %}
-{%- if messages[0]['role'] == 'system' %}
-    {%- set system_message = messages[0]['content']|trim %}
-    {%- set messages = messages[1:] %}
-{%- else %}
-    {%- set system_message = "" %}
-{%- endif %}
-{{- header("system") }}
-{{- "Cutting Knowledge Date: December 2023\n" }}
-{{- "Today Date: " + date_string + "\n\n" }}
-{{- system_message }}
-{{- "<|eot_id|>" }}
-{%- for message in messages %}
-    {%- if not (message.role == 'ipython' or message.role == 'tool' or 'tool_calls' in message) %}
-        {{- header(message['role']) + message['content'] | trim + '<|eot_id|>' }}
-    {%- elif 'tool_calls' in message %}
-        {%- set tool_call = message.tool_calls[0].function %}
-        {{- header('assistant') -}}
-        {{- '{"name": "' + tool_call.name + '", ' + '"parameters": ' + tool_call.arguments | tojson + "}" + "<|eot_id|>" }}
-    {%- else %}
-        {{- header("ipython") }}
-        {%- if message.content is mapping or message.content is iterable %}{{- message.content | tojson }}{%- else %}{{- message.content }}{%- endif %}
-        {{- "<|eot_id|>" }}
-    {%- endif %}
-{%- endfor %}
-{%- if add_generation_prompt %}{{- header('assistant') }}{%- endif %}
-"#;
+/// A "report card": two macros with arguments (one called inside a `+`
+/// expression), an `if`/`elif` chain of four `elif`s, nested `if`s, the
+/// tests `is not defined`, `not x is defined`, `is mapping`, `is false`,
+/// `'key' in mapping`, `not(...)` with no space, `and`/`or` chains, the
+/// filters `default`, `trim`, `tojson` and `length`, the string methods
+/// `.strip()`, `.strip('\n')`, `.rstrip('\n')`, `.endswith` and `.split`,
+/// and the slices `[1:]`, `[-1]` and `[0]`. Written fresh for this repo,
+/// not based on any model's template.
+const HEADERS: &str = r"{%- macro banner(label, width) -%}
+    {{- '== ' + label | upper + ' ' + '=' * width + '\\n' -}}
+{%- endmacro -%}
+{%- macro grade(points, outof) -%}
+    {%- if outof == 0 -%}n/a
+    {%- elif points * 100 >= outof * 90 -%}A
+    {%- elif points * 100 >= outof * 80 -%}B
+    {%- elif points * 100 >= outof * 70 -%}C
+    {%- elif points * 100 >= outof * 60 -%}D
+    {%- else -%}F
+    {%- endif -%}
+{%- endmacro -%}
+{%- set card = namespace(total=0, rows=0, cap=40 * 2) -%}
+{%- if title is not defined or title is false -%}
+    {%- set title = 'Untitled card' -%}
+{%- endif -%}
+{%- if not heading is defined -%}
+    {%- set heading = title -%}
+{%- endif -%}
+{{- banner(heading | trim, 4) + banner('card of ' + (student | default('an unnamed pupil')), 2) -}}
+{%- if meta is defined and meta is mapping -%}
+    {%- if 'student' in meta and not(meta.student is false) or 'class' in meta -%}
+        {{- 'Meta ' + meta | tojson + '\\n' -}}
+    {%- endif -%}
+{%- endif -%}
+{%- for row in messages -%}
+    {%- if loop.index0 == 0 and row.role == 'system' -%}
+        {{- 'Preface: ' + row.content.strip() + '\\n' -}}
+    {%- else -%}
+        {%- set text = row.content.strip('\\n') -%}
+        {%- set card.rows = card.rows + 1 -%}
+        {%- set card.total = card.total + text|length -%}
+        {%- if text.endswith('?') -%}
+            {{- '(' ~ loop.index0 ~ ') ' ~ row.role ~ ' asks: ' ~ text.rstrip('\\n') ~ '\\n' -}}
+        {%- else -%}
+            {{- '(' ~ loop.index0 ~ ') ' ~ row.role ~ ': ' ~ text.rstrip('\\n') ~ '\\n' -}}
+        {%- endif -%}
+    {%- endif -%}
+    {%- if not loop.last -%}{{- ' then ' + messages[loop.index0 + 1].role + '\n' -}}{%- endif -%}
+{%- endfor -%}
+{{- 'Opening words: ' + messages[0].content.split(' ')[1:] | join(' ') + '\\n' -}}
+{{- 'Last speaker: ' + messages[-1].role + '\\n' -}}
+{{- 'Grade: ' + grade(card.total, card.rows * 40) -}}";
 
-/// A short template with the generation block and a role check.
-const GENERATION: &str = "{% for message in messages %}{% if message['role'] == 'user' %}{{ '<|user|>\\n' + message['content'] + eos_token }}{% elif message['role'] == 'system' %}{{ '<|system|>\\n' + message['content'] + eos_token }}{% elif message['role'] == 'assistant' %}{{ '<|assistant|>\\n' }}{% generation %}{{ message['content'] + eos_token }}{% endgeneration %}{% else %}{{ raise_exception('Unknown role: ' ~ message['role']) }}{% endif %}{% if loop.last and add_generation_prompt %}{{ '<|assistant|>' }}{% endif %}{% endfor %}";
+/// A strict turn-order checker: a `namespace` field says which role must
+/// speak next, a wrong one is refused with `raise_exception`, assistant text
+/// sits in a `{% generation %}` block, with `trim`, `not(...)`,
+/// `loop.first`, `loop.last`, `loop.index0` and `add_generation_prompt`.
+/// Written fresh for this repo, not based on any model's template.
+const GENERATION: &str = r"{%- set seq = namespace(expect='user', turns=0) -%}
+{%- for m in messages -%}
+    {%- if m.content is not string -%}
+        {%- if m.content is mapping or m.content is iterable -%}
+            {{- raise_exception('content must be plain text') -}}
+        {%- endif -%}
+    {%- endif -%}
+    {%- if loop.first and m.role == 'system' -%}
+        {{- '<<' + m.content | trim + '>>\\n' -}}
+    {%- elif m.role == seq.expect and m.role == 'user' -%}
+        {{- '[U] ' + m.content + '\\n' -}}
+        {%- set seq.expect = 'assistant' -%}
+        {%- set seq.turns = seq.turns + 1 -%}
+    {%- elif m.role == seq.expect -%}
+        {{- '[A] ' -}}{% generation %}{{- m['content'] -}}{% endgeneration %}{{- '\\n' -}}
+        {%- set seq.expect = 'user' -%}
+    {%- else -%}
+        {{- raise_exception('role ' + m['role'] + ' out of order at message ' ~ loop.index0 ~ ', wanted ' + seq.expect) -}}
+    {%- endif -%}
+    {%- if loop.last and add_generation_prompt and not(seq.expect == 'user') -%}
+        {{- '[A] ' -}}
+    {%- endif -%}
+    {% if loop.last %}{{ eos_token }}{% endif %}
+{%- endfor -%}";
 
 #[test]
 fn s11_20_realistic_templates_pass() {
     for template in [TOOLS, HEADERS, GENERATION] {
         assert_eq!(check(template), Ok(()));
     }
+    // Each construct is counted over the three templates together, exactly
+    // as written, so removing any one fails here, not silently.
+    let all = [TOOLS, HEADERS, GENERATION].join("\n");
+    let counts: &[(&str, usize)] = &[
+        // Slices, subscripts, attribute chains.
+        ("[::-1]", 1),
+        ("[1:]", 1),
+        ("[-1]", 1),
+        ("[0]", 5),
+        ("tools[0].function.name", 1),
+        ("note.tool_calls[0].function.name", 1),
+        ("messages[0].content.split(", 1),
+        // Namespaces with a field set inside a loop.
+        ("namespace(", 3),
+        ("{%- set tally.chars =", 1),
+        ("{%- set card.total =", 1),
+        ("{%- set seq.expect =", 2),
+        // Filters, and a filter bound inside a concatenation.
+        ("| trim", 4),
+        ("| tojson", 3),
+        ("| tojson + '", 3),
+        ("| length", 3),
+        ("| default(", 1),
+        // String methods, with and without arguments.
+        (".strip()", 1),
+        (".strip('\\\\n')", 1),
+        (".rstrip('\\\\n')", 2),
+        (".startswith(", 1),
+        (".endswith(", 1),
+        (".split(", 2),
+        // Tests.
+        (" is defined", 4),
+        ("not heading is defined", 1),
+        (" is not defined", 1),
+        (" is string", 1),
+        (" is mapping", 2),
+        (" is iterable", 3),
+        (" is false", 2),
+        // Membership, `not(`, `and` / `or` chains.
+        ("'student' in meta", 1),
+        ("not(", 2),
+        (" or ", 4),
+        (" and ", 10),
+        // Macros with arguments, one called inside a `+` expression.
+        ("macro banner(label, width)", 1),
+        ("macro grade(points, outof)", 1),
+        ("banner(heading | trim, 4) + banner(", 1),
+        ("+ grade(card.total, card.rows * 40)", 1),
+        // `if` / `elif` chains and nesting.
+        ("{%- elif points", 4),
+        ("{%- elif", 7),
+        ("{%- if 'student' in meta", 1),
+        // Loop variables, errors, generation, the prompt switch.
+        ("loop.first", 2),
+        ("loop.last", 3),
+        ("loop.index0", 7),
+        ("raise_exception(", 3),
+        ("{% generation %}", 1),
+        ("{% endgeneration %}", 1),
+        ("add_generation_prompt", 2),
+        // Both quote styles, bracket-string subscripts, spaceless filters,
+        // expression indexes, reassigned variables, tags without dashes,
+        // several tags on one line, the special tokens.
+        ("\"TALLY chars=\"", 1),
+        ("\"\\n\"", 2),
+        ("m['role']", 1),
+        ("m['content']", 1),
+        ("|length", 2),
+        ("[loop.index0 + 1]", 1),
+        ("cap=40 * 2", 1),
+        ("{% set shown =", 2),
+        ("{{ bos_token }}", 1),
+        ("{% if loop.last %}{{ eos_token }}{% endif %}", 1),
+        ("bos_token", 1),
+        ("eos_token", 1),
+        // A nested test of both kinds.
+        (" is not string", 1),
+        ("m.content is mapping or m.content is iterable", 1),
+        ("\\\\n'", 17),
+    ];
+    for (part, expected) in counts {
+        assert_eq!(all.matches(part).count(), *expected, "{part}");
+    }
+    // A single backslash-n escape next to the doubled one.
+    let doubled = all.matches(r"\\n").count();
+    assert_eq!(all.matches(r"\n").count() - doubled, 3, "single escapes");
+    // The scan reads the generation block as an `if` (step 1).
+    let scanned = super::scan(GENERATION).unwrap();
+    assert_eq!(scanned.text.matches("{% if true %}").count(), 1);
+    assert_eq!(scanned.text.matches("{% endif %}").count(), 2);
+    assert!(!scanned.text.contains("generation %}"));
 }
 
 #[test]

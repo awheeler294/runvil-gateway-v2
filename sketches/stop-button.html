@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sketch: Stop the Gateway (S-20.28)</title>
+<title>Sketch: Settings, Gateway and Stop (S-20.25, S-20.28)</title>
 <style>
   /* Colours, sizes and pieces copied from the owner's mock (promptforge_gateway_ui.html). */
   :root{
@@ -78,6 +78,18 @@
   .err-notice{font-size:12.5px;color:#e06a6a;border:1px solid rgba(224,106,106,.35);background:rgba(224,106,106,.08);border-radius:8px;padding:8px 12px;margin-top:12px;max-width:520px;}
   .new{outline:2px dashed rgba(232,176,106,.55);outline-offset:6px;border-radius:10px;display:inline-block;}
 
+
+  .grp{margin:0 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint2);}
+  .tbl{border:1px solid var(--line);border-radius:12px;background:var(--panel-2);max-width:760px;margin-bottom:18px;}
+  .row{display:grid;grid-template-columns:1.3fr 1fr 1.6fr;gap:12px;align-items:center;padding:11px 14px;border-top:1px solid var(--line-soft);}
+  .row:first-child{border-top:0;}
+  .row .k{font-size:13px;color:var(--text);} .row .k small{display:block;color:var(--faint2);font-size:11.5px;margin-top:2px;}
+  .row .v{font-size:13px;} .row .v input{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:6px 9px;font-size:13px;}
+  .row .m{font-size:11.5px;color:var(--faint2);line-height:1.5;}
+  .ro .v{color:var(--dim);}
+  .stopbox{max-width:760px;border-top:1px solid var(--line);padding-top:16px;margin-top:6px;}
+  .stopbox p{margin:0 0 10px;font-size:13px;color:var(--faint2);max-width:560px;line-height:1.6;}
+  .stopbox p.grp{margin-bottom:6px;}
   /* stopped state: the mock's empty-screen placeholder */
   .ph{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:420px;color:var(--faint2);text-align:center;gap:14px;padding:60px 24px;}
   .ph b{color:var(--dim);font-weight:600;font-size:14.5px;max-width:420px;line-height:1.55;}
@@ -87,14 +99,17 @@
 <body>
 
 <div class="sketch">
-  <b>Sketch only: the Settings page's "Stop the Gateway" button (spec S-20.28).</b> Everything else is copied from your mock.
-  New here, and nothing else: the <b>Stop the Gateway</b> button (outlined in dashes), the question it asks first, and the stopped message.
-  The words come from the spec. The button is hidden when the page is shown inside Workshop's panel (Workshop has its own Quit).
-  <span class="mine">My choices:</span>
+  <b>Sketch only: Settings &gt; Gateway, with the Stop button (spec S-20.25's Gateway part and S-20.28).</b>
+  Fake data. Dashed outlines mark what is new; the frame, side list and colours are the mock's.
+  <b>What to click:</b> look at the Gateway tab's settings list (a changeable row, a read-only row, a row set by an environment variable); then <b>Stop the Gateway</b> at the bottom, <b>Cancel</b>, and <b>Stop</b> to see the stopped message.
+  The tick boxes below show a refused stop, and the page inside Workshop's panel, where the button is hidden (Workshop has its own Quit).
+  <b>What the button does:</b> it stops the Gateway. Workshop and any other program then cannot reach it until it is started again (Workshop, if running, starts it by itself).
+  <span class="mine">Choices the spec leaves open, with my recommendation:</span>
   <ul>
-    <li class="mine">The button sits in Settings &gt; Gateway, under the mock's "Gateway server settings." line (the mock has nothing else on that tab yet).</li>
-    <li class="mine">It uses the mock's red "Remove from disk" button style; the question opens in place, in a box like the mock's key entry, with Stop (red) and Cancel.</li>
-    <li class="mine">After stopping, the whole page area shows the message and the left rail greys out. A refusal closes the question and shows a red notice under the button (the example text is the spec's notice for a refused call, S-20.6).</li>
+    <li class="mine"><b>1. Tab name.</b> Your roadmap says "General", the spec says "Gateway". Recommend <b>Gateway</b>, second in the list after System.</li>
+    <li class="mine"><b>2. Button place.</b> The spec says only "the Gateway section". Recommend a separate "Stop" box at the very bottom, under the settings, so it is not mistaken for a setting.</li>
+    <li class="mine"><b>3. How it asks.</b> The spec gives the question's words, not how it appears. Recommend an in-page box (like the mock's key entry) with red Stop and Cancel, no pop-up window.</li>
+    <li class="mine"><b>4. After a refused stop.</b> Recommend a red notice under the button with the spec's standard message, the button still usable.</li>
   </ul>
   <div class="sketch-controls">
     <label><input type="checkbox" id="sim-refusal"> Simulate a refusal</label>
@@ -124,13 +139,29 @@
 
 <script>
   const PLACEHOLDER = {
-    system:'(The System tab is as in the mock; not part of this sketch.)',
-    gateway:'Gateway server settings.', workshop:'Workshop app settings.',
-    dominions:'Dominion (concurrency and VRAM limit) settings.', endpoints:'Endpoint and provider routing.',
-    tools:'Tool catalog and search-tool settings.', about:'Version and license information.'
+    system:'(As built; not part of this sketch.)', engines:'(As built; not part of this sketch.)',
+    'api-keys':'(As built; not part of this sketch.)', security:'(As built; not part of this sketch.)'
   };
-  const TABS = [['system','System'],['gateway','Gateway'],['workshop','Workshop'],['dominions','Dominions'],
-                ['endpoints','Endpoints'],['tools','Tools'],['about','About']];
+  const TABS = [['system','System'],['gateway','Gateway'],['engines','Engines'],['api-keys','API keys'],['security','Security']];
+  const SETTINGS = [
+    ['Models loaded at once','local.max_loaded_models','1','next load','Default 1. From the default.','edit'],
+    ['Unload a model after this many idle seconds','local.idle_unload_seconds','0','apply','Default 0 (never). From gateway.toml.','edit'],
+    ['Longest wait for a reply to start (seconds)','timeouts.first_token_seconds','1200','next request','Default 1200. From the default.','edit'],
+    ['Download speed limit (Mbit/s)','downloads.speed_limit_mbps','0','next download','Default 0 (none). From the default.','edit'],
+    ['Listen address','server.bind','127.0.0.1:0','next start','Change this by editing gateway.toml.','ro'],
+    ['Hugging Face address','hf.base_url','https://huggingface.co','next start','Set by an environment variable.','ro'],
+  ];
+  function settingsHTML(){
+    return `<p class="grp">Settings (a few shown; the real list has all of [server], [timeouts], [local], [downloads], [hf], [ui])</p>
+    <div class="tbl">${SETTINGS.map(([n,k,v,ap,note,t])=>`<div class="row ${t==='ro'?'ro':''}">
+      <div class="k">${n}<small>${k}</small></div>
+      <div class="v">${t==='ro'?v:`<input value="${v}" aria-label="${n}">`}</div>
+      <div class="m">Takes effect: ${ap}.<br>${note}</div></div>`).join('')}</div>`;
+  }
+  function stopBox(){
+    const a = stopArea();
+    return a ? `<div class="stopbox"><p class="grp">Stop</p><p>Stops the Gateway. Workshop and other programs cannot reach it until it is started again.</p>${a}</div>` : '';
+  }
   const REFUSAL = 'The Settings page works only on the computer the Gateway runs on.';
   const st = { tab:'gateway', asking:false, error:null, stopped:false };
   const $ = id => document.getElementById(id);
@@ -164,8 +195,8 @@
         <nav class="settings-nav">${TABS.map(([k,l]) =>
           `<a class="set-item ${k===st.tab?'active':''}" onclick="setTab('${k}')">${l}</a>`).join('')}</nav>
         <div class="settings-content">
-          <p class="page-note">${PLACEHOLDER[st.tab]}</p>
-          ${st.tab==='gateway' ? stopArea() : ''}
+          ${st.tab==='gateway' ? '' : `<p class="page-note">${PLACEHOLDER[st.tab]}</p>`}
+          ${st.tab==='gateway' ? settingsHTML()+stopBox() : ''}
         </div>
       </div>`;
     const e = $('err'); if(e) e.textContent = st.error;   // errors are shown as text

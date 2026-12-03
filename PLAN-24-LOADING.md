@@ -777,3 +777,7 @@ model's, taken at the next load of any model). Reading `/slots` after a
 restore would need a second run. `/v1/models` listing of the starter model on a
 first-run home (plan item 1) is covered by 24.2's fake-server proof; this run
 used no profile.
+
+## Done: 24.1 (milestone 24.1)
+
+The three realistic test templates (TOOLS, HEADERS, GENERATION) in `crates/gateway/src/llama/template_check/limits-tests.rs` were written again from scratch (second attempt) as invented templates: a notes ledger, a report card and a turn-order checker; none follows any model's template. `s11_20_realistic_templates_pass` now counts every listed construct exactly across the three, so removing any one fails it (shown by removing `[::-1]` and `.endswith(`, then restoring). Test-only.
