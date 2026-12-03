@@ -96,16 +96,35 @@ pub(super) async fn send(
     (path, body, shape): (&str, &Map<String, Value>, Option<Shape>),
     started: Instant,
 ) -> Result<Response, ApiError> {
-    let url = format!("http://127.0.0.1:{}{path}", upstream.port);
-    let bytes = serde_json::to_vec(body).unwrap_or_default();
-    let request = relay
-        .client
-        .post(url)
-        .header(CONTENT_TYPE, "application/json")
-        .body(bytes);
+    let request = post_to(&relay.client, upstream, path, body);
     let streamed = shape.is_some() && body.get("stream") == Some(&Value::Bool(true));
     let shape = shape.unwrap_or(Shape::Chat);
     relay_from(relay, name, upstream, request, (streamed, shape), started).await
+}
+
+/// `POST path` with `body` to the model server at `upstream`, without its
+/// key.
+pub(super) fn post_to(
+    client: &reqwest::Client,
+    upstream: &Upstream,
+    path: &str,
+    body: &Map<String, Value>,
+) -> reqwest::RequestBuilder {
+    let url = format!("http://127.0.0.1:{}{path}", upstream.port);
+    let bytes = serde_json::to_vec(body).unwrap_or_default();
+    client
+        .post(url)
+        .header(CONTENT_TYPE, "application/json")
+        .body(bytes)
+}
+
+/// `GET path` (no query) to the model server at `upstream`, without its key.
+pub(super) fn get_to(
+    client: &reqwest::Client,
+    upstream: &Upstream,
+    path: &str,
+) -> reqwest::RequestBuilder {
+    client.get(format!("http://127.0.0.1:{}{path}", upstream.port))
 }
 
 /// Asks `GET path` (no query) of the model server of the model `name` at
@@ -117,8 +136,7 @@ pub(super) async fn get(
     path: &str,
     started: Instant,
 ) -> Result<Response, ApiError> {
-    let url = format!("http://127.0.0.1:{}{path}", upstream.port);
-    let request = relay.client.get(url);
+    let request = get_to(&relay.client, upstream, path);
     relay_from(
         relay,
         name,
@@ -195,7 +213,10 @@ where
 
 /// Sends `request`, for the model `name`: its 2xx reply, or the error
 /// answer for it.
-async fn fetch_now(request: reqwest::RequestBuilder, name: String) -> Result<Fetched, ApiError> {
+pub(super) async fn fetch_now(
+    request: reqwest::RequestBuilder,
+    name: String,
+) -> Result<Fetched, ApiError> {
     let reply = request
         .send()
         .await

@@ -67,6 +67,7 @@ use crate::library::names::Forms;
 use crate::llama::install::percent;
 use crate::llama::models::{InProgress, Models, State, Upstream};
 use choose::Chosen;
+use on_request::{Held, Sent};
 use stream::Shape;
 
 pub(crate) use limits::Limits;
@@ -252,6 +253,21 @@ enum Ask<'a> {
     Get(&'static str),
 }
 
+impl Ask<'_> {
+    /// The shape of its route, when it has one: the error events and reply
+    /// changes of a route that streams.
+    fn shape(self) -> Option<Shape> {
+        match self {
+            Self::Chat(_) => Some(Shape::Chat),
+            Self::Completions(request) => Some(Shape::Completions {
+                usage: completions::wants_usage(request),
+            }),
+            Self::Post(_, _, shape) => shape,
+            Self::Get(_) => None,
+        }
+    }
+}
+
 /// The answer of `name`'s model server to `ask`, its errors naming the
 /// model as a caller sees it. A request that certainly never left is sent
 /// once more, to a model server started again if this one died (S-1.13,
@@ -323,53 +339,27 @@ async fn send(
     ask: Ask<'_>,
     started: tokio::time::Instant,
 ) -> Result<Response, ApiError> {
-    on_request::start_if_needed(gate, name, started).await?;
-    // A start-up model waiting while llama.cpp is installed automatically
-    // (S-13.41).
-    if gate.loads.installing()
-        && gate
-            .models
-            .find(name)
-            .is_some_and(|found| found.state == State::Unloaded && found.waiting)
-    {
-        return Err(crate::llama::loads::provisioning::installing());
+    if on_request::needs(gate, name) {
+        // A request that streams waits inside its early stream (S-8.2),
+        // unless its load downloads (S-8.2's exception, S-18).
+        if let Some(held) = Held::of(ask)
+            && !gate.loads.would_download(name).await
+        {
+            return on_request::send_early(gate, name, held, started).await;
+        }
+        let clock = limits::Clock::start(gate.chat.limits(), started);
+        on_request::wait(&gate.loads, &clock, name).await?;
     }
+    on_request::installing(&gate.loads, &gate.models, name)?;
     let (upstream, own_parallel) = ready(&gate.models, name)?;
-    // The name its model server was started with (S-4.2, decision 512).
-    let started_as = crate::llama::server::command::server_name(name);
     // Its errors, mid-stream ones included, name it by its public name.
     let shown = public_name(name);
-    match ask {
-        Ask::Chat(request) => {
-            let body = body::build(
-                request,
-                (&started_as, own_parallel),
-                upstream.template.as_ref(),
-            );
-            let asked = ("/v1/chat/completions", &body, Some(Shape::Chat));
-            upstream::send(&gate.chat, &shown, &upstream, asked, started).await
+    match on_request::sent(&gate.models, name, ask, (&upstream, own_parallel)) {
+        Sent::Post(path, body) => {
+            let shape = ask.shape();
+            upstream::send(&gate.chat, &shown, &upstream, (path, &body, shape), started).await
         }
-        Ask::Completions(request) => {
-            let context = gate
-                .models
-                .serving()
-                .into_iter()
-                .find(|(serving, ..)| serving == name)
-                .and_then(|(_, context, _)| context);
-            let body = completions::body(request, &started_as, context);
-            let shape = Shape::Completions {
-                usage: completions::wants_usage(request),
-            };
-            let asked = (completions::PATH, &body, Some(shape));
-            upstream::send(&gate.chat, &shown, &upstream, asked, started).await
-        }
-        Ask::Post(path, request, shape) => {
-            let body = llama_routes::passed(request, &started_as);
-            // Routes without a shape always answer plain (S-4.10).
-            let asked = (path, &body, shape);
-            upstream::send(&gate.chat, &shown, &upstream, asked, started).await
-        }
-        Ask::Get(path) => upstream::get(&gate.chat, &shown, &upstream, path, started).await,
+        Sent::Get(path) => upstream::get(&gate.chat, &shown, &upstream, path, started).await,
     }
 }
 

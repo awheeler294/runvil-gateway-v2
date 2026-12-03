@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use super::{Loads, load_failed};
 use crate::hf::Whose;
 use crate::http::error::ApiError;
-use crate::llama::models::Models;
+use crate::llama::models::{Models, State};
 
 impl Loads {
     /// Loads `name` for a request (S-1.17, S-10.2), by the rules of any
@@ -47,6 +47,19 @@ impl Loads {
                 "model \"{name}\": its load ended ({error})"
             )))
         })
+    }
+
+    /// Whether loading `name` for a request would download files (S-18),
+    /// so that a streamed request is not turned into an early stream
+    /// (S-8.2): its model is downloading already, or its files are not on
+    /// the computer. A model that cannot be found is not (its load answers).
+    pub(crate) async fn would_download(&self, name: &str) -> bool {
+        if self.loader.models.state(name).map(|(state, _)| state) == Some(State::Downloading) {
+            return true;
+        }
+        self.find(Some(name))
+            .await
+            .is_ok_and(|target| target.needs_download())
     }
 }
 

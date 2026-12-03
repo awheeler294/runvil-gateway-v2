@@ -183,7 +183,6 @@ S-9.20
 S-9.21
 S-9.23
 S-10.1  partly built: `unloaded` after idleness (S-10.14) and an abandoned load (S-1.19), which do not exist yet
-S-10.2  partly built: the early stream with keep-alives while a streamed request waits for its load (S-8.2): the request is answered when the load ends
 S-10.5  partly built: `recommended_sampling` (S-6.11, OVERNIGHT-DECISIONS.md 8) and the load report's fields of sections 11 to 13 and 15 other than S-11.4's note in `memory_warning` (`max_context` is `null`, no plan is made, S-12); `allow_partial_fit` acts only with the card's part of S-10.12 (feature 13)
 S-10.7  partly built: the cards (S-12) among what is compared, with section 12 (feature 13)
 S-10.8  partly built: with `force`, cut-off replies get S-8.7's `model_unloaded` event and waiting requests S-8.21's answer (the reply is now simply cut); deleting the kept saved conversations (S-10.20; none are kept yet); the default embedding model's own route (S-15)

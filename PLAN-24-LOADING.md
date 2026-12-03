@@ -503,3 +503,63 @@ token (S-18.31, later).
   routes' `relayed`/`send`, which is not small. Proposed decision: a
   request-started load uses no token for now (`Whose::Nobody`); S-18.13 stays
   partly built.
+
+## Done: 24.4, second half (milestone 24.4)
+
+**What the Gateway now does (feature 11).** A streamed request (chat,
+completions, Responses, Anthropic) that has to wait for the load of the model
+it names gets S-8.2's early stream with keep-alives: the load and the send run
+inside the early stream's future, so the first-word limit (S-8.5) and a failed
+or refused load come out as the route's own error event. The refusals of
+S-10.3 and a model whose load needs no wait stay before any stream. A request
+whose load would download files (the model is downloading, or its files are not
+on the computer) is not turned into a stream (S-8.2's exception, S-18): it
+waits and answers as a plain request does. A stream dropped mid-load abandons
+the load as before (S-1.19). S-10.2 is fully built.
+
+**Files.** New: `chat/on_request/early.rs` (+`early-tests.rs`: `Held`, an
+owned-or-borrowed request, and `send`), outside `tests/models/on_request_stream.rs`.
+Changed: `chat.rs` (`send` split: needs, wait, early), `chat/on_request.rs`
+(`needs`, `wait`, `installing` replace `start_if_needed`), `chat/upstream.rs`
+(`post_to`, `fetch_now` shared), `llama/loads/restart.rs` (`would_download`),
+`library/target.rs` (`needs_download`, used by the load too), `llama/loads.rs`,
+`tests/models/on_request.rs` (helpers shared), `tests/models.rs`,
+`tests/downloads/loads.rs`, `not-yet-built.txt`.
+
+**Left.** S-8.7's `gateway_stopping` event when the stop sequence's 10 seconds
+run out (S-1.24, planned, not built): a Gateway that is stopping when a waiter's
+fresh load would begin gives the 503 `gateway_stopping` error from the load,
+which the stream sends as its error event. The wait for a download's own checks
+and S-18.13 are unchanged.
+
+### 24.4 second half, review fixes
+
+- New outside tests (they passed at once: they pin behaviour already built):
+  a start-up `model_loading` and a `model_busy` refusal with `stream: true`
+  are plain 503s with `Retry-After: 5` and no stream (all three routes for
+  the first); a streamed Anthropic and a streamed Responses request wait for
+  the load and succeed; a stream dropped while it only joined leaves the load
+  to the one that began it; a stream dropped that began the load leaves the
+  other waiter a fresh load and its answer (S-1.19).
+- Tidy: one `impl Loads` in `restart.rs`; `Held` is only the owned form of a
+  streamed `Ask` (no second copy of the request code: `sent` builds what is
+  sent for any `Ask`, `Ask::shape` gives the route's shape), built only when
+  the request streams and a load is needed; `GET`/`POST` request builders are
+  shared (`upstream::get_to`, `post_to`).
+
+**Proposed decisions (easy to change later):**
+- `would_download` is decided before the request joins or starts the load: if
+  another caller changes whether the files are on the computer in between (a
+  download finishing, a file removed), the request may be streamed while its
+  load downloads, or wait plain for one that does not. The window is the
+  length of a disk look; not closed (the load's own decision is made later,
+  under its lock).
+- A Link-source model is never streamed while it loads: its copy is checked
+  against its pin and may be fetched again (S-18.37), so it counts as
+  downloading.
+- No connect-retry once the early stream has started (a model server that
+  cannot be connected to is then an error event, not a second try); the
+  window is narrow.
+- A refusal that arrives only after `keepalive_seconds` (a load that ends
+  `model_busy`, `gateway_stopping`, a failed load) goes out as the route's
+  error event inside the stream, with status 200 (S-8.2).

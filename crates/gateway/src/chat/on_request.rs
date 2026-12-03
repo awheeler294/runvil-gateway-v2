@@ -2,14 +2,19 @@
 //! is served: with `[local] load_on_request` on, a model that is not
 //! `ready` is loaded (or its running load joined) and the request waits;
 //! a model whose model server died is started again either way (S-1.17).
+//! A streamed request waits inside its early stream ([`early`]).
 //! What this leaves alone is refused by [`super::ready`] (S-10.3).
 
-use tokio::time::Instant;
+use std::sync::Arc;
+
+mod early;
+pub(super) use early::{Held, Sent, send as send_early, sent};
 
 use super::limits::Clock;
 use crate::http::Gate;
 use crate::http::error::ApiError;
-use crate::llama::models::{Found, State};
+use crate::llama::loads::Loads;
+use crate::llama::models::{Found, Models, State};
 
 /// Whether the request must first start `name`, which is `found` (`None`
 /// when the states have not met it) in the library: its model server
@@ -35,29 +40,39 @@ fn needs_load(found: Option<&Found>, died: bool, load_on_request: bool) -> bool 
     }
 }
 
-/// Before a model is used: a model server found exited is noticed, and a
-/// model the request needs started is loaded, by the same rules as any load
-/// (S-1.17, S-10.2); a failed load is a failed request (S-10.28). The wait
-/// is within the first-word limit counted from `started` (S-8.5): when it
-/// runs out the answer is the 504, and the wait is dropped, so a load only
-/// this request waited for is abandoned (S-1.19).
-pub(super) async fn start_if_needed(
-    gate: &Gate,
-    name: &str,
-    started: Instant,
-) -> Result<(), ApiError> {
+/// Whether the request must first start `name` (S-1.17, S-10.2): a model
+/// server found exited is noticed first.
+pub(super) fn needs(gate: &Gate, name: &str) -> bool {
     crate::llama::load::notice_if_exited(&gate.models, name);
     let died = gate.models.has_died(name);
     let on = gate.loads.loading().load_on_request;
-    if needs_load(gate.models.find(name).as_ref(), died, on) {
-        let clock = Clock::start(gate.chat.limits(), started);
-        let loading = gate.loads.start_for_request(name);
-        match clock.first_by() {
-            Some(by) => tokio::time::timeout_at(by, loading)
-                .await
-                .unwrap_or_else(|_| Err(clock.late_headers()))?,
-            None => loading.await?,
-        }
+    needs_load(gate.models.find(name).as_ref(), died, on)
+}
+
+/// Loads `name` for the request by the rules of any load (S-10.2); a failed
+/// load is a failed request (S-10.28). The wait is within the first-word
+/// limit counted from the request's start (`clock`, S-8.5): when it runs
+/// out the answer is the 504, and the wait is dropped, so a load only this
+/// request waited for is abandoned (S-1.19).
+pub(super) async fn wait(loads: &Arc<Loads>, clock: &Clock, name: &str) -> Result<(), ApiError> {
+    let loading = loads.start_for_request(name);
+    match clock.first_by() {
+        Some(by) => tokio::time::timeout_at(by, loading)
+            .await
+            .unwrap_or_else(|_| Err(clock.late_headers())),
+        None => loading.await,
+    }
+}
+
+/// The refusal for a start-up model waiting while llama.cpp is installed
+/// automatically (S-13.41).
+pub(super) fn installing(loads: &Loads, models: &Models, name: &str) -> Result<(), ApiError> {
+    if loads.installing()
+        && models
+            .find(name)
+            .is_some_and(|found| found.state == State::Unloaded && found.waiting)
+    {
+        return Err(crate::llama::loads::provisioning::installing());
     }
     Ok(())
 }

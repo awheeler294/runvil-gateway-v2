@@ -437,6 +437,9 @@ mod old_template;
 #[path = "models/on_request.rs"]
 mod on_request;
 #[cfg(test)]
+#[path = "models/on_request_stream.rs"]
+mod on_request_stream;
+#[cfg(test)]
 #[path = "models/one_model.rs"]
 mod one_model;
 #[cfg(test)]

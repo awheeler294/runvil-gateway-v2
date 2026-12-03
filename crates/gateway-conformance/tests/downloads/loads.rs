@@ -326,3 +326,41 @@ fn s18_21_s18_16_a_download_and_a_load_of_one_repo_never_run_together() {
     assert_eq!(listed[0]["id"], 1);
     finish(setup);
 }
+
+#[test]
+fn s8_2_s10_2_s18_2_a_streamed_request_whose_load_downloads_is_not_turned_into_a_stream() {
+    // A slow download: an early stream would send its head and keep-alives
+    // at once, as the plain path sends nothing until the load ends.
+    let mut config = HfConfig::default();
+    config.files.insert(
+        format!("{REPO}/{FILE}"),
+        FileOptions {
+            bytes_per_second: Some(30_000),
+            ..FileOptions::default()
+        },
+    );
+    let extra =
+        format!("{MINE}\n[local]\nload_on_request = true\n\n[timeouts]\nkeepalive_seconds = 1\n");
+    let setup = setup("s8_2_a_download_is_not_streamed", 120_000, &config, &extra);
+    let found = &setup.found;
+    let body = json!({"model": "mine", "stream": true,
+        "messages": [{"role": "user", "content": "hi"}]});
+    let started = Instant::now();
+    let mut stream = EventStream::post(
+        found.port,
+        "/v1/chat/completions",
+        &[&found.bearer()],
+        &body.to_string(),
+    )
+    .unwrap();
+    // The head came only once the load had ended, and no keep-alive came.
+    assert!(
+        started.elapsed() >= Duration::from_secs(2),
+        "{:?}",
+        started.elapsed()
+    );
+    assert_eq!(stream.head().status, 200);
+    let first = stream.next_block(Duration::from_secs(10)).unwrap().unwrap();
+    assert!(first.starts_with("data: {"), "{first}");
+    finish(setup);
+}

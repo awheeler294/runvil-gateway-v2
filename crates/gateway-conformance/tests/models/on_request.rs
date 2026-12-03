@@ -22,7 +22,7 @@ use super::tests::{
 const OTHER: &str = "other";
 
 /// A start that stays loading until the test releases it.
-fn held() -> Start {
+pub(super) fn held() -> Start {
     Start {
         load_until_released: true,
         ..Start::default()
@@ -30,7 +30,7 @@ fn held() -> Start {
 }
 
 /// `POST path` with `body` and the key: the status and the JSON body.
-fn post_json(found: &Discovery, path: &str, body: &Value) -> (u16, Value) {
+pub(super) fn post_json(found: &Discovery, path: &str, body: &Value) -> (u16, Value) {
     let answer = send(found, path, &[&found.bearer()], &body.to_string());
     (answer.status, answer.json().unwrap_or(Value::Null))
 }
@@ -43,7 +43,7 @@ fn ask(found: &Discovery, model: &str) -> (u16, Value) {
 
 /// A home with `NAME` loaded at start, `OTHER` beside it, and the fake told
 /// `starts`; `lines` under `[local]`.
-fn home(test: &str, starts: Vec<Start>, lines: &str) -> Setup {
+pub(super) fn home(test: &str, starts: Vec<Start>, lines: &str) -> Setup {
     let control = Control {
         starts,
         ..Control::default()
@@ -54,7 +54,7 @@ fn home(test: &str, starts: Vec<Start>, lines: &str) -> Setup {
 }
 
 /// `text` added to the settings file (a section of its own).
-fn append(setup: &Setup, text: &str) {
+pub(super) fn append(setup: &Setup, text: &str) {
     let settings = settings_path(&setup.home);
     let mut all = std::fs::read_to_string(&settings).unwrap();
     all.push_str(text);

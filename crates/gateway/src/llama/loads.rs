@@ -58,7 +58,7 @@ use super::template_check::at_load::allowed;
 use crate::hf::Whose;
 use crate::http::error::{ApiError, ErrorType};
 use crate::library::Library;
-use crate::library::target::{Named, Source, Target};
+use crate::library::target::{Named, Target};
 use provisioning::NoProgram;
 
 /// Where downloads go and come from, and the Gateway's own Hugging Face
@@ -405,7 +405,7 @@ impl Loads {
             self.check_files(&target)?;
             // A link's copy is checked against its pin, and fetched again
             // when it no longer matches (S-18.37).
-            if target.file.is_none() || target.source == Source::Link {
+            if target.needs_download() {
                 models.downloading(&name);
             }
             drop(room);

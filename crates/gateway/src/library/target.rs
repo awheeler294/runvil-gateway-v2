@@ -66,6 +66,14 @@ pub(crate) struct Target {
     pub(crate) quant: Option<String>,
 }
 
+impl Target {
+    /// Whether loading it first fetches its files (S-18): they are not on
+    /// the computer, or a link's copy is checked against its pin (S-18.37).
+    pub(crate) fn needs_download(&self) -> bool {
+        self.file.is_none() || self.source == Source::Link
+    }
+}
+
 /// What a route's name finds.
 #[derive(Debug)]
 pub(crate) enum Named {
