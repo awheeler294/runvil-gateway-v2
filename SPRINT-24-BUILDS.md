@@ -19,3 +19,9 @@ The owner asked for the whole of feature 11 now, from the spec (2026-12-02).
   Not shown directly: the model server logs no line for the restore itself (the saved file is used and removed).
 
 Test-first lapses (recorded): 24.6's first pass checked its tests by breaking the code on purpose instead of seeing them fail first; its fixes were seen failing first.
+
+New share kit zip with all of sprint 24 (made 2026-12-03 from commit bb722cf):
+`target\share\Runvil-Gateway-Share-Kit.zip`, SHA-256
+`38a10f9119a10591423da2f7b89592c54631207a6a41a4faac84c84e9f290a1a`. The copy
+on Google Drive is older (2026-11-30, before 22.5's stuck-bar fix) until the
+owner uploads this one as a new version of the same file.
