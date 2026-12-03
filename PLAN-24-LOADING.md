@@ -748,3 +748,32 @@ begins), so the summary never goes idle between the two.
   speech has asked for its voice-activity file before checking that the local
   load's text still shows, so the order is fixed and the check fails if the
   last writer won.
+
+## Done: 24.8 (milestone 24.8)
+
+Feature 11, the real-model check. New test-only file
+`crates/gateway-conformance/tests/models/real_on_request.rs` (module
+`real::on_request`; one test, run alone with `cargo nextest run --locked
+--all-features --profile real -E 'test(/real::on_request::/)'`). Files fetched
+by hand into one new `%TEMP%\rgw-real248`: llama.cpp b12503 Vulkan zip
+(38,603,975 bytes, matched its published digest) and `Qwen3-1.7B-Q4_K_M.gguf`
+(1,282,439,264 bytes, matched Hugging Face's SHA-256); two file copies for the
+other two model names (no second download). About 1.32 GB downloaded; 126 GB
+free. Folder deleted and checked gone (Test-Path false, no `rgw-*` left).
+
+Result: passed first run, 106 s. With `load_on_request`, `max_loaded_models` 2,
+idle 60 s, saving on, no profile: nothing loaded at start. A streamed request
+naming real-a loaded it in 10.2 s with keep-alives and `[DONE]`; progress went
+"", "Starting real-a", 4%, 6%, 53%, 92%, "" (idle). A plain request loaded
+real-b beside it in 7.9 s. `validate-model` for real-c said `would_unload`
+`[real-b]` (the least recently used) and changed nothing; the request for
+real-c then unloaded exactly real-b. Idle unload happened 65 s after the last
+chat, one real `resume-*-slot0.bin` was kept, the next requests reloaded both
+models and the file was gone afterwards.
+
+Left. The restore itself is not proved: the model server's log has no line with
+"restor", so only the file's removal is shown (the file is the last unloaded
+model's, taken at the next load of any model). Reading `/slots` after a
+restore would need a second run. `/v1/models` listing of the starter model on a
+first-run home (plan item 1) is covered by 24.2's fake-server proof; this run
+used no profile.

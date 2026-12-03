@@ -82,7 +82,8 @@ Gateway's contract (COMPATIBILITY.md) rely on that isn't built yet:
    never approved. Shown to the owner at the start; the page part is built
    last, only after the OK, which the owner gives separately (the owner,
    2026-12-01). Behind-the-scenes work goes on meanwhile.
-2. 11 Loading and unloading, the rest (3 to 4): several models side by
+2. **Done 2026-12-02 as 24.2 to 24.8, built first at the owner's request
+   (SPRINT-24-BUILDS.md).** 11 Loading and unloading, the rest (3 to 4): several models side by
    side, a request loading the model it names, idle unload with
    conversations saved, the "would it load?" check, the full
    `/admin/status`, the progress stream merging fast changes (C-7.4), the

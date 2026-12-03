@@ -51,6 +51,16 @@ unknown). **The owner's answer (2026-12-01): replace them** with
 templates written fresh, of the same size and features, in sprint 24
 (below).
 
+**Feature 11, loading and unloading, is done (sprint 24, 2026-12-02,
+milestones 24.2 to 24.8; the owner asked for it ahead of 24.1 and the
+sketch): SPRINT-24-BUILDS.md, PLAN-24-LOADING.md.** Still in sprint 24, in
+order: 24.1 (fresh test templates), the Settings > General sketch (the
+owner approves it separately), 21 Embeddings and rerank, 15 Request
+clean-up, the command queue's cancel routes, the General screen. Left from
+feature 11: the restore of a saved conversation is not shown directly in a
+real run (the file is used and removed); S-18.13's Hugging Face token for
+request-started downloads; the card-based fit (feature 13).
+
 **Next: sprint 24, matching the old Gateway** (ROADMAP-ORDER.md "Sprint
 24"): first, milestone 24.1, replace the three test templates in
 `limits-tests.rs` with ones written fresh (the owner, 2026-12-01): no
@@ -108,10 +118,13 @@ never delete it; the R-95 rules still apply (dictation only).
 
 ## Waiting for the owner
 
-0. 22.4 (2026-12-02, the owner asked for it): `GET-NEW-GATEWAY.cmd`
-   downloads the share kit's zip from a Google Drive link, checks it and
-   swaps it in (SPRINT-22-BUILDS.md, "22.4"). Waiting for the owner's Drive
-   link; then `cargo xtask get-file <link>` and the owner's own try.
+0. Why the owner's model did not load by itself at start with the new
+   Gateway (2026-12-02; Workshop then found no models until the owner
+   pressed Load): a screenshot of the Profiles screen is asked for. By the
+   spec, Workshop lists only loaded models; the start-up profile loads them.
+0a. The extra "is it really our model server?" readiness check (24.3's
+   finding; KNOWN-PROBLEMS.md's one-off test failure): recommended as a
+   SPEC-QUESTIONS row first, not built.
 1. The Settings > General sketch with the Stop button, at the start of
    sprint 24: the owner approves it separately before that screen is
    built.

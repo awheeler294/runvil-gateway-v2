@@ -32,6 +32,9 @@ mod chat;
 #[path = "real_harness.rs"]
 mod harness;
 
+#[path = "real_on_request.rs"]
+mod on_request;
+
 #[path = "real_loads.rs"]
 mod loads;
 
