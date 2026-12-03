@@ -376,3 +376,66 @@ with them. `queue` is empty and `vram_gb` 0 until features 18 and 13;
 - `Loads::progress` uses `named.rs`'s `known` (one copy); `Written::read` in
   `settings/loading.rs` no longer converts negatives: the checks refuse them
   first (`s2_4_s2_22_s2_23_every_problem_is_reported_in_one_message`).
+
+## Done: 24.3 (milestone 24.3)
+
+**What the Gateway now does (feature 11).** `[local] max_loaded_models`
+(0 = no limit) and `co_residency` (`off`, `fit`, `always`) are read instead of
+the built-in 1. A load works out first, over the other models that occupy
+room, which ones give way (the least recently used one that is ready and
+answering nothing, never a busy one) and refuses before anything is unloaded:
+503 `model_busy` when the limit is reached and nothing can be unloaded. `fit`
+and `always` unload every candidate unless the call has `keep_loaded`. The load
+route reads `keep_loaded` (and `allow_partial_fit`, which acts with the card's
+part, feature 13; a non-boolean is 400 as before) and lists the models it
+unloaded in `evicted`; the router's `POST /models/load` keeps nothing; the
+restart of a dead model server counts as `keep_loaded: true` (as a request that
+loads will, 24.4). The start-up profile's loads make no room (S-10.32,
+already so).
+
+**Files.** New: `llama/loads/plan.rs` (pure `next` and `would_unload`, for
+24.5 too, +tests), `llama/models/room.rs` (the slots and `evict_named`,
++tests), outside `tests/models/room.rs`. Changed: `loads/room.rs` (+tests),
+`loads.rs`, `loads/body.rs`, `loads/router.rs`, `loads/routes.rs` (route text),
+`models/usage.rs` (`occupying` and `evict` moved to `models/room.rs` as
+`room_slots` and `evict_named`: a split inside the same area, to stay under
+500), `settings.rs` (exports `CoResidency`), `tests/models/loads.rs` (helpers
+made `pub(super)`), `docs/openapi.json` (route text), `STATE-OWNERSHIP.md` (the
+`loads` row), `not-yet-built.txt`. No Gate field added.
+
+**Left.** S-10.12 steps 3 to 6 and `co_residency_refused` (the card, feature
+13); the helper model's own rules (S-10.13, feature 21); requests that load
+(24.4); `validate-model` (24.5, uses `plan::would_unload`).
+
+### The flaky `s10_6_a_failed_call_puts_the_earlier_settings_back`
+
+Not reproduced (8 runs at once, all passed). Likely cause, not confirmed: the
+model server's `/health` answers without a key, and `wait_until_ready`
+(`llama/server.rs`) accepts any 200 from the port. A start that crashes at
+start is first seen as running; if another test's fake model server holds the
+same port (each Gateway picks a free port by asking the system, so two
+Gateways can pick the same one), that server's 200 makes the crashed start
+count as ready. Fix to decide with the owner: after a good `/health`, also ask
+`/props` with this server's key and treat 401 or an exit as not ready; that is
+a change to how readiness is judged (S-1.10), not made here.
+
+### 24.3 review fixes
+
+- A refusal unloads nothing: the whole plan is checked first; after it has
+  passed, `make_room` never refuses (a model that began answering meanwhile is
+  skipped, another is chosen, or the load goes ahead). Tests: two race tests
+  (a model starts answering before its turn; the one after it starts answering)
+  and one for a model still `loading`/`downloading` that makes the load refuse
+  with nothing unloaded. Seen failing first (they did not compile before
+  `make_room_stepping`/`next`).
+- Outside: `tests/models/room.rs` holds a reply open with the fake's
+  `Hold::BeforeHeaders`: a busy model is skipped for `evicted`, and all busy
+  gives 503 `model_busy` with `Retry-After: 5`.
+- Removed as unreachable until feature 13 or 21: the card reading (`Card`,
+  `Measured`, `NoRoom`, `co_residency_refused`, the test-only reading hook), the
+  graphics memory credit and `Slot.held`, `allow_partial_fit` in the rules, the
+  helper flag (`mark_helper`, `Entry.helper`) and the `load_calling` wrapper
+  (`load_calling` now takes `(call, keep_loaded)`). Kept: `co_residency`'s
+  step 2 (every candidate goes unless `keep_loaded`, built and reachable),
+  `keep_loaded`, the limit, and the pure plan.
+

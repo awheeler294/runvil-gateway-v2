@@ -105,15 +105,19 @@ fn s10_22_load_progress_follows_the_load_and_is_kept_after_an_unload() {
 #[test]
 fn s10_11_models_ready_loading_or_downloading_occupy_room() {
     let models = Models::new(["a".to_owned(), "b".to_owned(), "c".to_owned()], 0);
-    assert_eq!(models.occupying("a"), 0);
+    assert_eq!(models.room_slots("a").len(), 0);
     models.try_begin("b", State::Loading);
     models.try_begin("c", State::Downloading);
-    assert_eq!(models.occupying("a"), 2);
-    assert_eq!(models.occupying("b"), 1);
+    assert_eq!(models.room_slots("a").len(), 2);
+    assert_eq!(models.room_slots("b").len(), 1);
     models.failed("c", "no");
-    assert_eq!(models.occupying("a"), 1, "a failed model occupies no room");
+    assert_eq!(
+        models.room_slots("a").len(),
+        1,
+        "a failed model occupies no room"
+    );
     // A loading model is never a candidate to make room.
-    assert!(models.evict("a").is_none());
+    assert!(models.evict_named("b").is_none());
 }
 
 #[test]

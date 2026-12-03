@@ -188,13 +188,13 @@ S-10.1  partly built: `unloaded` after idleness (S-10.14) and an abandoned load 
 S-10.2
 S-10.3  partly built: `[local] load_on_request` (S-10.2) is not built, so an `unloaded` model that the start-up profile is not about to load, or a `failed` one (except one whose model server died, which a request starts again, S-1.17), answers `model_not_loaded` as with the setting off
 S-10.4  partly built: only loads by the load route and the start-up profile (one load of a model at a time; a load route call waits for one running); requests waiting for a load (S-10.2, S-10.10) and their fresh loads after a failure
-S-10.5  partly built: `recommended_sampling` (S-6.11, OVERNIGHT-DECISIONS.md 8) and the load report's fields of sections 11 to 13 and 15 other than S-11.4's note in `memory_warning` (`max_context` is `null`, no plan is made, S-12); `keep_loaded` and `allow_partial_fit` act only with `co_residency` (S-10.12)
+S-10.5  partly built: `recommended_sampling` (S-6.11, OVERNIGHT-DECISIONS.md 8) and the load report's fields of sections 11 to 13 and 15 other than S-11.4's note in `memory_warning` (`max_context` is `null`, no plan is made, S-12); `allow_partial_fit` acts only with the card's part of S-10.12 (feature 13)
 S-10.7  partly built: the cards (S-12) among what is compared, with section 12 (feature 13)
 S-10.8  partly built: with `force`, cut-off replies get S-8.7's `model_unloaded` event and waiting requests S-8.21's answer (the reply is now simply cut); deleting the kept saved conversations (S-10.20; none are kept yet); the default embedding model's own route (S-15)
 S-10.9  partly built: requests waiting on the cancelled load starting a fresh one (S-10.4)
 S-10.10  partly built: only chat requests are counted; requests waiting for a load (S-10.4), in a line or holding a slot (S-8.11, S-8.12), the routes that take no slot, embeddings and several answers come with those; idle unload (S-10.14)
-S-10.11  partly built: `[local] max_loaded_models` is not read (its default, 1, applies); loads by a request (S-10.2); the default embedding model (S-10.13); `POST /admin/validate-model` (S-9.21)
-S-10.12
+S-10.11  partly built: loads by a request (S-10.2, 24.4); the default embedding model (S-10.13, feature 21); `POST /admin/validate-model` (S-9.21, 24.5)
+S-10.12  partly built: steps 3 to 6, `allow_partial_fit` and the graphics card's part, which need S-12's estimate (feature 13); loads by a request (S-10.2, 24.4); `validate-model` (S-9.21, 24.5)
 S-10.13
 S-10.14
 S-10.15

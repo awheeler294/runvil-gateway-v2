@@ -14,6 +14,7 @@ mod launched;
 pub(crate) mod list;
 mod one;
 mod remembered;
+mod room;
 pub(crate) mod router;
 mod routes;
 pub(crate) mod status;
@@ -25,6 +26,7 @@ pub(crate) use fields::{Fields, FileFacts, ModelKind};
 pub(crate) use launched::Launched;
 pub(crate) use remembered::Given;
 use remembered::Kept;
+pub(crate) use room::Slot;
 pub(crate) use usage::{InProgress, LoadProgress, Unload};
 
 use std::sync::atomic::AtomicBool;

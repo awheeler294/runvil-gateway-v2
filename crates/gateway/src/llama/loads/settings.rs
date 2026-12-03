@@ -1,8 +1,9 @@
 //! The `[local]` loading keys in effect (S-2.23): read at start, replaced
 //! at each apply, and read by the loads that follow. They act from
-//! milestones 24.3 (`max_loaded_models`, `co_residency`), 24.4
-//! (`load_on_request`) and 24.6 (the idle keys); until then they are only
-//! kept and shown in `GET /admin/status` (S-10.24).
+//! milestones 24.4
+//! (`load_on_request`) and 24.6 (the idle keys); `max_loaded_models` and
+//! `co_residency` act since 24.3 ([`super::room`]); the rest are only kept
+//! and shown in `GET /admin/status` (S-10.24) until then.
 
 use super::Loads;
 use crate::settings::Loading;

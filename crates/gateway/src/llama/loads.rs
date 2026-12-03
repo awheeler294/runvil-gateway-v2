@@ -10,11 +10,13 @@
 //! S-11.3): then it is stopped as an unload without `force` does (refused
 //! with 409 `model_busy` while it answers requests) and loaded again; a
 //! load that then fails leaves it stopped (S-10.6). Otherwise, one
-//! decision at a time across all models, it makes room (S-10.11): while a
-//! model other than this one occupies room, the least recently used one
-//! that is ready and answering nothing is unloaded, and with none left the call is refused. `[local] max_loaded_models` is
-//! not read yet: its default, 1, applies, so loading a model replaces the
-//! one before. The start-up profile's loads are not limited (S-10.32).
+//! decision at a time across all models, it makes room (S-10.11, S-10.12,
+//! [`room`]): [`plan`] works out which other models give way, the least
+//! recently used one that is ready and answering nothing first, for
+//! `[local] max_loaded_models` (0 is no limit) and `co_residency`, with the
+//! call's `keep_loaded`; with none left to unload
+//! the call is refused. The start-up profile's loads are not limited
+//! (S-10.32): they make no room.
 //! Then the model's files are downloaded if needed (S-18) and its model
 //! server started, on a thread of its own ([`super::load`]); a call whose
 //! caller goes away leaves its load running, and the page follows it with
@@ -32,6 +34,7 @@ mod files;
 pub(crate) mod gate;
 mod hold;
 mod named;
+pub(crate) mod plan;
 pub(crate) mod provisioning;
 mod removed;
 mod restart;
@@ -57,9 +60,6 @@ use crate::http::error::{ApiError, ErrorType};
 use crate::library::Library;
 use crate::library::target::{Named, Source, Target};
 use provisioning::NoProgram;
-
-/// `[local] max_loaded_models`: its default (S-10.11).
-pub(crate) const MAX_LOADED_MODELS: usize = 1;
 
 /// Where downloads go and come from, and the Gateway's own Hugging Face
 /// token (S-18.13).
@@ -272,18 +272,20 @@ impl Loads {
         (reload, whose): (bool, Whose),
         began: &(dyn Fn() + Sync),
     ) -> Result<Loaded, ApiError> {
-        self.load_as(given, (reload, whose), None, began).await
+        self.load_as(given, (reload, whose), (None, true), began)
+            .await
     }
 
     /// [`Self::load_noting`] for the load route call numbered `call`, if
-    /// any: the calls that began after it do not count (S-10.6), and a
+    /// any, with `keep_loaded` (S-10.12; a request that loads counts as
+    /// keeping the others, S-10.2): the calls that began after it do not count (S-10.6), and a
     /// ready model the call's settings would start otherwise is started
     /// again (S-10.7).
     async fn load_as(
         self: &Arc<Self>,
         given: &str,
         (reload, whose): (bool, Whose),
-        call: Option<u64>,
+        (call, keep_loaded): (Option<u64>, bool),
         began: &(dyn Fn() + Sync),
     ) -> Result<Loaded, ApiError> {
         let models = &self.loader.models;
@@ -369,7 +371,7 @@ impl Loads {
             began();
             // In S-10.5's order: room is made, then the files are looked
             // for (S-1.7).
-            let made = self.make_room(&name, &mut evicted).await;
+            let made = self.make_room(&name, keep_loaded, &mut evicted).await;
             if models.is_cancelled(&name) {
                 models.cancelled(&name, false);
                 return Err(load_cancelled(&name));

@@ -242,7 +242,10 @@ async fn s11_2_s10_6_refused_settings_stop_load_and_remember_nothing() {
         .load_calling(
             "m",
             (false, Whose::Nobody),
-            call(&json!({ "model": "m", "n_batch": 0, "gpu_layers": false })),
+            (
+                call(&json!({ "model": "m", "n_batch": 0, "gpu_layers": false })),
+                false,
+            ),
         )
         .await
         .unwrap_err();
@@ -268,7 +271,7 @@ async fn s11_2_s10_6_refused_settings_stop_load_and_remember_nothing() {
         .load_calling(
             "nope",
             (false, Whose::Nobody),
-            call(&json!({ "model": "nope", "n_batch": 0 })),
+            (call(&json!({ "model": "nope", "n_batch": 0 })), false),
         )
         .await
         .unwrap_err();
@@ -283,11 +286,14 @@ async fn s11_21_a_call_s_template_that_cannot_be_used_is_one_of_its_problems() {
         .load_calling(
             "m",
             (false, Whose::Nobody),
-            call(&json!({
-                "model": "m",
-                "n_ubatch": 0,
-                "chat_template": "{% with x = 1 %}{{ x }}{% endwith %}",
-            })),
+            (
+                call(&json!({
+                    "model": "m",
+                    "n_ubatch": 0,
+                    "chat_template": "{% with x = 1 %}{{ x }}{% endwith %}",
+                })),
+                false,
+            ),
         )
         .await
         .unwrap_err();
@@ -324,7 +330,7 @@ async fn s10_6_a_failed_call_puts_the_earlier_settings_back() {
         .load_calling(
             "m",
             (false, Whose::Nobody),
-            call(&json!({ "model": "m", "n_batch": 8 })),
+            (call(&json!({ "model": "m", "n_batch": 8 })), false),
         )
         .await
         .unwrap_err();
@@ -360,7 +366,7 @@ async fn s10_9_s10_4_an_unload_ends_calls_that_are_only_waiting() {
                 .load_calling(
                     "m",
                     (false, Whose::Nobody),
-                    call(&json!({ "model": "m", "n_batch": batch })),
+                    (call(&json!({ "model": "m", "n_batch": batch })), false),
                 )
                 .await
         })
@@ -422,7 +428,7 @@ async fn s10_7_s10_6_a_call_that_would_restart_a_model_answering_is_refused_and_
         .load_calling(
             "m",
             (false, Whose::Nobody),
-            call(&json!({ "model": "m", "n_batch": 128 })),
+            (call(&json!({ "model": "m", "n_batch": 128 })), false),
         )
         .await
         .unwrap_err();
@@ -435,7 +441,11 @@ async fn s10_7_s10_6_a_call_that_would_restart_a_model_answering_is_refused_and_
     );
     // The same start: answered at once, even while it answers.
     let same = loads
-        .load_calling("m", (false, Whose::Nobody), call(&json!({ "model": "m" })))
+        .load_calling(
+            "m",
+            (false, Whose::Nobody),
+            (call(&json!({ "model": "m" })), false),
+        )
         .await
         .unwrap();
     assert_eq!(same.name, "m");

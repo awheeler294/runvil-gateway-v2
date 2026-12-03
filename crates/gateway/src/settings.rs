@@ -97,7 +97,7 @@ pub(crate) use first_run::Speech;
 pub(crate) use first_run::first_run_text;
 pub(crate) use first_run::{first_run_state_text, new_key};
 pub(crate) use folders::Folders;
-pub(crate) use loading::Loading;
+pub(crate) use loading::{CoResidency, Loading};
 pub(crate) use model::{GpuLayers, Hold, LocalModel, Written, same_variable};
 pub(crate) use model_paths::{TemplateFile, refused_now as template_refused_now, template_path};
 pub(crate) use network::{is_network_path, network_path_problem, settings_file_place, untouchable};

@@ -376,12 +376,12 @@ impl Loads {
     /// the model's later loads (S-10.6) and it is loaded with them, on a
     /// task of its own, so a call whose caller goes away still ends and is
     /// dropped if it fails. Calls for one model load in the order they
-    /// began.
+    /// began. `keep_loaded` is S-10.12's ask.
     pub(crate) async fn load_calling(
         self: &Arc<Self>,
         given: &str,
         (reload, whose): (bool, Whose),
-        call: Call,
+        (call, keep_loaded): (Call, bool),
     ) -> Result<Loaded, ApiError> {
         let name = self.find(Some(given)).await?.name;
         let (layers, kept) = call.checked().await?;
@@ -407,7 +407,12 @@ impl Loads {
                 }
             }
             let loaded = loads
-                .load_as(&owned, (reload, whose), Some(ticket.number()), &|| {})
+                .load_as(
+                    &owned,
+                    (reload, whose),
+                    (Some(ticket.number()), keep_loaded),
+                    &|| {},
+                )
                 .await;
             ticket.end(loaded.is_ok());
             loaded

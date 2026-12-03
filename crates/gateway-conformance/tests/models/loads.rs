@@ -30,7 +30,7 @@ const FILE_BYTES: &[u8] = b"GGUF for the fake";
 
 /// A home whose profile loads `profile` models, with [`OTHER`] beside them
 /// and `gone`, whose file is missing; the fake told `control`.
-fn with_other(name: &str, control: &Control, profile: &[(&str, &str)]) -> Setup {
+pub(super) fn with_other(name: &str, control: &Control, profile: &[(&str, &str)]) -> Setup {
     let setup = setup(name, control, profile, "");
     let other = model_file(&setup.home, OTHER);
     fs::write(&other, FILE_BYTES).unwrap();
@@ -50,12 +50,12 @@ fn with_other(name: &str, control: &Control, profile: &[(&str, &str)]) -> Setup 
 }
 
 /// `POST path` with `body` and `headers`.
-fn send(found: &Discovery, path: &str, headers: &[&str], body: &str) -> RawResponse {
+pub(super) fn send(found: &Discovery, path: &str, headers: &[&str], body: &str) -> RawResponse {
     post(found.port, path, headers, body).unwrap()
 }
 
 /// `POST path` with the key and `body`: the status and the JSON body.
-fn call(found: &Discovery, path: &str, body: &Value) -> (u16, Value) {
+pub(super) fn call(found: &Discovery, path: &str, body: &Value) -> (u16, Value) {
     let answer = send(found, path, &[&found.bearer()], &body.to_string());
     if answer.status == 200 {
         assert_eq!(answer.header("content-type"), Some("application/json"));
@@ -63,11 +63,11 @@ fn call(found: &Discovery, path: &str, body: &Value) -> (u16, Value) {
     (answer.status, answer.json().unwrap())
 }
 
-fn load(found: &Discovery, model: &str) -> (u16, Value) {
+pub(super) fn load(found: &Discovery, model: &str) -> (u16, Value) {
     call(found, "/admin/load-model", &json!({"model": model}))
 }
 
-fn unload(found: &Discovery, model: &str) -> (u16, Value) {
+pub(super) fn unload(found: &Discovery, model: &str) -> (u16, Value) {
     call(found, "/admin/unload-model", &json!({"model": model}))
 }
 

@@ -96,7 +96,7 @@ fn unload_entry(entry: &mut Entry, force: bool, keep: bool) -> Unload {
 }
 
 /// Whether `entry` occupies room (S-10.11).
-fn occupies(entry: &Entry) -> bool {
+pub(super) fn occupies(entry: &Entry) -> bool {
     matches!(
         entry.state,
         State::Ready | State::Loading | State::Downloading
@@ -393,47 +393,6 @@ impl Models {
     /// `name` no longer keeps a processor fallback (S-13.39).
     pub(crate) fn forget_fallback(&self, name: &str) {
         self.change(name, |entry| entry.cpu_fallback = None);
-    }
-
-    /// How many models other than `name` occupy room: `ready`, `loading`
-    /// or `downloading` (S-10.11).
-    pub(crate) fn occupying(&self, name: &str) -> usize {
-        self.read(|entries| {
-            entries
-                .iter()
-                .filter(|entry| entry.name != name && occupies(entry))
-                .count()
-        })
-    }
-
-    /// Takes out of service the least recently used model other than
-    /// `name` that is ready and answering nothing (S-10.11): its name and
-    /// its model server, which is to be stopped. `None` when there is none.
-    pub(crate) fn evict(&self, name: &str) -> Option<(String, Arc<Server>)> {
-        let evicted = {
-            let mut entries = self
-                .0
-                .entries
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner);
-            let entry = entries
-                .iter_mut()
-                .filter(|entry| {
-                    entry.name != name
-                        && entry.state == State::Ready
-                        && entry.in_progress == 0
-                        && entry.server.is_some()
-                })
-                .min_by_key(|entry| entry.last_used)?;
-            let server = entry.server.take()?;
-            entry.state = State::Unloaded;
-            entry.cpu_fallback = None;
-            entry.listing = None;
-            entry.upstream = None;
-            (entry.name.clone(), server)
-        };
-        self.woken();
-        Some(evicted)
     }
 }
 

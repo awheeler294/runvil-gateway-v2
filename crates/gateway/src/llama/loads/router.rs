@@ -76,7 +76,7 @@ pub(crate) async fn load(gate: Arc<Gate>, request: Request) -> Result<Done, ApiE
         return Err(not_local(&model, true));
     }
     let loaded = loads
-        .load_calling(&model, (false, whose), settings(&Map::new()))
+        .load_calling(&model, (false, whose), (settings(&Map::new()), false))
         .await?;
     Ok(Done::with(&loaded.name))
 }
