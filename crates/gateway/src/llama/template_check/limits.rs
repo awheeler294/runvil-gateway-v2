@@ -314,5 +314,9 @@ fn closed(
 }
 
 #[cfg(test)]
+#[path = "limits-templates.rs"]
+mod templates;
+
+#[cfg(test)]
 #[path = "limits-tests.rs"]
 mod tests;
