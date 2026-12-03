@@ -307,3 +307,25 @@ fn s17_7_a_load_read_without_the_token_ends_its_memory_warning_with_the_notice()
     assert!(ready(&models, "a"));
     assert_eq!(models.memory_warning("a"), None);
 }
+
+#[test]
+fn s10_3_a_load_remembers_whether_the_start_up_profile_began_it() {
+    let models = Models::new(["a".to_owned(), "b".to_owned()], 0);
+    // The start-up profile's load.
+    assert!(models.try_begin("a", State::Loading));
+    assert_eq!(models.find("a").map(|f| f.started_up), Some(true));
+    // A load route call's or a request's.
+    assert_eq!(
+        models.begin_for("b", State::Loading, None, false),
+        Some(true)
+    );
+    assert_eq!(models.find("b").map(|f| f.started_up), Some(false));
+    // The mark follows each begin.
+    assert!(ready(&models, "a"));
+    assert!(matches!(models.unload("a", false), Unload::Nothing));
+    assert_eq!(
+        models.begin_for("a", State::Loading, None, false),
+        Some(true)
+    );
+    assert_eq!(models.find("a").map(|f| f.started_up), Some(false));
+}

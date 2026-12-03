@@ -143,6 +143,7 @@ fn s10_3_s18_34_a_request_finds_the_models_state_address_and_download() {
             download: Some((50, 200)),
             waiting: false,
             parallel_tool_calls: None,
+            started_up: true,
         })
     );
     assert_eq!(models.find("b").unwrap().download, None);

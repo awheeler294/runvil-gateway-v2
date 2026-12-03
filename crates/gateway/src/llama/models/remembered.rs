@@ -263,10 +263,16 @@ impl Models {
         })
     }
 
-    /// [`Models::try_begin`] for the call `number` (`None` for a load
-    /// that is no call's), in one step: `None` when an unload ended the
+    /// [`Models::try_begin`] for a load the start-up profile began or not (`started_up`), for the call
+    /// `number` (`None` for a load that is no call's), in one step: `None` when an unload ended the
     /// call, so it never begins a load after the unload.
-    pub(crate) fn begin_for(&self, name: &str, state: State, number: Option<u64>) -> Option<bool> {
+    pub(crate) fn begin_for(
+        &self,
+        name: &str,
+        state: State,
+        number: Option<u64>,
+        started_up: bool,
+    ) -> Option<bool> {
         self.change(name, |entry| {
             let cancelled = number.is_some_and(|number| {
                 entry
@@ -275,7 +281,7 @@ impl Models {
                     .iter()
                     .any(|call| call.number == number && call.cancelled)
             });
-            (!cancelled).then(|| super::usage::begin_entry(entry, state))
+            (!cancelled).then(|| super::usage::begin_entry(entry, state, started_up))
         })
     }
 

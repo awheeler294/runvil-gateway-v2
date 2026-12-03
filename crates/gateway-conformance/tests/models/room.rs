@@ -19,7 +19,7 @@ const SECOND: &str = "second";
 const OTHER: &str = "other";
 
 /// The settings with `lines` under `[local]`.
-fn local(setup: &Setup, lines: &str) {
+pub(super) fn local(setup: &Setup, lines: &str) {
     let settings = settings_path(&setup.home);
     let mut text = fs::read_to_string(&settings).unwrap();
     write!(text, "\n[local]\n{lines}\n").unwrap();

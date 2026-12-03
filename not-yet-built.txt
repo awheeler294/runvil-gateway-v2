@@ -28,7 +28,7 @@ S-1.15  partly built: Linux and macOS (with start times unknown, no leftover is 
 S-1.16  partly built: Linux and macOS (nothing removed there yet)
 S-1.17  partly built: the other routes that use a model (chat, `/tokenize`, `/detokenize`, `/props` and `POST /models/load` are built)
 S-1.18  partly built: the `failed` state and its error on the Settings page
-S-1.19  partly built: only the load a chat request starts to restart a dead model server (S-1.17) is abandoned; loads by a request (`load_on_request`, S-10.2); other requests do not wait on a load (they are answered `model_loading`), so none starts a fresh one
+S-1.19  partly built: the load's abandoning by a request that gave up on it while another still waits; an abandoned load resetting the numbers is built
 S-1.20  partly built: the warning when one does not exit within 5 seconds is built but has no test
 S-1.21
 S-1.23
@@ -63,10 +63,8 @@ S-3.15  partly built: hiding the sign-in cookie, provider keys and the `.env` va
 S-3.16  partly built: on Linux and macOS, `api-keys.toml` readable by its owner only is in the code (the shared safe writer) but untested on this Windows laptop (stage 6, other platforms); the 403 for another computer has only an inside test (an outside test needs an address other computers reach)
 S-3.17  partly built: the 403 for another computer has only an inside test (an outside test needs an address other computers reach)
 S-3.21  partly built: Linux (stage 6, untried) and macOS (Cloudflare's macOS release is a .tgz, which the Gateway cannot unpack yet)
-S-4.1  partly built: only `POST /v1/chat/completions`, `/tokenize`, `/detokenize` and `GET /props` choose a model (the chat count, `/metrics` and `/slots` use loaded models, S-4.5, S-4.12); a chosen model not loaded loaded for the request (S-10)
+S-4.1  partly built: only `POST /v1/chat/completions`, `/tokenize`, `/detokenize` and `GET /props` choose a model (the chat count, `/metrics` and `/slots` use loaded models, S-4.5, S-4.12)
 S-4.3  partly built: the request checks and clean-up of section 5 beyond S-5.13, the sampling fill-in of section 6, tool-call repair (section 7), pictures, audio and video (S-14), and section 8's waiting, time limits and cancelling
-S-4.10  partly built: a model that is not loaded is not loaded for the request (S-10.2, feature 11); it answers `model_not_loaded` as chat does
-S-4.11  partly built: a model that is not loaded is not loaded for the request (S-10.2, feature 11); it answers `model_not_loaded` as chat does
 S-5.1
 S-5.3
 S-5.6  partly built: its use in S-5.3's checks on chats (feature 15); S-5.2's `n` and S-5.5's Responses checks are built
@@ -145,7 +143,7 @@ S-8.1  partly built: online providers' streams (section 16)
 S-8.2  partly built: `: queued` and `: admitted` (S-8.12); `X-Runvil-Request-Id` (S-8.17)
 S-8.3
 S-8.4
-S-8.5  partly built: time spent loading a model on request (S-10.2) and in line (S-8.12) once those are built
+S-8.5  partly built: time spent in line (S-8.12) once that is built
 S-8.7  partly built: only the `upstream_transport`, first-word and stall rows; the cancel, forced-unload and stopping rows (S-8.21, S-10, S-1.24)
 S-8.8  partly built: the out-of-room explanation of S-8.25
 S-8.9  partly built: the thinking split (S-6.17) and tool-call repair (S-7.11 to S-7.16)
@@ -185,16 +183,13 @@ S-9.20
 S-9.21
 S-9.23
 S-10.1  partly built: `unloaded` after idleness (S-10.14) and an abandoned load (S-1.19), which do not exist yet
-S-10.2
-S-10.3  partly built: `[local] load_on_request` (S-10.2) is not built, so an `unloaded` model that the start-up profile is not about to load, or a `failed` one (except one whose model server died, which a request starts again, S-1.17), answers `model_not_loaded` as with the setting off
-S-10.4  partly built: only loads by the load route and the start-up profile (one load of a model at a time; a load route call waits for one running); requests waiting for a load (S-10.2, S-10.10) and their fresh loads after a failure
+S-10.2  partly built: the early stream with keep-alives while a streamed request waits for its load (S-8.2): the request is answered when the load ends
 S-10.5  partly built: `recommended_sampling` (S-6.11, OVERNIGHT-DECISIONS.md 8) and the load report's fields of sections 11 to 13 and 15 other than S-11.4's note in `memory_warning` (`max_context` is `null`, no plan is made, S-12); `allow_partial_fit` acts only with the card's part of S-10.12 (feature 13)
 S-10.7  partly built: the cards (S-12) among what is compared, with section 12 (feature 13)
 S-10.8  partly built: with `force`, cut-off replies get S-8.7's `model_unloaded` event and waiting requests S-8.21's answer (the reply is now simply cut); deleting the kept saved conversations (S-10.20; none are kept yet); the default embedding model's own route (S-15)
-S-10.9  partly built: requests waiting on the cancelled load starting a fresh one (S-10.4)
-S-10.10  partly built: only chat requests are counted; requests waiting for a load (S-10.4), in a line or holding a slot (S-8.11, S-8.12), the routes that take no slot, embeddings and several answers come with those; idle unload (S-10.14)
-S-10.11  partly built: loads by a request (S-10.2, 24.4); the default embedding model (S-10.13, feature 21); `POST /admin/validate-model` (S-9.21, 24.5)
-S-10.12  partly built: steps 3 to 6, `allow_partial_fit` and the graphics card's part, which need S-12's estimate (feature 13); loads by a request (S-10.2, 24.4); `validate-model` (S-9.21, 24.5)
+S-10.10  partly built: only chat requests are counted; in a line or holding a slot (S-8.11, S-8.12), the routes that take no slot, embeddings and several answers come with those; idle unload (S-10.14)
+S-10.11  partly built: the default embedding model (S-10.13, feature 21); `POST /admin/validate-model` (S-9.21, 24.5)
+S-10.12  partly built: steps 3 to 6, `allow_partial_fit` and the graphics card's part, which need S-12's estimate (feature 13); `validate-model` (S-9.21, 24.5)
 S-10.13
 S-10.14
 S-10.15
@@ -207,7 +202,7 @@ S-10.21
 S-10.22  partly built: the resident memory on Linux and macOS (S-1.11); an abandoned load resetting the numbers (S-1.19)
 S-10.24  partly built: `vram_gb` is 0 until memory is planned (S-12, feature 13) and `queue` is empty until the command queue exists (S-18.36, feature 18); the Settings page's fields
 S-10.25  partly built: `recommended_sampling` (S-6.11) and `max_context` and the load report's fields of sections 12 to 15 are null (feature 13 and later); `slots`, `running` and `waiting` count no waiting line until S-8.11 to S-8.13
-S-10.28  partly built: the refusals of cards, `co_residency` and engines (S-12, S-10.12, S-22.14); loads by a request (S-10.2)
+S-10.28  partly built: the refusals of cards, `co_residency` and engines (S-12, S-10.12, S-22.14)
 S-10.29  partly built: from an entry or the load route it gives `--fit on` with no layer count, the same options as `"auto"` (OVERNIGHT-DECISIONS.md 332); the difference from `"auto"` (never a plan, never a shortened context, no card chosen) shows once section 12's fitting exists
 S-10.31
 S-10.32  partly built: an applied edit naming more local models than the limit (S-2.9); a staged one is accepted

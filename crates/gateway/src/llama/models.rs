@@ -10,6 +10,7 @@
 //! said ([`fields`], [`list`]). Clones share the states.
 
 pub(crate) mod fields;
+mod found;
 mod launched;
 pub(crate) mod list;
 mod one;
@@ -23,6 +24,7 @@ mod usage;
 mod writing;
 
 pub(crate) use fields::{Fields, FileFacts, ModelKind};
+pub(crate) use found::Found;
 pub(crate) use launched::Launched;
 pub(crate) use remembered::Given;
 use remembered::Kept;
@@ -104,23 +106,6 @@ pub(crate) struct Upstream {
     pub(crate) template: Option<Template>,
 }
 
-/// A known model as a request finds it (S-10.3).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Found {
-    /// Its state.
-    pub(crate) state: State,
-    /// How to reach it, when it is ready.
-    pub(crate) upstream: Option<Upstream>,
-    /// While it downloads: the bytes done and the total, once known.
-    pub(crate) download: Option<(u64, u64)>,
-    /// Whether it is `unloaded` waiting for its turn in the start-up
-    /// profile's load (S-1.2).
-    pub(crate) waiting: bool,
-    /// Its entry's own `parallel_tool_calls`, as listed now (S-5.13,
-    /// S-9.2); `None` when it sets none or is not listed.
-    pub(crate) parallel_tool_calls: Option<bool>,
-}
-
 #[derive(Debug)]
 #[expect(
     clippy::struct_excessive_bools,
@@ -151,6 +136,8 @@ struct Entry {
     /// How many times its model server was started again after dying
     /// (S-1.17).
     restarts: u32,
+    /// Whether the start-up profile began its latest load (S-10.3).
+    started_up: bool,
     /// Whether the request that started its load went away (S-1.19).
     abandoned: bool,
     /// Why it runs on the processor, kept until unloaded (S-13.39).
@@ -184,6 +171,7 @@ impl Entry {
             bytes: (0, 0),
             fetching_since: None,
             restarts: 0,
+            started_up: true,
             abandoned: false,
             cpu_fallback: None,
             launched: None,
@@ -329,6 +317,7 @@ impl Models {
                 upstream: entry.upstream.clone(),
                 download: entry.download,
                 waiting: entry.waiting,
+                started_up: entry.started_up,
                 parallel_tool_calls: entry
                     .listing
                     .as_ref()

@@ -19,7 +19,9 @@
 //! ([`limits`], S-8.5, S-8.6).
 //!
 //! A model whose model server died is loaded again first, and the request
-//! then goes to the new model server (S-1.17). A request that could not
+//! then goes to the new model server (S-1.17); with `[local]
+//! load_on_request` a model that is not ready is loaded for the request
+//! the same way ([`mod@on_request`], S-10.2). A request that could not
 //! connect at all is sent once more, after that same check (S-1.13).
 //!
 //! Not built yet (LATER.md): the request checks of section 5, waiting for
@@ -35,6 +37,7 @@ mod count;
 mod limits;
 mod llama_routes;
 mod messages;
+mod on_request;
 pub(crate) mod online;
 mod read;
 mod responses;
@@ -320,7 +323,7 @@ async fn send(
     ask: Ask<'_>,
     started: tokio::time::Instant,
 ) -> Result<Response, ApiError> {
-    start_again_if_dead(gate, name).await?;
+    on_request::start_if_needed(gate, name, started).await?;
     // A start-up model waiting while llama.cpp is installed automatically
     // (S-13.41).
     if gate.loads.installing()
@@ -368,17 +371,6 @@ async fn send(
         }
         Ask::Get(path) => upstream::get(&gate.chat, &shown, &upstream, path, started).await,
     }
-}
-
-/// Before a model is used: a model server found exited is noticed, and a
-/// model whose model server died is loaded again from scratch, by the same
-/// rules as any load (S-1.17); a failed restart is a failed load (S-10).
-async fn start_again_if_dead(gate: &Gate, name: &str) -> Result<(), ApiError> {
-    crate::llama::load::notice_if_exited(&gate.models, name);
-    if gate.models.has_died(name) {
-        gate.loads.restart(name).await?;
-    }
-    Ok(())
 }
 
 /// `response`, still counted in progress until its body's last byte has

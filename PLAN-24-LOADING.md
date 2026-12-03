@@ -439,3 +439,67 @@ a change to how readiness is judged (S-1.10), not made here.
   step 2 (every candidate goes unless `keep_loaded`, built and reachable),
   `keep_loaded`, the limit, and the pure plan.
 
+
+## Done: 24.4 (milestone 24.4)
+
+**What the Gateway now does (feature 11).** With `[local] load_on_request` on,
+a request on any model route (chat, completions, Responses, Anthropic,
+`/tokenize`, `/detokenize`, `GET /props`) naming a model that is not ready
+loads it first, as asking to keep the others (so it makes room under
+`max_loaded_models`), waits, and is then served. Requests for the same model
+share one load and count as in progress while they wait (S-10.10); a request
+also joins a load a load route call started; if that load fails, each
+waiter starts a fresh one. A request that began a load and goes away
+abandons it (S-1.19, as before). The load time counts against the
+first-word limit (the clock starts before the load). A model whose server
+died is started again either way (S-1.17). Refusals (S-10.3): a load the
+start-up profile started, or its turn still to come, answers 503
+`model_loading` (or `model_provisioning`) whatever the setting says; with
+the setting off nothing is loaded or waited for: `model_loading`,
+`model_provisioning` or `model_not_loaded`. A request that fails the checks
+built so far loads nothing (S-5.1's checks 4 to 6 are not built). Each model
+remembers whether the start-up profile began its latest load (`started_up`,
+in memory only).
+
+**Files.** New: `chat/on_request.rs` (+tests), `llama/models/found.rs`
+(`Found` moved out of `models.rs`), outside
+`tests/models/on_request.rs`. Changed: `chat.rs` (the dead-server restart now
+`on_request::start_if_needed`), `llama/loads/restart.rs` (`restart` became
+`start_for_request`), `llama/loads.rs` and `loads/body.rs` (`load_as` takes
+the starter), `models.rs`, `models/usage.rs`, `models/remembered.rs`,
+`tests/models.rs`, `tests/models/room.rs` (`local` shared),
+`STATE-OWNERSHIP.md` (the `models` row), `not-yet-built.txt`.
+
+**Left.** The early stream with keep-alives while a streamed request waits
+for its load (S-10.2, S-8.2): such a request gets its answer only once the
+load ends, because the early stream starts in `upstream::send` after the
+model server is known; doing it means moving the load and the send into the
+early stream's future. `GET /v1/messages/count_tokens` still counts only
+with loaded models (S-4.5). A request-started download uses no Hugging Face
+token (S-18.31, later).
+
+### 24.4 review fixes
+
+- The wait for a request's load is inside the first-word limit counted from
+  the request's start (S-8.5): at the limit the answer is 504
+  `first_token_timeout`, and the wait is dropped, so a load only that
+  request waited for is abandoned (S-1.19). Outside test with
+  `first_token_seconds = 1` and a start held until released (failed first).
+- No load begins in a stopping Gateway: `load_as` answers 503
+  `gateway_stopping` ("the Gateway is shutting down", S-8.7's text) before it
+  begins one, so a waiter whose load failed does not start a fresh one
+  (inside test, failed first).
+- New outside tests, which already passed: a second model asked for while
+  the first loads (limit 1) is 503 `model_busy` and the first is not
+  evicted; a caller dropped mid-load leaves the waiter a fresh load and its
+  answer (S-1.19).
+- `Starter` (start-up, route, request) became a plain `started_up` flag on
+  the entry and `Found`: only the start-up/other difference is read (by
+  `on_request`). Neither the streamed half nor 24.5 reads route against
+  request; 24.6's `idle_unload_requested_only` will need it and can split the
+  flag then.
+- S-18.13: not done. Passing the caller's `X-Runvil-HF-Token` means reading
+  it (and its S-17.5 400) on every model route and carrying it through six
+  routes' `relayed`/`send`, which is not small. Proposed decision: a
+  request-started load uses no token for now (`Whose::Nobody`); S-18.13 stays
+  partly built.

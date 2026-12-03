@@ -434,6 +434,9 @@ mod old_load;
 #[path = "models/old_template.rs"]
 mod old_template;
 #[cfg(test)]
+#[path = "models/on_request.rs"]
+mod on_request;
+#[cfg(test)]
 #[path = "models/one_model.rs"]
 mod one_model;
 #[cfg(test)]

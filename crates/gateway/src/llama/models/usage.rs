@@ -124,7 +124,7 @@ impl Models {
     /// once, so two loads of one model never start (S-10.4). Whether it
     /// began; a begun load is not cancelled yet.
     pub(crate) fn try_begin(&self, name: &str, state: State) -> bool {
-        self.change(name, |entry| begin_entry(entry, state))
+        self.change(name, |entry| begin_entry(entry, state, true))
     }
 
     /// `name`, begun `loading`, must first download its files (S-18).
@@ -397,7 +397,7 @@ impl Models {
 }
 
 /// [`Models::try_begin`] on `entry`: whether it began.
-pub(super) fn begin_entry(entry: &mut Entry, state: State) -> bool {
+pub(super) fn begin_entry(entry: &mut Entry, state: State, started_up: bool) -> bool {
     if matches!(
         entry.state,
         State::Ready | State::Loading | State::Downloading
@@ -409,6 +409,7 @@ pub(super) fn begin_entry(entry: &mut Entry, state: State) -> bool {
         entry.restarts = entry.restarts.saturating_add(1);
     }
     entry.state = state;
+    entry.started_up = started_up;
     entry.error = None;
     entry.read_without_token = false;
     entry.listing = None;

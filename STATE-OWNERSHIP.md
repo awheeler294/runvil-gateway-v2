@@ -31,7 +31,7 @@ no setting changes it.
 | `check_host` | http | Whether the Host check applies | at restart |
 | `trust_loopback` | http | Whether this computer may skip the key | at restart |
 | `progress` | progress | The progress summary | not a setting |
-| `models` | llama::models | The local models' states | at apply (known models, listings) |
+| `models` | llama::models | The local models' states, and whether the start-up profile began each one's latest load (`started_up`, in memory only, S-10.3) | at apply (known models, listings); `started_up` is set by each load's begin, not a setting |
 | `stop` | startup::stop | Where `POST /shutdown` asks to stop | not a setting |
 | `chat` | chat | The chat relay (online models, web search, limits) | at apply |
 | `system` | system | The computer and its cards | not a setting |

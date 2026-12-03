@@ -90,7 +90,7 @@ async fn wait_for(models: &Models, wanted: State) {
 async fn s1_19_s1_17_a_restart_abandoned_while_it_makes_room_still_ends_unloaded() {
     let scratch = Scratch::new("restart-abandoned-making-room");
     let (loads, models) = died_beside_a_ready_model(&scratch);
-    dropped_once_loading(&models, loads.restart(NAME)).await;
+    dropped_once_loading(&models, loads.start_for_request(NAME)).await;
     // The load ends however far it had come: unloaded, nothing loaded,
     // and nothing waits on it any more.
     wait_for(&models, State::Unloaded).await;
@@ -106,8 +106,23 @@ async fn s1_19_a_request_that_only_waited_on_another_load_does_not_abandon_it() 
     // Another caller's load of it has begun (another chat, or the load
     // route).
     assert!(models.try_begin(NAME, State::Loading));
-    let waited = tokio::time::timeout(Duration::from_millis(300), loads.restart(NAME)).await;
+    let waited =
+        tokio::time::timeout(Duration::from_millis(300), loads.start_for_request(NAME)).await;
     assert!(waited.is_err(), "it waits for the other load");
     assert!(!models.is_cancelled(NAME));
     assert_eq!(state(&models, NAME), Some(State::Loading));
+}
+
+#[tokio::test]
+async fn s1_24_s10_4_a_waiter_does_not_begin_a_fresh_load_while_the_gateway_stops() {
+    let scratch = Scratch::new("restart-stopping");
+    let (loads, models) = died_beside_a_ready_model(&scratch);
+    models.stop_all();
+    let error = loads.start_for_request(NAME).await.unwrap_err();
+    // S-8.7's answer for a Gateway shutting down; nothing began, and the
+    // ready model was not unloaded for it.
+    assert_eq!(error.code(), "gateway_stopping");
+    assert_eq!(error.status(), axum::http::StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(state(&models, NAME), Some(State::Failed));
+    assert!(!models.is_cancelled(NAME));
 }

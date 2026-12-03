@@ -1,6 +1,7 @@
-//! Starting a model whose model server died again for the request that
-//! needs it (S-1.17), and abandoning that load when the request goes away
-//! before it ends (S-1.19).
+//! Starting a model for the request that needs it, one whose model server
+//! died (S-1.17) or, with `load_on_request`, one that is not ready
+//! (S-10.2), and abandoning that load when the request goes away before it
+//! ends (S-1.19).
 //!
 //! The load runs on a task of its own, so it always reaches its end however
 //! far it had come when the request went away (while making room, say): an
@@ -17,9 +18,11 @@ use crate::http::error::ApiError;
 use crate::llama::models::Models;
 
 impl Loads {
-    /// Loads `name`, whose model server died, again for a request (S-1.17),
-    /// by the rules of any load (S-10.5).
-    pub(crate) async fn restart(self: &Arc<Self>, name: &str) -> Result<(), ApiError> {
+    /// Loads `name` for a request (S-1.17, S-10.2), by the rules of any
+    /// load (S-10.5), as asking to keep the other models (S-10.2): it
+    /// joins a load of `name` already running (S-10.4) and starts a fresh
+    /// one if that fails.
+    pub(crate) async fn start_for_request(self: &Arc<Self>, name: &str) -> Result<(), ApiError> {
         let turn = Arc::new(Turn::default());
         let loads = Arc::clone(self);
         let (owned, noted) = (name.to_owned(), Arc::clone(&turn));

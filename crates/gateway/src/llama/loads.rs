@@ -151,6 +151,17 @@ fn load_cancelled(name: &str) -> ApiError {
     )
 }
 
+/// 503 `gateway_stopping`: no load begins once the stop sequence has
+/// (S-1.24, S-8.7).
+fn stopping() -> ApiError {
+    error(
+        StatusCode::SERVICE_UNAVAILABLE,
+        ErrorType::Server,
+        "gateway_stopping",
+        "the Gateway is shutting down".to_owned(),
+    )
+}
+
 /// Stops `server` off the async threads (S-1.20).
 async fn stop(server: Arc<Server>) {
     let stopped = tokio::task::spawn_blocking(move || server.stop()).await;
@@ -215,6 +226,14 @@ impl Loads {
             hub,
             super::manage::job::Job::default(),
         )
+    }
+
+    /// A waiter's fresh load never begins in a stopping Gateway.
+    fn not_stopping(&self) -> Result<(), ApiError> {
+        if self.loader.models.is_stopping() {
+            return Err(stopping());
+        }
+        Ok(())
     }
 
     /// Start-up has looked for the model server program: `program`, or why
@@ -358,12 +377,14 @@ impl Loads {
             if template_used(&target.model) != template_used(&model) {
                 allowed(&target.model).await?;
             }
+            // A waiter's fresh load never begins in a stopping Gateway.
+            self.not_stopping()?;
             // Checked and begun at once: the start-up profile may begin it
             // meanwhile (S-10.4). From here it reads `loading` (S-10.1).
-            let Some(started) = models.begin_for(&name, State::Loading, call) else {
+            let Some(launched) = models.begin_for(&name, State::Loading, call, false) else {
                 return Err(load_cancelled(&name)); // ended by an unload
             };
-            if !started {
+            if !launched {
                 drop(room);
                 self.wait_for_load(&name, &mut changes).await;
                 continue;
