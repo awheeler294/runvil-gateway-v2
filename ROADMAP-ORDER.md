@@ -146,14 +146,21 @@ sprint 24 (`cargo xtask share-kit`).
 **Then the rest of the spec, in themed sprints** (about 37 to 47
 milestones). Ordered so the parts the old Gateway had come first, and
 never ahead of what they need:
-- **Sprint 25, chat answers** (8 to 10): 16 Thinking and sampling (needs
+  **Order change (the owner, 2026-12-03):** graphics cards and memory (13)
+  move up to sprint 25, right after sprint 24: feature 11 left its card
+  parts "partly built" (the fit and estimate in validate-model, S-10.21's
+  estimate, co_residency's refusal), they decide how loads behave on the
+  owner's 8.9 GB card, and 20 needs 13. Chat answers and downloads move
+  one sprint on. Dependencies checked: 13 needs only 12 (done).
+- **Sprint 25, graphics cards and memory** (4 to 6): 13 (needs 12). Much
+  of it can only be fully tried on other hardware. Finishes feature 11's
+  card parts.
+- **Sprint 26, chat answers** (8 to 10): 16 Thinking and sampling (needs
   15), 17 Tool-call repair (needs 14 and 15), 18 Streaming, waiting lines
   and stopping replies (needs 11 and 14).
-- **Sprint 26, downloads** (6 to 7): 23 Downloads, the rest, with the
+- **Sprint 27, downloads** (6 to 7): 23 Downloads, the rest, with the
   remembered download folders (S-19.19; needs 11 and 22), then 24
   ModelScope and faster downloads (needs 23).
-- **Sprint 27, graphics cards and memory** (4 to 6): 13 (needs 12). Much
-  of it can only be fully tried on other hardware.
 - **Sprint 28, pictures and helper models** (7 to 8): 19 Pictures, audio
   and video (needs 12 and 15), 20 Adapters and helper models (needs 12,
   13 and 23).
@@ -192,7 +199,8 @@ need 15; 18 and 23 need 11; 36 needs 21). The old plan's sprint 22
 (Vinnie's extras) moves to sprint 30; its quality check (42) moves into
 sprint 29; the installer moves from 24 to 23. **Since 2026-12-01 (the
 page-structure sprint is 23):** matching the old Gateway is 24, chat
-answers 25, downloads 26, graphics cards 27, pictures 28, online extras
+answers 25, downloads 26, graphics cards 27 (since 2026-12-03: graphics
+cards 25, chat answers 26, downloads 27), pictures 28, online extras
 29, other engines 30, Vinnie's extras 31. Nothing comes before what it
 needs: sprint 23 needs nothing new, and the General screen (sprint 24)
 now comes after the page-structure work, as the owner asked.

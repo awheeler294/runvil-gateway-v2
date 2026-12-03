@@ -87,6 +87,15 @@ never delete it; the R-95 rules still apply (dictation only).
 
 ## How the conductor works (keep doing this)
 
+- **The Workshop try (the owner, 2026-12-03):** at the end of every
+  sprint, after the last push, send the owner WORKSHOP-TRY.md's steps in
+  full, in one message, with File Explorer opened on the swap file
+  (reveal_path); every step for the owner exact and in one place.
+- **Order from 2026-12-03:** the rest of sprint 24 (24.1 templates, the
+  General sketch, 21, 15, the cancel routes, the General screen), then
+  sprint 25 graphics cards (13), 26 chat answers, 27 downloads, 28 on as
+  before (ROADMAP-ORDER.md).
+
 - **Helper rules:** `HELPER-RULES.md` in the repo root. Give every helper
   that file's path first. `push.sh` is in this session's scratchpad
   (`C:\Users\CLEANR~1\AppData\Local\Temp\claude\c1cf0170b4415f4d\de625138-9ccd-4b60-af4a-3ca5455910ac\scratchpad\`);
@@ -124,10 +133,12 @@ never delete it; the R-95 rules still apply (dictation only).
   saw was the speech load's "Starting the accurate speech model" in the
   old build; 24.7 fixed it.)
 
-0. Why the owner's model did not load by itself at start with the new
-   Gateway (2026-12-02; Workshop then found no models until the owner
-   pressed Load): a screenshot of the Profiles screen is asked for. By the
-   spec, Workshop lists only loaded models; the start-up profile loads them.
+0. (Settled 2026-12-03: the owner's model not loading at start is the
+   spec's behaviour, kept: Workshop's installer writes a "default" profile
+   with the speech models only, /v1/models lists only loaded models (S-9.1,
+   D-51) and load_on_request is off by default. The owner: "match the spec,
+   in general, unless I specifically say otherwise". Nothing to build; the
+   model loads at start once the "default" profile names it.)
 0a. The extra "is it really our model server?" readiness check (24.3's
    finding; KNOWN-PROBLEMS.md's one-off test failure): recommended as a
    SPEC-QUESTIONS row first, not built.
