@@ -118,6 +118,12 @@ never delete it; the R-95 rules still apply (dictation only).
 
 ## Waiting for the owner
 
+- (Settled 2026-12-03: the owner swaps the new Gateway in with
+  SWAP-IN-NEW-GATEWAY.cmd for now; the Google Drive zip and
+  GET-NEW-GATEWAY.cmd are on LATER.md to revisit. The stuck bar the owner
+  saw was the speech load's "Starting the accurate speech model" in the
+  old build; 24.7 fixed it.)
+
 0. Why the owner's model did not load by itself at start with the new
    Gateway (2026-12-02; Workshop then found no models until the owner
    pressed Load): a screenshot of the Profiles screen is asked for. By the

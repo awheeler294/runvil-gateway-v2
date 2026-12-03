@@ -376,3 +376,13 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
   the kept `Switch-Runvil-Gateway.exe` and `cargo xtask swap-installer` wait
   here; their code and tests stay in the repo (crates/swap-installer, xtask),
   nothing deleted. Also waiting with it: a Start-menu entry for the switcher.
+- **The Google Drive zip for GET-NEW-GATEWAY.cmd (the owner, 2026-12-03:
+  revisit later).** The zip on Drive is still the 2026-11-30 one (checked by
+  download: SHA-256 40d7ddf6...), so GET-NEW-GATEWAY.cmd installs the old
+  build with the stuck "Gateway activity" bar. The conductor cannot replace
+  a Drive file: the Drive connection refuses uploads over about 7 MB and
+  the zip is about 8 MB, and Claude in Chrome was not connected. Options
+  found: the owner replaces the file once per build (Upload, "Replace
+  existing file", same link); or Claude in Chrome connected once, then the
+  conductor replaces it; a split download was considered and dropped (new
+  links every build). Until then the owner uses SWAP-IN-NEW-GATEWAY.cmd.
