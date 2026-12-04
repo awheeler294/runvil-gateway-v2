@@ -5,6 +5,20 @@ each reviewed by a fresh helper, fixed, and pushed with every check passing
 (SPRINT-24-BUILDS.md; plans PLAN-24-LOADING.md, PLAN-24-EMBEDDINGS.md,
 PLAN-24-REQUESTS.md, PLAN-24-QUEUE.md, PLAN-24-GATEWAY-SCREEN.md).
 
+## Quick fixes before sprint 25 (the owner, 2026-12-04)
+
+- **Sprint 25 waits:** Vinnie and Andrew are testing, and the owner may ask
+  for more quick fixes first. Start sprint 25 only when the owner says so.
+- **Done: the .tar.gz fix** (commit aa0993b, LINUX-TARGZ-FIX.md): the
+  automatic llama.cpp install now unpacks Linux `.tar.gz` builds with the
+  same checks as `.zip` (checksum first, every name and link checked
+  before anything is written; links become copies). New libraries `tar`
+  and `flate2` (MIT/Apache-2.0). Reviewed, fixed, every check passed,
+  pushed, release build made. The Unix-only tests (exec bits) can't run
+  here; Andrew's Linux run is the real check.
+- **Linux (the owner's decision, in CLAUDE.md):** Andrew is porting the
+  Gateway to Linux on his own branch, and his sessions may do Linux work.
+
 ## Next: sprint 25, graphics cards and memory (feature 13), in a fresh session
 
 - **The plan is PLAN-25-CARDS.md. Nothing of it is built.** The owner may
@@ -131,8 +145,8 @@ separately before that screen is built; then 11 Loading and unloading, the
 rest; 21 Embeddings and rerank; 15 Request clean-up; the command queue's
 two cancel routes (S-18.36); last the General screen. Then sprints 25 to
 28 (the rest of the old Gateway's features), 29 and 30 (the spec's new
-parts), 31 (Vinnie's extras); Linux, macOS and releases wait until the
-owner has talked to Andrew.
+parts), 31 (Vinnie's extras). Linux: Andrew ports it on his own branch (the
+owner, 2026-12-04); macOS and releases are still to be placed.
 
 **Earlier sprints:** sprint 22 (installer, then the share kit: made
 2026-11-30, `target\share\Runvil-Gateway-Share-Kit.zip`, not sent, the
@@ -203,10 +217,11 @@ never delete it; the R-95 rules still apply (dictation only).
    finding; KNOWN-PROBLEMS.md's one-off test failure): recommended as a
    SPEC-QUESTIONS row first, not built.
 1. Sprint 25's plan (PLAN-25-CARDS.md, reviewed by Fable 2026-12-04, its
-   questions all answered): the owner's go-ahead to start building.
+   questions all answered): the owner's go-ahead to start building (waits
+   while Vinnie and Andrew test; quick fixes may come first).
 2. The Workshop try for sprint 24 (WORKSHOP-TRY.md), if not done yet.
-3. Where Linux and macOS, releases and the last checks go (after the
-   owner talks to Andrew).
+3. Where macOS, releases and the last checks go (Linux: Andrew, on his
+   own branch, the owner 2026-12-04).
 
 Settled 2026-12-04: the Settings > Gateway sketch was approved as
 recommended and built (24.20); a good load clears that model's failure
