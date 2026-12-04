@@ -66,11 +66,9 @@ S-4.1  partly built: only `POST /v1/chat/completions`, `/tokenize`, `/detokenize
 S-4.3  partly built: the request checks and clean-up of section 5 beyond S-5.13, the sampling fill-in of section 6, tool-call repair (section 7), pictures, audio and video (S-14), and section 8's waiting, time limits and cancelling
 S-5.1  partly built: steps 1 to 5 for local chats (feature 15, milestone 24.14); step 6, the thinking checks (S-6) and the picture, audio and video checks (S-14), is not
 S-5.12  partly built: a template file whose path starts with `~` counts as unknown (the home folder is not resolved for this check)
-S-5.13  partly built: `tool_choice` and `tools` without section 7, several answers (S-5.27) and section 6's sampling fields
-S-5.27
-S-5.28
-S-5.29
-S-5.30
+S-5.13  partly built: `tool_choice` and `tools` without section 7 and section 6's sampling fields
+S-5.27  partly built: several answers are asked one after another (feature 15, milestone 24.17); the "too long" handling and shortening of the first answer, and the later answers' reuse of the shortened conversation, wait on section 8's shortening (feature 18)
+S-5.30  partly built: an error reply to any answer is the whole reply and the model counts one request in progress throughout (milestone 24.17); cancelling and the list of replies in progress (`GET /admin/replies`) wait on section 8's cancelling (feature 18)
 S-5.31  partly built: S-5.32's clean-up on `/v1/messages` and `/v1/responses` (feature 15) and section 14's picture handling on `/v1/messages` (feature 19); the other steps it lists are built
 S-5.32
 S-5.33

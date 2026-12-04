@@ -6,8 +6,8 @@
 //! `messages` are tidied (S-5.21), `tools` and `response_format` made safe
 //! (S-5.17 to S-5.19), `max_tokens` and `seed` filled as S-5.14 and S-5.15
 //! say, and `continue_final_message` sent only as S-5.22 says. Not built
-//! yet: control words (S-5.23 to S-5.26, `tool_choice`, section 7),
-//! several answers (S-5.27) and section 6's sampling fields. With
+//! yet: `tool_choice` (section 7) and section 6's sampling fields (several
+//! answers are [`super::several`]). With
 //! `tools`, `parallel_tool_calls` is the caller's `true` or `false`, else
 //! the model entry's own `parallel_tool_calls` when it sets one, else
 //! `true` (D-116, D-141).
@@ -140,15 +140,20 @@ fn safe_tools(tools: &Value) -> Value {
 
 /// Whether `seed`, as a 32-bit number, is not "random" (4294967295, so -1
 /// too): then the prompt cache must stay off (S-5.15).
+fn fixed_seed(seed: &Value) -> bool {
+    whole(seed).is_some_and(|whole| whole.rem_euclid(1 << 32) != 4_294_967_295)
+}
+
+/// The whole number `seed` holds, when it is one.
 #[expect(
     clippy::cast_possible_truncation,
     reason = "a whole float seed is far inside i128, and a huge one saturates"
 )]
-fn fixed_seed(seed: &Value) -> bool {
+pub(super) fn whole(seed: &Value) -> Option<i128> {
     let Value::Number(number) = seed else {
-        return false;
+        return None;
     };
-    let whole = number
+    number
         .as_i64()
         .map(i128::from)
         .or_else(|| number.as_u64().map(i128::from))
@@ -157,8 +162,7 @@ fn fixed_seed(seed: &Value) -> bool {
                 .as_f64()
                 .filter(|float| float.is_finite())
                 .map(|float| float as i128)
-        });
-    whole.is_some_and(|whole| whole.rem_euclid(1 << 32) != 4_294_967_295)
+        })
 }
 
 /// The `response_format` to send (S-5.19), or none: left out when callable

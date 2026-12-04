@@ -61,3 +61,13 @@ Proposed decisions: (1) S-5.24 says the fallback turns `<<SYS>>` into `<< SYS>>`
 ### 24.16 review (conductor, 2026-12-04)
 
 No bugs. Decision recorded: a template-derived word with a name or value over 200 characters (`ANY_LIMIT`) is not matched; the fallback `<function=` still disarms itself. The vocabulary set fills the word limit in no fixed order, which cannot overflow today (20,000 kept, 30,000 limit). The `<<SYS>>` spelling is SPEC-QUESTIONS row 86.
+
+## Done: 24.17 (sprint 24, feature 15: several answers, S-5.27 to S-5.30)
+
+The Gateway now answers a chat to a local model with `n` above 1 (not refused by S-5.11) by asking its model server once per answer, one after another, each with no `n`. Answer `i` uses S-5.28's seed (as sent, the same when random, else the 32-bit value plus `i` modulo 4294967295; a fixed seed adds `cache_prompt: false`). The reply joins each answer's first choice (`index` 0, 1, 2), with `usage` as S-5.29 says (last non-zero prompt count, completion counts added, first answer's `prompt_tokens_details`) and no `timings`. An error reply to any answer is the whole reply and no further answer is asked. The model counts one request in progress from the choice of model to the end.
+
+Why S-5.27's shortening is not built: shortening and the "too long" handling are section 8's (feature 18) and do not exist yet, so the first answer is an ordinary request and later answers send the same conversation. Cancelling and the replies-in-progress list (S-5.30) wait on feature 18 too, so S-5.27 and S-5.30 stay in not-yet-built.txt as partly built; S-5.28 and S-5.29 are removed.
+
+Files: `chat/several.rs` (+ `several-tests.rs`), `chat.rs` (`answer` calls it), `chat/body.rs` (`whole`, shared seed reading), `not-yet-built.txt`, outside `tests/serving/chat_several.rs`.
+
+Proposed decisions: (1) An answer whose reply is not a successful chat reply with `choices` is passed on as the whole reply. (2) A reply body over 64 MiB, or cut off, is a 502 transport error naming the model server.

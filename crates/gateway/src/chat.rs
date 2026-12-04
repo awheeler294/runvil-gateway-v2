@@ -47,6 +47,7 @@ mod read;
 mod rerank;
 mod responses;
 mod routes;
+mod several;
 mod sse;
 mod stream;
 mod thinking;
@@ -250,7 +251,13 @@ async fn answer(
     checks::tools_refused(gate, &name, &request).await?;
     // In progress from the moment its model is chosen (S-10.10).
     let in_progress = gate.models.request(&name);
-    let response = relayed(gate, &name, Ask::Chat(&request)).await?;
+    // Several answers are asked one after another (S-5.27); the model
+    // counts one request in progress throughout (S-5.30).
+    let response = if several::wanted(&request) > 1 {
+        several::answer(gate, &name, &request).await?
+    } else {
+        relayed(gate, &name, Ask::Chat(&request)).await?
+    };
     Ok(held(response, in_progress))
 }
 
