@@ -36,7 +36,7 @@ use crate::library::names::Forms;
 use crate::log::monitor::Recording;
 
 pub(super) use errors::{early_event, own_event, response, stream_event};
-use routes::{COUNT_PATH, PATH};
+pub(in crate::chat) use routes::{COUNT_PATH, PATH};
 
 /// The answer to an Anthropic Messages `request`, `keyless` when the
 /// caller came in by loopback trust alone, `forgiving` when it may use

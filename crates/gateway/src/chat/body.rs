@@ -14,10 +14,13 @@
 
 use serde_json::{Map, Value, json};
 
+mod clean;
 mod history;
 mod optional;
 mod schema;
 mod words;
+
+pub(crate) use clean::{cleaned, is_cleaned};
 
 use super::{checks, thinking};
 use crate::llama::template::Template;

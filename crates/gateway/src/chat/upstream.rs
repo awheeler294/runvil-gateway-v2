@@ -220,13 +220,14 @@ where
     }
 }
 
-/// The model server's route for chat completions, the only one whose
-/// grammar error has its own message (S-5.20).
+/// The model server's route for chat completions, one of the three whose
+/// grammar error has its own message (S-5.20, S-5.32).
 pub(super) const CHAT_PATH: &str = "/v1/chat/completions";
 
-/// Whether `path` is the model server's chat completions route.
+/// Whether `path` is the model server's chat completions, Messages or
+/// Responses route.
 pub(super) fn is_chat(path: &str) -> bool {
-    path == CHAT_PATH
+    path == CHAT_PATH || super::body::is_cleaned(path)
 }
 
 /// What a chat to a local model is told when the model server cannot

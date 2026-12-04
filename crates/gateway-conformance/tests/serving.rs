@@ -80,3 +80,7 @@ mod chat_words;
 #[cfg(test)]
 #[path = "serving/chat_several.rs"]
 mod chat_several;
+
+#[cfg(test)]
+#[path = "serving/chat_clean.rs"]
+mod chat_clean;

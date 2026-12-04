@@ -16,10 +16,10 @@ use crate::http::registry::operation::{
 use crate::http::registry::{Access, ROUTES, Route, Scope};
 
 /// The route's path.
-pub(super) const PATH: &str = "/v1/messages";
+pub(in crate::chat) const PATH: &str = "/v1/messages";
 
 /// The token count's path.
-pub(super) const COUNT_PATH: &str = "/v1/messages/count_tokens";
+pub(in crate::chat) const COUNT_PATH: &str = "/v1/messages/count_tokens";
 
 #[distributed_slice(ROUTES)]
 #[expect(

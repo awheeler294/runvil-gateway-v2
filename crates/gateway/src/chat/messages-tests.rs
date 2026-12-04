@@ -103,11 +103,12 @@ async fn s4_6_s5_7_s5_16_s6_13_a_message_is_passed_on_as_sent() {
     );
     let seen = log.lock().unwrap().clone();
     assert_eq!(seen[0].target, ROUTE);
-    // `system` turns moved; the Gateway's fields gone; `thinking` as sent;
-    // the caller's order kept, `system` added last.
+    // `system` turns moved; the Gateway's fields and unknown ones gone
+    // (S-5.32); `thinking` as sent; the caller's order kept, `system`
+    // added last.
     assert_eq!(
         seen[0].body,
-        r#"{"max_tokens":64,"messages":[{"role":"user","content":"hi"}],"thinking":{"type":"enabled","budget_tokens":1024},"model":"m","zeta":1,"alpha":2,"system":"Be brief."}"#
+        r#"{"max_tokens":64,"messages":[{"role":"user","content":"hi"}],"thinking":{"type":"enabled","budget_tokens":1024},"model":"m","system":"Be brief."}"#
     );
     assert_eq!(seen[0].cookie, None);
     // The key may come as `x-api-key` (S-3.1).
@@ -383,7 +384,7 @@ async fn s5_31_s5_7_s5_4_the_count_gets_the_moves_and_checks_before_it_is_sent()
     drop(answer);
     assert_eq!(
         log.lock().unwrap()[0].body,
-        r#"{"messages":[{"role":"user","content":"hi"}],"extra":1,"system":"Be brief.","model":"m"}"#
+        r#"{"messages":[{"role":"user","content":"hi"}],"system":"Be brief.","model":"m"}"#
     );
     let broken = r#"{"messages": [{"role": "user", "content": 5}]}"#;
     let answer = call(&gate, asked("POST", COUNT, Some(broken), true)).await;

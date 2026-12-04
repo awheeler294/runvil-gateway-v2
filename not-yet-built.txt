@@ -69,8 +69,7 @@ S-5.12  partly built: a template file whose path starts with `~` counts as unkno
 S-5.13  partly built: `tool_choice` and `tools` without section 7 and section 6's sampling fields
 S-5.27  partly built: several answers are asked one after another (feature 15, milestone 24.17); the "too long" handling and shortening of the first answer, and the later answers' reuse of the shortened conversation, wait on section 8's shortening (feature 18)
 S-5.30  partly built: an error reply to any answer is the whole reply and the model counts one request in progress throughout (milestone 24.17); cancelling and the list of replies in progress (`GET /admin/replies`) wait on section 8's cancelling (feature 18)
-S-5.31  partly built: S-5.32's clean-up on `/v1/messages` and `/v1/responses` (feature 15) and section 14's picture handling on `/v1/messages` (feature 19); the other steps it lists are built
-S-5.32
+S-5.31  partly built: section 14's picture handling on `/v1/messages` (feature 19); the other steps it lists, S-5.32's clean-up included, are built
 S-5.33
 S-6.1
 S-6.2

@@ -71,3 +71,13 @@ Why S-5.27's shortening is not built: shortening and the "too long" handling are
 Files: `chat/several.rs` (+ `several-tests.rs`), `chat.rs` (`answer` calls it), `chat/body.rs` (`whole`, shared seed reading), `not-yet-built.txt`, outside `tests/serving/chat_several.rs`.
 
 Proposed decisions: (1) An answer whose reply is not a successful chat reply with `choices` is passed on as the whole reply. (2) A reply body over 64 MiB, or cut off, is a 502 transport error naming the model server.
+
+## Done: 24.18 (sprint 24, feature 15: other routes, S-5.31, S-5.32, S-5.16)
+
+The Gateway now cleans up Anthropic Messages, their token count and Responses requests to a local model as a chat's is, after S-5.4's and S-5.5's checks. The body is built from the route's own public fields (the Gateway's fields and llama-server's extras go); tool schemas (`input_schema`, or a Responses tool's `parameters`) and a Responses `text.format.schema` are made safe, tool schemas also taking S-5.18; empty assistant turns are removed and user turns merged unless tools, tool history or a JSON reply are in play; the model's control words are disarmed in `system`, `instructions`, text, tool-use and tool-result blocks, calls, outputs and thinking, and tools carrying them dropped, a `tool_choice` naming one becoming `auto` (Anthropic: `{"type": "auto"}`). A grammar error on either route gets S-5.20's message in the route's own error shape. Key order is kept (S-5.16, tested inside). The chat count already had S-5.8 and S-4.5's clean-up. Other routes stay as S-5.31 says.
+
+Files: `chat/body/clean.rs` (+ `-tests`), `chat/body/history.rs` (`tidy_items`), `chat/body/words.rs` (tools without `function`, helpers shared), `chat/body.rs`, `chat/on_request/early.rs`, `chat/upstream.rs` (`is_chat`), `not-yet-built.txt` (S-5.32 removed; S-5.31 left for section 14's pictures), outside `tests/serving/chat_clean.rs`.
+
+Left: `/v1/messages` pictures (feature 19); real-model check of these routes.
+
+Proposed decisions: (1) The public field lists are the two formats' documented fields (no llama-server extras such as `top_k` on Responses). (2) System and developer items are not joined on these routes (their parts are `input_text`, not `text`). (3) "Tool-or-format" for merging users: tools offered, tool-use or tool-result history, or a JSON reply. (4) A Responses structured-reply schema is made safe but kept under tools (S-5.19's removal is not applied). (5) A tool left with none after drops is sent as an empty list.

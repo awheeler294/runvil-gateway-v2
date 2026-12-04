@@ -62,7 +62,7 @@ fn turn(message: &Value, words: &Words) -> Value {
 
 /// A content: a text, the `text` of each part of a list, or every string
 /// and key of an object.
-fn content(value: &Value, list: &Matcher) -> Value {
+pub(super) fn content(value: &Value, list: &Matcher) -> Value {
     match value {
         Value::String(text) => Value::String(list.disarm(text)),
         Value::Array(parts) => Value::Array(
@@ -88,7 +88,7 @@ fn content(value: &Value, list: &Matcher) -> Value {
 }
 
 /// `value` with every string and key disarmed.
-fn everything(value: &Value, list: &Matcher) -> Value {
+pub(super) fn everything(value: &Value, list: &Matcher) -> Value {
     match value {
         Value::String(text) => Value::String(list.disarm(text)),
         Value::Array(items) => {
@@ -137,7 +137,7 @@ fn calls(value: &Value, list: &Matcher) -> Value {
 
 /// Arguments: JSON text with every string and key inside disarmed, written
 /// back only when something changed; text that is not JSON as it is.
-fn arguments_of(arguments: &Value, list: &Matcher) -> Value {
+pub(super) fn arguments_of(arguments: &Value, list: &Matcher) -> Value {
     let Value::String(text) = arguments else {
         return everything(arguments, list);
     };
@@ -185,9 +185,12 @@ pub(super) fn tools(
     (Value::Array(kept), choice)
 }
 
-/// A field of a tool's (or a choice's) `function`.
+/// A field of a tool's (or a choice's) `function`, else of the tool itself
+/// (an Anthropic or Responses tool has no `function`, S-5.32).
 fn function_field<'a>(tool: &'a Value, key: &str) -> Option<&'a Value> {
-    tool.get("function")?.get(key)
+    tool.get("function")
+        .and_then(|function| function.get(key))
+        .or_else(|| tool.get(key))
 }
 
 /// Whether `tool`'s name or schema carries a word (S-5.25).
@@ -195,7 +198,8 @@ fn carries(tool: &Value, list: &Matcher) -> bool {
     let named = function_field(tool, "name")
         .and_then(Value::as_str)
         .is_some_and(|name| list.finds(name));
-    named || function_field(tool, "parameters").is_some_and(|schema| in_schema(schema, list))
+    let schema = function_field(tool, "parameters").or_else(|| tool.get("input_schema"));
+    named || schema.is_some_and(|schema| in_schema(schema, list))
 }
 
 /// Whether a word is in a property name or an exact value of `schema`.

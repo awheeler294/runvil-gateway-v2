@@ -9,8 +9,22 @@ use serde_json::{Map, Value, json};
 /// turns joined into one `system` turn first.
 pub(super) fn tidy(messages: &[Value], merge_users: bool) -> Vec<Value> {
     let kept: Vec<Value> = messages.iter().filter_map(without_empty).collect();
-    let merged = if merge_users { merge(kept) } else { kept };
+    let merged = if merge_users {
+        merge(kept, "text")
+    } else {
+        kept
+    };
     system_first(merged)
+}
+
+/// `items` of an Anthropic or Responses request tidied (S-5.32): empty
+/// assistant turns removed and, only when `merge_users`, back-to-back
+/// `user` turns merged (a text joined with a list becomes a part of type
+/// `part`); system turns stay where they are (they are not
+/// `text` parts there).
+pub(super) fn tidy_items(items: &[Value], merge_users: bool, part: &str) -> Vec<Value> {
+    let kept: Vec<Value> = items.iter().filter_map(without_empty).collect();
+    if merge_users { merge(kept, part) } else { kept }
 }
 
 /// Whether the model server is asked to continue the last turn (S-5.22):
@@ -87,7 +101,7 @@ fn without_empty(message: &Value) -> Option<Value> {
 }
 
 /// Back-to-back `user` turns made one.
-fn merge(messages: Vec<Value>) -> Vec<Value> {
+fn merge(messages: Vec<Value>, part: &str) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     for message in messages {
         let both_user = |a: &Value| a.get("role").and_then(Value::as_str) == Some("user");
@@ -96,7 +110,7 @@ fn merge(messages: Vec<Value>) -> Vec<Value> {
             && both_user(&message)
             && let (Value::Object(first), Value::Object(second)) = (previous, &message)
         {
-            join(first, second);
+            join(first, second, part);
             continue;
         }
         out.push(message);
@@ -107,7 +121,7 @@ fn merge(messages: Vec<Value>) -> Vec<Value> {
 /// Puts the user turn `second` into `first`: two texts are joined with a
 /// blank line (the other when one is empty), else both become lists of
 /// text parts and are put together; a `name` they do not share is removed.
-fn join(first: &mut Map<String, Value>, second: &Map<String, Value>) {
+fn join(first: &mut Map<String, Value>, second: &Map<String, Value>, part: &str) {
     let content = match (first.get("content"), second.get("content")) {
         (Some(Value::String(a)), Some(Value::String(b))) => Value::String(if a.is_empty() {
             b.clone()
@@ -117,8 +131,8 @@ fn join(first: &mut Map<String, Value>, second: &Map<String, Value>) {
             format!("{a}\n\n{b}")
         }),
         (a, b) => {
-            let mut parts = as_parts(a);
-            parts.extend(as_parts(b));
+            let mut parts = as_parts(a, part);
+            parts.extend(as_parts(b, part));
             Value::Array(parts)
         }
     };
@@ -130,10 +144,10 @@ fn join(first: &mut Map<String, Value>, second: &Map<String, Value>) {
 
 /// `content` as a list of parts: a text becomes one text part (none when
 /// empty).
-fn as_parts(content: Option<&Value>) -> Vec<Value> {
+fn as_parts(content: Option<&Value>, part: &str) -> Vec<Value> {
     match content {
         Some(Value::String(text)) if !text.is_empty() => {
-            vec![json!({"type": "text", "text": text})]
+            vec![json!({"type": part, "text": text})]
         }
         Some(Value::Array(parts)) => parts.clone(),
         _ => Vec::new(),

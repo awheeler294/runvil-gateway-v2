@@ -98,13 +98,24 @@ pub(in crate::chat) fn sent(
             completions::PATH,
             completions::body(request, &started_as, context),
         ),
-        Ask::Post(path, request, _) => Sent::Post(path, llama_routes::passed(request, &started_as)),
+        Ask::Post(path, request, _) => {
+            let cleaned = body::cleaned(
+                path,
+                request,
+                &started_as,
+                words.unwrap_or(&Words::fallback()),
+            );
+            Sent::Post(
+                path,
+                cleaned.unwrap_or_else(|| llama_routes::passed(request, &started_as)),
+            )
+        }
         Ask::Get(path) => Sent::Get(path),
     }
 }
 
 /// The control words of the model `name` for `ask` (S-5.23), only a chat
-/// needs them: built on the model's first chat from its file and its
+/// (and a Messages or Responses request, S-5.32) needs them: built on the model's first chat from its file and its
 /// template, then kept with its server. When the file could not be read in
 /// time they are built without it and not kept.
 pub(in crate::chat) async fn words_of(
@@ -113,7 +124,8 @@ pub(in crate::chat) async fn words_of(
     ask: Ask<'_>,
     upstream: &Upstream,
 ) -> Option<Arc<Words>> {
-    if !matches!(ask, Ask::Chat(_)) {
+    let cleaned = matches!(ask, Ask::Post(path, ..) if body::is_cleaned(path));
+    if !matches!(ask, Ask::Chat(_)) && !cleaned {
         return None;
     }
     if let Some(words) = upstream.words.get() {
