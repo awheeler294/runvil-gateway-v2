@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { type Shown, clearNotices, clearRestart, dismiss, notify, setRestart, watch } from "./notices.ts";
+import { type Shown, clearLoadFailures, clearNotices, clearRestart, dismiss, notify, setRestart, watch } from "./notices.ts";
 
 test("s20_6_a_notices_watcher_hears_changes_until_its_stop", () => {
   const heard: Shown[] = [];
@@ -77,5 +77,18 @@ test("s20_21_s20_22_the_restart_notice_goes_when_a_switch_back_needs_no_restart"
   const told = heard.length;
   clearRestart();
   assert.equal(heard.length, told, "nothing to clear: nobody is told");
+  stop();
+});
+
+test("s20_6_a_models_load_failure_notice_goes_by_its_name_and_no_other_notice_does", () => {
+  const heard: Shown[] = [];
+  const stop = watch((now) => heard.push(now));
+  notify("error", "m ran out of memory", { model: "m" });
+  notify("error", "n ran out of memory", { model: "n" });
+  notify("error", "another refusal");
+  notify("success", "m: a green one");
+  clearLoadFailures("m");
+  assert.deepEqual(heard.at(-1)?.notices.map((notice) => notice.text), ["n ran out of memory", "another refusal", "m: a green one"]);
+  clearNotices();
   stop();
 });

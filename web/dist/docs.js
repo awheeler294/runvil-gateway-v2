@@ -73,6 +73,12 @@
       change({ ...shown, notices: [] });
     }
   }
+  function clearLoadFailures(model) {
+    const kept = shown.notices.filter((notice) => notice.model !== model);
+    if (kept.length !== shown.notices.length) {
+      change({ ...shown, notices: kept });
+    }
+  }
   function dismiss(notice) {
     change({ ...shown, notices: shown.notices.filter((known) => known !== notice) });
   }
@@ -11974,6 +11980,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         return;
       }
       if (read2.phase === "ready") {
+        if (job.seenActive) {
+          deps.loaded(name);
+        }
         job.end();
       } else if ((read2.phase === "failed" || read2.phase === "unloaded") && job.seenActive) {
         if (read2.phase === "failed" && read2.error !== null) {
@@ -12023,6 +12032,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
               deps.notify("error", refusal.message, deps.failedLoad(name, refusal.message));
             }
             const evicted = readEvicted(deps.report(answer));
+            if (answer !== void 0 && answer.status >= 200 && answer.status < 300) {
+              deps.loaded(name);
+            }
             if (evicted.length > 0) {
               deps.notify("success", `Unloaded ${evicted.join(", ")} to make room.`);
             }
@@ -12097,7 +12109,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     },
     limit: within,
     notify,
-    failedLoad: (name, error) => failedLoadExtra(name, error, pageMode())
+    failedLoad: (name, error) => ({ ...failedLoadExtra(name, error, pageMode()), model: name }),
+    loaded: clearLoadFailures
   });
 
   // src/screens/local/details.ts

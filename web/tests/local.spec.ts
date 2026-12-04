@@ -404,6 +404,29 @@ async function loadOutlivesItsAnswer(page: Page, open: Open): Promise<void> {
   await expect(root.locator(".rv-notice")).toHaveCount(0);
 }
 
+async function goodLoadClearsItsFailure(page: Page, open: Open): Promise<void> {
+  await page.clock.install();
+  const fake = await fakeGateway(page);
+  fake.rows = [libraryRow(QWEN, { title: "Qwen3-4B-GGUF" })];
+  fake.load = { status: 502, body: envelope("llama-server ran out of graphics memory", "model_load_failed") };
+  const { opened } = await open();
+  const { root } = opened;
+  await action(root).click();
+  await expect(root.locator(".rv-error .rv-notice-text")).toHaveText("llama-server ran out of graphics memory");
+  // The owner's decision (2026-12-04): a good load of the same model clears its own notice.
+  fake.rows = [libraryRow(QWEN, { title: "Qwen3-4B-GGUF", state: "ready", loaded: true })];
+  fake.load = { status: 200, body: { status: "loaded", evicted: [], context: 32_768, max_context: null } };
+  await expect(action(root)).toHaveText("Load");
+  await action(root).click();
+  await expect(action(root)).toHaveText("✓ Loaded");
+  await expect(root.locator(".rv-error")).toHaveCount(0);
+  expect(pageErrors(opened)).toEqual([]);
+}
+
+test("s20_6_s20_11_a_good_load_clears_that_models_failed_load_notice_in_a_browser", async ({ page, gateway }) => {
+  await goodLoadClearsItsFailure(page, async () => ({ opened: await inBrowser(page, gateway), callsFrom: gateway.origin }));
+});
+
 test("s20_11_a_load_whose_answer_never_came_is_followed_to_its_end_in_a_browser", async ({ page, gateway }) => {
   await loadOutlivesItsAnswer(page, async () => ({ opened: await inBrowser(page, gateway), callsFrom: gateway.origin }));
 });

@@ -16,7 +16,7 @@ import type { Method } from "../types/routes.ts";
 import type { PathOf } from "../core/api.ts";
 import { pageMode, report, send } from "../core/api.ts";
 import { SYSTEM } from "../core/hardware.ts";
-import { type NoticeExtra, notify } from "../core/notices.ts";
+import { type NoticeExtra, clearLoadFailures, notify } from "../core/notices.ts";
 import { askAgain, every } from "../core/poll.ts";
 import { type Stop, type Watchable, makeStore } from "../core/store.ts";
 import type { LoadProgress, LoadedModel, RemovedModel } from "../types/api.ts";
@@ -158,6 +158,8 @@ export interface LoadsDeps {
   notify(kind: "success" | "error", text: string, extra?: NoticeExtra): void;
   /** What the red notice of `name`'s failed load with `error` carries: the link to its log (decision 538). */
   failedLoad(name: string, error: string): NoticeExtra;
+  /** `name` loaded: its own failed-load notice goes (the owner's decision, 2026-12-04). */
+  loaded(name: string): void;
 }
 
 /** The loads' store. */
@@ -238,6 +240,9 @@ export function loadsStore(deps: LoadsDeps): LoadsStore {
       return;
     }
     if (read.phase === "ready") {
+      if (job.seenActive) {
+        deps.loaded(name);
+      }
       job.end();
     } else if ((read.phase === "failed" || read.phase === "unloaded") && job.seenActive) {
       if (read.phase === "failed" && read.error !== null) {
@@ -292,6 +297,9 @@ export function loadsStore(deps: LoadsDeps): LoadsStore {
             deps.notify("error", refusal.message, deps.failedLoad(name, refusal.message));
           }
           const evicted = readEvicted(deps.report(answer));
+          if (answer !== undefined && answer.status >= 200 && answer.status < 300) {
+            deps.loaded(name);
+          }
           if (evicted.length > 0) {
             deps.notify("success", `Unloaded ${evicted.join(", ")} to make room.`);
           }
@@ -372,5 +380,6 @@ export const loads: LoadsStore = loadsStore({
   },
   limit: within,
   notify,
-  failedLoad: (name, error) => failedLoadExtra(name, error, pageMode()),
+  failedLoad: (name, error) => ({ ...failedLoadExtra(name, error, pageMode()), model: name }),
+  loaded: clearLoadFailures,
 });

@@ -90,6 +90,7 @@ function fakeLoads() {
   const timers = new Map<number, () => Promise<void>>();
   let id = 0;
   const notices: string[] = [];
+  const loadedNames: string[] = [];
   const reported: number[] = [];
   let refreshed = 0;
   let refreshHangs = false;
@@ -128,11 +129,13 @@ function fakeLoads() {
     },
     notify: (kind, text, extra) => notices.push(`${kind}: ${text}${extra?.aside === undefined ? "" : ` [${extra.aside}]`}`),
     failedLoad: (name, error) => ({ aside: `the log of ${name} for ${error}` }),
+    loaded: (name) => loadedNames.push(name),
   });
   return {
     store,
     calls,
     notices,
+    loadedNames,
     reported,
     timers: () => timers.size,
     refreshed: () => refreshed,
@@ -384,4 +387,45 @@ test("s20_12_a_refused_removal_is_reported_and_claims_nothing", async () => {
   assert.deepEqual(fake.notices, [], "no green notice");
   assert.equal(fake.refreshed(), 1);
   assert.equal(fake.store.now()[NAME], undefined, "its buttons work again");
+});
+
+test("s20_6_s20_11_a_good_load_clears_that_models_own_failure_notice_and_a_failed_one_does_not", async () => {
+  // The owner's decision (2026-12-04, beyond the spec; SPEC-QUESTIONS row 90).
+  const fake = fakeLoads();
+  const stop = fake.store.watch(() => {});
+  const failing = fake.store.load("m");
+  await fake.answer(POST_LOAD, { status: 502, body: JSON.stringify({ error: { message: "out of memory", type: "server_error", code: "model_load_failed" } }), contentType: JSON_TYPE });
+  await failing;
+  assert.deepEqual(fake.loadedNames, [], "a failed load clears nothing");
+  const loading = fake.store.load("m");
+  await fake.answer(POST_LOAD, ok({ status: "loaded", model: "m", evicted: [] }));
+  await loading;
+  assert.deepEqual(fake.loadedNames, ["m"]);
+  stop();
+});
+
+test("s20_6_s20_11_a_load_seen_ready_by_its_progress_clears_that_models_failure_notice", async () => {
+  const fake = fakeLoads();
+  const stop = fake.store.watch(() => {});
+  const loading = fake.store.load(NAME);
+  await fake.answer(POST_LOAD, { status: 0, body: "", contentType: null });
+  await fake.tick();
+  await fake.answer(PROGRESS, progress("loading", 0.5));
+  await fake.tick();
+  await fake.answer(PROGRESS, progress("ready", 1));
+  await loading;
+  assert.ok(fake.loadedNames.length > 0 && fake.loadedNames.every((name) => name === NAME), "only this model (asking twice is harmless)");
+  stop();
+});
+
+test("s20_6_s20_11_a_stale_ready_from_an_earlier_load_clears_nothing", async () => {
+  const fake = fakeLoads();
+  const stop = fake.store.watch(() => {});
+  const loading = fake.store.load(NAME);
+  await fake.answer(POST_LOAD, { status: 0, body: "", contentType: null });
+  await fake.tick();
+  await fake.answer(PROGRESS, progress("ready", 1));
+  await loading;
+  assert.deepEqual(fake.loadedNames, [], "no loading seen: the ready is the earlier load's");
+  stop();
 });

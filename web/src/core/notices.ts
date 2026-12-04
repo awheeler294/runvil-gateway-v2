@@ -18,6 +18,8 @@ export interface NoticeExtra {
   readonly link?: NoticeLink;
   /** Words in the link's place (inside Workshop's panel), shown dim. */
   readonly aside?: string;
+  /** The model whose failed load this notice reports (the owner's decision, 2026-12-04). */
+  readonly model?: string;
 }
 
 /** A red (error) or green (success) notice. */
@@ -66,6 +68,14 @@ export function notify(kind: Notice["kind"], text: string, extra: NoticeExtra = 
 export function clearNotices(): void {
   if (shown.notices.length > 0) {
     change({ ...shown, notices: [] });
+  }
+}
+
+/** Removes the failed-load notices of `model` only, after it loaded; other notices stay. */
+export function clearLoadFailures(model: string): void {
+  const kept = shown.notices.filter((notice) => notice.model !== model);
+  if (kept.length !== shown.notices.length) {
+    change({ ...shown, notices: kept });
   }
 }
 
