@@ -14,12 +14,15 @@ PLAN-24-REQUESTS.md, PLAN-24-QUEUE.md, PLAN-24-GATEWAY-SCREEN.md).
   milestones). Why: on 2026-12-04 a real load of Qwen3-4B (40k context) ran
   out of graphics memory on this laptop's Intel Arc 140V, which shares the
   laptop's 16 GB; it loaded once the owner closed some programs.
-- **Questions for the owner in the plan:** (1) may a helper read
-  llama.cpp's public `ggml-backend.h`, and may the program run a hidden
-  probe mode with `libloading`? (recommended: yes); (2) 10 milestones
-  against the roadmap's 4 to 6 (recommended: 25.0 to 25.8 and 25.10, leave
-  25.9 for later). New folders `llama/estimate/` and `llama/fit/` sit inside
-  the llama area (no approval needed).
+- **Reviewed by Fable (2026-12-04); the plan file was changed** (its "What
+  the review changed" list). Order of work: 25.0, 25.2 (with a small real
+  check of the Vulkan reading straight after), 25.3 to 25.8, 25.1, 25.10.
+  25.9 is a "can wait" list. Answered by the owner: a helper may read
+  `ggml-backend.h` (in CLAUDE.md), and the hidden probe mode is fine.
+- **Still open in the plan:** (1) may six small extras wait with the
+  planner (25.9, b to g)? (2) may the helper also read `ggml-vulkan.h` if
+  `ggml-backend.h` is not enough? (3) may 25.1 be built after 25.8?
+  (recommended: yes to all three). New SPEC-QUESTIONS rows 91 and 92.
 - **The Workshop try (WORKSHOP-TRY.md) at the end of the sprint**, steps in
   full, File Explorer opened on the swap file.
 
@@ -198,9 +201,9 @@ never delete it; the R-95 rules still apply (dictation only).
 0a. The extra "is it really our model server?" readiness check (24.3's
    finding; KNOWN-PROBLEMS.md's one-off test failure): recommended as a
    SPEC-QUESTIONS row first, not built.
-1. Sprint 25's plan (PLAN-25-CARDS.md): the owner's go-ahead (after Fable's
-   review, if wanted) and its two questions (reading `ggml-backend.h` and
-   a probe mode; the sprint's size).
+1. Sprint 25's plan (PLAN-25-CARDS.md, reviewed by Fable 2026-12-04): the
+   owner's go-ahead and its three open questions (the six extras waiting;
+   reading `ggml-vulkan.h` if needed; 25.1 after 25.8).
 2. The Workshop try for sprint 24 (WORKSHOP-TRY.md), if not done yet.
 3. Where Linux and macOS, releases and the last checks go (after the
    owner talks to Andrew).
