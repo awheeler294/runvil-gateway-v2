@@ -287,6 +287,25 @@ export async function fileInBrowser(path: FilePath): Promise<FileAnswer | undefi
   return "words" in read ? { words: read.words } : { words: unreadable(answer.status) };
 }
 
+/**
+ * The stop button's one call (S-20.28), in a browser only: exactly `POST
+ * /shutdown` with the page's cookie, the answer as it came. It is the only
+ * way the page sends that route: [`send`] and Try it never do (decision
+ * 537). When the Gateway accepts (any 2xx, C-3.7) the page asks for nothing
+ * more. In Workshop's panel, which has its own Quit, or when the page may
+ * not call, nothing is sent and it gives `undefined`.
+ */
+export async function stopGateway(): Promise<Answer | undefined> {
+  if (state !== "live" || mode !== "browser") {
+    return undefined;
+  }
+  const answer = await transport("POST", "/shutdown", null);
+  if (answer.status >= 200 && answer.status < 300) {
+    state = "inert";
+  }
+  return answer;
+}
+
 /** Reads `answer` as S-20.6 says (notices, banner, S-20.3); its JSON, or `undefined`. */
 export function report(answer: Answer | undefined): unknown {
   return answer === undefined ? undefined : read(answer);

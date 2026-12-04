@@ -39,3 +39,4 @@
   max-width: 700px;
   padding-left: 24px;
 }
+.rv-settings-nav[hidden] { display: none; }

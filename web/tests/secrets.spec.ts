@@ -149,7 +149,7 @@ async function secretsScreen(page: Page, open: Open): Promise<void> {
   const { root } = opened;
 
   // In Settings' side list after Engines, named API Keys (decision 624).
-  await expect(root.locator(".rv-set-item")).toContainText(["System", "Engines", "API Keys"]);
+  await expect(root.locator(".rv-set-item")).toContainText(["System", "Gateway", "Engines", "API Keys"]);
   await expect(root.locator(".rv-set-item.rv-active")).toHaveText("API Keys");
   await expect(root.locator(".rv-sec-title")).toHaveText("API Keys");
   await expect(root.locator(".rv-sec-note").first()).toHaveText(

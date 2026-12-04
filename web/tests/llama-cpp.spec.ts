@@ -218,11 +218,11 @@ async function settingsShowsLlama(page: Page, open: Open): Promise<void> {
   // llama.cpp inside under its own heading; API is its own rail item since
   // 16.48 (decision 533), no longer a section here.
   const sections = root.locator(".rv-set-item");
-  await expect(sections).toHaveText(["System", "Engines", "API Keys", "Security"]);
+  await expect(sections).toHaveText(["System", "Gateway", "Engines", "API Keys", "Security"]);
   await expect(sections.first()).toHaveAttribute("aria-current", "page");
-  await sections.nth(1).click();
+  await sections.nth(2).click();
   await expect.poll(() => new URL(opened.frame().url()).hash).toBe("#/settings/engines");
-  await expect(sections.nth(1)).toHaveAttribute("aria-current", "page");
+  await expect(sections.nth(2)).toHaveAttribute("aria-current", "page");
   await expect(root.locator(".rv-llama-heading")).toHaveText("llama.cpp");
   await expect(root.locator(".rv-llama-page-note")).toHaveText("The program that runs local models.");
 

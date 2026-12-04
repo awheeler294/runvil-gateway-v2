@@ -107,12 +107,12 @@
   // src/core/frame.ts
   var PRODUCT = "Runvil Gateway";
   function element(tag, className, text8) {
-    const made = document.createElement(tag);
-    made.className = className;
+    const made2 = document.createElement(tag);
+    made2.className = className;
     if (text8 !== void 0) {
-      made.textContent = text8;
+      made2.textContent = text8;
     }
-    return made;
+    return made2;
   }
   function titleBar(back, screenName, right) {
     const bar = element("header", "rv-titlebar");
@@ -504,6 +504,16 @@
     const read2 = readHere(answer);
     return "words" in read2 ? { words: read2.words } : { words: unreadable(answer.status) };
   }
+  async function stopGateway() {
+    if (state !== "live" || mode !== "browser") {
+      return void 0;
+    }
+    const answer = await transport("POST", "/shutdown", null);
+    if (answer.status >= 200 && answer.status < 300) {
+      state = "inert";
+    }
+    return answer;
+  }
   function report(answer) {
     return answer === void 0 ? void 0 : read(answer);
   }
@@ -620,7 +630,7 @@
     clearTimeout: (handle) => clearTimeout(handle)
   };
   function repeat(intervalMs, task, env) {
-    let stopped = false;
+    let stopped2 = false;
     let round = 0;
     const timers = /* @__PURE__ */ new Set();
     let unwatch;
@@ -641,7 +651,7 @@
     };
     const tick = () => {
       clear();
-      if (stopped || !env.live()) {
+      if (stopped2 || !env.live()) {
         return;
       }
       if (!env.showing()) {
@@ -651,7 +661,7 @@
       round += 1;
       const mine = round;
       const go = (delay) => {
-        if (mine === round && !stopped) {
+        if (mine === round && !stopped2) {
           round += 1;
           clear();
           later(delay, tick);
@@ -663,7 +673,7 @@
     tick();
     return {
       stop() {
-        stopped = true;
+        stopped2 = true;
         clear();
       },
       now: () => tick()
@@ -1048,7 +1058,7 @@
       restartRequired: reply.restart_required === true,
       fileChanged: reply.file_changed_since_staged === true,
       config: objectOf(reply.config) ?? null,
-      rows: list(changes2).map(readRow).filter((row2) => row2 !== void 0)
+      rows: list(changes2).map(readRow).filter((row3) => row3 !== void 0)
     };
   }
 
@@ -1073,11 +1083,11 @@
     let used = 0;
     let revision2 = null;
     let failed2 = null;
-    const made = makeStore(
+    const made2 = makeStore(
       { known: false, dirty: false, busy: null, restart: false, review: null },
       () => deps.every(DIRTY_EVERY_MS, () => ask(false))
     );
-    const change2 = (next) => made.set({ ...made.store.now(), ...next });
+    const change2 = (next) => made2.set({ ...made2.store.now(), ...next });
     async function ask(fresh) {
       asked2 += 1;
       const mine = asked2;
@@ -1092,7 +1102,7 @@
       }
       used = mine;
       change2({ known: true, dirty: read2.dirty });
-      const now = made.store.now();
+      const now = made2.store.now();
       if (now.busy !== null) {
         return;
       }
@@ -1150,7 +1160,7 @@
       await ask(true);
     }
     async function alone(which, run) {
-      if (made.store.now().busy !== null) {
+      if (made2.store.now().busy !== null) {
         return { kind: "busy" };
       }
       change2({ busy: which });
@@ -1161,7 +1171,7 @@
       }
     }
     return {
-      ...made.store,
+      ...made2.store,
       refresh: () => ask(true),
       review,
       apply: () => alone("apply", async () => {
@@ -1363,7 +1373,7 @@
     }
     return `Revert all ${count6} changes? They are thrown away, ${stay}`;
   }
-  function openBar(deps, show) {
+  function openBar(deps, show2) {
     const { store } = deps;
     let open = false;
     let asking = false;
@@ -1395,7 +1405,7 @@
     };
     const render = () => {
       if (!closed) {
-        show(view(store.now()));
+        show2(view(store.now()));
       }
     };
     const cleanup = makeCleanup();
@@ -1488,22 +1498,22 @@
 
   // src/parts/changes/draw.ts
   function button(className, words, focus, act, disabled = false) {
-    const made = element("button", className, words);
-    made.type = "button";
-    made.disabled = disabled;
-    made.dataset["focus"] = focus;
-    made.addEventListener("click", act);
-    return made;
+    const made2 = element("button", className, words);
+    made2.type = "button";
+    made2.disabled = disabled;
+    made2.dataset["focus"] = focus;
+    made2.addEventListener("click", act);
+    return made2;
   }
   function line(className, role, cells) {
-    const made = element("div", className);
-    made.setAttribute("role", "row");
+    const made2 = element("div", className);
+    made2.setAttribute("role", "row");
     for (const [cellClass, words] of cells) {
       const cell2 = element("span", cellClass, words);
       cell2.setAttribute("role", role);
-      made.append(cell2);
+      made2.append(cell2);
     }
-    return made;
+    return made2;
   }
   function reviewBox(review, busy, act, links) {
     const box = element("div", "rv-review");
@@ -1529,12 +1539,12 @@
         ["rv-review-h", "Takes effect"]
       ])
     );
-    for (const row2 of review.rows) {
+    for (const row3 of review.rows) {
       const shown3 = line("rv-review-row", "cell", [
-        ["rv-review-path", row2.path],
-        [`rv-review-now${row2.secret ? " rv-review-key" : ""}`, row2.now],
-        [`rv-review-after${row2.secret ? " rv-review-key" : ""}`, row2.after],
-        [`rv-review-when${row2.restart ? " rv-review-restart" : ""}`, row2.when]
+        ["rv-review-path", row3.path],
+        [`rv-review-now${row3.secret ? " rv-review-key" : ""}`, row3.now],
+        [`rv-review-after${row3.secret ? " rv-review-key" : ""}`, row3.after],
+        [`rv-review-when${row3.restart ? " rv-review-restart" : ""}`, row3.when]
       ]);
       table2.append(shown3);
     }
@@ -1597,7 +1607,7 @@
     place2.hidden = true;
     host.append(place2);
     let wanted;
-    const show = (view) => {
+    const show2 = (view) => {
       const now = document.activeElement;
       if (now !== null && now !== document.body && !place2.contains(now)) {
         wanted = void 0;
@@ -1611,7 +1621,7 @@
         again.focus();
       }
     };
-    const bar = openBar({ store: changes, restart: setRestart, clearNotices }, show);
+    const bar = openBar({ store: changes, restart: setRestart, clearNotices }, show2);
     return () => bar.stop();
   }
 
@@ -1627,16 +1637,16 @@
   var SYSTEM = "/admin/system";
   var HARDWARE_EVERY_MS = 15e3;
   function systemSource(deps) {
-    const made = makeStore(
+    const made2 = makeStore(
       void 0,
       () => deps.every(HARDWARE_EVERY_MS, async () => {
         const answer = await deps.ask();
         if (answer !== void 0) {
-          made.set(answer);
+          made2.set(answer);
         }
       })
     );
-    return made.store;
+    return made2.store;
   }
   var systemAnswers = systemSource({
     ask: () => get(SYSTEM),
@@ -1747,12 +1757,12 @@
     if (!Array.isArray(models)) {
       return void 0;
     }
-    return models.map(readRow2).filter((row2) => row2 !== void 0);
+    return models.map(readRow2).filter((row3) => row3 !== void 0);
   }
   function libraryStore(deps) {
     let asked2 = 0;
     let used = 0;
-    const made = makeStore({ known: false, rows: [] }, () => deps.every(LIST_EVERY_MS, () => ask(false)));
+    const made2 = makeStore({ known: false, rows: [] }, () => deps.every(LIST_EVERY_MS, () => ask(false)));
     async function ask(fresh) {
       asked2 += 1;
       const mine = asked2;
@@ -1766,9 +1776,9 @@
         return;
       }
       used = mine;
-      made.set({ known: true, rows: rows3 });
+      made2.set({ known: true, rows: rows3 });
     }
-    return { ...made.store, refresh: () => ask(true) };
+    return { ...made2.store, refresh: () => ask(true) };
   }
   var library = libraryStore({
     ask(fresh) {
@@ -1805,22 +1815,22 @@
   }
   function readDownloads(value) {
     const rows3 = loose(value).downloads;
-    return Array.isArray(rows3) ? rows3.map(readRow3).filter((row2) => row2 !== void 0) : void 0;
+    return Array.isArray(rows3) ? rows3.map(readRow3).filter((row3) => row3 !== void 0) : void 0;
   }
   function dueToAsk(rows3, sinceMs) {
-    return sinceMs >= (rows3.some((row2) => row2.status === "running") ? RUNNING_EVERY_MS : IDLE_EVERY_MS);
+    return sinceMs >= (rows3.some((row3) => row3.status === "running") ? RUNNING_EVERY_MS : IDLE_EVERY_MS);
   }
   function percentOf(fraction) {
     return fraction === null ? 0 : Math.floor(Math.min(1, Math.max(0, fraction)) * 100);
   }
   var NAME_MAX = 26;
   function rollup(rows3) {
-    const running = rows3.filter((row2) => row2.status === "running");
+    const running = rows3.filter((row3) => row3.status === "running");
     const first = running[0];
     if (first === void 0) {
       return null;
     }
-    const average = running.reduce((sum, row2) => sum + (row2.fraction ?? 0), 0) / running.length;
+    const average = running.reduce((sum, row3) => sum + (row3.fraction ?? 0), 0) / running.length;
     if (running.length > 1) {
       return { label: `${running.length} downloads`, whole: null, percent: percentOf(average) };
     }
@@ -1829,25 +1839,25 @@
   }
   function runningFor(rows3, source) {
     const wanted = source.toLowerCase();
-    return rows3.find((row2) => row2.status === "running" && row2.source.toLowerCase() === wanted);
+    return rows3.find((row3) => row3.status === "running" && row3.source.toLowerCase() === wanted);
   }
   function endings(seen, rows3) {
-    const listed = new Set(rows3.map((row2) => row2.id));
+    const listed = new Set(rows3.map((row3) => row3.id));
     const next = new Set([...seen].filter((id) => listed.has(id)));
     const notices = [];
-    for (const row2 of rows3) {
-      if (row2.id === null) {
+    for (const row3 of rows3) {
+      if (row3.id === null) {
         continue;
       }
-      if (row2.status === "running") {
-        next.add(row2.id);
-      } else if (next.delete(row2.id)) {
-        if (row2.status === "done") {
-          notices.push({ kind: "success", text: `Download finished: ${row2.source}` });
-        } else if (row2.status === "cancelled") {
+      if (row3.status === "running") {
+        next.add(row3.id);
+      } else if (next.delete(row3.id)) {
+        if (row3.status === "done") {
+          notices.push({ kind: "success", text: `Download finished: ${row3.source}` });
+        } else if (row3.status === "cancelled") {
           notices.push({ kind: "error", text: "Download cancelled" });
         } else {
-          notices.push({ kind: "error", text: `Download failed: ${row2.error ?? row2.source}` });
+          notices.push({ kind: "error", text: `Download failed: ${row3.error ?? row3.source}` });
         }
       }
     }
@@ -1859,15 +1869,15 @@
     let asked2 = 0;
     let used = 0;
     let following;
-    const made = makeStore(
+    const made2 = makeStore(
       { known: false, rows: [], starting: [], cancelling: [] },
       () => deps.every(RUNNING_EVERY_MS, async () => {
-        if (dueToAsk(made.store.now().rows, deps.now() - lastAsked)) {
+        if (dueToAsk(made2.store.now().rows, deps.now() - lastAsked)) {
           await ask();
         }
       })
     );
-    const change2 = (next) => made.set({ ...made.store.now(), ...next });
+    const change2 = (next) => made2.set({ ...made2.store.now(), ...next });
     async function ask() {
       lastAsked = deps.now();
       asked2 += 1;
@@ -1887,9 +1897,9 @@
         deps.notify(notice.kind, notice.text);
       }
       change2({ known: true, rows: rows3 });
-      const runs = rows3.some((row2) => row2.status === "running");
+      const runs = rows3.some((row3) => row3.status === "running");
       if (runs && following === void 0) {
-        following = made.store.watch(() => void 0);
+        following = made2.store.watch(() => void 0);
       } else if (!runs && following !== void 0) {
         const stop = following;
         following = void 0;
@@ -1900,10 +1910,10 @@
       }
     }
     return {
-      ...made.store,
+      ...made2.store,
       async start(source) {
         const key = source.toLowerCase();
-        const now = made.store.now();
+        const now = made2.store.now();
         if (now.starting.includes(key) || runningFor(now.rows, source) !== void 0) {
           return;
         }
@@ -1920,19 +1930,19 @@
           }
           await ask();
         } finally {
-          change2({ starting: made.store.now().starting.filter((one) => one !== key) });
+          change2({ starting: made2.store.now().starting.filter((one) => one !== key) });
         }
       },
       async cancel(id) {
-        if (made.store.now().cancelling.includes(id)) {
+        if (made2.store.now().cancelling.includes(id)) {
           return;
         }
-        change2({ cancelling: [...made.store.now().cancelling, id] });
+        change2({ cancelling: [...made2.store.now().cancelling, id] });
         try {
           deps.report(await deps.send("DELETE", `${DOWNLOADS}/${id}`, null));
           await ask();
         } finally {
-          change2({ cancelling: made.store.now().cancelling.filter((one) => one !== id) });
+          change2({ cancelling: made2.store.now().cancelling.filter((one) => one !== id) });
         }
       }
     };
@@ -1990,23 +2000,469 @@
     mount: drawBar
   });
 
+  // src/services/gateway-stopped.ts
+  var made = makeStore(false, () => () => void 0);
+  var stopped = made.store;
+  function markStopped() {
+    made.set(true);
+  }
+
+  // src/services/stage-settings.ts
+  var CONFIG = "/admin/config";
+  var PENDING2 = "/admin/config-pending";
+  var NotJson = class extends Error {
+  };
+  var SPACE = /* @__PURE__ */ new Set([" ", "	", "\n", "\r"]);
+  var LITERAL = /^(?:-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)$/;
+  function skip(text8, from) {
+    let i = from;
+    while (i < text8.length && SPACE.has(text8.charAt(i))) {
+      i += 1;
+    }
+    return i;
+  }
+  function stringEnd(text8, from) {
+    let i = from + 1;
+    while (i < text8.length) {
+      const c = text8.charAt(i);
+      if (c === "\\") {
+        i += 2;
+      } else if (c === '"') {
+        return i + 1;
+      } else {
+        i += 1;
+      }
+    }
+    throw new NotJson();
+  }
+  function members(text8, from) {
+    const list2 = [];
+    let i = skip(text8, from + 1);
+    if (text8.charAt(i) === "}") {
+      return { list: list2, close: i };
+    }
+    for (; ; ) {
+      if (text8.charAt(i) !== '"') {
+        throw new NotJson();
+      }
+      const keyEnd = stringEnd(text8, i);
+      const key = JSON.parse(text8.slice(i, keyEnd));
+      i = skip(text8, keyEnd);
+      if (text8.charAt(i) !== ":") {
+        throw new NotJson();
+      }
+      const start2 = skip(text8, i + 1);
+      const end = valueEnd(text8, start2);
+      list2.push({ key, start: start2, end });
+      i = skip(text8, end);
+      if (text8.charAt(i) === "}") {
+        return { list: list2, close: i };
+      }
+      if (text8.charAt(i) !== ",") {
+        throw new NotJson();
+      }
+      i = skip(text8, i + 1);
+    }
+  }
+  function valueEnd(text8, from) {
+    const c = text8.charAt(from);
+    if (c === '"') {
+      return stringEnd(text8, from);
+    }
+    if (c === "{") {
+      return members(text8, from).close + 1;
+    }
+    if (c === "[") {
+      let i2 = skip(text8, from + 1);
+      if (text8.charAt(i2) === "]") {
+        return i2 + 1;
+      }
+      for (; ; ) {
+        i2 = skip(text8, valueEnd(text8, i2));
+        if (text8.charAt(i2) === "]") {
+          return i2 + 1;
+        }
+        if (text8.charAt(i2) !== ",") {
+          throw new NotJson();
+        }
+        i2 = skip(text8, i2 + 1);
+      }
+    }
+    let i = from;
+    while (i < text8.length && !SPACE.has(text8.charAt(i)) && !",]}".includes(text8.charAt(i))) {
+      i += 1;
+    }
+    if (!LITERAL.test(text8.slice(from, i))) {
+      throw new NotJson();
+    }
+    return i;
+  }
+  function find2(list2, key) {
+    return list2.filter((member) => member.key === key).at(-1);
+  }
+  function setIn(text8, from, path, value) {
+    const [key, ...rest2] = path;
+    const { list: list2, close } = members(text8, from);
+    const found = find2(list2, key);
+    if (found !== void 0) {
+      if (rest2.length === 0) {
+        return text8.slice(0, found.start) + value + text8.slice(found.end);
+      }
+      if (text8.charAt(found.start) !== "{") {
+        throw new NotJson();
+      }
+      return setIn(text8, found.start, rest2, value);
+    }
+    const inner = rest2.reduceRight((made2, name) => `{${JSON.stringify(name)}:${made2}}`, value);
+    const member = `${JSON.stringify(key)}:${inner}`;
+    const last = list2.at(-1);
+    return last === void 0 ? text8.slice(0, close) + member + text8.slice(close) : `${text8.slice(0, last.end)},${member}${text8.slice(last.end)}`;
+  }
+  function setAt(text8, path, value) {
+    try {
+      const start2 = skip(text8, 0);
+      if (text8.charAt(start2) !== "{" || skip(text8, valueEnd(text8, start2)) !== text8.length) {
+        return void 0;
+      }
+      return setIn(text8, start2, path, value);
+    } catch {
+      return void 0;
+    }
+  }
+  function configText(body) {
+    try {
+      const start2 = skip(body, 0);
+      if (body.charAt(start2) !== "{") {
+        return void 0;
+      }
+      const found = find2(members(body, start2).list, "config");
+      return found === void 0 || body.charAt(found.start) !== "{" ? void 0 : body.slice(found.start, found.end);
+    } catch {
+      return void 0;
+    }
+  }
+  function valueAt(value, path) {
+    return path.reduce((place2, key) => at(place2, key), value);
+  }
+  async function readBase(deps) {
+    const pendingAnswer = await deps.send("GET", PENDING2, null);
+    const pending2 = deps.report(pendingAnswer);
+    if (pending2 === void 0 || pendingAnswer === void 0) {
+      return void 0;
+    }
+    const staged = loose(pending2);
+    const revision2 = filled(staged.revision);
+    if (revision2 === null) {
+      deps.unreadable();
+      return void 0;
+    }
+    let answer = pendingAnswer;
+    let value = pending2;
+    if (staged.pending !== true) {
+      const read2 = await deps.send("GET", CONFIG, null);
+      const config = deps.report(read2);
+      if (config === void 0 || read2 === void 0) {
+        return void 0;
+      }
+      answer = read2;
+      value = config;
+    }
+    const text8 = configText(answer.body);
+    if (text8 === void 0) {
+      deps.unreadable();
+      return void 0;
+    }
+    return { text: text8, config: loose(value).config, revision: revision2 };
+  }
+  function settingsStager(deps) {
+    return {
+      async stage(path, change2) {
+        const base = await readBase(deps);
+        if (base === void 0) {
+          return { kind: "failed" };
+        }
+        const current = valueAt(base.config, path);
+        const next = change2(current === void 0 ? void 0 : JSON.parse(JSON.stringify(current)));
+        if (next === void 0) {
+          return { kind: "unchanged" };
+        }
+        const config = setAt(base.text, path, JSON.stringify(next));
+        if (config === void 0) {
+          deps.unreadable();
+          return { kind: "failed" };
+        }
+        const put = `${CONFIG}?revision=${encodeURIComponent(base.revision)}`;
+        const answer = await deps.send("PUT", put, `{"config":${config}}`);
+        if (answer !== void 0 && answer.status === 200) {
+          await deps.staged();
+          return { kind: "staged" };
+        }
+        const refusal = readRefusal(answer);
+        if (refusal === void 0) {
+          deps.report(answer);
+          return { kind: "failed" };
+        }
+        if (refusal.status === 412) {
+          deps.stale();
+          return { kind: "stale", message: STALE };
+        }
+        return { kind: "refused", refusal };
+      }
+    };
+  }
+  var settings = settingsStager({
+    send,
+    report,
+    async staged() {
+      askAgain(CONFIG);
+      await changes.refresh();
+    },
+    stale() {
+      void changes.refresh();
+      void changes.review();
+      askAgain(CONFIG);
+    },
+    unreadable: () => notify("error", unreadable(200))
+  });
+
+  // src/parts/gateway/controller.ts
+  function openStop(deps, show2) {
+    const shown3 = deps.mode() === "browser";
+    let view = { phase: "idle", error: null, shown: shown3 };
+    const set = (next) => {
+      view = { ...view, ...next };
+      show2(view);
+    };
+    show2(view);
+    return {
+      async press(does) {
+        if (!shown3 || view.phase === "stopped") {
+          return;
+        }
+        if (does === "ask") {
+          set({ phase: "asking", error: null });
+        } else if (does === "cancel") {
+          set({ phase: "idle" });
+        } else if (view.phase === "asking") {
+          const reply = await deps.stop();
+          set(reply.kind === "accepted" ? { phase: "stopped", error: null } : { phase: "idle", error: reply.words });
+        }
+      }
+    };
+  }
+
+  // src/parts/gateway/words.ts
+  var LIST_HEADING = "Settings";
+  var NO_SETTINGS = "The settings could not be read.";
+  var STOP_HEADING = "Stop";
+  var STOP_NOTE = "Stops the Gateway. Workshop and other programs cannot reach it until it is started again.";
+  var STOP_BUTTON = "Stop the Gateway";
+  var QUESTION = "Stop the Gateway? Programs using it lose their models until it is started again.";
+  var YES = "Stop";
+  var NO = "Cancel";
+  var STOPPED = "The Gateway has stopped. Start it again, then open Settings from its tray icon.";
+  var NAMES = {
+    "local.max_loaded_models": "Models loaded at once",
+    "local.idle_unload_seconds": "Unload a model after this many idle seconds",
+    "timeouts.first_token_seconds": "Longest wait for a reply to start (seconds)",
+    "downloads.speed_limit_mbps": "Download speed limit (Mbit/s)",
+    "server.bind": "Listen address",
+    "hf.base_url": "Hugging Face address"
+  };
+  function nameOf(key) {
+    const name = NAMES[key];
+    return name === void 0 ? { name: key, keyLine: null } : { name, keyLine: key };
+  }
+
+  // src/parts/gateway/read.ts
+  var SECTIONS = ["server", "timeouts", "local", "downloads", "hf", "ui"];
+  var REPORT_KEYS = ["state", "address", "error", "exists", "folders", "free_bytes", "home_dir", "hub_dir", "set_by", "status", "hint", "writable"];
+  var SOURCES = {
+    default: "the default",
+    file: "gateway.toml",
+    environment: "an environment variable",
+    command_line: "the command line",
+    stored: "the saved settings"
+  };
+  function show(value) {
+    return typeof value === "string" ? value : JSON.stringify(value);
+  }
+  function scalar(value) {
+    return typeof value === "string" || typeof value === "number" || typeof value === "boolean";
+  }
+  function row(key, one) {
+    if (!scalar(one.value) || REPORT_KEYS.some((name) => name in one)) {
+      return void 0;
+    }
+    const source = text(one.source, "default");
+    const editable = one.changeable === true;
+    const fixed = source === "environment" ? "Set by an environment variable." : "Change this by editing gateway.toml.";
+    const note = `Default ${show(one.default)}. ${editable ? `From ${SOURCES[source] ?? source}.` : fixed}`;
+    return { key, ...nameOf(key), value: show(one.value), kind: one.value, editable, applies: text(one.applies, "").replaceAll("_", " "), note };
+  }
+  function readGateway(config) {
+    const settings2 = objectOf(loose(config).settings);
+    if (settings2 === void 0) {
+      return [];
+    }
+    const rows3 = [];
+    for (const section of SECTIONS) {
+      for (const key of Object.keys(settings2).filter((name) => name.startsWith(`${section}.`))) {
+        const made2 = objectOf(at(settings2, key)) === void 0 ? void 0 : row(key, loose(at(settings2, key)));
+        if (made2 !== void 0) {
+          rows3.push(made2);
+        }
+      }
+    }
+    return rows3;
+  }
+  function valueFor(typed, kind2) {
+    const trimmed = typed.trim();
+    if (typeof kind2 === "number" && trimmed !== "" && Number.isFinite(Number(trimmed))) {
+      return Number(trimmed);
+    }
+    if (typeof kind2 === "boolean" && (trimmed === "true" || trimmed === "false")) {
+      return trimmed === "true";
+    }
+    return typed;
+  }
+
+  // src/parts/gateway/draw.ts
+  async function stopReply() {
+    const answer = await stopGateway();
+    if (answer !== void 0 && answer.status >= 200 && answer.status < 300) {
+      return { kind: "accepted" };
+    }
+    const read2 = answer === void 0 ? void 0 : readHere(answer);
+    return { kind: "refused", words: read2 !== void 0 && "words" in read2 ? read2.words : "The Gateway did not stop." };
+  }
+  function button2(className, text8, onClick) {
+    const made2 = element("button", className, text8);
+    made2.type = "button";
+    made2.addEventListener("click", onClick);
+    return made2;
+  }
+  function draw2(host) {
+    const place2 = element("div", "rv-gateway");
+    host.append(place2);
+    const list2 = element("div", "rv-gw-list");
+    const notice = element("div", "rv-gw-err");
+    notice.hidden = true;
+    notice.setAttribute("role", "alert");
+    const box = element("div", "rv-gw-stop");
+    place2.append(element("p", "rv-gw-grp", LIST_HEADING), notice, list2, box);
+    let closed = false;
+    const stage = async (row3, typed) => {
+      const path = row3.key.split(".");
+      const value = valueFor(typed, row3.kind);
+      const outcome2 = await settings.stage(path, () => value);
+      if (closed) {
+        return;
+      }
+      const message = outcome2.kind === "refused" ? outcome2.refusal.problems[0]?.message ?? outcome2.refusal.message : outcome2.kind === "stale" ? outcome2.message : outcome2.kind === "failed" ? "The change was not staged." : null;
+      notice.hidden = message === null;
+      notice.textContent = message;
+    };
+    const drawRows = (rows3) => {
+      list2.replaceChildren(
+        ...rows3.length === 0 ? [element("p", "rv-gw-none", NO_SETTINGS)] : [],
+        ...rows3.map((row3) => {
+          const line3 = element("div", row3.editable ? "rv-gw-row" : "rv-gw-row rv-gw-ro");
+          const name = element("div", "rv-gw-k", row3.name);
+          if (row3.keyLine !== null) {
+            name.append(element("small", "rv-gw-key", row3.keyLine));
+          }
+          const value = element("div", "rv-gw-v");
+          if (row3.editable) {
+            const input = element("input", "rv-gw-input");
+            input.type = "text";
+            input.value = row3.value;
+            input.autocomplete = "off";
+            input.spellcheck = false;
+            input.setAttribute("aria-label", row3.key);
+            input.addEventListener("change", () => void stage(row3, input.value));
+            value.append(input);
+          } else {
+            value.textContent = row3.value;
+          }
+          const note = element("div", "rv-gw-m");
+          note.append(`Takes effect: ${row3.applies}.`, element("br", ""), row3.note);
+          line3.append(name, value, note);
+          return line3;
+        })
+      );
+    };
+    const drawStop = (view) => {
+      if (view.phase === "stopped") {
+        markStopped();
+        const words = element("p", "rv-gw-stopped", STOPPED);
+        words.setAttribute("role", "status");
+        place2.replaceChildren(words);
+        return;
+      }
+      box.hidden = !view.shown;
+      if (!view.shown) {
+        box.replaceChildren();
+        return;
+      }
+      const parts2 = [element("p", "rv-gw-grp", STOP_HEADING), element("p", "rv-gw-note", STOP_NOTE)];
+      if (view.phase === "asking") {
+        const ask = element("div", "rv-gw-ask");
+        ask.append(
+          element("span", "rv-gw-q", QUESTION),
+          button2("rv-gw-yes", YES, () => void stop.press("stop")),
+          button2("rv-gw-no", NO, () => void stop.press("cancel"))
+        );
+        parts2.push(ask);
+      } else {
+        parts2.push(button2("rv-gw-danger", STOP_BUTTON, () => void stop.press("ask")));
+        if (view.error !== null) {
+          const red = element("div", "rv-gw-err", view.error);
+          red.setAttribute("role", "alert");
+          parts2.push(red);
+        }
+      }
+      box.replaceChildren(...parts2);
+    };
+    const stop = openStop({ mode: pageMode, stop: stopReply }, drawStop);
+    forget("/admin/config");
+    void get("/admin/config").then((config) => {
+      if (!closed) {
+        drawRows(readGateway(config));
+      }
+    });
+    return () => {
+      closed = true;
+    };
+  }
+
+  // src/parts/gateway/register.ts
+  registerPart({
+    slot: "settings",
+    key: "gateway",
+    label: "Gateway",
+    order: 20,
+    modes: ["browser", "panel"],
+    mount: draw2
+  });
+
   // src/parts/llama-cpp/cards.ts
-  function button2(className, words, act, busy = false) {
-    const made = element("button", className, words);
-    made.type = "button";
-    made.disabled = busy;
-    made.addEventListener("click", act);
-    return made;
+  function button3(className, words, act, busy = false) {
+    const made2 = element("button", className, words);
+    made2.type = "button";
+    made2.disabled = busy;
+    made2.addEventListener("click", act);
+    return made2;
   }
   function card(className, title) {
-    const made = element("section", `rv-llama-card ${className}`);
-    made.append(element("h3", "rv-llama-title", title));
-    return made;
+    const made2 = element("section", `rv-llama-card ${className}`);
+    made2.append(element("h3", "rv-llama-title", title));
+    return made2;
   }
-  function row(...children) {
-    const made = element("div", "rv-llama-row");
-    made.append(...children);
-    return made;
+  function row2(...children) {
+    const made2 = element("div", "rv-llama-row");
+    made2.append(...children);
+    return made2;
   }
   function question(view, where, act) {
     const asked2 = view.question;
@@ -2017,8 +2473,8 @@
     box.setAttribute("role", "alertdialog");
     const actions = element("div", "rv-llama-question-actions");
     actions.append(
-      button2(asked2.danger ? "rv-llama-yes rv-llama-danger" : "rv-llama-yes rv-llama-btn", asked2.yes, () => act({ does: "yes" })),
-      button2("rv-llama-no rv-llama-btn2", "Cancel", () => act({ does: "no" }))
+      button3(asked2.danger ? "rv-llama-yes rv-llama-danger" : "rv-llama-yes rv-llama-btn", asked2.yes, () => act({ does: "yes" })),
+      button3("rv-llama-no rv-llama-btn2", "Cancel", () => act({ does: "no" }))
     );
     box.append(element("span", "rv-llama-question-text", asked2.text), actions);
     return [box];
@@ -2032,7 +2488,7 @@
       const fill = element("i", "");
       fill.style.width = `${view.job.percent}%`;
       bar.append(fill);
-      shown3.append(bar, row(element("span", "rv-llama-message", view.job.message)));
+      shown3.append(bar, row2(element("span", "rv-llama-message", view.job.message)));
       return [shown3];
     }
     if (view.outcome !== null) {
@@ -2074,7 +2530,7 @@
     if (view.installed !== null) {
       const now = view.installed;
       const shown3 = card("rv-llama-installed", "Installed");
-      const facts = row(element("b", "rv-llama-tag", now.tag));
+      const facts = row2(element("b", "rv-llama-tag", now.tag));
       if (now.build !== "") {
         facts.append(element("span", "rv-llama-pill rv-llama-build", now.build));
       }
@@ -2088,12 +2544,12 @@
       }
       shown3.append(facts);
       if (now.problem !== null) {
-        shown3.append(row(element("span", "rv-llama-problem", now.problem)));
+        shown3.append(row2(element("span", "rv-llama-problem", now.problem)));
       }
       if (now.updateButton !== null) {
-        const actions = row(button2("rv-llama-update rv-llama-btn", now.updateButton, () => act({ does: "update" }), view.busy));
+        const actions = row2(button3("rv-llama-update rv-llama-btn", now.updateButton, () => act({ does: "update" }), view.busy));
         if (now.notesButton !== null) {
-          actions.append(button2("rv-llama-whatsnew rv-llama-btn2", now.notesButton, () => act({ does: "notes" })));
+          actions.append(button3("rv-llama-whatsnew rv-llama-btn2", now.notesButton, () => act({ does: "notes" })));
         }
         actions.classList.add("rv-llama-actions");
         shown3.append(actions);
@@ -2113,14 +2569,14 @@
         pick2.append(option);
       }
       pick2.addEventListener("change", () => act({ does: "pick", backend: pick2.value }));
-      const actions = row(pick2, button2("rv-llama-install-button rv-llama-btn", "Install llama.cpp", () => act({ does: "install" }), view.busy));
+      const actions = row2(pick2, button3("rv-llama-install-button rv-llama-btn", "Install llama.cpp", () => act({ does: "install" }), view.busy));
       actions.classList.add("rv-llama-actions");
-      shown3.append(row(element("span", "rv-llama-where", now.text)), actions, ...question(view, "install", act));
+      shown3.append(row2(element("span", "rv-llama-where", now.text)), actions, ...question(view, "install", act));
       return [shown3];
     }
     if (view.unmanaged !== null) {
       const shown3 = card("rv-llama-unmanaged", "Installed");
-      shown3.append(row(element("span", "rv-llama-reason", view.unmanaged)));
+      shown3.append(row2(element("span", "rv-llama-reason", view.unmanaged)));
       return [shown3];
     }
     return [];
@@ -2131,13 +2587,13 @@
       return [];
     }
     const shown3 = card("rv-llama-builds", "Builds for this computer");
-    const intro = row("Automatic choice for this computer: ", element("b", "rv-llama-automatic", now.automatic), ".");
+    const intro = row2("Automatic choice for this computer: ", element("b", "rv-llama-automatic", now.automatic), ".");
     if (now.newest !== null) {
       intro.append(" Newest release: ", element("b", "rv-llama-newest", now.newest), ".");
     }
     shown3.append(intro);
     if (now.problem !== null) {
-      shown3.append(row(element("span", "rv-llama-problem", now.problem)));
+      shown3.append(row2(element("span", "rv-llama-problem", now.problem)));
     }
     const table2 = element("table", "rv-llama-table");
     for (const build of now.rows) {
@@ -2149,7 +2605,7 @@
       }
       const action = element("td", "rv-llama-r");
       if (build.canSwitch) {
-        action.append(button2("rv-llama-switch rv-llama-btn2", "Switch", () => act({ does: "switch", backend: build.backend }), view.busy));
+        action.append(button3("rv-llama-switch rv-llama-btn2", "Switch", () => act({ does: "switch", backend: build.backend }), view.busy));
       }
       line3.append(element("td", "rv-llama-key", build.backend), name, element("td", "rv-llama-size", build.size), action);
       table2.append(line3);
@@ -2353,7 +2809,7 @@
   var SKIPPED_TICKS = 5;
   var WHERE = { update: "update", install: "install", backend: "switch" };
   var NOTES_FAILED = { items: [], more: null, problem: "What’s new could not be read." };
-  function openLlama(deps, show) {
+  function openLlama(deps, show2) {
     let open = true;
     let update;
     let builds;
@@ -2385,7 +2841,7 @@
       if (!open) {
         return;
       }
-      show(view());
+      show2(view());
     }
     function view() {
       const from = source();
@@ -2684,15 +3140,15 @@
   };
   function place(host) {
     let shown3;
-    return (key, draw16) => {
+    return (key, draw17) => {
       const text8 = JSON.stringify(key);
       if (text8 !== shown3) {
         shown3 = text8;
-        host.replaceChildren(...draw16());
+        host.replaceChildren(...draw17());
       }
     };
   }
-  function draw2(host) {
+  function draw3(host) {
     const heading2 = element("h2", "rv-llama-heading", "llama.cpp");
     const note = element("p", "rv-llama-page-note", "The program that runs local models.");
     const job = element("div", "rv-llama-place");
@@ -2717,7 +3173,7 @@
     label: "Engines",
     order: 30,
     modes: ["browser", "panel"],
-    mount: draw2
+    mount: draw3
   });
 
   // src/parts/notices/draw.ts
@@ -2765,7 +3221,7 @@
     }
     return drawn;
   }
-  function draw3(host) {
+  function draw4(host) {
     host.classList.add("rv-notices");
     watch((now) => host.replaceChildren(...lines(now)));
   }
@@ -2775,7 +3231,7 @@
     slot: "screen.top",
     modes: ["browser", "panel"],
     alsoOnDocs: true,
-    mount: draw3
+    mount: draw4
   });
 
   // src/parts/ram/register.ts
@@ -2814,22 +3270,22 @@
 
   // src/services/endpoints.ts
   var ENDPOINTS = "/admin/endpoints";
-  var CONFIG = "/admin/config";
+  var CONFIG2 = "/admin/config";
   var LIST_EVERY_MS2 = 5e3;
   function readRow4(value) {
-    const row2 = loose(value);
-    const id = filled(row2.id);
+    const row3 = loose(value);
+    const id = filled(row3.id);
     if (id === null) {
       return void 0;
     }
-    const status2 = row2.status;
+    const status2 = row3.status;
     return {
       id,
-      protocol: text(row2.protocol, ""),
-      baseUrl: text(row2.base_url, ""),
+      protocol: text(row3.protocol, ""),
+      baseUrl: text(row3.base_url, ""),
       status: status2 === "set" || status2 === "reenter" ? status2 : "missing",
-      hint: text(row2.hint, null),
-      models: list(row2.models).flatMap((raw) => {
+      hint: text(row3.hint, null),
+      models: list(row3.models).flatMap((raw) => {
         const model = loose(raw);
         const name = filled(model.name);
         return name === null ? [] : [{ name, upstream: text(model.upstream, "") }];
@@ -2852,13 +3308,13 @@
       known: true,
       revision: filled(reply.revision),
       supported,
-      rows: endpoints2.map(readRow4).filter((row2) => row2 !== void 0)
+      rows: endpoints2.map(readRow4).filter((row3) => row3 !== void 0)
     };
   }
   function endpointsStore(deps) {
     let asked2 = 0;
     let used = 0;
-    const made = makeStore(
+    const made2 = makeStore(
       { known: false, revision: null, supported: {}, rows: [] },
       () => deps.every(LIST_EVERY_MS2, () => ask(false))
     );
@@ -2875,13 +3331,13 @@
         return;
       }
       used = mine;
-      made.set(read2);
+      made2.set(read2);
     }
     async function stage(method, id, body) {
-      if (made.store.now().revision === null) {
+      if (made2.store.now().revision === null) {
         await ask(true);
       }
-      const revision2 = made.store.now().revision;
+      const revision2 = made2.store.now().revision;
       if (revision2 === null) {
         return { kind: "failed" };
       }
@@ -2890,7 +3346,7 @@
       if (answer !== void 0 && answer.status === 200) {
         const next = filled(loose(jsonBody(answer)).revision);
         if (next !== null) {
-          made.set({ ...made.store.now(), revision: next });
+          made2.set({ ...made2.store.now(), revision: next });
         }
         await Promise.all([deps.staged(), ask(true)]);
         return { kind: "staged" };
@@ -2908,7 +3364,7 @@
       return { kind: "refused", refusal };
     }
     return {
-      ...made.store,
+      ...made2.store,
       refresh: () => ask(true),
       connect: (id, body) => stage("POST", id, JSON.stringify(body)),
       remove: (id) => stage("DELETE", id, null)
@@ -2925,224 +3381,6 @@
     report,
     every: (intervalMs, task) => every(intervalMs, task, ENDPOINTS),
     staged: () => changes.refresh(),
-    stale() {
-      void changes.refresh();
-      void changes.review();
-      askAgain(CONFIG);
-    },
-    unreadable: () => notify("error", unreadable(200))
-  });
-
-  // src/services/stage-settings.ts
-  var CONFIG2 = "/admin/config";
-  var PENDING2 = "/admin/config-pending";
-  var NotJson = class extends Error {
-  };
-  var SPACE = /* @__PURE__ */ new Set([" ", "	", "\n", "\r"]);
-  var LITERAL = /^(?:-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)$/;
-  function skip(text8, from) {
-    let i = from;
-    while (i < text8.length && SPACE.has(text8.charAt(i))) {
-      i += 1;
-    }
-    return i;
-  }
-  function stringEnd(text8, from) {
-    let i = from + 1;
-    while (i < text8.length) {
-      const c = text8.charAt(i);
-      if (c === "\\") {
-        i += 2;
-      } else if (c === '"') {
-        return i + 1;
-      } else {
-        i += 1;
-      }
-    }
-    throw new NotJson();
-  }
-  function members(text8, from) {
-    const list2 = [];
-    let i = skip(text8, from + 1);
-    if (text8.charAt(i) === "}") {
-      return { list: list2, close: i };
-    }
-    for (; ; ) {
-      if (text8.charAt(i) !== '"') {
-        throw new NotJson();
-      }
-      const keyEnd = stringEnd(text8, i);
-      const key = JSON.parse(text8.slice(i, keyEnd));
-      i = skip(text8, keyEnd);
-      if (text8.charAt(i) !== ":") {
-        throw new NotJson();
-      }
-      const start2 = skip(text8, i + 1);
-      const end = valueEnd(text8, start2);
-      list2.push({ key, start: start2, end });
-      i = skip(text8, end);
-      if (text8.charAt(i) === "}") {
-        return { list: list2, close: i };
-      }
-      if (text8.charAt(i) !== ",") {
-        throw new NotJson();
-      }
-      i = skip(text8, i + 1);
-    }
-  }
-  function valueEnd(text8, from) {
-    const c = text8.charAt(from);
-    if (c === '"') {
-      return stringEnd(text8, from);
-    }
-    if (c === "{") {
-      return members(text8, from).close + 1;
-    }
-    if (c === "[") {
-      let i2 = skip(text8, from + 1);
-      if (text8.charAt(i2) === "]") {
-        return i2 + 1;
-      }
-      for (; ; ) {
-        i2 = skip(text8, valueEnd(text8, i2));
-        if (text8.charAt(i2) === "]") {
-          return i2 + 1;
-        }
-        if (text8.charAt(i2) !== ",") {
-          throw new NotJson();
-        }
-        i2 = skip(text8, i2 + 1);
-      }
-    }
-    let i = from;
-    while (i < text8.length && !SPACE.has(text8.charAt(i)) && !",]}".includes(text8.charAt(i))) {
-      i += 1;
-    }
-    if (!LITERAL.test(text8.slice(from, i))) {
-      throw new NotJson();
-    }
-    return i;
-  }
-  function find2(list2, key) {
-    return list2.filter((member) => member.key === key).at(-1);
-  }
-  function setIn(text8, from, path, value) {
-    const [key, ...rest2] = path;
-    const { list: list2, close } = members(text8, from);
-    const found = find2(list2, key);
-    if (found !== void 0) {
-      if (rest2.length === 0) {
-        return text8.slice(0, found.start) + value + text8.slice(found.end);
-      }
-      if (text8.charAt(found.start) !== "{") {
-        throw new NotJson();
-      }
-      return setIn(text8, found.start, rest2, value);
-    }
-    const inner = rest2.reduceRight((made, name) => `{${JSON.stringify(name)}:${made}}`, value);
-    const member = `${JSON.stringify(key)}:${inner}`;
-    const last = list2.at(-1);
-    return last === void 0 ? text8.slice(0, close) + member + text8.slice(close) : `${text8.slice(0, last.end)},${member}${text8.slice(last.end)}`;
-  }
-  function setAt(text8, path, value) {
-    try {
-      const start2 = skip(text8, 0);
-      if (text8.charAt(start2) !== "{" || skip(text8, valueEnd(text8, start2)) !== text8.length) {
-        return void 0;
-      }
-      return setIn(text8, start2, path, value);
-    } catch {
-      return void 0;
-    }
-  }
-  function configText(body) {
-    try {
-      const start2 = skip(body, 0);
-      if (body.charAt(start2) !== "{") {
-        return void 0;
-      }
-      const found = find2(members(body, start2).list, "config");
-      return found === void 0 || body.charAt(found.start) !== "{" ? void 0 : body.slice(found.start, found.end);
-    } catch {
-      return void 0;
-    }
-  }
-  function valueAt(value, path) {
-    return path.reduce((place2, key) => at(place2, key), value);
-  }
-  async function readBase(deps) {
-    const pendingAnswer = await deps.send("GET", PENDING2, null);
-    const pending2 = deps.report(pendingAnswer);
-    if (pending2 === void 0 || pendingAnswer === void 0) {
-      return void 0;
-    }
-    const staged = loose(pending2);
-    const revision2 = filled(staged.revision);
-    if (revision2 === null) {
-      deps.unreadable();
-      return void 0;
-    }
-    let answer = pendingAnswer;
-    let value = pending2;
-    if (staged.pending !== true) {
-      const read2 = await deps.send("GET", CONFIG2, null);
-      const config = deps.report(read2);
-      if (config === void 0 || read2 === void 0) {
-        return void 0;
-      }
-      answer = read2;
-      value = config;
-    }
-    const text8 = configText(answer.body);
-    if (text8 === void 0) {
-      deps.unreadable();
-      return void 0;
-    }
-    return { text: text8, config: loose(value).config, revision: revision2 };
-  }
-  function settingsStager(deps) {
-    return {
-      async stage(path, change2) {
-        const base = await readBase(deps);
-        if (base === void 0) {
-          return { kind: "failed" };
-        }
-        const current = valueAt(base.config, path);
-        const next = change2(current === void 0 ? void 0 : JSON.parse(JSON.stringify(current)));
-        if (next === void 0) {
-          return { kind: "unchanged" };
-        }
-        const config = setAt(base.text, path, JSON.stringify(next));
-        if (config === void 0) {
-          deps.unreadable();
-          return { kind: "failed" };
-        }
-        const put = `${CONFIG2}?revision=${encodeURIComponent(base.revision)}`;
-        const answer = await deps.send("PUT", put, `{"config":${config}}`);
-        if (answer !== void 0 && answer.status === 200) {
-          await deps.staged();
-          return { kind: "staged" };
-        }
-        const refusal = readRefusal(answer);
-        if (refusal === void 0) {
-          deps.report(answer);
-          return { kind: "failed" };
-        }
-        if (refusal.status === 412) {
-          deps.stale();
-          return { kind: "stale", message: STALE };
-        }
-        return { kind: "refused", refusal };
-      }
-    };
-  }
-  var settings = settingsStager({
-    send,
-    report,
-    async staged() {
-      askAgain(CONFIG2);
-      await changes.refresh();
-    },
     stale() {
       void changes.refresh();
       void changes.review();
@@ -3250,7 +3488,7 @@
     };
   }
   function withoutKey(rows3) {
-    return rows3.filter((row2) => row2.status === "missing" && row2.offer !== null);
+    return rows3.filter((row3) => row3.status === "missing" && row3.offer !== null);
   }
   function secretsService(deps) {
     async function stage(route, target, method, body, known) {
@@ -3285,14 +3523,14 @@
         ]);
         return readSecrets({ endpoints: endpointsAnswer, hfToken, config, env });
       },
-      saveKey(row2, key, hfRevision) {
+      saveKey(row3, key, hfRevision) {
         const trimmed = key.trim();
         if (trimmed === "" || trimmed === "***") {
           return Promise.resolve({ kind: "empty" });
         }
-        switch (row2.kind) {
+        switch (row3.kind) {
           case "connection":
-            return stage(ENDPOINTS2, row2.id, "POST", JSON.stringify({ api_key: key }), null);
+            return stage(ENDPOINTS2, row3.id, "POST", JSON.stringify({ api_key: key }), null);
           case "hf":
             return stage(HF_TOKEN, "", "PUT", JSON.stringify({ token: key }), hfRevision);
           case "web_search":
@@ -3333,30 +3571,30 @@
   var ALL_SET = "Every row has a key.";
   var HF_BY_ENVIRONMENT = "Set by the environment variable HF_TOKEN";
   var HF_SAVED_KEPT = "A saved token is kept but not used while HF_TOKEN is set";
-  function rowName(row2) {
-    switch (row2.kind) {
+  function rowName(row3) {
+    switch (row3.kind) {
       case "connection":
-        return row2.id;
+        return row3.id;
       case "hf":
         return "Hugging Face token";
       case "web_search":
         return "Web search key";
     }
   }
-  function subline(row2) {
-    if (row2.hint !== null) {
-      return { text: row2.hint, mono: true };
+  function subline(row3) {
+    if (row3.hint !== null) {
+      return { text: row3.hint, mono: true };
     }
-    if (row2.kind === "connection") {
-      return { text: `Serves ${row2.models.length === 0 ? "nothing yet" : row2.models.join(", ")}`, mono: false };
+    if (row3.kind === "connection") {
+      return { text: `Serves ${row3.models.length === 0 ? "nothing yet" : row3.models.join(", ")}`, mono: false };
     }
     return { text: "", mono: false };
   }
-  function chip(row2, staged) {
+  function chip(row3, staged) {
     if (staged) {
       return { text: "Waiting for Apply", tone: "staged" };
     }
-    switch (row2.status) {
+    switch (row3.status) {
       case "set":
         return { text: "Key set", tone: "set" };
       case "reenter":
@@ -3365,33 +3603,33 @@
         return { text: "No key", tone: "none" };
     }
   }
-  function offer(row2) {
-    if (row2.byEnvironment || row2.offer === null) {
+  function offer(row3) {
+    if (row3.byEnvironment || row3.offer === null) {
       return { kind: "note", text: HF_BY_ENVIRONMENT };
     }
-    if (row2.variable !== null) {
-      return { kind: "note", text: `From the environment variable ${row2.variable}` };
+    if (row3.variable !== null) {
+      return { kind: "note", text: `From the environment variable ${row3.variable}` };
     }
     return {
       kind: "buttons",
-      label: row2.offer === "add" ? "＋ Add key" : "Replace",
-      remove: row2.kind === "hf" && row2.status !== "missing"
+      label: row3.offer === "add" ? "＋ Add key" : "Replace",
+      remove: row3.kind === "hf" && row3.status !== "missing"
     };
   }
-  function boxLabel(row2) {
-    return `${row2.status === "missing" ? "New key" : "Replacement key"} for ${rowName(row2)}`;
+  function boxLabel(row3) {
+    return `${row3.status === "missing" ? "New key" : "Replacement key"} for ${rowName(row3)}`;
   }
-  function markLetters(row2) {
-    if (row2.kind === "hf") {
+  function markLetters(row3) {
+    if (row3.kind === "hf") {
       return "HF";
     }
-    if (row2.kind === "web_search") {
+    if (row3.kind === "web_search") {
       return "WS";
     }
-    return (row2.id.match(/[\p{L}\p{N}]/gu) ?? []).slice(0, 2).join("").toUpperCase();
+    return (row3.id.match(/[\p{L}\p{N}]/gu) ?? []).slice(0, 2).join("").toUpperCase();
   }
-  function rowKey(row2) {
-    return `${row2.kind}:${row2.id}`;
+  function rowKey(row3) {
+    return `${row3.kind}:${row3.id}`;
   }
 
   // src/parts/secrets/draw.ts
@@ -3410,7 +3648,7 @@
         return "The key was not saved.";
     }
   }
-  function draw4(host) {
+  function draw5(host) {
     const place2 = element("div", "rv-secrets");
     host.append(place2);
     const view = { secrets: null, open: null, boxMessage: null, picker: false, staged: /* @__PURE__ */ new Set(), busy: false };
@@ -3424,13 +3662,13 @@
     input.setAttribute("autocapitalize", "off");
     input.setAttribute("autocorrect", "off");
     input.addEventListener("keydown", (event) => {
-      const row2 = openRow();
-      if (event.key === "Enter" && !view.busy && row2 !== void 0) {
+      const row3 = openRow();
+      if (event.key === "Enter" && !view.busy && row3 !== void 0) {
         event.preventDefault();
-        void save2(row2);
+        void save2(row3);
       }
     });
-    const openRow = () => view.secrets?.rows.find((row2) => rowKey(row2) === view.open);
+    const openRow = () => view.secrets?.rows.find((row3) => rowKey(row3) === view.open);
     const reload = async () => {
       const read2 = await secrets.load();
       if (!closed) {
@@ -3438,12 +3676,12 @@
         render();
       }
     };
-    const save2 = async (row2) => {
+    const save2 = async (row3) => {
       view.busy = true;
       render();
       let outcome2 = { kind: "failed" };
       try {
-        outcome2 = await secrets.saveKey(row2, input.value, view.secrets?.hfRevision ?? null);
+        outcome2 = await secrets.saveKey(row3, input.value, view.secrets?.hfRevision ?? null);
       } finally {
         if (outcome2.kind !== "stale") {
           input.value = "";
@@ -3452,7 +3690,7 @@
       }
       view.boxMessage = outcomeMessage(outcome2);
       if (outcome2.kind === "staged") {
-        view.staged.add(rowKey(row2));
+        view.staged.add(rowKey(row3));
         view.open = null;
         view.picker = false;
       }
@@ -3473,18 +3711,18 @@
       }
       await reload();
     };
-    const openBox = (row2) => {
-      if (view.open !== rowKey(row2)) {
+    const openBox = (row3) => {
+      if (view.open !== rowKey(row3)) {
         input.value = "";
       }
-      view.open = rowKey(row2);
+      view.open = rowKey(row3);
       view.boxMessage = null;
       render();
       input.focus();
     };
-    const keyBox = (row2) => {
+    const keyBox = (row3) => {
       const box = element("div", "rv-sec-keybox");
-      const label = element("label", "rv-sec-flabel", boxLabel(row2));
+      const label = element("label", "rv-sec-flabel", boxLabel(row3));
       label.htmlFor = input.id;
       box.append(label, input);
       if (view.boxMessage !== null) {
@@ -3497,7 +3735,7 @@
       const saveButton = element("button", "rv-sec-btn", "Save");
       saveButton.type = "button";
       saveButton.disabled = view.busy;
-      saveButton.addEventListener("click", () => void save2(row2));
+      saveButton.addEventListener("click", () => void save2(row3));
       const cancel = element("button", "rv-sec-btn2", "Cancel");
       cancel.type = "button";
       cancel.disabled = view.busy;
@@ -3512,45 +3750,45 @@
       return box;
     };
     const removeButton = () => {
-      const button13 = element("button", "rv-sec-danger", "Remove");
-      button13.type = "button";
-      button13.disabled = view.busy;
-      button13.addEventListener("click", () => void removeHf());
-      return button13;
+      const button14 = element("button", "rv-sec-danger", "Remove");
+      button14.type = "button";
+      button14.disabled = view.busy;
+      button14.addEventListener("click", () => void removeHf());
+      return button14;
     };
-    const rowElement4 = (row2) => {
-      const key = rowKey(row2);
+    const rowElement4 = (row3) => {
+      const key = rowKey(row3);
       const item2 = element("div", "rv-sec-row");
       item2.dataset["row"] = key;
       const info2 = element("div", "rv-sec-info");
-      info2.append(element("div", "rv-sec-name", rowName(row2)));
-      const under = subline(row2);
+      info2.append(element("div", "rv-sec-name", rowName(row3)));
+      const under = subline(row3);
       if (under.text !== "") {
         info2.append(element("div", under.mono ? "rv-sec-sub rv-sec-mono" : "rv-sec-sub", under.text));
       }
       const actions = element("div", "rv-sec-actions");
-      const shown3 = chip(row2, view.staged.has(key));
+      const shown3 = chip(row3, view.staged.has(key));
       actions.append(element("span", `rv-sec-chip rv-sec-chip-${shown3.tone}`, shown3.text));
-      const offered = offer(row2);
+      const offered = offer(row3);
       if (offered.kind === "note") {
         actions.append(element("span", "rv-sec-envnote", offered.text));
       } else {
-        const button13 = element("button", offered.label === "Replace" ? "rv-sec-btn2" : "rv-sec-btn", offered.label);
-        button13.type = "button";
-        button13.addEventListener("click", () => openBox(row2));
-        actions.append(button13);
+        const button14 = element("button", offered.label === "Replace" ? "rv-sec-btn2" : "rv-sec-btn", offered.label);
+        button14.type = "button";
+        button14.addEventListener("click", () => openBox(row3));
+        actions.append(button14);
         if (offered.remove && !view.staged.has(key)) {
           actions.append(removeButton());
         }
       }
-      item2.append(markElement({ kind: "letters", text: markLetters(row2) }, "rv-prov-mark", 20), info2, actions);
-      if (row2.savedKept) {
+      item2.append(markElement({ kind: "letters", text: markLetters(row3) }, "rv-prov-mark", 20), info2, actions);
+      if (row3.savedKept) {
         const kept = element("div", "rv-sec-kept", HF_SAVED_KEPT);
         kept.append(removeButton());
         item2.append(kept);
       }
       if (view.open === key) {
-        item2.append(keyBox(row2));
+        item2.append(keyBox(row3));
       }
       return item2;
     };
@@ -3594,14 +3832,14 @@
       }
       if (view.picker) {
         const picker = element("div", "rv-sec-picker");
-        const missing = withoutKey(read2.rows).filter((row2) => !view.staged.has(rowKey(row2)));
+        const missing = withoutKey(read2.rows).filter((row3) => !view.staged.has(rowKey(row3)));
         if (missing.length === 0) {
           picker.append(element("div", "rv-sec-pick rv-sec-pick-none", ALL_SET));
         }
-        for (const row2 of missing) {
-          const pick2 = element("button", "rv-sec-pick", rowName(row2));
+        for (const row3 of missing) {
+          const pick2 = element("button", "rv-sec-pick", rowName(row3));
           pick2.type = "button";
-          pick2.addEventListener("click", () => openBox(row2));
+          pick2.addEventListener("click", () => openBox(row3));
           picker.append(pick2);
         }
         parts2.push(picker);
@@ -3640,7 +3878,7 @@
     label: TITLE,
     order: 40,
     modes: ["browser", "panel"],
-    mount: draw4
+    mount: draw5
   });
 
   // src/services/security.ts
@@ -3722,7 +3960,7 @@
   }
   function readNamedKeys(value) {
     const keys = loose(value).keys;
-    return Array.isArray(keys) ? keys.map(keyRow).filter((row2) => row2 !== void 0) : void 0;
+    return Array.isArray(keys) ? keys.map(keyRow).filter((row3) => row3 !== void 0) : void 0;
   }
   var TURN_ON_IN_BROWSER = "Turn this on from Settings opened from the tray.";
   function securityService(deps) {
@@ -3772,14 +4010,14 @@
         if (answer === void 0 || answer.status < 200 || answer.status >= 300) {
           return refused(answer);
         }
-        const made = jsonBody(answer);
-        const row2 = keyRow(made);
-        const secret = filled(loose(made).key);
-        if (row2 === void 0 || secret === null) {
+        const made2 = jsonBody(answer);
+        const row3 = keyRow(made2);
+        const secret = filled(loose(made2).key);
+        if (row3 === void 0 || secret === null) {
           deps.report({ status: answer.status, body: "", contentType: null });
           return { kind: "failed" };
         }
-        return { kind: "created", key: secret, row: row2 };
+        return { kind: "created", key: secret, row: row3 };
       },
       async revokeKey(id) {
         const answer = await deps.send("DELETE", `${API_KEYS}/${encodeURIComponent(id)}`, null);
@@ -3894,16 +4132,16 @@
     const day = `${time.getFullYear()}-${two2(time.getMonth() + 1)}-${two2(time.getDate())}`;
     return withTime ? `${day} ${two2(time.getHours())}:${two2(time.getMinutes())}` : day;
   }
-  function keyCells(row2) {
+  function keyCells(row3) {
     return {
-      name: row2.name,
-      hint: row2.hint,
-      scope: scopeWord(row2.scope),
-      scopeCode: row2.scope,
-      created: when(row2.createdAt),
-      expires: row2.expiresAt === null ? "Never" : when(row2.expiresAt, false),
-      expired: row2.expired,
-      lastUsed: row2.lastUsedAt === null ? "Never" : when(row2.lastUsedAt)
+      name: row3.name,
+      hint: row3.hint,
+      scope: scopeWord(row3.scope),
+      scopeCode: row3.scope,
+      created: when(row3.createdAt),
+      expires: row3.expiresAt === null ? "Never" : when(row3.expiresAt, false),
+      expired: row3.expired,
+      lastUsed: row3.lastUsedAt === null ? "Never" : when(row3.lastUsedAt)
     };
   }
 
@@ -3923,21 +4161,21 @@
         return "The change was not staged.";
     }
   }
-  function button3(className, text8, onClick, disabled = false) {
-    const made = element("button", className, text8);
-    made.type = "button";
-    made.disabled = disabled;
-    made.addEventListener("click", onClick);
-    return made;
+  function button4(className, text8, onClick, disabled = false) {
+    const made2 = element("button", className, text8);
+    made2.type = "button";
+    made2.disabled = disabled;
+    made2.addEventListener("click", onClick);
+    return made2;
   }
   function card2(title, note, ...head2) {
-    const made = element("div", "rv-secu-card");
+    const made2 = element("div", "rv-secu-card");
     const top = element("div", "rv-secu-head");
     top.append(element("span", "rv-secu-ctitle", title), ...head2);
-    made.append(top, element("p", "rv-secu-cnote", note));
-    return made;
+    made2.append(top, element("p", "rv-secu-cnote", note));
+    return made2;
   }
-  function draw5(host) {
+  function draw6(host) {
     const place2 = element("div", "rv-security");
     host.append(place2);
     const view = { security: null, keys: null, originMessage: null, tunnelMessage: null, form: false, formMessage: null, revoking: null, busy: false };
@@ -4046,19 +4284,19 @@
       await reloadKeys();
     };
     const originsCard = (read2) => {
-      const made = card2("Allowed websites", ORIGINS_NOTE);
+      const made2 = card2("Allowed websites", ORIGINS_NOTE);
       const list2 = element("div", "rv-secu-origins");
       const rows3 = originRows(read2);
-      for (const row2 of rows3) {
-        const line3 = element("div", `rv-secu-origin${row2.mark === null ? "" : ` rv-secu-origin-${row2.mark}`}`);
-        line3.dataset["origin"] = row2.origin;
-        line3.append(element("span", "rv-secu-o", row2.origin));
-        const chip3 = originChip(row2.mark);
+      for (const row3 of rows3) {
+        const line3 = element("div", `rv-secu-origin${row3.mark === null ? "" : ` rv-secu-origin-${row3.mark}`}`);
+        line3.dataset["origin"] = row3.origin;
+        line3.append(element("span", "rv-secu-o", row3.origin));
+        const chip3 = originChip(row3.mark);
         if (chip3 !== null) {
           line3.append(element("span", "rv-secu-chip rv-secu-chip-staged", chip3));
         }
-        if (row2.mark !== "removed") {
-          line3.append(button3("rv-secu-x", "Remove", () => void staging(() => security.removeOrigin(row2.origin), "originMessage"), view.busy));
+        if (row3.mark !== "removed") {
+          line3.append(button4("rv-secu-x", "Remove", () => void staging(() => security.removeOrigin(row3.origin), "originMessage"), view.busy));
         }
         list2.append(line3);
       }
@@ -4066,14 +4304,14 @@
         list2.append(element("div", "rv-secu-none", NO_ORIGINS));
       }
       const add = element("div", "rv-secu-addline");
-      add.append(originInput, button3("rv-sec-btn", "Add", () => void addOrigin(), view.busy));
-      made.append(list2, add);
+      add.append(originInput, button4("rv-sec-btn", "Add", () => void addOrigin(), view.busy));
+      made2.append(list2, add);
       if (view.originMessage !== null) {
         const message = element("div", "rv-secu-err", view.originMessage);
         message.setAttribute("role", "alert");
-        made.append(message);
+        made2.append(message);
       }
-      return made;
+      return made2;
     };
     const tunnelCard = (read2) => {
       const shownCard = tunnelView(read2.publicAddress);
@@ -4088,39 +4326,39 @@
         toggle2.title = shownCard.title;
       }
       toggle2.addEventListener("click", () => void staging(() => security.setPublicAddress(!shownCard.on), "tunnelMessage"));
-      const made = card2("Public address", TUNNEL_NOTE, element("span", `rv-secu-state rv-secu-state-${state2}`, stateWord(state2)), toggle2);
-      made.dataset["card"] = "tunnel";
+      const made2 = card2("Public address", TUNNEL_NOTE, element("span", `rv-secu-state rv-secu-state-${state2}`, stateWord(state2)), toggle2);
+      made2.dataset["card"] = "tunnel";
       if (shownCard.waiting !== null) {
-        made.append(element("p", "rv-secu-waiting", shownCard.waiting));
+        made2.append(element("p", "rv-secu-waiting", shownCard.waiting));
       }
       if (shownCard.address !== null) {
         const address2 = shownCard.address;
         const line3 = element("div", "rv-secu-addr");
-        line3.append(element("span", "", address2), button3("rv-sec-btn2", "Copy", () => void navigator.clipboard?.writeText(address2).catch(() => void 0)));
-        made.append(line3);
+        line3.append(element("span", "", address2), button4("rv-sec-btn2", "Copy", () => void navigator.clipboard?.writeText(address2).catch(() => void 0)));
+        made2.append(line3);
       }
       if (shownCard.error !== null) {
-        made.append(element("div", "rv-secu-errbox", shownCard.error));
+        made2.append(element("div", "rv-secu-errbox", shownCard.error));
       }
       if (shownCard.warning !== null) {
-        made.append(element("div", "rv-secu-warn", shownCard.warning));
+        made2.append(element("div", "rv-secu-warn", shownCard.warning));
       }
       if (shownCard.panel !== null) {
-        made.append(element("div", "rv-secu-panel", shownCard.panel));
+        made2.append(element("div", "rv-secu-panel", shownCard.panel));
       }
       if (view.tunnelMessage !== null) {
         const message = element("div", "rv-secu-err", view.tunnelMessage);
         message.setAttribute("role", "alert");
-        made.append(message);
+        made2.append(message);
       }
-      return made;
+      return made2;
     };
     const newKeyForm = () => {
       const form = element("div", "rv-secu-form");
       const label = (text8, input) => {
-        const made = element("label", "rv-secu-flabel", text8);
-        made.htmlFor = input.id;
-        return made;
+        const made2 = element("label", "rv-secu-flabel", text8);
+        made2.htmlFor = input.id;
+        return made2;
       };
       form.append(label("Name (which program it's for)", nameInput), nameInput, label("Power level", scopeSelect), scopeSelect, label("Expires", expirySelect), expirySelect);
       if (view.formMessage !== null) {
@@ -4130,8 +4368,8 @@
       }
       const buttons = element("div", "rv-secu-btns");
       buttons.append(
-        button3("rv-sec-btn", "Create key", () => void createKey(), view.busy),
-        button3("rv-sec-btn2", "Cancel", () => {
+        button4("rv-sec-btn", "Create key", () => void createKey(), view.busy),
+        button4("rv-sec-btn2", "Cancel", () => {
           view.form = false;
           view.formMessage = null;
           render();
@@ -4140,12 +4378,12 @@
       form.append(buttons);
       return form;
     };
-    const onceBox = (made) => {
+    const onceBox = (made2) => {
       const box = element("div", "rv-secu-once");
-      box.append(element("b", "", `Your new key for "${made.name}"`), element("div", "rv-secu-key", made.key), element("div", "rv-secu-oncenote", SHOWN_ONCE));
+      box.append(element("b", "", `Your new key for "${made2.name}"`), element("div", "rv-secu-key", made2.key), element("div", "rv-secu-oncenote", SHOWN_ONCE));
       const buttons = element("div", "rv-secu-btns");
-      const copy2 = button3("rv-sec-btn", "Copy", () => {
-        void navigator.clipboard?.writeText(made.key).then(
+      const copy2 = button4("rv-sec-btn", "Copy", () => {
+        void navigator.clipboard?.writeText(made2.key).then(
           () => {
             copy2.textContent = "Copied";
           },
@@ -4154,7 +4392,7 @@
       });
       buttons.append(
         copy2,
-        button3("rv-sec-btn2", "Done", () => {
+        button4("rv-sec-btn2", "Done", () => {
           forgetKey();
           render();
         })
@@ -4169,10 +4407,10 @@
         head2.append(element("th", "", title));
       }
       table2.append(head2);
-      for (const row2 of keys) {
-        const cells = keyCells(row2);
+      for (const row3 of keys) {
+        const cells = keyCells(row3);
         const line3 = element("tr", "rv-secu-keyrow");
-        line3.dataset["key"] = row2.id;
+        line3.dataset["key"] = row3.id;
         const scope2 = element("span", "rv-secu-chip rv-secu-scope", cells.scope);
         scope2.title = cells.scopeCode;
         const scopeCell = element("td", "");
@@ -4183,23 +4421,23 @@
         }
         const act = element("td", "");
         act.append(
-          button3("rv-sec-danger", "Revoke", () => {
-            view.revoking = row2.id;
+          button4("rv-sec-danger", "Revoke", () => {
+            view.revoking = row3.id;
             render();
           }, view.busy)
         );
         line3.append(element("td", "rv-secu-kname", cells.name), element("td", "rv-sec-mono", cells.hint), scopeCell, element("td", "", cells.created), expires, element("td", "", cells.lastUsed), act);
         table2.append(line3);
-        if (view.revoking === row2.id) {
+        if (view.revoking === row3.id) {
           const ask = element("tr", "rv-secu-askrow");
           const cell2 = element("td", "");
           cell2.colSpan = 7;
-          const confirm = element("div", "rv-secu-confirm", revokeQuestion(row2.name));
+          const confirm = element("div", "rv-secu-confirm", revokeQuestion(row3.name));
           confirm.setAttribute("role", "alert");
           const buttons = element("div", "rv-secu-btns");
           buttons.append(
-            button3("rv-sec-danger rv-secu-dorevoke", "Revoke", () => void revoke(row2.id), view.busy),
-            button3("rv-sec-btn2", "Cancel", () => {
+            button4("rv-sec-danger rv-secu-dorevoke", "Revoke", () => void revoke(row3.id), view.busy),
+            button4("rv-sec-btn2", "Cancel", () => {
               view.revoking = null;
               render();
             }, view.busy)
@@ -4220,7 +4458,7 @@
       return table2;
     };
     const keysCard = () => {
-      const add = button3(
+      const add = button4(
         "rv-sec-btn2 rv-secu-newkey",
         "＋ New key",
         () => {
@@ -4234,20 +4472,20 @@
         },
         view.form || shown3 !== null || view.busy
       );
-      const made = card2("Named keys", KEYS_NOTE, add);
-      made.dataset["card"] = "keys";
+      const made2 = card2("Named keys", KEYS_NOTE, add);
+      made2.dataset["card"] = "keys";
       if (view.form) {
-        made.append(newKeyForm());
+        made2.append(newKeyForm());
       }
       if (shown3 !== null) {
-        made.append(onceBox(shown3));
+        made2.append(onceBox(shown3));
       }
       if (view.keys === null) {
-        made.append(element("p", "rv-secu-none", "Reading the keys…"));
+        made2.append(element("p", "rv-secu-none", "Reading the keys…"));
       } else if (view.keys !== void 0) {
-        made.append(keyTable(view.keys));
+        made2.append(keyTable(view.keys));
       }
-      return made;
+      return made2;
     };
     function forgetKey() {
       if (shown3 !== null) {
@@ -4299,17 +4537,17 @@
     label: "Security",
     order: 50,
     modes: ["browser", "panel"],
-    mount: draw5
+    mount: draw6
   });
 
   // src/parts/system/caches-card.ts
-  function button4(className, words, focus, act, disabled = false) {
-    const made = element("button", className, words);
-    made.type = "button";
-    made.disabled = disabled;
-    made.dataset["focus"] = focus;
-    made.addEventListener("click", act);
-    return made;
+  function button5(className, words, focus, act, disabled = false) {
+    const made2 = element("button", className, words);
+    made2.type = "button";
+    made2.disabled = disabled;
+    made2.dataset["focus"] = focus;
+    made2.addEventListener("click", act);
+    return made2;
   }
   function contentsList(contents) {
     const list2 = element("ul", "rv-cache-entries");
@@ -4325,51 +4563,51 @@
     }
     return list2;
   }
-  function rowLines(row2, busy, act) {
+  function rowLines(row3, busy, act) {
     const line3 = element("tr", "rv-cache-row");
-    line3.dataset["key"] = row2.key;
+    line3.dataset["key"] = row3.key;
     const tick = element("td", "rv-cache-tick");
-    if (row2.tickable) {
+    if (row3.tickable) {
       const box = element("input", "rv-cache-box");
       box.type = "checkbox";
-      box.checked = row2.ticked;
-      box.disabled = busy || row2.measuring !== null;
-      box.dataset["focus"] = `tick:${row2.key}`;
-      box.setAttribute("aria-label", `Clear ${row2.name}`);
-      if (row2.measuring !== null) {
-        box.title = row2.measuring;
-      } else if (row2.warning !== null) {
+      box.checked = row3.ticked;
+      box.disabled = busy || row3.measuring !== null;
+      box.dataset["focus"] = `tick:${row3.key}`;
+      box.setAttribute("aria-label", `Clear ${row3.name}`);
+      if (row3.measuring !== null) {
+        box.title = row3.measuring;
+      } else if (row3.warning !== null) {
         box.title = "Only by hand: tick it yourself";
       }
-      box.addEventListener("change", () => act({ does: "tick", key: row2.key, on: box.checked }));
+      box.addEventListener("change", () => act({ does: "tick", key: row3.key, on: box.checked }));
       tick.append(box);
     }
     const name = element("td", "rv-cache-name");
-    name.append(element("span", "rv-cache-label", row2.name));
-    for (const path of row2.paths) {
+    name.append(element("span", "rv-cache-label", row3.name));
+    for (const path of row3.paths) {
       name.append(element("small", "rv-cache-path", path));
     }
-    name.append(element("small", "rv-cache-count", row2.count));
-    if (row2.reason !== null) {
-      name.append(element("small", "rv-cache-reason", row2.reason));
+    name.append(element("small", "rv-cache-count", row3.count));
+    if (row3.reason !== null) {
+      name.append(element("small", "rv-cache-reason", row3.reason));
     }
-    if (row2.warning !== null) {
-      name.append(element("small", "rv-cache-warning", row2.warning));
+    if (row3.warning !== null) {
+      name.append(element("small", "rv-cache-warning", row3.warning));
     }
     const size3 = element("td", "rv-cache-r");
-    size3.append(element("span", "rv-cache-size", row2.size));
-    if (row2.contentsButton !== null) {
-      size3.append(" ", button4("rv-cache-contents rv-caches-btn2 rv-caches-small", row2.contentsButton, `contents:${row2.key}`, () => act({ does: "contents", key: row2.key })));
+    size3.append(element("span", "rv-cache-size", row3.size));
+    if (row3.contentsButton !== null) {
+      size3.append(" ", button5("rv-cache-contents rv-caches-btn2 rv-caches-small", row3.contentsButton, `contents:${row3.key}`, () => act({ does: "contents", key: row3.key })));
     }
     line3.append(tick, name, size3);
-    if (row2.contents === null) {
+    if (row3.contents === null) {
       return [line3];
     }
     const more = element("tr", "rv-cache-contents-row");
-    more.dataset["key"] = row2.key;
+    more.dataset["key"] = row3.key;
     const cell2 = element("td", "rv-cache-contents-cell");
     cell2.colSpan = 3;
-    cell2.append(contentsList(row2.contents));
+    cell2.append(contentsList(row3.contents));
     more.append(cell2);
     return [line3, more];
   }
@@ -4387,8 +4625,8 @@
     }
     const actions = element("div", "rv-caches-question-actions");
     actions.append(
-      button4("rv-caches-yes rv-caches-danger", "Delete", "yes", () => act({ does: "yes" })),
-      button4("rv-caches-no rv-caches-btn2", "Cancel", "no", () => act({ does: "no" }))
+      button5("rv-caches-yes rv-caches-danger", "Delete", "yes", () => act({ does: "yes" })),
+      button5("rv-caches-no rv-caches-btn2", "Cancel", "no", () => act({ does: "no" }))
     );
     box.append(said, actions);
     return box;
@@ -4400,7 +4638,7 @@
     if (view.free !== null) {
       title.append(element("span", "rv-caches-pill rv-caches-free", view.free));
     }
-    title.append(button4("rv-caches-refresh rv-caches-btn2", view.refreshButton, "refresh", () => act({ does: "refresh" }), view.busy));
+    title.append(button5("rv-caches-refresh rv-caches-btn2", view.refreshButton, "refresh", () => act({ does: "refresh" }), view.busy));
     card3.append(title);
     for (const words of [view.status, view.refreshing]) {
       if (words !== null) {
@@ -4409,8 +4647,8 @@
     }
     if (view.rows.length > 0) {
       const table2 = element("table", "rv-caches-table");
-      for (const row2 of view.rows) {
-        table2.append(...rowLines(row2, view.busy, act));
+      for (const row3 of view.rows) {
+        table2.append(...rowLines(row3, view.busy, act));
       }
       if (view.total !== null) {
         const total = element("tr", "rv-cache-total-row");
@@ -4424,7 +4662,7 @@
       card3.append(table2);
     }
     const actions = element("div", "rv-caches-actions");
-    actions.append(button4("rv-caches-clear rv-caches-danger", "Clear", "clear", () => act({ does: "clear" }), !view.canClear));
+    actions.append(button5("rv-caches-clear rv-caches-danger", "Clear", "clear", () => act({ does: "clear" }), !view.canClear));
     card3.append(actions);
     if (view.question !== null) {
       card3.append(question2(view.question, act));
@@ -4452,22 +4690,22 @@
     return Array.isArray(value) ? value.filter((one) => typeof one === "string") : [];
   }
   function readRow5(value) {
-    const row2 = fields2(value);
-    const key = text3(row2?.key);
-    if (row2 === void 0 || key === null || key === "") {
+    const row3 = fields2(value);
+    const key = text3(row3?.key);
+    if (row3 === void 0 || key === null || key === "") {
       return void 0;
     }
     return {
       key,
-      group: text3(row2.group) ?? "",
-      paths: texts2(row2.paths),
-      measuredPaths: texts2(row2.measured_paths),
-      size: count2(row2.size_bytes) ?? 0,
-      entries: count2(row2.entry_count) ?? 0,
-      present: row2.present === true,
-      clearable: row2.clearable === true,
-      clearSize: count2(row2.clear_size_bytes) ?? 0,
-      blocked: text3(row2.blocked_reason)
+      group: text3(row3.group) ?? "",
+      paths: texts2(row3.paths),
+      measuredPaths: texts2(row3.measured_paths),
+      size: count2(row3.size_bytes) ?? 0,
+      entries: count2(row3.entry_count) ?? 0,
+      present: row3.present === true,
+      clearable: row3.clearable === true,
+      clearSize: count2(row3.clear_size_bytes) ?? 0,
+      blocked: text3(row3.blocked_reason)
     };
   }
   function readCaches(value) {
@@ -4477,7 +4715,7 @@
     }
     const rows3 = Array.isArray(answer.caches) ? answer.caches : [];
     return {
-      rows: rows3.map(readRow5).filter((row2) => row2 !== void 0),
+      rows: rows3.map(readRow5).filter((row3) => row3 !== void 0),
       total: count2(answer.total_bytes),
       free: count2(answer.free_bytes),
       refreshing: answer.refreshing === true
@@ -4523,7 +4761,7 @@
   // src/parts/system/caches-words.ts
   var HF_KEYS = ["hf_xet", "hf_assets", "hf_datasets", "hf_hub"];
   var MODELS_KEY = "gateway_models";
-  var NAMES = {
+  var NAMES2 = {
     gateway_models: "Models folder (Gateway downloads)",
     gateway_runtime: "Runtime files (Gateway)",
     gateway_llama_cpp: "llama.cpp install (Gateway)",
@@ -4545,7 +4783,7 @@
     vllm: "vLLM"
   };
   function cacheName(key) {
-    return NAMES[key] ?? key;
+    return NAMES2[key] ?? key;
   }
   function sizeText2(bytes) {
     if (bytes >= 9995e5) {
@@ -4563,7 +4801,7 @@
     return count6 === 1 ? "1 entry" : `${count6} entries`;
   }
   var MODELS_WARNING = "Never ticked for you. Clearing it deletes every model in it, files you put there by hand included.";
-  var QUESTION = "Delete these? This cannot be undone.";
+  var QUESTION2 = "Delete these? This cannot be undone.";
   var MODELS_NOTE = "Models named by their own path in the settings are kept.";
   function questionLine(key, bytes) {
     const line3 = `${cacheName(key)} (${sizeText2(bytes)})`;
@@ -4585,14 +4823,14 @@
 
   // src/parts/system/caches-controller.ts
   var GROUPS = ["gateway", "models"];
-  function rank(row2) {
-    const at3 = GROUPS.indexOf(row2.group);
+  function rank(row3) {
+    const at3 = GROUPS.indexOf(row3.group);
     return at3 === -1 ? GROUPS.length : at3;
   }
-  function tickable(row2) {
-    return row2.clearable && row2.blocked === null;
+  function tickable(row3) {
+    return row3.clearable && row3.blocked === null;
   }
-  function openCaches(deps, show) {
+  function openCaches(deps, show2) {
     let open = true;
     let caches;
     let loading = false;
@@ -4603,14 +4841,14 @@
     const opened3 = /* @__PURE__ */ new Set();
     const contents = /* @__PURE__ */ new Map();
     let round = 0;
-    const rows3 = () => (caches?.rows ?? []).filter((row2) => row2.present).sort((a, b) => rank(a) - rank(b));
+    const rows3 = () => (caches?.rows ?? []).filter((row3) => row3.present).sort((a, b) => rank(a) - rank(b));
     const measuring = () => caches?.refreshing === true;
-    const canTick = (row2) => tickable(row2) && !measuring();
-    const chosen = () => rows3().filter((row2) => canTick(row2) && ticked2.has(row2.key));
+    const canTick = (row3) => tickable(row3) && !measuring();
+    const chosen = () => rows3().filter((row3) => canTick(row3) && ticked2.has(row3.key));
     const busy = () => loading || clearing;
     function render() {
       if (open) {
-        show(view());
+        show2(view());
       }
     }
     function status2() {
@@ -4630,22 +4868,22 @@
       const lines2 = [...now.entries.length === 0 ? [CONTENTS_EMPTY] : [], ...now.truncated ? [CONTENTS_TRUNCATED] : []];
       return { items: now.entries.map((entry) => ({ name: entry.name, path: entry.path, size: sizeText2(entry.size) })), lines: lines2 };
     }
-    function rowView(row2) {
-      const boxed = tickable(row2);
-      const hf = HF_KEYS.includes(row2.key);
+    function rowView(row3) {
+      const boxed = tickable(row3);
+      const hf = HF_KEYS.includes(row3.key);
       return {
-        key: row2.key,
-        name: cacheName(row2.key),
-        size: sizeText2(row2.size),
-        paths: row2.measuredPaths.length > 0 ? row2.measuredPaths : row2.paths,
-        count: entriesText(row2.entries),
+        key: row3.key,
+        name: cacheName(row3.key),
+        size: sizeText2(row3.size),
+        paths: row3.measuredPaths.length > 0 ? row3.measuredPaths : row3.paths,
+        count: entriesText(row3.entries),
         tickable: boxed,
         measuring: boxed && measuring() ? REFRESHING : null,
-        ticked: canTick(row2) && ticked2.has(row2.key),
-        warning: boxed && row2.key === MODELS_KEY ? MODELS_WARNING : null,
-        reason: row2.blocked,
-        contentsButton: hf ? opened3.has(row2.key) ? "Hide" : "Contents" : null,
-        contents: hf ? contentsView(row2.key) : null
+        ticked: canTick(row3) && ticked2.has(row3.key),
+        warning: boxed && row3.key === MODELS_KEY ? MODELS_WARNING : null,
+        reason: row3.blocked,
+        contentsButton: hf ? opened3.has(row3.key) ? "Hide" : "Contents" : null,
+        contents: hf ? contentsView(row3.key) : null
       };
     }
     function view() {
@@ -4661,9 +4899,9 @@
         total: caches?.total === null || caches === void 0 ? null : sizeText2(caches.total),
         canClear: going.length > 0 && !busy(),
         question: asking ? {
-          text: QUESTION,
-          items: going.map((row2) => questionLine(row2.key, row2.clearSize)),
-          note: going.some((row2) => row2.key === MODELS_KEY) ? MODELS_NOTE : null
+          text: QUESTION2,
+          items: going.map((row3) => questionLine(row3.key, row3.clearSize)),
+          note: going.some((row3) => row3.key === MODELS_KEY) ? MODELS_NOTE : null
         } : null,
         outcome: outcome2
       };
@@ -4673,7 +4911,7 @@
       if (measuring()) {
         asking = false;
       }
-      const shown3 = new Set(rows3().filter(canTick).map((row2) => row2.key));
+      const shown3 = new Set(rows3().filter(canTick).map((row3) => row3.key));
       for (const key of [...ticked2]) {
         if (!shown3.has(key)) {
           ticked2.delete(key);
@@ -4710,7 +4948,7 @@
       render();
     }
     async function clear() {
-      const keys = chosen().map((row2) => row2.key);
+      const keys = chosen().map((row3) => row3.key);
       clearing = true;
       asking = false;
       outcome2 = null;
@@ -4738,7 +4976,7 @@
       render();
     }
     function toggleContents(key) {
-      if (!HF_KEYS.includes(key) || !rows3().some((row2) => row2.key === key)) {
+      if (!HF_KEYS.includes(key) || !rows3().some((row3) => row3.key === key)) {
         return;
       }
       if (opened3.has(key)) {
@@ -4770,7 +5008,7 @@
             }
             break;
           case "tick":
-            if (!busy() && rows3().some((row2) => row2.key === press.key && canTick(row2))) {
+            if (!busy() && rows3().some((row3) => row3.key === press.key && canTick(row3))) {
               if (press.on) {
                 ticked2.add(press.key);
               } else {
@@ -4824,11 +5062,11 @@
     const now = document.activeElement;
     return now instanceof HTMLElement && place2.contains(now) ? now.dataset["focus"] : void 0;
   }
-  function draw6(host) {
+  function draw7(host) {
     const place2 = element("div", "rv-caches-place");
     host.append(place2);
     let wanted;
-    const show = (card3) => {
+    const show2 = (card3) => {
       const now = document.activeElement;
       if (now !== null && now !== document.body && !place2.contains(now)) {
         wanted = void 0;
@@ -4841,7 +5079,7 @@
         again.focus();
       }
     };
-    const caches = openCaches(PAGE3, (view) => show(cachesCard(view, (press) => caches.press(press))));
+    const caches = openCaches(PAGE3, (view) => show2(cachesCard(view, (press) => caches.press(press))));
     return () => caches.stop();
   }
 
@@ -4852,7 +5090,7 @@
     label: "System",
     order: 10,
     modes: ["browser", "panel"],
-    mount: draw6
+    mount: draw7
   });
 
   // src/parts/vram/register.ts
@@ -5239,13 +5477,13 @@
         order.push(name);
       }
     }
-    for (const row2 of rows3) {
-      if (row2.group !== DASH && !order.includes(row2.group)) {
-        order.push(row2.group);
+    for (const row3 of rows3) {
+      if (row3.group !== DASH && !order.includes(row3.group)) {
+        order.push(row3.group);
       }
     }
     order.push(DASH);
-    const groups = order.map((name) => ({ name, routes: rows3.filter((row2) => row2.group === name) })).filter((group) => group.routes.length > 0);
+    const groups = order.map((name) => ({ name, routes: rows3.filter((row3) => row3.group === name) })).filter((group) => group.routes.length > 0);
     return { version: text4(objectOf(doc["info"])?.["version"]), openapi: openapiVersion(doc["openapi"]), groups, total: rows3.length };
   }
   function matches(route, filter) {
@@ -5483,24 +5721,24 @@
     const sections = [{ name: TOP, rows: top }, ...groups].filter((section) => section.rows.length > 0);
     return { sections, total: sections.reduce((sum, section) => sum + section.rows.length, 0) };
   }
-  function settingLine(row2) {
+  function settingLine(row3) {
     const parts2 = [];
-    if (row2.required) {
+    if (row3.required) {
       parts2.push("Required");
     }
-    if (row2.defaultValue !== null) {
-      parts2.push(`Default: ${row2.defaultValue}`);
+    if (row3.defaultValue !== null) {
+      parts2.push(`Default: ${row3.defaultValue}`);
     }
-    parts2.push(`Allowed: ${row2.allowed}`);
+    parts2.push(`Allowed: ${row3.allowed}`);
     return parts2.join(" · ");
   }
-  function settingMatches(section, row2, filter) {
+  function settingMatches(section, row3, filter) {
     const words = filter.toLowerCase().split(/\s+/).filter((word2) => word2 !== "");
-    const hay = `${section} ${row2.key} ${row2.description}`.toLowerCase();
+    const hay = `${section} ${row3.key} ${row3.description}`.toLowerCase();
     return words.every((word2) => hay.includes(word2));
   }
   function filteredSettings(ref, filter) {
-    return ref.sections.map((section) => ({ name: section.name, rows: section.rows.filter((row2) => settingMatches(section.name, row2, filter)) })).filter((section) => section.rows.length > 0);
+    return ref.sections.map((section) => ({ name: section.name, rows: section.rows.filter((row3) => settingMatches(section.name, row3, filter)) })).filter((section) => section.rows.length > 0);
   }
 
   // src/services/try-request.ts
@@ -5538,7 +5776,7 @@
     422: ["Unprocessable Content", "Refused: nothing was changed."],
     428: ["Precondition Required", "The revision is missing."]
   };
-  var NAMES2 = {
+  var NAMES3 = {
     201: "Created",
     204: "No Content",
     206: "Partial Content",
@@ -5650,7 +5888,7 @@
       return { status: "No answer", tone: "err", plain: UNREACHABLE, ms, facts: [], body: null, why: null };
     }
     const words = WORDS[answer.status];
-    const name = words?.[0] ?? NAMES2[answer.status];
+    const name = words?.[0] ?? NAMES3[answer.status];
     const facts = [
       ["Content-Type", answer.contentType ?? "—"],
       ["Bytes received", String(answer.bytes)]
@@ -5915,15 +6153,15 @@ ${sent.body}`;
           confirm
         };
       },
-      open(row2) {
+      open(row3) {
         close();
-        if (!row2.tryIt.offered) {
+        if (!row3.tryIt.offered) {
           return;
         }
-        route = row2;
-        values = Object.fromEntries(row2.boxes.filter((box) => !box.secret).map((box) => [box.id, box.value]));
-        if (row2.body !== null) {
-          values[BODY_ID] = row2.body.example;
+        route = row3;
+        values = Object.fromEntries(row3.boxes.filter((box) => !box.secret).map((box) => [box.id, box.value]));
+        if (row3.body !== null) {
+          values[BODY_ID] = row3.body.example;
         }
         readRevision(false);
       },
@@ -6018,10 +6256,10 @@ ${sent.body}`;
   function size(count6) {
     return `${count6} route${count6 === 1 ? "" : "s"}`;
   }
-  function openApi(mode2, deps, show, place2 = "screen") {
-    let stopped = false;
+  function openApi(mode2, deps, show2, place2 = "screen") {
+    let stopped2 = false;
     if (mode2 === "panel") {
-      show({ kind: "panel", line: PANEL_LINE });
+      show2({ kind: "panel", line: PANEL_LINE });
       return { press: () => void 0, stop: () => void 0 };
     }
     let doc;
@@ -6033,8 +6271,8 @@ ${sent.body}`;
     let status2 = null;
     const open = /* @__PURE__ */ new Set();
     const openSections = /* @__PURE__ */ new Set();
-    const draw16 = () => {
-      if (stopped || doc === void 0) {
+    const draw17 = () => {
+      if (stopped2 || doc === void 0) {
         return;
       }
       const words = filter.trim();
@@ -6050,7 +6288,7 @@ ${sent.body}`;
       const groups = kept.map((group) => ({ name: group.name, open: words !== "" || open.has(group.name), size: size(group.routes.length), routes: group.routes }));
       const cards2 = sections.map((section) => ({ ...section, open: words !== "" || openSections.has(section.name) }));
       const opens = tab === "routes" ? groups.map((group) => group.open) : cards2.map((card3) => card3.open);
-      show({
+      show2({
         kind: "shown",
         doc,
         newTab: place2 === "screen" ? DOCS_PATH : null,
@@ -6081,11 +6319,11 @@ ${sent.body}`;
         status2 = null;
       }
     };
-    const trying = trySession(deps.tryIt, () => draw16(), place2);
+    const trying = trySession(deps.tryIt, () => draw17(), place2);
     const route = (key) => doc?.groups.flatMap((group) => group.routes).find((one) => one.key === key);
-    show({ kind: "waiting" });
+    show2({ kind: "waiting" });
     void deps.schema().then((value) => {
-      if (stopped) {
+      if (stopped2) {
         return;
       }
       ref = readSettings(value);
@@ -6094,22 +6332,22 @@ ${sent.body}`;
       if (first !== void 0) {
         openSections.add(first.name);
       }
-      draw16();
+      draw17();
     });
     void deps.describe().then((value) => {
-      if (stopped) {
+      if (stopped2) {
         return;
       }
       doc = readApiDoc(value);
       if (doc === void 0) {
-        show({ kind: "failed" });
+        show2({ kind: "failed" });
         return;
       }
       const first = doc.groups[0];
       if (first !== void 0) {
         open.add(first.name);
       }
-      draw16();
+      draw17();
     });
     return {
       press(press) {
@@ -6156,9 +6394,9 @@ ${sent.body}`;
             }
             break;
           case "try": {
-            const row2 = opened3 === press.key ? route(press.key) : void 0;
-            if (row2 !== void 0) {
-              trying.open(row2);
+            const row3 = opened3 === press.key ? route(press.key) : void 0;
+            if (row3 !== void 0) {
+              trying.open(row3);
             }
             break;
           }
@@ -6191,10 +6429,10 @@ ${sent.body}`;
         if (opened3 !== before) {
           trying.close();
         }
-        draw16();
+        draw17();
       },
       stop() {
-        stopped = true;
+        stopped2 = true;
         trying.close();
       }
     };
@@ -6262,15 +6500,15 @@ ${sent.body}`;
     ["header", "Headers"]
   ];
   var LEFT_OUT = "Left out: it carries a key, and keys are never typed here.";
-  function button5(className, words, act) {
-    const made = element("button", className, words);
-    made.type = "button";
-    made.addEventListener("click", act);
-    return made;
+  function button6(className, words, act) {
+    const made2 = element("button", className, words);
+    made2.type = "button";
+    made2.addEventListener("click", act);
+    return made2;
   }
   function helpWithLink(words, label, press, after = "") {
     const help = element("div", "rv-try-help", words);
-    help.append(button5("rv-try-link", label, press));
+    help.append(button6("rv-try-link", label, press));
     if (after !== "") {
       help.append(after);
     }
@@ -6337,7 +6575,7 @@ ${sent.body}`;
   function whyBox(why2, act) {
     const box = element("div", `rv-try-why rv-try-${why2.tone}`, why2.words);
     if (why2.link !== void 0) {
-      box.append(" ", button5("rv-try-link", why2.link.label, () => act({ does: "try-reread" })), why2.link.after);
+      box.append(" ", button6("rv-try-link", why2.link.label, () => act({ does: "try-reread" })), why2.link.after);
     }
     if (why2.items !== void 0) {
       const list2 = element("ul", "rv-try-fix");
@@ -6359,7 +6597,7 @@ ${sent.body}`;
       element("span", "rv-try-ms", answer.ms)
     );
     if (answer.body !== null) {
-      head2.append(button5("rv-try-btn rv-try-copy", copied ? "Copied" : "Copy", () => act({ does: "try-copy" })));
+      head2.append(button6("rv-try-btn rv-try-copy", copied ? "Copied" : "Copy", () => act({ does: "try-copy" })));
     }
     box.append(head2);
     if (answer.why !== null) {
@@ -6379,11 +6617,11 @@ ${sent.body}`;
     head2.append(
       element("span", "rv-try-title", "Try it"),
       element("span", `rv-try-signin rv-try-pill-${trying.pill}`, PILL[trying.pill]),
-      button5("rv-try-btn rv-try-close", "Close", () => act({ does: "try-close" }))
+      button6("rv-try-btn rv-try-close", "Close", () => act({ does: "try-close" }))
     );
     box.append(head2);
     const values = { ...trying.values };
-    const send2 = button5("rv-try-send", "Send", () => act({ does: "try-send" }));
+    const send2 = button6("rv-try-send", "Send", () => act({ does: "try-send" }));
     const address2 = element("span", "rv-try-addr");
     let bodyError = null;
     const update = () => {
@@ -6421,15 +6659,15 @@ ${sent.body}`;
         }
       }
       if (route.body !== null) {
-        const made = bodyRows(values[BODY_ID] ?? "", (value) => typed(BODY_ID, value), act);
-        grid.append(...made.rows);
-        bodyError = made.error;
+        const made2 = bodyRows(values[BODY_ID] ?? "", (value) => typed(BODY_ID, value), act);
+        grid.append(...made2.rows);
+        bodyError = made2.error;
       }
       box.append(grid);
     }
-    const row2 = element("div", "rv-try-sendrow");
-    row2.append(send2, address2);
-    box.append(row2);
+    const row3 = element("div", "rv-try-sendrow");
+    row3.append(send2, address2);
+    box.append(row3);
     update();
     if (trying.sending) {
       box.append(element("div", "rv-try-sending", "Sending…"));
@@ -6451,16 +6689,16 @@ ${sent.body}`;
     if (trying !== null && trying.key === route.key) {
       return opened(route, trying, act);
     }
-    const row2 = element("div", "rv-try-row");
-    const open = button5("rv-try-open", "Try it", () => act({ does: "try", key: route.key }));
+    const row3 = element("div", "rv-try-row");
+    const open = button6("rv-try-open", "Try it", () => act({ does: "try", key: route.key }));
     let hint = CHANGING_HINT;
     if (verdict.kind === "reading") {
       hint = READING_HINT;
     } else if (verdict.kind === "light") {
       hint = LIGHT_HINT;
     }
-    row2.append(open, element("span", "rv-try-hint", hint));
-    return row2;
+    row3.append(open, element("span", "rv-try-hint", hint));
+    return row3;
   }
 
   // src/screens/api/draw-view.ts
@@ -6471,11 +6709,11 @@ ${sent.body}`;
   };
   var EXPAND_ALL = "Expand all";
   var COLLAPSE_ALL = "Collapse all";
-  function button6(className, words, act) {
-    const made = element("button", className, words);
-    made.type = "button";
-    made.addEventListener("click", act);
-    return made;
+  function button7(className, words, act) {
+    const made2 = element("button", className, words);
+    made2.type = "button";
+    made2.addEventListener("click", act);
+    return made2;
   }
   function marksBox(marks2) {
     const box = element("span", "rv-api-marks");
@@ -6518,13 +6756,13 @@ ${sent.body}`;
     }
     table2.append(head2);
     for (const param of route.parameters) {
-      const row2 = element("tr", "rv-api-param");
+      const row3 = element("tr", "rv-api-param");
       const name = element("td", "rv-api-param-name", param.name);
       if (param.required) {
         name.append(element("span", "rv-api-required", "required"));
       }
-      row2.append(name, element("td", "", param.where), element("td", "", param.description), element("td", "rv-api-param-example", param.example));
-      table2.append(row2);
+      row3.append(name, element("td", "", param.where), element("td", "", param.description), element("td", "rv-api-param-example", param.example));
+      table2.append(row3);
     }
     return [heading("Parameters"), table2];
   }
@@ -6534,7 +6772,7 @@ ${sent.body}`;
     }
     const tabs = element("div", "rv-api-status-tabs");
     for (const answer of route.answers) {
-      const one = button6(
+      const one = button7(
         `rv-api-st${answer.status === status2 ? " rv-on" : ""}`,
         answer.label,
         () => act({ does: "answer", key: route.key, status: answer.status })
@@ -6577,17 +6815,17 @@ ${sent.body}`;
     const isOpen = view.opened === route.key;
     const box = element("div", `rv-api-op${isOpen ? " rv-open" : ""}`);
     box.dataset["key"] = route.key;
-    const row2 = element("button", "rv-api-op-row");
-    row2.type = "button";
-    row2.setAttribute("aria-expanded", String(isOpen));
-    row2.append(
+    const row3 = element("button", "rv-api-op-row");
+    row3.type = "button";
+    row3.setAttribute("aria-expanded", String(isOpen));
+    row3.append(
       element("span", `rv-api-meth rv-api-m-${route.method}`, route.method),
       element("span", "rv-api-path", route.path),
       element("span", "rv-api-name", route.name),
       marksBox(route.marks)
     );
-    row2.addEventListener("click", () => act({ does: "route", key: route.key }));
-    box.append(row2);
+    row3.addEventListener("click", () => act({ does: "route", key: route.key }));
+    box.append(row3);
     if (isOpen) {
       box.append(detail(route, view.status, view.trying, act));
     }
@@ -6625,19 +6863,19 @@ ${sent.body}`;
       return box;
     }
     const table2 = element("table", "rv-api-setref");
-    for (const row2 of section.rows) {
+    for (const row3 of section.rows) {
       const line3 = element("tr", "rv-api-setting");
-      line3.dataset["key"] = row2.key;
-      const key = element("td", "rv-api-set-key", row2.key);
-      key.append(element("small", "rv-api-set-kind", row2.kind));
-      const meaning = element("td", "rv-api-set-desc", row2.description);
-      meaning.append(element("small", "rv-api-set-line", settingLine(row2)));
+      line3.dataset["key"] = row3.key;
+      const key = element("td", "rv-api-set-key", row3.key);
+      key.append(element("small", "rv-api-set-kind", row3.kind));
+      const meaning = element("td", "rv-api-set-desc", row3.description);
+      meaning.append(element("small", "rv-api-set-line", settingLine(row3)));
       const applies = element("td", "rv-api-set-applies");
-      if (row2.applies !== null) {
-        applies.append(marksBox([row2.applies]));
+      if (row3.applies !== null) {
+        applies.append(marksBox([row3.applies]));
       }
       const marks2 = element("td", "rv-api-set-marks");
-      marks2.append(marksBox(row2.marks));
+      marks2.append(marksBox(row3.marks));
       line3.append(key, meaning, applies, marks2);
       table2.append(line3);
     }
@@ -6712,8 +6950,8 @@ ${sent.body}`;
     if (newTab !== null) {
       head2.append(newTabLink(newTab));
     }
-    const routesTab = button6("rv-api-tab", "", () => act({ does: "tab", tab: "routes" }));
-    const settingsTab = button6("rv-api-tab", "Settings reference", () => act({ does: "tab", tab: "settings" }));
+    const routesTab = button7("rv-api-tab", "", () => act({ does: "tab", tab: "routes" }));
+    const settingsTab = button7("rv-api-tab", "Settings reference", () => act({ does: "tab", tab: "settings" }));
     const tabs = element("div", "rv-api-tabs");
     tabs.append(routesTab, settingsTab);
     const input = element("input", "rv-api-filter");
@@ -6722,8 +6960,8 @@ ${sent.body}`;
     input.addEventListener("input", () => act({ does: "filter", text: input.value }));
     const search2 = element("label", "rv-api-search");
     search2.append(magnifier(), input);
-    const expand = button6("rv-api-fold-btn", EXPAND_ALL, () => act({ does: "all", open: true }));
-    const collapse = button6("rv-api-fold-btn", COLLAPSE_ALL, () => act({ does: "all", open: false }));
+    const expand = button7("rv-api-fold-btn", EXPAND_ALL, () => act({ does: "all", open: true }));
+    const collapse = button7("rv-api-fold-btn", COLLAPSE_ALL, () => act({ does: "all", open: false }));
     const fold = element("span", "rv-api-fold");
     fold.append(expand, collapse);
     const count6 = element("span", "rv-api-count");
@@ -6774,7 +7012,7 @@ ${sent.body}`;
     schema: () => call("GET", "/admin/schema"),
     tryIt: { send: tryRoute, copy, signedIn: live, revision, changed: () => void changes.refresh() }
   };
-  function draw7(host, context) {
+  function draw8(host, context) {
     const onDocs = context.onDocs === true;
     const own3 = onDocs ? host : element("div", "rv-api-screen");
     if (!onDocs) {
@@ -6807,7 +7045,7 @@ ${sent.body}`;
     menu: { label: "API", icon: "{}", order: 50 },
     modes: ["browser", "panel"],
     alsoOnDocs: true,
-    render: draw7
+    render: draw8
   });
 
   // src/services/system.ts
@@ -6852,15 +7090,15 @@ ${sent.body}`;
     return { label: "Too large", tone: "no" };
   }
   function memoryStore(system) {
-    const made = makeStore(
+    const made2 = makeStore(
       { card: void 0, ramFree: void 0 },
       () => system.watch((answer) => {
         if (answer !== void 0) {
-          made.set(merged(made.store.now(), readMemory(answer)));
+          made2.set(merged(made2.store.now(), readMemory(answer)));
         }
       })
     );
-    return made.store;
+    return made2.store;
   }
   var memory = memoryStore(systemAnswers);
   function readDiskFree(system) {
@@ -6868,16 +7106,16 @@ ${sent.body}`;
     return free === void 0 ? void 0 : free * 1e9;
   }
   function diskStore(system) {
-    const made = makeStore(
+    const made2 = makeStore(
       void 0,
       () => system.watch((answer) => {
         const free = answer === void 0 ? void 0 : readDiskFree(answer);
         if (free !== void 0) {
-          made.set(free);
+          made2.set(free);
         }
       })
     );
-    return made.store;
+    return made2.store;
   }
   var diskFree = diskStore(systemAnswers);
 
@@ -7072,7 +7310,7 @@ ${sent.body}`;
   }
 
   // src/screens/discover/search.ts
-  var SECTIONS = /* @__PURE__ */ new Set(["models", "datasets", "spaces", "collections", "blog", "docs", "posts"]);
+  var SECTIONS2 = /* @__PURE__ */ new Set(["models", "datasets", "spaces", "collections", "blog", "docs", "posts"]);
   var named = (part2) => part2 !== void 0 && part2 !== "" && !/^\.+$/.test(part2);
   var PAIR = /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/;
   function parseInput(text8) {
@@ -7080,7 +7318,7 @@ ${sent.body}`;
     const link = /^https:\/\/(?:huggingface\.co|hf\.co)\/([^?#]*)/i.exec(trimmed);
     if (link !== null) {
       const parts2 = (link[1] ?? "").split("/").filter((part2) => part2 !== "");
-      const from = SECTIONS.has((parts2[0] ?? "").toLowerCase()) ? 1 : 0;
+      const from = SECTIONS2.has((parts2[0] ?? "").toLowerCase()) ? 1 : 0;
       const owner = parts2[from];
       const name = parts2[from + 1];
       if (named(owner) && named(name)) {
@@ -7176,10 +7414,10 @@ ${sent.body}`;
   }
   function downloadedRepos(rows3) {
     const repos = /* @__PURE__ */ new Set();
-    for (const row2 of rows3) {
-      if (row2.downloaded && row2.repo !== null) {
-        const colon = row2.repo.lastIndexOf(":");
-        repos.add((colon >= 0 ? row2.repo.slice(0, colon) : row2.repo).toLowerCase());
+    for (const row3 of rows3) {
+      if (row3.downloaded && row3.repo !== null) {
+        const colon = row3.repo.lastIndexOf(":");
+        repos.add((colon >= 0 ? row3.repo.slice(0, colon) : row3.repo).toLowerCase());
       }
     }
     return repos;
@@ -7214,8 +7452,8 @@ ${sent.body}`;
       return void 0;
     }
     const versions = [];
-    for (const row2 of rows3) {
-      const entry = loose(row2);
+    for (const row3 of rows3) {
+      const entry = loose(row3);
       const quant = entry.quant;
       const sizeBytes = size2(entry.size_bytes);
       if (typeof quant !== "string" || quant === "" || sizeBytes === void 0) {
@@ -7275,7 +7513,7 @@ ${sent.body}`;
         )
       };
     });
-    const shown3 = inputs.fitsOnly ? rows3.filter((row2) => row2.fit?.label !== "Too large") : rows3;
+    const shown3 = inputs.fitsOnly ? rows3.filter((row3) => row3.fit?.label !== "Too large") : rows3;
     return { rows: shown3, hidden: rows3.length - shown3.length };
   }
 
@@ -7285,7 +7523,7 @@ ${sent.body}`;
   var AT_A_TIME = 6;
   var NAME_MAX2 = 30;
   var NO_MATCH = "No GGUF models match that search.";
-  function openDiscover(sources, show) {
+  function openDiscover(sources, show2) {
     let open = true;
     let box = "";
     let sort = "downloads";
@@ -7370,16 +7608,16 @@ ${sent.body}`;
       }
       const mine = downloadedRepos(sources.library.now().rows);
       const checking = results.some((one) => !smallest.has(key(one.id)));
-      show({
+      show2({
         sort,
         chips,
         fitsOnly,
         head: headText({ searching, count: results.length, capped, fit: fitsOnly && !searching ? { shown: shown3.length, checking } : null }),
-        list: searching || note === null && results.length > 0 ? { kind: "rows", rows: searching ? [] : shown3.map((one) => row2(one, mine)) } : { kind: "note", text: note ?? NO_MATCH },
+        list: searching || note === null && results.length > 0 ? { kind: "rows", rows: searching ? [] : shown3.map((one) => row3(one, mine)) } : { kind: "note", text: note ?? NO_MATCH },
         details: searching || chosen === void 0 ? null : details2(chosen, mine)
       });
     }
-    function row2(result, mine) {
+    function row3(result, mine) {
       const characters2 = Array.from(result.name);
       return {
         id: result.id,
@@ -11384,34 +11622,34 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     box.append(image);
     return box;
   }
-  function rowElement(row2, mark2, choose2) {
-    const item2 = element("li", row2.selected ? "rv-disc-row rv-selected" : "rv-disc-row");
+  function rowElement(row3, mark2, choose2) {
+    const item2 = element("li", row3.selected ? "rv-disc-row rv-selected" : "rv-disc-row");
     const pick2 = element("button", "rv-disc-pick");
     pick2.type = "button";
-    if (row2.selected) {
+    if (row3.selected) {
       pick2.setAttribute("aria-current", "true");
     }
-    pick2.addEventListener("click", () => choose2(row2.id));
+    pick2.addEventListener("click", () => choose2(row3.id));
     const name = element("span", "rv-disc-name");
-    const title = element("span", "rv-disc-title", row2.text);
-    if (row2.text !== row2.name) {
-      title.title = row2.name;
+    const title = element("span", "rv-disc-title", row3.text);
+    if (row3.text !== row3.name) {
+      title.title = row3.name;
     }
     name.append(title);
-    if (row2.downloaded) {
+    if (row3.downloaded) {
       name.append(element("span", "rv-disc-have", "✓ Downloaded"));
     }
     const meta = element("span", "rv-disc-meta");
-    meta.append(name, element("span", "rv-disc-owner", row2.owner));
+    meta.append(name, element("span", "rv-disc-owner", row3.owner));
     const stats = element("span", "rv-disc-stats");
     const counts = element("span", "rv-disc-counts");
-    if (row2.likes !== null) {
-      counts.append(element("span", "rv-disc-likes", `♥ ${row2.likes}`));
+    if (row3.likes !== null) {
+      counts.append(element("span", "rv-disc-likes", `♥ ${row3.likes}`));
     }
-    if (row2.downloads !== null) {
-      counts.append(element("span", "rv-disc-downloads", `↓ ${row2.downloads}`));
+    if (row3.downloads !== null) {
+      counts.append(element("span", "rv-disc-downloads", `↓ ${row3.downloads}`));
     }
-    stats.append(counts, element("span", "rv-disc-updated", row2.updated ?? ""));
+    stats.append(counts, element("span", "rv-disc-updated", row3.updated ?? ""));
     pick2.append(mark2, meta, stats);
     item2.append(pick2);
     return item2;
@@ -11424,14 +11662,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     host.append(head2, rows3, note);
     let drawn = "";
     const marks2 = /* @__PURE__ */ new Map();
-    const markOf2 = (row2) => {
-      const known = marks2.get(row2.id);
+    const markOf2 = (row3) => {
+      const known = marks2.get(row3.id);
       if (known !== void 0) {
         return known;
       }
-      const made = avatar(row2.owner, 40, "rv-disc-mark");
-      marks2.set(row2.id, made);
-      return made;
+      const made2 = avatar(row3.owner, 40, "rv-disc-mark");
+      marks2.set(row3.id, made2);
+      return made2;
     };
     return (view) => {
       if (head2.textContent !== view.head) {
@@ -11444,11 +11682,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       const text8 = JSON.stringify(shown3);
       if (text8 !== drawn) {
         drawn = text8;
-        const ids = new Set(shown3.map((row2) => row2.id));
+        const ids = new Set(shown3.map((row3) => row3.id));
         for (const id of [...marks2.keys()].filter((one) => !ids.has(one))) {
           marks2.delete(id);
         }
-        rows3.replaceChildren(...shown3.map((row2) => rowElement(row2, markOf2(row2), choose2)));
+        rows3.replaceChildren(...shown3.map((row3) => rowElement(row3, markOf2(row3), choose2)));
       }
     };
   }
@@ -11494,19 +11732,19 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       full.title = "Not enough free disk space";
       return full;
     }
-    const button13 = element("button", "rv-q-download", "↓ Download");
-    button13.type = "button";
-    button13.disabled = action.busy;
-    button13.addEventListener("click", () => act.download(source));
-    return button13;
+    const button14 = element("button", "rv-q-download", "↓ Download");
+    button14.type = "button";
+    button14.disabled = action.busy;
+    button14.addEventListener("click", () => act.download(source));
+    return button14;
   }
-  function versionRow(row2, act) {
-    const made = element("div", "rv-q-row");
+  function versionRow(row3, act) {
+    const made2 = element("div", "rv-q-row");
     const name = element("span", "rv-q-name");
     const size3 = element("span", "rv-q-size");
     const fit = element("span", "rv-q-fit");
     const cell2 = element("span", "rv-q-action");
-    made.append(name, size3, fit, cell2);
+    made2.append(name, size3, fit, cell2);
     let nameShown = "";
     let actionShown = "";
     const set = (next) => {
@@ -11540,8 +11778,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
       }
     };
-    set(row2);
-    return { element: made, set };
+    set(row3);
+    return { element: made2, set };
   }
   function drawDetails(host, act) {
     let repo = null;
@@ -11571,15 +11809,15 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       text6(hiddenNote, versions.hidden === 0 ? "" : `${versions.hidden} too large, hidden`);
       const elements = [tableHead];
       const keep = /* @__PURE__ */ new Set();
-      for (const row2 of versions.rows) {
-        keep.add(row2.source);
-        const known = rows3.get(row2.source);
+      for (const row3 of versions.rows) {
+        keep.add(row3.source);
+        const known = rows3.get(row3.source);
         if (known === void 0) {
-          const made = versionRow(row2, act);
-          rows3.set(row2.source, made);
-          elements.push(made.element);
+          const made2 = versionRow(row3, act);
+          rows3.set(row3.source, made2);
+          elements.push(made2.element);
         } else {
-          known.set(row2);
+          known.set(row3);
           elements.push(known.element);
         }
       }
@@ -11590,7 +11828,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         table2.replaceChildren(...elements);
       }
     };
-    const show = (view) => {
+    const show2 = (view) => {
       if (view === null) {
         repo = null;
         card3.show(null);
@@ -11637,7 +11875,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       showVersions(view.versions);
       card3.show(view.card);
     };
-    return { show, stop: card3.stop };
+    return { show: show2, stop: card3.stop };
   }
 
   // src/screens/discover/draw.ts
@@ -11672,15 +11910,15 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
   var repoPath = (owner, name) => `/admin/hf/model/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
   function select(className, label, options) {
-    const made = element("select", className);
-    made.setAttribute("aria-label", label);
+    const made2 = element("select", className);
+    made2.setAttribute("aria-label", label);
     for (const option of options) {
       const item2 = element("option", "", option.label);
       item2.value = option.value;
       item2.disabled = option.disabled === true;
-      made.append(item2);
+      made2.append(item2);
     }
-    return made;
+    return made2;
   }
   function controls(host, act) {
     const top = element("div", "rv-disc-top");
@@ -11731,7 +11969,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       }
     };
   }
-  function draw8(host) {
+  function draw9(host) {
     const top = element("div", "rv-disc-controls");
     const list2 = element("div", "rv-disc-list");
     list2.setAttribute("aria-label", "Hugging Face models");
@@ -11781,7 +12019,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Add a model",
     back: "#/local",
     modes: ["browser", "panel"],
-    render: draw8
+    render: draw9
   });
 
   // src/services/loads.ts
@@ -11846,7 +12084,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     let watching = false;
     const jobs = /* @__PURE__ */ new Map();
     const followers = /* @__PURE__ */ new Map();
-    const made = makeStore({}, () => {
+    const made2 = makeStore({}, () => {
       watching = true;
       for (const name of jobs.keys()) {
         follow(name);
@@ -11867,7 +12105,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         next[name] = one;
       }
       pending2 = next;
-      made.set(pending2);
+      made2.set(pending2);
     };
     const body = (name) => JSON.stringify({ model: name });
     const refresh = () => deps.limit(deps.refreshed(), REFRESH_WAIT_MS);
@@ -11915,7 +12153,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       followers.delete(name);
     };
     return {
-      ...made.store,
+      ...made2.store,
       async load(name) {
         if (pending2[name] !== void 0) {
           return;
@@ -12047,43 +12285,43 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return fraction === null ? words : `${words} ${Math.floor(fraction * 100)}%`;
   }
   var REVEALED = "File Explorer opened at the model’s file.";
-  function revealBody(row2, mode2) {
-    if (!row2.downloaded) {
+  function revealBody(row3, mode2) {
+    if (!row3.downloaded) {
       return null;
     }
-    if (row2.repo !== null) {
-      return JSON.stringify({ model: row2.repo });
+    if (row3.repo !== null) {
+      return JSON.stringify({ model: row3.repo });
     }
-    if (mode2 === "panel" || row2.file === null) {
+    if (mode2 === "panel" || row3.file === null) {
       return null;
     }
-    return JSON.stringify({ path: row2.file, model: row2.name });
+    return JSON.stringify({ path: row3.file, model: row3.name });
   }
   var NOT_REMOVED_HERE = "Stored outside the Gateway's models folder; not removed here.";
   var NO_REMOVAL = { frees: void 0, confirming: false };
-  function button7(row2, pending2) {
+  function button8(row3, pending2) {
     if (pending2?.kind === "load") {
       return { label: progressText(pending2.progress), does: null };
     }
-    if (row2.state === "loading" || row2.state === "downloading") {
-      return { label: row2.state === "downloading" ? "Downloading…" : "Loading…", does: null };
+    if (row3.state === "loading" || row3.state === "downloading") {
+      return { label: row3.state === "downloading" ? "Downloading…" : "Loading…", does: null };
     }
-    if (!row2.downloaded) {
+    if (!row3.downloaded) {
       return null;
     }
     const busy = pending2 !== void 0;
-    return row2.loaded ? { label: "✓ Loaded", does: busy ? null : "unload" } : { label: "Load", does: busy ? null : "load" };
+    return row3.loaded ? { label: "✓ Loaded", does: busy ? null : "unload" } : { label: "Load", does: busy ? null : "load" };
   }
-  function unloadButton(row2, pending2) {
-    const loading = pending2?.kind === "load" || row2.state === "loading" || row2.state === "downloading";
-    if (!row2.loaded && !loading) {
+  function unloadButton(row3, pending2) {
+    const loading = pending2?.kind === "load" || row3.state === "loading" || row3.state === "downloading";
+    if (!row3.loaded && !loading) {
       return null;
     }
     const asked2 = pending2?.kind === "unload" || pending2?.kind === "remove" || pending2?.kind === "load" && pending2.cancelling;
     return { label: "Unload", does: asked2 ? null : "unload" };
   }
-  function removeParts(row2, pending2, removal) {
-    if (!row2.removable) {
+  function removeParts(row3, pending2, removal) {
+    if (!row3.removable) {
       return { remove: { label: "Remove from disk", does: null }, frees: null, removeNote: NOT_REMOVED_HERE, confirm: null };
     }
     const frees2 = removal.frees === void 0 ? null : sizeText4(removal.frees);
@@ -12093,10 +12331,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       remove: { label: "Remove from disk", does: open && !removal.confirming ? "remove" : null },
       frees: frees2 === null ? null : `Frees ${frees2}`,
       removeNote: null,
-      confirm: open && removal.confirming ? `Remove ${row2.title} ${row2.quant} from disk? This frees ${frees2}.` : null
+      confirm: open && removal.confirming ? `Remove ${row3.title} ${row3.quant} from disk? This frees ${frees2}.` : null
     };
   }
-  function detailsView(row2, info2, pending2, memory2, removal = NO_REMOVAL, reveal2 = null) {
+  function detailsView(row3, info2, pending2, memory2, removal = NO_REMOVAL, reveal2 = null) {
     const tags = [];
     if (info2?.vision === true) {
       tags.push("Vision");
@@ -12105,20 +12343,20 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     if (context !== null) {
       tags.push(context);
     }
-    const size3 = row2.downloaded ? row2.sizeBytes : 0;
+    const size3 = row3.downloaded ? row3.sizeBytes : 0;
     return {
-      name: row2.name,
-      title: row2.title,
-      author: row2.author,
+      name: row3.name,
+      title: row3.title,
+      author: row3.author,
       tags,
-      quant: row2.quant,
+      quant: row3.quant,
       size: sizeText4(size3),
       fit: fitFor(size3, memory2) ?? null,
-      button: button7(row2, pending2),
-      note: !row2.downloaded && row2.repo === null ? "File not found" : null,
-      unload: unloadButton(row2, pending2),
-      error: row2.state === "failed" ? row2.error : null,
-      ...removeParts(row2, pending2, removal),
+      button: button8(row3, pending2),
+      note: !row3.downloaded && row3.repo === null ? "File not found" : null,
+      unload: unloadButton(row3, pending2),
+      error: row3.state === "failed" ? row3.error : null,
+      ...removeParts(row3, pending2, removal),
       reveal: reveal2 === null ? null : { label: "Show in Explorer", does: reveal2.sending ? null : "reveal" },
       revealed: reveal2?.done === true ? REVEALED : null
     };
@@ -12134,7 +12372,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     if (filter === "all") {
       return rows3;
     }
-    return rows3.filter((row2) => row2.downloaded === (filter === "downloaded"));
+    return rows3.filter((row3) => row3.downloaded === (filter === "downloaded"));
   }
   function countText2(count6) {
     return `${count6} ${count6 === 1 ? "model" : "models"}`;
@@ -12145,37 +12383,37 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return characters2.length > TITLE_MAX ? { text: `${characters2.slice(0, TITLE_MAX).join("")}…`, whole: title } : { text: title, whole: null };
   }
   function choose(rows3, selected) {
-    if (selected !== null && rows3.some((row2) => row2.name === selected)) {
+    if (selected !== null && rows3.some((row3) => row3.name === selected)) {
       return selected;
     }
     return rows3[0]?.name ?? null;
   }
-  function rowStatus(row2, pending2) {
+  function rowStatus(row3, pending2) {
     if (pending2?.kind === "load") {
       return pending2.progress?.phase === "downloading" ? "Downloading…" : "Loading…";
     }
-    if (row2.state === "loading") {
+    if (row3.state === "loading") {
       return "Loading…";
     }
-    return row2.state === "downloading" ? "Downloading…" : null;
+    return row3.state === "downloading" ? "Downloading…" : null;
   }
   function rowViews(rows3, selected, loads2) {
-    return rows3.map((row2) => {
-      const title = cut(row2.title);
+    return rows3.map((row3) => {
+      const title = cut(row3.title);
       return {
-        name: row2.name,
+        name: row3.name,
         text: title.text,
         whole: title.whole,
-        author: row2.author,
-        loaded: row2.loaded,
-        status: rowStatus(row2, loads2[row2.name]),
-        selected: row2.name === selected
+        author: row3.author,
+        loaded: row3.loaded,
+        status: rowStatus(row3, loads2[row3.name]),
+        selected: row3.name === selected
       };
     });
   }
 
   // src/screens/local/controller.ts
-  function openLocal(sources, show) {
+  function openLocal(sources, show2) {
     let open = true;
     let filter = "all";
     let selected = null;
@@ -12196,21 +12434,21 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       if (selected !== asked2) {
         ask(selected);
       }
-      const row2 = rows3.find((one) => one.name === selected);
-      const key = row2 !== void 0 && row2.downloaded && row2.removable ? `${row2.name} ${row2.sizeBytes}` : null;
+      const row3 = rows3.find((one) => one.name === selected);
+      const key = row3 !== void 0 && row3.downloaded && row3.removable ? `${row3.name} ${row3.sizeBytes}` : null;
       if (key !== freesAsked) {
-        askFrees(key, row2);
+        askFrees(key, row3);
       }
       if (reveal2.name !== selected) {
         reveal2 = { name: selected, sending: false, done: false };
       }
-      const offered = row2 !== void 0 && sources.revealBody(row2) !== null;
-      show({
+      const offered = row3 !== void 0 && sources.revealBody(row3) !== null;
+      show2({
         known: library2.known,
         filter,
         count: countText2(rows3.length),
         rows: rowViews(rows3, selected, loads2),
-        details: row2 === void 0 ? null : detailsView(row2, info2, loads2[row2.name], sources.memory.now(), removal, offered ? reveal2 : null)
+        details: row3 === void 0 ? null : detailsView(row3, info2, loads2[row3.name], sources.memory.now(), removal, offered ? reveal2 : null)
       });
     };
     function ask(name) {
@@ -12226,13 +12464,13 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
       });
     }
-    function askFrees(key, row2) {
+    function askFrees(key, row3) {
       freesAsked = key;
       removal = NO_REMOVAL;
-      if (key === null || row2 === void 0) {
+      if (key === null || row3 === void 0) {
         return;
       }
-      void sources.frees(row2).then((frees2) => {
+      void sources.frees(row3).then((frees2) => {
         if (open && freesAsked === key) {
           removal = { ...removal, frees: frees2 };
           update();
@@ -12240,8 +12478,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       });
     }
     function showInExplorer(name) {
-      const row2 = sources.library.now().rows.find((one) => one.name === name);
-      const body = row2 === void 0 ? null : sources.revealBody(row2);
+      const row3 = sources.library.now().rows.find((one) => one.name === name);
+      const body = row3 === void 0 ? null : sources.revealBody(row3);
       if (body === null || reveal2.sending) {
         return;
       }
@@ -12309,22 +12547,22 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     shown3.hidden = !visible;
   }
   function liveButton(className, press) {
-    const made = element("button", className);
-    made.type = "button";
+    const made2 = element("button", className);
+    made2.type = "button";
     let does = null;
-    made.addEventListener("click", () => {
+    made2.addEventListener("click", () => {
       if (does !== null) {
         press(does);
       }
     });
     return {
-      element: made,
-      set(button13) {
-        showIf(made, button13 !== null);
-        does = button13?.does ?? null;
-        made.disabled = does === null;
-        if (made.textContent !== (button13?.label ?? "")) {
-          made.textContent = button13?.label ?? "";
+      element: made2,
+      set(button14) {
+        showIf(made2, button14 !== null);
+        does = button14?.does ?? null;
+        made2.disabled = does === null;
+        if (made2.textContent !== (button14?.label ?? "")) {
+          made2.textContent = button14?.label ?? "";
         }
       }
     };
@@ -12446,28 +12684,28 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     box.append(image);
     return box;
   }
-  function rowElement2(row2, actions) {
-    const item2 = element("li", row2.selected ? "rv-local-row rv-selected" : "rv-local-row");
+  function rowElement2(row3, actions) {
+    const item2 = element("li", row3.selected ? "rv-local-row rv-selected" : "rv-local-row");
     const pick2 = element("button", "rv-local-pick");
     pick2.type = "button";
-    if (row2.selected) {
+    if (row3.selected) {
       pick2.setAttribute("aria-current", "true");
     }
-    pick2.addEventListener("click", () => actions.choose(row2.name));
+    pick2.addEventListener("click", () => actions.choose(row3.name));
     const name = element("span", "rv-local-name");
-    const title = element("span", "rv-local-title", row2.text);
-    if (row2.whole !== null) {
-      title.title = row2.whole;
+    const title = element("span", "rv-local-title", row3.text);
+    if (row3.whole !== null) {
+      title.title = row3.whole;
     }
     name.append(title);
-    if (row2.loaded) {
+    if (row3.loaded) {
       name.append(element("span", "rv-local-live", "● Loaded"));
     }
-    if (row2.status !== null) {
-      name.append(element("span", "rv-local-status", row2.status));
+    if (row3.status !== null) {
+      name.append(element("span", "rv-local-status", row3.status));
     }
     const meta = element("span", "rv-local-meta");
-    meta.append(name, element("span", "rv-local-author", row2.author));
+    meta.append(name, element("span", "rv-local-author", row3.author));
     pick2.append(mark(), meta);
     item2.append(pick2);
     return item2;
@@ -12478,11 +12716,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     group.setAttribute("aria-label", "Show");
     const buttons = /* @__PURE__ */ new Map();
     for (const filter of FILTERS) {
-      const button13 = element("button", "rv-local-filter", filter.label);
-      button13.type = "button";
-      button13.addEventListener("click", () => actions.filter(filter.id));
-      buttons.set(filter.id, button13);
-      group.append(button13);
+      const button14 = element("button", "rv-local-filter", filter.label);
+      button14.type = "button";
+      button14.addEventListener("click", () => actions.filter(filter.id));
+      buttons.set(filter.id, button14);
+      group.append(button14);
     }
     controls4.append(group);
     const head2 = element("div", "rv-local-head");
@@ -12492,15 +12730,15 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     host.append(head2, rows3);
     let drawn = "";
     return (view) => {
-      for (const [id, button13] of buttons) {
-        button13.classList.toggle("rv-on", id === view.filter);
-        button13.setAttribute("aria-pressed", String(id === view.filter));
+      for (const [id, button14] of buttons) {
+        button14.classList.toggle("rv-on", id === view.filter);
+        button14.setAttribute("aria-pressed", String(id === view.filter));
       }
       count6.textContent = view.known ? view.count : "";
       const text8 = JSON.stringify(view.rows);
       if (text8 !== drawn) {
         drawn = text8;
-        rows3.replaceChildren(...view.rows.map((row2) => rowElement2(row2, actions)));
+        rows3.replaceChildren(...view.rows.map((row3) => rowElement2(row3, actions)));
       }
     };
   }
@@ -12509,17 +12747,17 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   async function info(name) {
     return readInfo(jsonOf(await send("GET", `/admin/model-info?model=${encodeURIComponent(name)}`, null)));
   }
-  async function frees(row2) {
-    const body = previewBody(row2.repo);
+  async function frees(row3) {
+    const body = previewBody(row3.repo);
     if (body === null) {
-      return row2.sizeBytes;
+      return row3.sizeBytes;
     }
-    return readFreed(jsonOf(await send("POST", "/admin/library/remove-preview", body))) ?? row2.sizeBytes;
+    return readFreed(jsonOf(await send("POST", "/admin/library/remove-preview", body))) ?? row3.sizeBytes;
   }
   async function reveal(body) {
     return report(await send("POST", "/admin/reveal", body)) !== void 0;
   }
-  function draw9(host, context) {
+  function draw10(host, context) {
     const controls4 = element("div", "rv-local-controls");
     const list2 = element("div", "rv-local-list");
     list2.setAttribute("aria-label", "Models on this computer");
@@ -12548,7 +12786,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         remove: (name, title) => void loads.remove(name, title),
         info,
         frees,
-        revealBody: (row2) => revealBody(row2, context.mode),
+        revealBody: (row3) => revealBody(row3, context.mode),
         reveal
       },
       (view) => {
@@ -12565,7 +12803,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Local",
     menu: { label: "Local", icon: "▦", order: 10 },
     modes: ["browser", "panel"],
-    render: draw9
+    render: draw10
   });
 
   // src/services/requests.ts
@@ -12643,17 +12881,17 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     if (typeof status2 !== "string" || activeModel === void 0 || contextLength === void 0 || queue === void 0 || typeof enabled !== "boolean" || !Array.isArray(entries2)) {
       return void 0;
     }
-    const rows3 = entries2.map(readRow7).filter((row2) => row2 !== void 0);
+    const rows3 = entries2.map(readRow7).filter((row3) => row3 !== void 0);
     return { status: status2, activeModel, contextLength, queue, enabled, rows: rows3 };
   }
   function readRequest(value) {
-    const row2 = readRow7(value);
+    const row3 = readRow7(value);
     const reply = own(value, "reply");
     const prompt = textOrNull(own(value, "prompt"));
-    if (row2 === void 0 || typeof reply !== "string" || prompt === void 0) {
+    if (row3 === void 0 || typeof reply !== "string" || prompt === void 0) {
       return void 0;
     }
-    return { ...row2, reply, prompt };
+    return { ...row3, reply, prompt };
   }
   function requestAddress(id) {
     return `/admin/requests/${encodeURIComponent(id)}?include_prompt=true`;
@@ -12698,20 +12936,20 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   function millis(value) {
     return value === null ? "—" : `${count4(value)} ms`;
   }
-  function numbers(row2) {
+  function numbers(row3) {
     return [
-      ["Status", row2.status === "cancelled" ? "Stopped (the program went away or stopped it)" : statusWords(row2.status)],
-      ["Stop reason", row2.stopReason ?? "—"],
-      ["Time", secondsText(row2.durationMs)],
-      ["First words after", millis(row2.firstTokenMs)],
-      ["Prompt tokens", count4(row2.promptTokens)],
-      ["Reply tokens", count4(row2.completionTokens)],
-      ["Total tokens", count4(row2.totalTokens)],
-      ["Writing speed", perSecond(row2.tokensPerSecond)],
-      ["Reading speed", perSecond(row2.promptTokensPerSecond)],
-      ["Writing time", millis(row2.decodeMs)],
-      ["From", fromWords(row2.withKey)],
-      ["Monitor id", row2.id]
+      ["Status", row3.status === "cancelled" ? "Stopped (the program went away or stopped it)" : statusWords(row3.status)],
+      ["Stop reason", row3.stopReason ?? "—"],
+      ["Time", secondsText(row3.durationMs)],
+      ["First words after", millis(row3.firstTokenMs)],
+      ["Prompt tokens", count4(row3.promptTokens)],
+      ["Reply tokens", count4(row3.completionTokens)],
+      ["Total tokens", count4(row3.totalTokens)],
+      ["Writing speed", perSecond(row3.tokensPerSecond)],
+      ["Reading speed", perSecond(row3.promptTokensPerSecond)],
+      ["Writing time", millis(row3.decodeMs)],
+      ["From", fromWords(row3.withKey)],
+      ["Monitor id", row3.id]
     ];
   }
 
@@ -12870,9 +13108,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     }
     return current ? "Following: new lines appear as they are written." : "Following, but nothing writes to this log any more.";
   }
-  function openLogs(mode2, deps, show, first = null) {
+  function openLogs(mode2, deps, show2, first = null) {
     if (mode2 === "panel") {
-      show({ kind: "panel", line: PANEL_LINE2 });
+      show2({ kind: "panel", line: PANEL_LINE2 });
       return {
         choose: () => void 0,
         follow: () => void 0,
@@ -12902,7 +13140,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     let bottom = 0;
     let marked = /* @__PURE__ */ new Set();
     const source = () => list2?.sources.find((one) => one.id === chosen);
-    const draw16 = () => {
+    const draw17 = () => {
       if (!open) {
         return;
       }
@@ -12919,7 +13157,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       })).filter((group) => group.sources.length > 0);
       const current = source()?.current ?? false;
       const cut2 = truncatedHead && lines2.length > 0;
-      show({
+      show2({
         kind: "shown",
         groups,
         dir: list2?.dir ?? "",
@@ -12975,7 +13213,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
         append(read2.lines, started);
       }
-      draw16();
+      draw17();
     };
     const followRead = async () => {
       const mine = generation;
@@ -13004,7 +13242,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       dividers = [];
       truncatedHead = false;
       bottom += 1;
-      draw16();
+      draw17();
       const listed = readSources(await deps.sources());
       if (mine !== generation || !open) {
         return;
@@ -13019,7 +13257,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         chosen ??= listed.defaultId;
       }
       path = source()?.path ?? null;
-      draw16();
+      draw17();
       const answer = await deps.read(logAddress(chosen, null));
       took(mine, readLog(answer), true);
       if (mine === generation && open) {
@@ -13050,7 +13288,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
           stopFollow?.();
           stopFollow = void 0;
         }
-        draw16();
+        draw17();
       },
       async exportLogs() {
         if (!open || exporting) {
@@ -13058,7 +13296,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
         exporting = true;
         exportNote = null;
-        draw16();
+        draw17();
         const got = await deps.exportLogs();
         exporting = false;
         if (got !== void 0 && "file" in got) {
@@ -13069,11 +13307,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         } else if (got !== void 0) {
           exportNote = { ok: false, text: got.words };
         }
-        draw16();
+        draw17();
       },
       closeExportNote() {
         exportNote = null;
-        draw16();
+        draw17();
       },
       open(target) {
         if (open) {
@@ -13089,11 +13327,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
 
   // src/screens/logs/draw-logs.ts
-  function button8(className, text8, run) {
-    const made = element("button", className, text8);
-    made.type = "button";
-    made.addEventListener("click", run);
-    return made;
+  function button9(className, text8, run) {
+    const made2 = element("button", className, text8);
+    made2.type = "button";
+    made2.addEventListener("click", run);
+    return made2;
   }
   function chip2() {
     return element("span", "rv-logs-red", "<redacted>");
@@ -13112,40 +13350,40 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     if (fresh) {
       classes.push("rv-logs-new");
     }
-    const row2 = element("div", classes.join(" "));
+    const row3 = element("div", classes.join(" "));
     const text8 = element("span", "rv-logs-text");
     text8.append(...withChips(line3.text));
-    row2.append(element("span", "rv-logs-no", String(line3.n)), text8);
-    return row2;
+    row3.append(element("span", "rv-logs-no", String(line3.n)), text8);
+    return row3;
   }
   function rows(lines2, dividers, fresh) {
-    const made = [];
+    const made2 = [];
     for (const line3 of lines2) {
       for (const divider of dividers) {
         if (divider.before === line3.n) {
-          made.push(element("div", "rv-logs-divider", divider.text));
+          made2.push(element("div", "rv-logs-divider", divider.text));
         }
       }
-      made.push(lineRow(line3, fresh));
+      made2.push(lineRow(line3, fresh));
     }
-    return made;
+    return made2;
   }
   function sourceList(groups, act) {
-    const made = [];
+    const made2 = [];
     for (const group of groups) {
-      made.push(element("div", "rv-logs-src-h", group.heading));
+      made2.push(element("div", "rv-logs-src-h", group.heading));
       for (const one of group.sources) {
-        const entry = button8(one.on ? "rv-logs-src rv-on" : "rv-logs-src", "", () => act.choose(one.id));
+        const entry = button9(one.on ? "rv-logs-src rv-on" : "rv-logs-src", "", () => act.choose(one.id));
         entry.setAttribute("aria-pressed", String(one.on));
         const meta = element("span", "rv-logs-meta", one.meta);
         if (one.running !== null) {
           meta.append(" · ", element("span", "rv-logs-run", one.running));
         }
         entry.append(element("span", "rv-logs-nm", one.label), meta);
-        made.push(entry);
+        made2.push(entry);
       }
     }
-    return made;
+    return made2;
   }
   function logsView(host, act) {
     const body = element("div", "rv-logs-main");
@@ -13153,8 +13391,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const notice = element("div", "rv-logs-notice");
     const sources = element("div", "rv-logs-sources");
     const path = element("span", "rv-logs-path");
-    const follow = button8("rv-logs-switch", "", () => act.follow());
-    const exporting = button8("rv-logs-export", "", () => act.exportLogs());
+    const follow = button9("rv-logs-switch", "", () => act.follow());
+    const exporting = button9("rv-logs-export", "", () => act.exportLogs());
     const head2 = element("div", "rv-logs-head");
     head2.append(path, follow, exporting);
     const earlier = element("div", "rv-logs-earlier");
@@ -13213,7 +13451,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       } else {
         notice.hidden = false;
         notice.className = view.exportNote.ok ? "rv-logs-notice rv-ok" : "rv-logs-notice rv-err";
-        notice.replaceChildren(element("span", "rv-logs-notice-text", view.exportNote.text), button8("rv-logs-close", "✕", () => act.closeExportNote()));
+        notice.replaceChildren(element("span", "rv-logs-notice-text", view.exportNote.text), button9("rv-logs-close", "✕", () => act.closeExportNote()));
         notice.lastElementChild?.setAttribute("aria-label", "Close");
       }
       const list2 = JSON.stringify([view.groups, view.dir]);
@@ -13246,19 +13484,19 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   // src/screens/logs/draw-requests.ts
   var PRIVACY = "The newest 50 chats sent to the Gateway (Workshop's and other programs', local and online models), kept in memory only and emptied when the Gateway restarts. Only this page, opened in a browser from the tray, can read them. Prompts are kept as text: pictures show as [image], and keys and headers are never kept.";
   var HEADINGS = ["Started", "Model", "Route", "From", "Status", "Time", "Tokens in → out", "Speed"];
-  function button9(className, text8, run) {
-    const made = element("button", className, text8);
-    made.type = "button";
-    made.addEventListener("click", (event) => {
+  function button10(className, text8, run) {
+    const made2 = element("button", className, text8);
+    made2.type = "button";
+    made2.addEventListener("click", (event) => {
       event.stopPropagation();
       run();
     });
-    return made;
+    return made2;
   }
   function labelled(className, ...parts2) {
-    const made = element("span", className);
-    made.append(...parts2.map((part2) => typeof part2 === "string" ? document.createTextNode(part2) : element("b", "", part2.bold)));
-    return made;
+    const made2 = element("span", className);
+    made2.append(...parts2.map((part2) => typeof part2 === "string" ? document.createTextNode(part2) : element("b", "", part2.bold)));
+    return made2;
   }
   function statusLine(view, act) {
     const line3 = element("div", "rv-req-stat");
@@ -13279,7 +13517,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       line3.append(off);
     }
     const right = element("span", "rv-req-right");
-    right.append(button9("rv-req-clear", "Clear finished", () => act.askClear()));
+    right.append(button10("rv-req-clear", "Clear finished", () => act.askClear()));
     line3.append(right);
     return line3;
   }
@@ -13287,20 +13525,20 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const box = element("div", "rv-req-confirm");
     box.setAttribute("role", "alertdialog");
     const buttons = element("div", "rv-req-btns");
-    buttons.append(button9("rv-req-yes", "Clear", () => act.clear()), button9("rv-req-no", "Cancel", () => act.cancelClear()));
+    buttons.append(button10("rv-req-yes", "Clear", () => act.clear()), button10("rv-req-no", "Cancel", () => act.cancelClear()));
     box.append(element("span", "rv-req-question", words), buttons);
     return box;
   }
   function cell(className, text8) {
     return element("td", className, text8);
   }
-  function details(row2, detail2, act) {
+  function details(row3, detail2, act) {
     const box = element("div", "rv-req-detail");
     if (detail2.error !== null) {
       const error = element("div", "rv-req-err");
       error.append(element("span", "rv-req-err-text", detail2.error));
       if (detail2.link !== null) {
-        error.append(" ", button9("rv-req-log", detail2.link, () => act.openLog(row2.id)));
+        error.append(" ", button10("rv-req-log", detail2.link, () => act.openLog(row3.id)));
       }
       box.append(error);
     }
@@ -13333,57 +13571,57 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     }
     return box;
   }
-  function rows2(row2, act) {
-    const line3 = element("tr", row2.open ? "rv-req-row rv-open" : "rv-req-row");
+  function rows2(row3, act) {
+    const line3 = element("tr", row3.open ? "rv-req-row rv-open" : "rv-req-row");
     line3.tabIndex = 0;
-    line3.setAttribute("aria-expanded", String(row2.open));
-    line3.addEventListener("click", () => act.open(row2.id));
+    line3.setAttribute("aria-expanded", String(row3.open));
+    line3.addEventListener("click", () => act.open(row3.id));
     line3.addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
-        act.open(row2.id);
+        act.open(row3.id);
       }
     });
-    const model = cell("rv-req-m", row2.model);
-    model.append(element("span", "rv-req-prev", row2.preview));
+    const model = cell("rv-req-m", row3.model);
+    model.append(element("span", "rv-req-prev", row3.preview));
     const status2 = element("td", "");
-    status2.append(element("span", `rv-req-st rv-${row2.status}`, row2.statusWords));
-    line3.append(cell("rv-req-num rv-req-left", row2.started), model, cell("rv-req-r", row2.route), cell("", row2.from), status2, cell("rv-req-num", row2.time), cell("rv-req-num", row2.tokens), cell("rv-req-num", row2.speed));
-    if (!row2.open) {
+    status2.append(element("span", `rv-req-st rv-${row3.status}`, row3.statusWords));
+    line3.append(cell("rv-req-num rv-req-left", row3.started), model, cell("rv-req-r", row3.route), cell("", row3.from), status2, cell("rv-req-num", row3.time), cell("rv-req-num", row3.tokens), cell("rv-req-num", row3.speed));
+    if (!row3.open) {
       return [line3];
     }
     const more = element("tr", "rv-req-detail-row");
     const wide = element("td", "rv-req-wide");
     wide.colSpan = HEADINGS.length;
-    wide.append(row2.detail === null ? element("div", "rv-req-detail rv-req-reading", "Reading…") : details(row2, row2.detail, act));
+    wide.append(row3.detail === null ? element("div", "rv-req-detail rv-req-reading", "Reading…") : details(row3, row3.detail, act));
     more.append(wide);
     return [line3, more];
   }
   function table(view, act) {
     const box = element("div", "rv-req-box");
-    const made = element("table", "rv-req-table");
+    const made2 = element("table", "rv-req-table");
     const head2 = element("tr", "");
     HEADINGS.forEach((words, index) => head2.append(element("th", index >= 5 ? "rv-req-num" : "", words)));
-    made.append(head2);
+    made2.append(head2);
     if (view.empty !== null) {
       const empty = element("tr", "");
       const wide = element("td", "");
       wide.colSpan = HEADINGS.length;
       wide.append(element("div", "rv-req-empty", view.empty));
       empty.append(wide);
-      made.append(empty);
+      made2.append(empty);
     } else if (!view.known) {
       const waiting = element("tr", "");
       const wide = element("td", "");
       wide.colSpan = HEADINGS.length;
       wide.append(element("div", "rv-req-empty", "Reading the requests…"));
       waiting.append(wide);
-      made.append(waiting);
+      made2.append(waiting);
     }
-    for (const row2 of view.rows) {
-      made.append(...rows2(row2, act));
+    for (const row3 of view.rows) {
+      made2.append(...rows2(row3, act));
     }
-    box.append(made);
+    box.append(made2);
     return box;
   }
   function requestsView(host, act) {
@@ -13420,9 +13658,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     generating: { words: "Generating", tone: "acc" },
     ready: { words: "Ready", tone: "good" }
   };
-  function openRequests(mode2, deps, show) {
+  function openRequests(mode2, deps, show2) {
     if (mode2 === "panel") {
-      show({ kind: "panel", line: PANEL_LINE2 });
+      show2({ kind: "panel", line: PANEL_LINE2 });
       return {
         visible: () => void 0,
         open: () => void 0,
@@ -13440,9 +13678,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     let asking = false;
     let models = null;
     let stopModels;
-    const target = (row2) => {
-      const model = models?.find((one) => one.name === row2.model);
-      if (row2.error === null || model === void 0 || !isLoadFailure(row2.error, model.name)) {
+    const target = (row3) => {
+      const model = models?.find((one) => one.name === row3.model);
+      if (row3.error === null || model === void 0 || !isLoadFailure(row3.error, model.name)) {
         return null;
       }
       return model.state === "failed" && model.error !== null ? failedLoadTarget(model.name, model.error) : null;
@@ -13463,30 +13701,30 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         online: !local && full.status === "completed" && full.tokensPerSecond === null
       };
     };
-    const rowView = (row2) => ({
-      id: row2.id,
-      started: clockText(row2.startedAt),
-      model: row2.model ?? "—",
-      preview: firstLine(row2.promptPreview),
-      route: row2.route,
-      from: fromWords(row2.withKey),
-      status: row2.status,
-      statusWords: statusWords(row2.status),
-      time: secondsText(row2.durationMs),
-      tokens: tokensText(row2.promptTokens, row2.completionTokens),
-      speed: speedText(row2.tokensPerSecond),
-      open: row2.id === opened3,
-      detail: row2.id === opened3 && detail2?.id === row2.id ? detailView(detail2) : null
+    const rowView = (row3) => ({
+      id: row3.id,
+      started: clockText(row3.startedAt),
+      model: row3.model ?? "—",
+      preview: firstLine(row3.promptPreview),
+      route: row3.route,
+      from: fromWords(row3.withKey),
+      status: row3.status,
+      statusWords: statusWords(row3.status),
+      time: secondsText(row3.durationMs),
+      tokens: tokensText(row3.promptTokens, row3.completionTokens),
+      speed: speedText(row3.tokensPerSecond),
+      open: row3.id === opened3,
+      detail: row3.id === opened3 && detail2?.id === row3.id ? detailView(detail2) : null
     });
-    const draw16 = () => {
+    const draw17 = () => {
       if (!alive) {
         return;
       }
       const rows3 = monitor?.rows ?? [];
-      const finished = rows3.filter((row2) => row2.status !== "running").length;
+      const finished = rows3.filter((row3) => row3.status !== "running").length;
       const queue = monitor?.queue ?? null;
       const context = monitor?.contextLength ?? null;
-      show({
+      show2({
         kind: "shown",
         known: monitor !== void 0,
         count: monitor === void 0 ? null : rows3.length,
@@ -13511,7 +13749,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       } else {
         detail2 = readRequest(answer) ?? detail2;
       }
-      draw16();
+      draw17();
     };
     const tick = async () => {
       const read2 = readMonitor(await deps.list());
@@ -13519,14 +13757,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         return;
       }
       monitor = read2;
-      const row2 = opened3 === null ? void 0 : read2.rows.find((one) => one.id === opened3);
-      if (opened3 !== null && row2 === void 0) {
+      const row3 = opened3 === null ? void 0 : read2.rows.find((one) => one.id === opened3);
+      if (opened3 !== null && row3 === void 0) {
         opened3 = null;
         detail2 = null;
       }
-      draw16();
-      if (row2 !== void 0 && (detail2?.id !== row2.id || detail2.status === "running" || detail2.status !== row2.status)) {
-        await readOne(row2.id);
+      draw17();
+      if (row3 !== void 0 && (detail2?.id !== row3.id || detail2.status === "running" || detail2.status !== row3.status)) {
+        await readOne(row3.id);
       }
     };
     const stopTimer = deps.every(REFRESH_MS, tick);
@@ -13538,7 +13776,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         if (on && stopModels === void 0) {
           stopModels = deps.models((now) => {
             models = now;
-            draw16();
+            draw17();
           });
         } else if (!on) {
           stopModels?.();
@@ -13553,35 +13791,35 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         if (opened3 === id) {
           opened3 = null;
           detail2 = null;
-          draw16();
+          draw17();
           return;
         }
         opened3 = id;
         detail2 = null;
-        draw16();
+        draw17();
         void readOne(id);
       },
       askClear() {
         asking = true;
-        draw16();
+        draw17();
       },
       cancelClear() {
         asking = false;
-        draw16();
+        draw17();
       },
       async clear() {
         if (!alive) {
           return;
         }
         asking = false;
-        draw16();
+        draw17();
         if (await deps.clear()) {
           await tick();
         }
       },
       openLog(id) {
-        const row2 = monitor?.rows.find((one) => one.id === id);
-        const link = row2 === void 0 ? null : target(row2);
+        const row3 = monitor?.rows.find((one) => one.id === id);
+        const link = row3 === void 0 ? null : target(row3);
         if (link !== null) {
           deps.openLog(link);
         }
@@ -13627,13 +13865,13 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     openLog
   };
   function tabButton(words, run) {
-    const made = element("button", "rv-logs-tab", words);
-    made.type = "button";
-    made.setAttribute("role", "tab");
-    made.addEventListener("click", run);
-    return made;
+    const made2 = element("button", "rv-logs-tab", words);
+    made2.type = "button";
+    made2.setAttribute("role", "tab");
+    made2.addEventListener("click", run);
+    return made2;
   }
-  function draw10(host, context) {
+  function draw11(host, context) {
     const own3 = element("div", "rv-logs-screen");
     const top = element("div", "rv-logs-top");
     top.append(element("h1", "rv-logs-title", "Logs"), element("p", "rv-logs-note", NOTE4));
@@ -13647,22 +13885,22 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     let count6 = null;
     let screen;
     let requests;
-    const logsTab = tabButton("Logs", () => show("logs"));
-    const requestsTab = tabButton("Requests", () => show("requests"));
+    const logsTab = tabButton("Logs", () => show2("logs"));
+    const requestsTab = tabButton("Requests", () => show2("requests"));
     const counted = element("span", "rv-logs-count");
     requestsTab.append(counted);
     tabs.append(logsTab, requestsTab);
     const drawTabs = () => {
-      for (const [button13, mine] of [
+      for (const [button14, mine] of [
         [logsTab, "logs"],
         [requestsTab, "requests"]
       ]) {
-        button13.className = tab === mine ? "rv-logs-tab rv-on" : "rv-logs-tab";
-        button13.setAttribute("aria-selected", String(tab === mine));
+        button14.className = tab === mine ? "rv-logs-tab rv-on" : "rv-logs-tab";
+        button14.setAttribute("aria-selected", String(tab === mine));
       }
       counted.textContent = count6 === null ? "" : ` ${count6.toLocaleString("en-US")}`;
     };
-    const show = (which) => {
+    const show2 = (which) => {
       tab = which;
       logsHost.hidden = which !== "logs";
       requestsHost.hidden = which !== "requests";
@@ -13691,7 +13929,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const unwatch = watchTarget(() => {
       const target = takeTarget();
       if (target !== null) {
-        show("logs");
+        show2("logs");
         screen?.open(target);
       }
     });
@@ -13699,7 +13937,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     cleanup.add(() => requests?.stop());
     cleanup.add(() => screen?.stop());
     cleanup.add(unwatch);
-    show("logs");
+    show2("logs");
     return cleanup.run;
   }
 
@@ -13709,7 +13947,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Logs",
     menu: { label: "Logs", icon: "☰", order: 40 },
     modes: ["browser", "panel"],
-    render: draw10
+    render: draw11
   });
 
   // src/services/scan-folders.ts
@@ -13762,7 +14000,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   function scanFoldersStore(deps) {
     let asked2 = 0;
     let used = 0;
-    const made = makeStore(
+    const made2 = makeStore(
       { known: false, entries: [], folders: [] },
       () => deps.every(FOLDERS_EVERY_MS, () => ask(false))
     );
@@ -13779,9 +14017,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         return;
       }
       used = mine;
-      made.set(read2);
+      made2.set(read2);
     }
-    return { ...made.store, refresh: () => ask(true) };
+    return { ...made2.store, refresh: () => ask(true) };
   }
   var scanFolders = scanFoldersStore({
     ask(fresh) {
@@ -13917,19 +14155,19 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         runOnly: true
       });
     });
-    const chips = (suggested ?? []).filter((folder) => !rows3.some((row2) => sameFolder(row2.path, folder)));
+    const chips = (suggested ?? []).filter((folder) => !rows3.some((row3) => sameFolder(row3.path, folder)));
     return { known: saved.known, rows: rows3, chips, noSuggestions: suggested !== null && chips.length === 0, busy };
   }
 
   // src/screens/model-folders/controller.ts
-  function openModelFolders(sources, show) {
+  function openModelFolders(sources, show2) {
     let open = true;
     let busy = false;
     let suggested = null;
     const cleanup = makeCleanup();
     const update = () => {
       if (open) {
-        show(foldersView(sources.folders.now(), sources.staged.now(), suggested, busy));
+        show2(foldersView(sources.folders.now(), sources.staged.now(), suggested, busy));
       }
     };
     cleanup.watch(sources.folders, update);
@@ -13991,11 +14229,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     input.setAttribute("aria-label", ADD_PLACEHOLDER);
     input.spellcheck = false;
     input.autocomplete = "off";
-    const button13 = doc.createElement("button");
-    button13.className = "rv-folders-btn2 rv-folders-addbtn";
-    button13.type = "button";
-    button13.textContent = "Add";
-    box.append(input, button13);
+    const button14 = doc.createElement("button");
+    button14.className = "rv-folders-btn2 rv-folders-addbtn";
+    button14.type = "button";
+    button14.textContent = "Add";
+    box.append(input, button14);
     const submit = () => {
       const typed = input.value;
       void add(typed).then((clear) => {
@@ -14004,7 +14242,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
       });
     };
-    button13.addEventListener("click", submit);
+    button14.addEventListener("click", submit);
     input.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && !event.isComposing) {
         event.preventDefault();
@@ -14014,7 +14252,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return {
       box,
       busy(on) {
-        button13.disabled = on;
+        button14.disabled = on;
       }
     };
   }
@@ -14070,7 +14308,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   // src/screens/model-folders/folder-window.ts
   var THIS_PC = "This PC";
   var NO_FOLDERS = "No folders here";
-  function openFolderWindow(sources, show) {
+  function openFolderWindow(sources, show2) {
     let place2 = { kind: "start" };
     let hidden = false;
     let message = null;
@@ -14083,7 +14321,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         return;
       }
       const folders = place2.kind === "folder" ? place2.listing.entries.map((entry) => entry.name) : place2.kind === "places" ? place2.places : [];
-      show({
+      show2({
         where: place2.kind === "folder" ? place2.listing.current : place2.kind === "places" ? THIS_PC : "",
         up: place2.kind === "folder",
         folders,
@@ -14175,7 +14413,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   // src/screens/model-folders/folder-window-draw.ts
   var WINDOW_TITLE = "Choose a folder";
   function drawFolderWindow(doc, act) {
-    const made = (tag, className, text8) => {
+    const made2 = (tag, className, text8) => {
       const node = doc.createElement(tag);
       node.className = className;
       if (text8 !== void 0) {
@@ -14183,33 +14421,33 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       }
       return node;
     };
-    const button13 = (className, text8, onClick) => {
-      const node = made("button", className, text8);
+    const button14 = (className, text8, onClick) => {
+      const node = made2("button", className, text8);
       node.type = "button";
       node.addEventListener("click", onClick);
       return node;
     };
-    const background = made("div", "rv-folders-modal-bg");
-    const dialog = made("div", "rv-folders-modal");
+    const background = made2("div", "rv-folders-modal-bg");
+    const dialog = made2("div", "rv-folders-modal");
     dialog.setAttribute("role", "dialog");
     dialog.setAttribute("aria-modal", "true");
-    const title = made("h3", "rv-folders-modal-title", WINDOW_TITLE);
+    const title = made2("h3", "rv-folders-modal-title", WINDOW_TITLE);
     title.id = "rv-folders-modal-title";
     dialog.setAttribute("aria-labelledby", title.id);
-    const crumbs = made("div", "rv-folders-crumbs");
-    const message = made("div", "rv-folders-message");
+    const crumbs = made2("div", "rv-folders-crumbs");
+    const message = made2("div", "rv-folders-message");
     message.setAttribute("role", "alert");
     message.hidden = true;
-    const folders = made("div", "rv-folders-list");
-    const hiddenLabel = made("label", "rv-folders-hidden");
-    const hiddenBox = made("input", "rv-folders-box");
+    const folders = made2("div", "rv-folders-list");
+    const hiddenLabel = made2("label", "rv-folders-hidden");
+    const hiddenBox = made2("input", "rv-folders-box");
     hiddenBox.type = "checkbox";
     hiddenBox.addEventListener("change", () => act.showHidden(hiddenBox.checked));
     hiddenLabel.append(hiddenBox, " Show hidden folders");
-    const choose2 = button13("rv-folders-btn rv-folders-use", "Use this folder", () => void act.choose());
+    const choose2 = button14("rv-folders-btn rv-folders-use", "Use this folder", () => void act.choose());
     choose2.disabled = true;
-    const cancel = button13("rv-folders-btn2 rv-folders-cancel", "Cancel", () => act.cancel());
-    const actions = made("div", "rv-folders-actions");
+    const cancel = button14("rv-folders-btn2 rv-folders-cancel", "Cancel", () => act.cancel());
+    const actions = made2("div", "rv-folders-actions");
     actions.append(choose2, cancel);
     dialog.append(title, crumbs, message, folders, hiddenLabel, actions);
     background.append(dialog);
@@ -14229,13 +14467,13 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         drawn = list2;
         const rows3 = [];
         if (view.up) {
-          rows3.push(button13("rv-folders-entry rv-folders-up", "← Up", () => act.up()));
+          rows3.push(button14("rv-folders-entry rv-folders-up", "← Up", () => act.up()));
         }
         view.folders.forEach((name, index) => {
-          rows3.push(button13("rv-folders-entry", `📁 ${name}`, () => act.open(index)));
+          rows3.push(button14("rv-folders-entry", `📁 ${name}`, () => act.open(index)));
         });
         if (view.empty) {
-          rows3.push(made("div", "rv-folders-empty", NO_FOLDERS));
+          rows3.push(made2("div", "rv-folders-empty", NO_FOLDERS));
         }
         folders.replaceChildren(...rows3);
       }
@@ -14244,25 +14482,25 @@ Please report this to https://github.com/markedjs/marked.`, e) {
 
   // src/screens/model-folders/draw.ts
   var NOTE5 = "Folders the Gateway looks in for model files you already have. Nothing in them is moved or changed.";
-  function rowLine(row2, busy, act) {
+  function rowLine(row3, busy, act) {
     const line3 = element("tr", "rv-folders-row");
-    const path = element("td", "rv-folders-path", row2.path);
-    if (row2.runOnly) {
+    const path = element("td", "rv-folders-path", row3.path);
+    if (row3.runOnly) {
       path.append(element("small", "rv-folders-run", RUN_ONLY));
     }
     const state2 = element("td", "rv-folders-state");
     state2.append(
-      row2.status === null ? element("span", "rv-folders-pill rv-tone-warn rv-folders-pending", NOT_APPLIED) : element("span", `rv-folders-pill rv-tone-${row2.status.tone}`, row2.status.label)
+      row3.status === null ? element("span", "rv-folders-pill rv-tone-warn rv-folders-pending", NOT_APPLIED) : element("span", `rv-folders-pill rv-tone-${row3.status.tone}`, row3.status.label)
     );
     const sub = element("td", "rv-folders-subcell");
     const label = element("label", "rv-folders-sub");
     const box = element("input", "rv-folders-box");
     box.type = "checkbox";
-    box.checked = row2.subfolders;
-    box.disabled = row2.runOnly || busy;
-    const index = row2.index;
+    box.checked = row3.subfolders;
+    box.disabled = row3.runOnly || busy;
+    const index = row3.index;
     if (index !== null) {
-      box.addEventListener("change", () => void act()?.subfolders(index, row2.path, box.checked));
+      box.addEventListener("change", () => void act()?.subfolders(index, row3.path, box.checked));
     }
     label.append(box, " include subfolders");
     sub.append(label);
@@ -14271,17 +14509,17 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       const remove = element("button", "rv-folders-btn2 rv-folders-remove", "Remove");
       remove.type = "button";
       remove.disabled = busy;
-      remove.addEventListener("click", () => void act()?.remove(index, row2.path));
+      remove.addEventListener("click", () => void act()?.remove(index, row3.path));
       end.append(remove);
     }
-    line3.append(path, state2, element("td", "rv-folders-count", row2.count), sub, end);
+    line3.append(path, state2, element("td", "rv-folders-count", row3.count), sub, end);
     return line3;
   }
   function browseButton(screen, stage) {
     let closeWindow;
-    const button13 = element("button", "rv-folders-btn2 rv-folders-browse", "Browse…");
-    button13.type = "button";
-    button13.addEventListener("click", () => {
+    const button14 = element("button", "rv-folders-btn2 rv-folders-browse", "Browse…");
+    button14.type = "button";
+    button14.addEventListener("click", () => {
       if (closeWindow !== void 0) {
         return;
       }
@@ -14302,16 +14540,16 @@ Please report this to https://github.com/markedjs/marked.`, e) {
           closed() {
             drawing.element.remove();
             closeWindow = void 0;
-            button13.focus();
+            button14.focus();
           }
         },
         (view) => drawing.show(view)
       );
       drawing.element.querySelector(".rv-folders-cancel")?.focus();
     });
-    return { button: button13, close: () => closeWindow?.() };
+    return { button: button14, close: () => closeWindow?.() };
   }
-  function draw11(host) {
+  function draw12(host) {
     const card3 = element("div", "rv-folders-card");
     const rows3 = element("tbody", "rv-folders-rows");
     const table2 = element("table", "rv-folders-table");
@@ -14334,14 +14572,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     screen.append(card3);
     host.append(screen);
     let drawn = "";
-    const show = (view) => {
+    const show2 = (view) => {
       adding.busy(view.busy);
       const text8 = JSON.stringify(view);
       if (text8 === drawn) {
         return;
       }
       drawn = text8;
-      rows3.replaceChildren(...view.rows.map((row2) => rowLine(row2, view.busy, act)));
+      rows3.replaceChildren(...view.rows.map((row3) => rowLine(row3, view.busy, act)));
       chips.replaceChildren(
         ...view.chips.map((folder) => {
           const chip3 = element("button", "rv-folders-chip", `+ ${folder}`);
@@ -14366,7 +14604,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         stage: (edit) => settings.stage(SCAN_DIRS, scanDirsChange(edit)),
         notify: (text8) => notify("error", text8)
       },
-      show
+      show2
     );
     return () => {
       browsing.close();
@@ -14380,7 +14618,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Model folders",
     back: "#/local",
     modes: ["browser", "panel"],
-    render: draw11
+    render: draw12
   });
 
   // src/services/profiles.ts
@@ -14449,7 +14687,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   function profilesStore(deps) {
     let asked2 = 0;
     let used = 0;
-    const made = makeStore(UNKNOWN, () => deps.every(PROFILES_EVERY_MS, ask));
+    const made2 = makeStore(UNKNOWN, () => deps.every(PROFILES_EVERY_MS, ask));
     async function ask() {
       asked2 += 1;
       const mine = asked2;
@@ -14463,9 +14701,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         return;
       }
       used = mine;
-      made.set(state2);
+      made2.set(state2);
     }
-    return { ...made.store, refresh: ask };
+    return { ...made2.store, refresh: ask };
   }
   var profiles = profilesStore({
     ask(route) {
@@ -14475,8 +14713,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     every: (intervalMs, task) => every(intervalMs, task, PROFILES),
     unreadable: () => notify("error", unreadable(200))
   });
-  function readSwitch(answer, show, odd) {
-    const value = show(answer);
+  function readSwitch(answer, show2, odd) {
+    const value = show2(answer);
     if (answer?.status !== 200 || value === void 0) {
       return { kind: "failed" };
     }
@@ -14701,7 +14939,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     }
     return applyNeedsRestart ? RESTART_NOTICE : null;
   }
-  function openProfiles(sources, show) {
+  function openProfiles(sources, show2) {
     let open = true;
     let busy = false;
     let draft = null;
@@ -14713,7 +14951,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         return;
       }
       const state2 = sources.profiles.now();
-      show({
+      show2({
         known: state2.known,
         cards: cards(state2),
         edit: draft === null ? null : { ...editView(state2, draft, hint), key, name: draft.name },
@@ -14860,11 +15098,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
 
   // src/screens/profiles/draw-panel.ts
-  function button10(className, words, run) {
-    const made = element("button", className, words);
-    made.type = "button";
-    made.addEventListener("click", run);
-    return made;
+  function button11(className, words, run) {
+    const made2 = element("button", className, words);
+    made2.type = "button";
+    made2.addEventListener("click", run);
+    return made2;
   }
   function tickBox(on, busy, run) {
     const check = element("input", "rv-profiles-tick-box");
@@ -14879,22 +15117,22 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     });
     return check;
   }
-  function speechLine(row2, busy, tick) {
+  function speechLine(row3, busy, tick) {
     const classes = ["rv-profiles-tick", "rv-profiles-speech-tick"];
-    if (row2.dim) {
+    if (row3.dim) {
       classes.push("rv-dim");
     }
-    if (row2.first) {
+    if (row3.first) {
       classes.push("rv-first");
     }
     const line3 = element("label", classes.join(" "));
-    const words = element("span", "rv-profiles-tick-name", row2.name);
-    if (row2.source !== "") {
-      words.append(element("small", "rv-profiles-tick-source", row2.source));
+    const words = element("span", "rv-profiles-tick-name", row3.name);
+    if (row3.source !== "") {
+      words.append(element("small", "rv-profiles-tick-source", row3.source));
     }
     const role = element("span", "rv-profiles-role");
-    role.append(element("b", "rv-profiles-role-label", row2.label), ` ${row2.does}`, element("code", "rv-profiles-role-word", row2.role));
-    line3.append(tickBox(row2.on, busy, (on) => tick(row2.name, on)), words, role);
+    role.append(element("b", "rv-profiles-role-label", row3.label), ` ${row3.does}`, element("code", "rv-profiles-role-word", row3.role));
+    line3.append(tickBox(row3.on, busy, (on) => tick(row3.name, on)), words, role);
     return line3;
   }
   function makePanel(first, acts) {
@@ -14925,14 +15163,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const confirm = element("div", "rv-profiles-confirm");
     const question4 = element("span", "rv-profiles-question");
     const questionWarning = element("div", "rv-profiles-question-warn");
-    const yes = button10("rv-profiles-danger rv-profiles-remove-yes", "Remove", acts.remove);
-    const no = button10("rv-profiles-btn rv-profiles-remove-no", "Cancel", acts.cancelRemove);
+    const yes = button11("rv-profiles-danger rv-profiles-remove-yes", "Remove", acts.remove);
+    const no = button11("rv-profiles-btn rv-profiles-remove-no", "Cancel", acts.cancelRemove);
     const confirmButtons = element("div", "rv-profiles-confirm-btns");
     confirmButtons.append(yes, no);
     confirm.append(question4, questionWarning, confirmButtons);
-    const save2 = button10("rv-profiles-activate rv-profiles-save", "Save", acts.save);
-    const cancel = button10("rv-profiles-btn rv-profiles-cancel", "Cancel", acts.cancel);
-    const remove = button10("rv-profiles-danger rv-profiles-remove", "Remove profile", acts.askRemove);
+    const save2 = button11("rv-profiles-activate rv-profiles-save", "Save", acts.save);
+    const cancel = button11("rv-profiles-btn rv-profiles-cancel", "Cancel", acts.cancel);
+    const remove = button11("rv-profiles-danger rv-profiles-remove", "Remove profile", acts.askRemove);
     const buttons = element("div", "rv-profiles-panel-btns");
     buttons.append(save2, cancel, element("span", "rv-profiles-grow"), remove);
     panel.append(title, nameLabel, error, ticksLabel, ticks, hint, tickNote, warning, confirm, buttons);
@@ -14983,7 +15221,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
             const group = element("div", "rv-profiles-sgroup");
             const heading2 = element("div", "rv-profiles-tgroup", SPEECH_GROUP);
             heading2.append(element("span", "rv-profiles-tgroup-note", SPEECH_GROUP_NOTE));
-            group.append(heading2, ...view.speech.map((row2) => speechLine(row2, busy, acts.tick)));
+            group.append(heading2, ...view.speech.map((row3) => speechLine(row3, busy, acts.tick)));
             ticks.append(group);
           }
         }
@@ -15058,7 +15296,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     }
     return box;
   }
-  function draw12(host) {
+  function draw13(host) {
     const screen = element("div", "rv-profiles-screen");
     const top = element("div", "rv-profiles-top");
     const add = element("button", "rv-profiles-new", "＋ New profile");
@@ -15073,7 +15311,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     add.addEventListener("click", () => act()?.newProfile());
     let panel = null;
     let drawn = "";
-    const show = (view) => {
+    const show2 = (view) => {
       add.disabled = view.edit !== null || view.busy;
       if (view.edit === null) {
         panel?.element.remove();
@@ -15109,16 +15347,16 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         profiles,
         refresh: () => profiles.refresh(),
         async stage(edit) {
-          const made = profileChange(edit);
-          const outcome2 = await settings.stage(PROFILE_LIST, (current) => made.change(current));
-          return { outcome: outcome2, missing: made.missing() };
+          const made2 = profileChange(edit);
+          const outcome2 = await settings.stage(PROFILE_LIST, (current) => made2.change(current));
+          return { outcome: outcome2, missing: made2.missing() };
         },
         switchTo: switchProfile,
         applyNeedsRestart: () => changes.now().restart,
         restart: (text8) => text8 === null ? clearRestart() : setRestart(text8),
         notify: (text8) => notify("error", text8)
       },
-      show
+      show2
     );
     return () => opened3?.stop();
   }
@@ -15129,7 +15367,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Profiles",
     menu: { label: "Profiles", icon: "☺", order: 30 },
     modes: ["browser", "panel"],
-    render: draw12
+    render: draw13
   });
 
   // src/services/sheet-read.ts
@@ -15194,17 +15432,17 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   function sheetStore(deps) {
     let fresh = true;
     let refreshing;
-    const made = makeStore({ phase: "unknown", sheet: null, message: null, refreshing: false }, () => {
+    const made2 = makeStore({ phase: "unknown", sheet: null, message: null, refreshing: false }, () => {
       fresh = true;
       return deps.every(LOADING_EVERY_MS, async () => {
-        const phase = made.store.now().phase;
+        const phase = made2.store.now().phase;
         if (fresh || phase === "unknown" || phase === "loading") {
           fresh = false;
           await ask();
         }
       });
     });
-    const change2 = (next) => made.set({ ...made.store.now(), ...next });
+    const change2 = (next) => made2.set({ ...made2.store.now(), ...next });
     async function ask() {
       const answer = await deps.send("GET", CLOUD_MODELS, null);
       const read2 = readAnswer2(answer);
@@ -15214,7 +15452,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         deps.notify("error", unreadable(answer?.status ?? 0));
       } else if ("sheet" in read2) {
         change2({ phase: "ready", sheet: read2.sheet, message: null });
-      } else if (made.store.now().sheet !== null) {
+      } else if (made2.store.now().sheet !== null) {
       } else if (read2.code === "cloud_models_loading") {
         change2({ phase: "loading" });
       } else if (read2.code === "cloud_models_unavailable") {
@@ -15243,7 +15481,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       }
     }
     return {
-      ...made.store,
+      ...made2.store,
       refresh() {
         refreshing ??= refresh();
         return refreshing;
@@ -15404,7 +15642,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
 
   // src/screens/providers/controller.ts
-  function openProviders(sources, show) {
+  function openProviders(sources, show2) {
     let open = true;
     let bucket = null;
     let selected = null;
@@ -15438,7 +15676,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         busy
       };
       view = providersView(sources.sheet.now(), sources.endpoints.now(), choices);
-      show(view);
+      show2(view);
     };
     cleanup.watch(sources.sheet, update);
     cleanup.watch(sources.endpoints, update);
@@ -15632,26 +15870,26 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
 
   // src/screens/providers/draw-list.ts
-  function rowElement3(row2, choose2) {
+  function rowElement3(row3, choose2) {
     const item2 = element("li", "rv-prov-row");
-    item2.classList.toggle("rv-selected", row2.selected);
+    item2.classList.toggle("rv-selected", row3.selected);
     const pick2 = element("button", "rv-prov-pick");
     pick2.type = "button";
-    if (row2.selected) {
+    if (row3.selected) {
       pick2.setAttribute("aria-current", "true");
     }
-    pick2.addEventListener("click", () => choose2(row2.name));
+    pick2.addEventListener("click", () => choose2(row3.name));
     const meta = element("span", "rv-prov-meta");
-    meta.append(element("span", "rv-prov-name", row2.displayName));
-    if (row2.noModels) {
+    meta.append(element("span", "rv-prov-name", row3.displayName));
+    if (row3.noModels) {
       meta.append(element("span", "rv-prov-none", "No models yet"));
     }
     const stats = element("span", "rv-prov-stats");
     stats.append(
-      element("span", `rv-prov-tier rv-tier-${row2.tier.replace(/[^a-z]/g, "")}`, row2.tierWord),
-      element("span", "rv-prov-count", `${row2.count}${row2.stale ? " · stale" : ""}`)
+      element("span", `rv-prov-tier rv-tier-${row3.tier.replace(/[^a-z]/g, "")}`, row3.tierWord),
+      element("span", "rv-prov-count", `${row3.count}${row3.stale ? " · stale" : ""}`)
     );
-    pick2.append(markElement(row2.mark, "rv-prov-mark", LIST_SIZE), meta, stats);
+    pick2.append(markElement(row3.mark, "rv-prov-mark", LIST_SIZE), meta, stats);
     item2.append(pick2);
     return item2;
   }
@@ -15671,19 +15909,19 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       const text8 = JSON.stringify(view.rows);
       if (text8 !== drawn) {
         drawn = text8;
-        rows3.replaceChildren(...view.rows.map((row2) => rowElement3(row2, choose2)));
+        rows3.replaceChildren(...view.rows.map((row3) => rowElement3(row3, choose2)));
       }
     };
   }
 
   // src/screens/providers/draw-key.ts
   var FOCUS = "data-rv-focus";
-  function button11(className, words, act) {
-    const made = element("button", className, words);
-    made.type = "button";
-    made.setAttribute(FOCUS, className);
-    made.addEventListener("click", act);
-    return made;
+  function button12(className, words, act) {
+    const made2 = element("button", className, words);
+    made2.type = "button";
+    made2.setAttribute(FOCUS, className);
+    made2.addEventListener("click", act);
+    return made2;
   }
   function makeKeyBox(actions) {
     const box = element("div", "rv-prov-keyfield");
@@ -15709,8 +15947,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
       }
     };
-    const connectButton = button11("rv-prov-connect", "Connect", () => void connect2().catch(() => void 0));
-    const cancelButton = button11("rv-prov-kf-cancel", "Cancel", () => {
+    const connectButton = button12("rv-prov-connect", "Connect", () => void connect2().catch(() => void 0));
+    const cancelButton = button12("rv-prov-kf-cancel", "Cancel", () => {
       input.value = "";
       actions.cancel();
     });
@@ -15748,8 +15986,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const box = element("div", "rv-prov-confirm");
     box.append(element("p", "rv-prov-question", question4));
     const buttons = element("div", "rv-prov-kf-actions");
-    const remove = button11("rv-prov-confirm-remove", "Remove", () => actions.remove());
-    const cancel = button11("rv-prov-kf-cancel", "Cancel", () => actions.cancelRemove());
+    const remove = button12("rv-prov-confirm-remove", "Remove", () => actions.remove());
+    const cancel = button12("rv-prov-kf-cancel", "Cancel", () => actions.cancelRemove());
     remove.disabled = busy;
     buttons.append(remove, cancel);
     box.append(buttons);
@@ -15758,62 +15996,62 @@ Please report this to https://github.com/markedjs/marked.`, e) {
 
   // src/screens/providers/draw-panel.ts
   function select2(className, label, options, chosen) {
-    const made = element("select", className);
-    made.setAttribute("aria-label", label);
-    made.setAttribute(FOCUS, className);
+    const made2 = element("select", className);
+    made2.setAttribute("aria-label", label);
+    made2.setAttribute(FOCUS, className);
     for (const option of options) {
       const item2 = element("option", "", option.label);
       item2.value = option.value;
-      made.append(item2);
+      made2.append(item2);
     }
-    made.value = chosen;
-    return made;
+    made2.value = chosen;
+    return made2;
   }
-  function modelElement(row2, actions) {
+  function modelElement(row3, actions) {
     const item2 = element("label", "rv-prov-mrow");
-    item2.classList.toggle("rv-prov-variant", row2.snapshot);
-    item2.classList.toggle("rv-prov-is-added", row2.added);
-    if (row2.added) {
+    item2.classList.toggle("rv-prov-variant", row3.snapshot);
+    item2.classList.toggle("rv-prov-is-added", row3.added);
+    if (row3.added) {
       item2.append(element("span", "rv-prov-added", "✓ Added"));
     } else {
       const box = element("input", "rv-prov-tick");
       box.type = "checkbox";
-      box.checked = row2.ticked;
-      box.setAttribute(FOCUS, `tick ${row2.id}`);
-      box.addEventListener("change", () => actions.tick(row2.id, box.checked));
+      box.checked = row3.ticked;
+      box.setAttribute(FOCUS, `tick ${row3.id}`);
+      box.addEventListener("change", () => actions.tick(row3.id, box.checked));
       item2.append(box);
     }
     const name = element("div", "rv-prov-mname");
-    name.append(element("span", "rv-prov-mlabel", row2.label));
-    if (row2.snapshots > 0) {
-      const label = snapshotsLabel(row2.snapshots);
-      const toggle2 = element("button", "rv-prov-snaps", row2.open ? label.replace(/^\+/, "−") : label);
+    name.append(element("span", "rv-prov-mlabel", row3.label));
+    if (row3.snapshots > 0) {
+      const label = snapshotsLabel(row3.snapshots);
+      const toggle2 = element("button", "rv-prov-snaps", row3.open ? label.replace(/^\+/, "−") : label);
       toggle2.type = "button";
-      toggle2.setAttribute("aria-expanded", String(row2.open));
-      toggle2.setAttribute(FOCUS, `snaps ${row2.id}`);
+      toggle2.setAttribute("aria-expanded", String(row3.open));
+      toggle2.setAttribute(FOCUS, `snaps ${row3.id}`);
       toggle2.addEventListener("click", (event) => {
         event.preventDefault();
-        actions.snapshots(row2.id);
+        actions.snapshots(row3.id);
       });
       name.append(toggle2);
     }
     const meta = element("div", "rv-prov-mmeta");
-    meta.append(element("span", "rv-prov-mkind", row2.kind));
-    if (row2.date !== null) {
-      meta.append(element("span", "rv-prov-mdate", `· ${row2.date}`));
+    meta.append(element("span", "rv-prov-mkind", row3.kind));
+    if (row3.date !== null) {
+      meta.append(element("span", "rv-prov-mdate", `· ${row3.date}`));
     }
     const main = element("div", "rv-prov-mmain");
     main.append(name, meta);
     const right = element("div", "rv-prov-mright");
-    const at3 = row2.context.lastIndexOf(" ");
+    const at3 = row3.context.lastIndexOf(" ");
     if (at3 > 0) {
       const context = element("div", "rv-prov-mctx");
-      context.append(element("b", "", row2.context.slice(0, at3)), row2.context.slice(at3));
+      context.append(element("b", "", row3.context.slice(0, at3)), row3.context.slice(at3));
       right.append(context);
     }
-    if (row2.abilities.length > 0) {
+    if (row3.abilities.length > 0) {
       const chips = element("div", "rv-prov-mcaps");
-      chips.append(...row2.abilities.map((ability) => element("span", "rv-prov-mcap", ability)));
+      chips.append(...row3.abilities.map((ability) => element("span", "rv-prov-mcap", ability)));
       right.append(chips);
     }
     item2.append(main, right);
@@ -15882,7 +16120,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     if (view.rows.length === 0) {
       models.append(element("div", "rv-prov-nomodels", "No models."));
     } else {
-      models.append(...view.rows.map((row2) => modelElement(row2, actions)));
+      models.append(...view.rows.map((row3) => modelElement(row3, actions)));
     }
     out.push(bar, models);
     return out;
@@ -15922,10 +16160,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
 
   // src/screens/providers/draw.ts
   function refreshButton(className, act) {
-    const button13 = element("button", className);
-    button13.type = "button";
-    button13.addEventListener("click", () => act()?.refresh());
-    return button13;
+    const button14 = element("button", className);
+    button14.type = "button";
+    button14.addEventListener("click", () => act()?.refresh());
+    return button14;
   }
   function controls2(host, act) {
     const top = element("div", "rv-prov-top");
@@ -15949,11 +16187,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       drawn = text8;
       chips.replaceChildren(
         ...view.chips.map((chip3) => {
-          const button13 = element("button", chip3.on ? "rv-prov-chip rv-on" : "rv-prov-chip", `${chip3.label} ${chip3.count}`);
-          button13.type = "button";
-          button13.setAttribute("aria-pressed", String(chip3.on));
-          button13.addEventListener("click", () => act()?.bucket(chip3.kind));
-          return button13;
+          const button14 = element("button", chip3.on ? "rv-prov-chip rv-on" : "rv-prov-chip", `${chip3.label} ${chip3.count}`);
+          button14.type = "button";
+          button14.setAttribute("aria-pressed", String(chip3.on));
+          button14.addEventListener("click", () => act()?.bucket(chip3.kind));
+          return button14;
         })
       );
     };
@@ -15974,7 +16212,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       again.disabled = !view.refresh.enabled;
     };
   }
-  function draw13(host) {
+  function draw14(host) {
     const top = element("div", "rv-prov-controls");
     const state2 = element("div", "rv-prov-state");
     const list2 = element("div", "rv-prov-list");
@@ -16025,7 +16263,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Add a model",
     back: "#/remote",
     modes: ["browser", "panel"],
-    render: draw13
+    render: draw14
   });
 
   // src/services/online.ts
@@ -16061,18 +16299,18 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       return { ...model, keyStatus: connection?.status ?? null, hint: connection?.hint ?? null };
     });
   }
-  function endpointLabel(row2) {
-    if (row2.endpoint === null) {
+  function endpointLabel(row3) {
+    if (row3.endpoint === null) {
       return "";
     }
-    return row2.keyStatus === "set" ? `${row2.endpoint} · key set` : row2.endpoint;
+    return row3.keyStatus === "set" ? `${row3.endpoint} · key set` : row3.endpoint;
   }
   function onlineStore(deps) {
     let asked2 = 0;
     let used = 0;
     let keys = [];
     let models = [];
-    const made = makeStore({ known: false, rows: [] }, () => deps.every(LIST_EVERY_MS3, () => ask(false)));
+    const made2 = makeStore({ known: false, rows: [] }, () => deps.every(LIST_EVERY_MS3, () => ask(false)));
     async function ask(fresh) {
       asked2 += 1;
       const mine = asked2;
@@ -16083,7 +16321,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       used = mine;
       const read2 = readEndpoints(connections);
       if (read2 !== void 0) {
-        keys = read2.rows.map((row2) => ({ id: row2.id, status: row2.status, hint: row2.hint }));
+        keys = read2.rows.map((row3) => ({ id: row3.id, status: row3.status, hint: row3.hint }));
       }
       if (config !== void 0) {
         const found = readOnlineModels(config);
@@ -16092,12 +16330,12 @@ Please report this to https://github.com/markedjs/marked.`, e) {
           return;
         }
         models = found;
-        made.set({ known: true, rows: withKeys(models, keys) });
-      } else if (made.store.now().known) {
-        made.set({ known: true, rows: withKeys(models, keys) });
+        made2.set({ known: true, rows: withKeys(models, keys) });
+      } else if (made2.store.now().known) {
+        made2.set({ known: true, rows: withKeys(models, keys) });
       }
     }
-    return { ...made.store, refresh: () => ask(true) };
+    return { ...made2.store, refresh: () => ask(true) };
   }
   var online = onlineStore({
     askConfig(fresh) {
@@ -16134,30 +16372,30 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   function markFor(endpoint, name) {
     return endpoint === null ? markOf("", name) : markOf(endpoint, endpoint);
   }
-  function modelRow2({ row: row2, connection }, selected) {
-    const cut2 = row2.name.length > CUT_AT;
+  function modelRow2({ row: row3, connection }, selected) {
+    const cut2 = row3.name.length > CUT_AT;
     return {
-      name: row2.name,
-      text: cut2 ? `${row2.name.slice(0, CUT_AT)}…` : row2.name,
-      whole: cut2 ? row2.name : null,
-      sub: endpointLabel(row2),
-      context: contextLabel(row2.context),
-      mark: markFor(row2.endpoint, row2.name),
+      name: row3.name,
+      text: cut2 ? `${row3.name.slice(0, CUT_AT)}…` : row3.name,
+      whole: cut2 ? row3.name : null,
+      sub: endpointLabel(row3),
+      context: contextLabel(row3.context),
+      mark: markFor(row3.endpoint, row3.name),
       connection,
       selected
     };
   }
-  function modelPanel(row2) {
+  function modelPanel(row3) {
     const tags = [];
-    const context = contextTag(row2.context);
+    const context = contextTag(row3.context);
     if (context !== null) {
       tags.push({ label: context, vision: false });
     }
-    if (row2.images) {
+    if (row3.images) {
       tags.push({ label: "Vision", vision: true });
     }
-    tags.push({ label: kindWord(row2.kind), vision: false });
-    return { kind: "model", name: row2.name, sub: endpointLabel(row2), mark: markFor(row2.endpoint, row2.name), tags, upstream: row2.upstream };
+    tags.push({ label: kindWord(row3.kind), vision: false });
+    return { kind: "model", name: row3.name, sub: endpointLabel(row3), mark: markFor(row3.endpoint, row3.name), tags, upstream: row3.upstream };
   }
   function connectionPanel(connection, effect, choices) {
     return {
@@ -16176,18 +16414,18 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
   function remoteView(online2, effect, choices) {
     const known = online2.known && effect.known;
-    const counts = kindCounts(online2.rows.map((row2) => [row2.kind]));
+    const counts = kindCounts(online2.rows.map((row3) => [row3.kind]));
     const chips = KINDS.map((chip3) => ({
       kind: chip3.kind,
       label: chip3.label,
       count: counts[chip3.kind ?? "all"] ?? 0,
       on: chip3.kind === choices.filter
     }));
-    const shown3 = choices.filter === null ? online2.rows : online2.rows.filter((row2) => row2.kind === choices.filter);
+    const shown3 = choices.filter === null ? online2.rows : online2.rows.filter((row3) => row3.kind === choices.filter);
     const connections = [...effect.rows].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
     const ids = new Set(connections.map((connection) => connection.id));
-    const under = (connection) => shown3.filter((row2) => row2.endpoints.includes(connection.id)).map((row2) => ({ row: { ...row2, endpoint: connection.id, keyStatus: connection.status, hint: connection.hint }, connection: connection.id }));
-    const others = shown3.filter((row2) => !row2.endpoints.some((id) => ids.has(id))).map((row2) => ({ row: row2, connection: null }));
+    const under = (connection) => shown3.filter((row3) => row3.endpoints.includes(connection.id)).map((row3) => ({ row: { ...row3, endpoint: connection.id, keyStatus: connection.status, hint: connection.hint }, connection: connection.id }));
+    const others = shown3.filter((row3) => !row3.endpoints.some((id) => ids.has(id))).map((row3) => ({ row: row3, connection: null }));
     const drawn = [...connections.flatMap(under), ...others];
     const selection = choices.selection;
     const chosenConnection = selection?.kind === "connection" ? connections.find((one) => one.id === selection.id) : void 0;
@@ -16219,7 +16457,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
 
   // src/screens/remote/controller.ts
-  function openRemote(sources, show) {
+  function openRemote(sources, show2) {
     let open = true;
     let filter = null;
     let selection = null;
@@ -16228,7 +16466,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const cleanup = makeCleanup();
     const update = () => {
       if (open) {
-        show(remoteView(sources.online.now(), sources.endpoints.now(), { filter, selection, asking, busy, staged: sources.staged.now() ?? null }));
+        show2(remoteView(sources.online.now(), sources.endpoints.now(), { filter, selection, asking, busy, staged: sources.staged.now() ?? null }));
       }
     };
     cleanup.watch(sources.online, update);
@@ -16301,35 +16539,35 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
   function pick(item2, selected, choose2) {
     item2.classList.toggle("rv-selected", selected);
-    const button13 = element("button", "rv-remote-pick");
-    button13.type = "button";
+    const button14 = element("button", "rv-remote-pick");
+    button14.type = "button";
     if (selected) {
-      button13.setAttribute("aria-current", "true");
+      button14.setAttribute("aria-current", "true");
     }
-    button13.addEventListener("click", choose2);
-    item2.append(button13);
-    return button13;
+    button14.addEventListener("click", choose2);
+    item2.append(button14);
+    return button14;
   }
-  function modelElement2(row2, under, actions) {
+  function modelElement2(row3, under, actions) {
     const item2 = element("li", under ? "rv-remote-model rv-remote-under" : "rv-remote-model");
-    const button13 = pick(item2, row2.selected, () => actions.chooseModel(row2.connection, row2.name));
+    const button14 = pick(item2, row3.selected, () => actions.chooseModel(row3.connection, row3.name));
     const meta = element("span", "rv-remote-meta");
-    const name = element("span", "rv-remote-name", row2.text);
-    if (row2.whole !== null) {
-      name.title = row2.whole;
+    const name = element("span", "rv-remote-name", row3.text);
+    if (row3.whole !== null) {
+      name.title = row3.whole;
     }
-    meta.append(name, element("span", "rv-remote-sub", row2.sub));
-    button13.append(markElement(row2.mark, "rv-prov-mark", LIST_SIZE), meta, element("span", "rv-remote-ctx", row2.context));
+    meta.append(name, element("span", "rv-remote-sub", row3.sub));
+    button14.append(markElement(row3.mark, "rv-prov-mark", LIST_SIZE), meta, element("span", "rv-remote-ctx", row3.context));
     return item2;
   }
-  function connectionElement(row2, actions) {
+  function connectionElement(row3, actions) {
     const item2 = element("li", "rv-remote-conn");
-    const button13 = pick(item2, row2.selected, () => actions.chooseConnection(row2.id));
+    const button14 = pick(item2, row3.selected, () => actions.chooseConnection(row3.id));
     const meta = element("span", "rv-remote-meta");
     const name = element("span", "rv-remote-cname");
-    name.append(element("span", "rv-remote-conn-id", row2.id), element("span", "rv-remote-proto", row2.protocol));
-    meta.append(name, element("span", "rv-remote-url", row2.baseUrl));
-    button13.append(markElement(row2.mark, "rv-prov-mark", LIST_SIZE), meta, keyElement(row2.key));
+    name.append(element("span", "rv-remote-conn-id", row3.id), element("span", "rv-remote-proto", row3.protocol));
+    meta.append(name, element("span", "rv-remote-url", row3.baseUrl));
+    button14.append(markElement(row3.mark, "rv-prov-mark", LIST_SIZE), meta, keyElement(row3.key));
     return item2;
   }
   function drawList4(host, actions) {
@@ -16361,11 +16599,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
 
   // src/screens/remote/draw-panel.ts
-  function button12(className, words, act) {
-    const made = element("button", className, words);
-    made.type = "button";
-    made.addEventListener("click", act);
-    return made;
+  function button13(className, words, act) {
+    const made2 = element("button", className, words);
+    made2.type = "button";
+    made2.addEventListener("click", act);
+    return made2;
   }
   function head(view, title, sub) {
     const box = element("div", "rv-remote-dhead");
@@ -16406,14 +16644,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     }
     const acting = element("div", "rv-remote-acting");
     if (view.remove) {
-      const remove = button12("rv-remote-remove", "Remove", () => actions.askRemove());
+      const remove = button13("rv-remote-remove", "Remove", () => actions.askRemove());
       remove.disabled = view.busy;
       acting.append(remove);
     }
     if (view.remove && view.question !== null) {
       const confirm = element("div", "rv-remote-confirm");
       const buttons = element("div", "rv-remote-confirm-actions");
-      buttons.append(button12("rv-remote-confirm-remove", "Remove", () => actions.remove()), button12("rv-remote-cancel", "Cancel", () => actions.cancelRemove()));
+      buttons.append(button13("rv-remote-confirm-remove", "Remove", () => actions.remove()), button13("rv-remote-cancel", "Cancel", () => actions.cancelRemove()));
       confirm.append(element("p", "rv-remote-question", view.question), buttons);
       acting.append(confirm);
     }
@@ -16455,16 +16693,16 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       drawn = text8;
       chips.replaceChildren(
         ...view.chips.map((chip3) => {
-          const button13 = element("button", chip3.on ? "rv-remote-chip rv-on" : "rv-remote-chip", `${chip3.label} ${chip3.count}`);
-          button13.type = "button";
-          button13.setAttribute("aria-pressed", String(chip3.on));
-          button13.addEventListener("click", () => act()?.filter(chip3.kind));
-          return button13;
+          const button14 = element("button", chip3.on ? "rv-remote-chip rv-on" : "rv-remote-chip", `${chip3.label} ${chip3.count}`);
+          button14.type = "button";
+          button14.setAttribute("aria-pressed", String(chip3.on));
+          button14.addEventListener("click", () => act()?.filter(chip3.kind));
+          return button14;
         })
       );
     };
   }
-  function draw14(host) {
+  function draw15(host) {
     const top = element("div", "rv-remote-controls");
     const list2 = element("div", "rv-remote-list");
     list2.setAttribute("aria-label", "Connections and their models");
@@ -16504,14 +16742,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Remote",
     menu: { label: "Remote", icon: "☁", order: 20 },
     modes: ["browser", "panel"],
-    render: draw14
+    render: draw15
   });
 
   // src/screens/settings/draw.ts
   function address(key) {
     return `#/settings/${key}`;
   }
-  function draw15(host, context, shown3) {
+  function draw16(host, context, shown3) {
     const sections = sectionsFor(context.mode);
     const chosen = sections.find((section) => address(section.key) === shown3) ?? sections[0];
     const nav = element("nav", "rv-settings-nav");
@@ -16529,8 +16767,13 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const body = element("div", "rv-settings-body");
     body.append(nav, content);
     host.append(body);
+    const cleanup = makeCleanup();
+    cleanup.watch(stopped, (now) => {
+      nav.hidden = now;
+    });
     const left = chosen?.mount(content, context);
     return () => {
+      cleanup.run();
       if (typeof left === "function") {
         left();
       }
@@ -16544,7 +16787,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     menu: { label: "Settings", icon: "⚙", order: 60 },
     modes: ["browser", "panel"],
     subpages: (mode2) => sectionsFor(mode2).map((section) => section.key),
-    render: draw15
+    render: draw16
   });
 
   // src/core/bridge.ts

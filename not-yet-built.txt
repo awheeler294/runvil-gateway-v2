@@ -33,7 +33,6 @@ S-1.20  partly built: the warning when one does not exit within 5 seconds is bui
 S-1.21
 S-1.23
 S-1.24  partly built: the `gateway_stopping` error event for a stream still open after 10 seconds (S-8.7); stopping model servers on Linux and macOS (S-1.21)
-S-1.26  partly built: the Settings page's stop button (S-20.28); the tray's Quit and `POST /shutdown` are built
 S-2.4  partly built: the checks when an edit is applied (S-2.9); the path checks of S-2.18 and S-2.19 for the paths still listed there; S-12's other card checks
 S-2.6  partly built: `server.lan_access`'s `addresses` (S-2.28), entries for local models' settings other than `env`
 S-2.7  partly built: the page's new entry for a model found on disk (S-20.30) comes with the page
@@ -433,7 +432,7 @@ S-19.45  partly built: only macOS `._` files left out of the lists; oMLX's folde
 S-19.47
 S-19.50
 S-20.1  partly built: the 403 for a caller on another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
-S-20.2  partly built: browser tests written, not run (KNOWN-PROBLEMS.md); the panel-mode difference that comes with a later screen: no stop button (S-20.28)
+S-20.2  partly built: browser tests written, not run (KNOWN-PROBLEMS.md)
 S-20.4  partly built: the log viewer's line, which comes with that screen
 S-20.5  partly built: only `GET /admin/system`, `GET /admin/downloads`, the Local screen's `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `GET /admin/load-progress`, `POST /admin/unload-model`, `POST /admin/library/remove` and `POST /admin/library/remove-preview`, and Discover's `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` with its `/versions` and `/readme`, `POST /admin/downloads` and `DELETE /admin/downloads/{id}`, the Local screen's `POST /admin/reveal`, the llama.cpp section's `/admin/llama/*` routes, and the Profiles screen's `GET /admin/profiles`, `GET /admin/status`, `POST /admin/switch-profile`, `GET /admin/config`, `GET /admin/config-pending` and `PUT /admin/config` are called so far; `GET /admin/config-dirty` and the other screens' routes come later
 S-20.6  partly built: the green notice for an edit applied, and what the entries' own codes add, which come with those screens
@@ -445,10 +444,9 @@ S-20.18  partly built: "↓ Download" on a not-downloaded local model (S-20.10)
 S-20.19  partly built: browser tests written, not yet run
 S-20.20  partly built: browser tests written, not yet run
 S-20.24
-S-20.25  partly built: only the public address part, on Settings > Security (decision 615; its browser tests written, not yet run); the General (was Gateway, decision 622), Workshop, Dominions and Tools sections are not built
+S-20.25  partly built: the public address part on Settings > Security (decision 615) and the Gateway list on Settings > Gateway (24.20: the plain settings; those with reports are on their own screens); browser tests written, not yet run; the Workshop, Dominions and Tools sections are not built
 S-20.26  partly built: now on the Remote page (decision 479); "＋ Add" (Remote's "＋ Add a model", milestone 16.8); browser tests written, not yet run
 S-20.27
-S-20.28
 S-20.29  partly built: publishers' pictures on the Local list (S-20.9); the Add a model key box's browser tests written, not yet run
 S-20.30
 S-20.32

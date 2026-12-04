@@ -17,6 +17,7 @@ import {
   inBrowserOnly,
   jsonOf,
   readHere,
+  stopGateway,
   send,
   tryRoute,
   unreadable,
@@ -303,4 +304,33 @@ test("s21_10_s20_36_decision_575_the_logs_zip_is_fetched_in_a_browser_only_with_
   } finally {
     globalThis.fetch = own;
   }
+});
+
+test("s20_28_only_the_stop_sender_may_send_shutdown_in_a_browser", async () => {
+  const sent: string[] = [];
+  connect("browser", (method, path, body) => {
+    sent.push(`${method} ${path} ${body ?? ""}`);
+    return Promise.resolve({ status: 202, body: "", contentType: null });
+  });
+  // The page's other calls and Try it still never send it.
+  await assert.rejects(send("POST", "/shutdown", null), /only \/admin\/ routes/);
+  assert.equal(await tryRoute("POST", "/shutdown", {}, new AbortController().signal), undefined);
+  assert.deepEqual(sent, []);
+  const answer = await stopGateway();
+  assert.equal(answer?.status, 202);
+  assert.deepEqual(sent, ["POST /shutdown "]);
+  // Once accepted the page asks for nothing more.
+  assert.equal(await send("GET", "/admin/config", null), undefined);
+  assert.equal(await stopGateway(), undefined);
+  assert.deepEqual(sent, ["POST /shutdown "]);
+});
+
+test("s20_28_in_workshops_panel_the_stop_sender_sends_nothing", async () => {
+  const sent: string[] = [];
+  connect("panel", (method, path) => {
+    sent.push(`${method} ${path}`);
+    return Promise.resolve({ status: 202, body: "", contentType: null });
+  });
+  assert.equal(await stopGateway(), undefined);
+  assert.deepEqual(sent, []);
 });

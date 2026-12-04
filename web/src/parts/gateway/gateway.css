@@ -1,0 +1,28 @@
+/* The Gateway section, from the owner's approved sketch (sketches/stop-button.html). */
+
+.rv-gw-grp { margin: 0 0 6px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint2); }
+.rv-gw-list { border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); max-width: 760px; margin-bottom: 18px; }
+.rv-gw-row { display: grid; grid-template-columns: 1.3fr 1fr 1.6fr; gap: 12px; align-items: center; padding: 11px 14px; border-top: 1px solid var(--line-soft); }
+.rv-gw-row:first-child { border-top: 0; }
+.rv-gw-key { display: block; color: var(--faint2); font-size: 11.5px; margin-top: 2px; }
+.rv-gw-k { font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+.rv-gw-v { font-size: 13px; overflow-wrap: anywhere; }
+.rv-gw-ro .rv-gw-v { color: var(--dim); }
+.rv-gw-input { width: 100%; background: var(--bg); border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 6px 9px; font-size: 13px; box-sizing: border-box; font-family: inherit; }
+.rv-gw-m { font-size: 11.5px; color: var(--faint2); line-height: 1.5; }
+.rv-gw-none { margin: 0; padding: 11px 14px; font-size: 13px; color: var(--faint2); }
+
+.rv-gw-stop { max-width: 760px; border-top: 1px solid var(--line); padding-top: 16px; margin-top: 6px; }
+.rv-gw-stop[hidden] { display: none; }
+.rv-gw-note { margin: 0 0 10px; font-size: 13px; color: var(--faint2); max-width: 560px; line-height: 1.6; }
+.rv-gw-danger, .rv-gw-yes { font-size: 12.5px; color: #e06a6a; background: rgba(224, 106, 106, 0.07); border: 1px solid rgba(224, 106, 106, 0.3); border-radius: 9px; padding: 8px 14px; cursor: pointer; font-family: inherit; }
+.rv-gw-danger:hover, .rv-gw-yes:hover { background: rgba(224, 106, 106, 0.14); }
+.rv-gw-no { font-size: 13px; color: var(--dim); background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px; padding: 9px 16px; cursor: pointer; font-family: inherit; }
+.rv-gw-no:hover { background: var(--panel-3); color: var(--text); }
+.rv-gw-ask { display: flex; flex-direction: column; gap: 9px; max-width: 520px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); padding: 16px; }
+.rv-gw-ask button { align-self: flex-start; }
+.rv-gw-q { font-size: 13.5px; color: var(--text); line-height: 1.5; }
+.rv-gw-err { font-size: 12.5px; color: #e06a6a; border: 1px solid rgba(224, 106, 106, 0.35); background: rgba(224, 106, 106, 0.08); border-radius: 8px; padding: 8px 12px; margin: 12px 0; max-width: 520px; overflow-wrap: anywhere; }
+.rv-gw-err[hidden] { display: none; }
+
+p.rv-gw-stopped { display: flex; align-items: center; justify-content: center; min-height: 420px; margin: 0; padding: 60px 24px; text-align: center; color: var(--dim); font-weight: 600; font-size: 14.5px; line-height: 1.55; }

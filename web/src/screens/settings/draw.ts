@@ -5,7 +5,10 @@
 // (S-20.7 names System for it, and System is first in the order).
 
 import { element } from "../../core/frame.ts";
+import { makeCleanup } from "../../core/cleanup.ts";
 import { type Context, sectionsFor } from "../../core/registry.ts";
+
+import { stopped } from "../../services/gateway-stopped.ts";
 
 import "./settings.css";
 
@@ -33,8 +36,14 @@ export function draw(host: HTMLElement, context: Context, shown: string): () => 
   const body = element("div", "rv-settings-body");
   body.append(nav, content);
   host.append(body);
+  // Once the Gateway was stopped from this page (S-20.28) the side list goes.
+  const cleanup = makeCleanup();
+  cleanup.watch(stopped, (now) => {
+    nav.hidden = now;
+  });
   const left = chosen?.mount(content, context);
   return () => {
+    cleanup.run();
     if (typeof left === "function") {
       left();
     }
