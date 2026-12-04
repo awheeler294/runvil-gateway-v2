@@ -36,8 +36,10 @@ developer: report briefly and in plain language. The current plan is
   temporary folder that is deleted afterwards. Nothing else of that repo.
 - llama.cpp's public header file `ggml-backend.h` (the owner's OK,
   2026-12-04), from github.com/ggml-org/llama.cpp at the release the
-  Gateway uses, only for the functions the Vulkan reading (S-12.5) calls.
-  Nothing else of llama.cpp's source.
+  Gateway uses, only for the functions the Vulkan reading (S-12.5) calls;
+  and, only if that file does not name the Vulkan library's own entry
+  function, that library's public header `ggml-vulkan.h`, for that one
+  purpose (the owner's OK, 2026-12-04). Nothing else of llama.cpp's source.
 - In the public repo github.com/cppalliance/tools-public, folder
   exhibits/what-to-steal, only these three reports (the owner's OK,
   2026-11-19): the UI-stack report, the single-crate SPA servers report and

@@ -63,8 +63,8 @@ failure of 2026-12-04. So 25.2 ends with a small real check on this laptop
 3. **Six small extras move to the "can wait" list (25.9)** with the
    planner. The old Gateway had none of them; five cannot be tried on this
    laptop; four have no wording, field names or formulas in the spec, so
-   building them would mean inventing (SPEC-QUESTIONS row 91). Needs the
-   owner's OK (question 1).
+   building them would mean inventing (SPEC-QUESTIONS row 91). The owner's
+   OK, 2026-12-04.
 4. **Parts that belong to features not built yet are named and left out**
    (the plan contradicted itself): the projector's memory waits for feature
    19, adapters and helper models for feature 20, download records for 23.
@@ -73,7 +73,8 @@ failure of 2026-12-04. So 25.2 ends with a small real check on this laptop
    no build ever has the placement without its retry.
 6. **The NVIDIA and AMD tool reading (25.1) moves to just before the final
    check.** Nothing on this laptop depends on it, so if the sprint runs
-   short, what slips is what cannot be tried here anyway (question 3).
+   short, what slips is what cannot be tried here anyway (the owner's OK,
+   2026-12-04).
 7. The owner's answers are recorded; `libloading` is already one of the
    Gateway's libraries, so the probe adds no new library.
 
@@ -218,7 +219,8 @@ that start the built program (no dependence on the Gateway's code).
   library. A crashing driver must never stop the Gateway (separate
   process). `ggml-backend.h` may not name the Vulkan library's own entry
   function, which is declared in that library's own header: if so the helper
-  stops and asks (question 2 asks the owner now, to save a stop). The
+  may read `ggml-vulkan.h` too, for that one purpose (the owner's OK,
+  2026-12-04, in CLAUDE.md), and says so in its report. The
   Vulkan library needs the base library from the same folder: the probe must
   load them from that folder only, never from `PATH`.
 
@@ -380,8 +382,8 @@ that start the built program (no dependence on the Gateway's code).
   what was read).
 
 ### 25.9 Can wait (not built this sprint; all stay in not-yet-built.txt)
-Recommended by the builder and the review; items (b) to (g) need the
-owner's OK (question 1). None is needed by anything else in the sprint.
+Recommended by the builder and the review; the owner's OK for all of it,
+2026-12-04. None is needed by anything else in the sprint.
 - (a) **The experimental offload planner** (S-12.40 to S-12.43, with the
   header's tensor list). Off unless `RUNVIL_SMART_OFFLOAD`, QA priority
   low; it declines on cards that share memory, so it would never run on this
@@ -461,18 +463,16 @@ Answered (2026-12-04): a helper may read llama.cpp's public
 `ggml-backend.h`; the program may use a hidden "probe" mode. New folders
 inside the `llama` area need no approval.
 
-Open:
-1. May the six small extras (25.9, b to g) wait with the planner, instead
-   of being built this sprint? Recommendation: yes. (On 2026-12-01 you
-   confirmed that items the old Gateway lacked are built with their
-   feature; this only moves them later, and four of them need the spec to
-   say more first.)
+Also answered (the owner, 2026-12-04, "yes to all three"):
+1. The six small extras (25.9, b to g) wait with the planner; they are not
+   built this sprint.
 2. If `ggml-backend.h` does not name the Vulkan library's own entry
-   function, may the helper also read that library's public header,
-   `ggml-vulkan.h`, in the same place, for that one purpose?
-   Recommendation: yes; it saves a stop in the middle of 25.2.
-3. May the NVIDIA and AMD tool reading (25.1) be built after 25.8, just
-   before the final check? Recommendation: yes.
+   function, the helper may also read that library's public header,
+   `ggml-vulkan.h`, for that one purpose.
+3. The NVIDIA and AMD tool reading (25.1) is built after 25.8, just before
+   the final check.
+
+Open: only the owner's go-ahead to start building.
 
 ## Proposed decisions (easy to change)
 
