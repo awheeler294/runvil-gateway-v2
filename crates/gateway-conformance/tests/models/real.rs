@@ -35,6 +35,9 @@ mod harness;
 #[path = "real_on_request.rs"]
 mod on_request;
 
+#[path = "real_embeddings.rs"]
+mod embeddings;
+
 #[path = "real_loads.rs"]
 mod loads;
 

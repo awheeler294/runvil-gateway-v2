@@ -97,3 +97,13 @@ Files: `chat/rerank.rs`, `chat/rerank/{input,routes}.rs`, `chat/embeddings.rs` (
 A model is a classifier only when its entry says `kind = "classifier"` (S-15.43, S-15.44); a file cannot make it one, so a model of unknown kind gets `kind_mismatch` on rerank.
 
 Left: the request slot (S-8.12, S-8.15) and request id (S-8.17); a real-model check (24.13). Page: nothing.
+
+## Done: 24.13 (sprint 24, feature 21: real-model check)
+
+New test-only file `crates/gateway-conformance/tests/models/real_embeddings.rs` (module `real::embeddings`; run alone with `cargo nextest run --locked --all-features --profile real -E 'test(/real::embeddings::/)'`, needs `RUNVIL_GATEWAY_TEST_LLAMA_SERVER`, `_EMBED_GGUF`, `_RERANK_GGUF`, else passes quietly). Fetched by hand into one new `%TEMP%\rgw-real2413`, each file matching its published SHA-256: llama.cpp b12503 Vulkan zip (38,603,975 bytes), `CompendiumLabs/bge-small-en-v1.5-gguf` F16 (67,308,128), `gpustack/bge-reranker-v2-m3-GGUF` Q4_K_M (438,376,864); about 0.54 GB. Folder deleted, checked gone, no `rgw-*` left.
+
+Result: passed (second run; first failed only on a wrong test expectation, see below), 12 s. Configured embedding model: 384-wide vectors in order, "cat/kitten" closer (0.77) than "tax" (0.40), `dimensions` 384 accepted, 100 refused 400 `unsupported_parameter`, base64 string of the right length. Default helper (its file copied into the home's models folder, Hugging Face off): found by the on-disk fallback, answered in 1.6 s, same vectors as the configured copy (cosine 1.0000), `/admin/embedding-model` shows loaded. Rerank: Paris document first, scores descending, `top_n` 1 respected; rerank to the embedding model is 400 `kind_mismatch`.
+
+Found: embeddings naming the classifier is answered by the default helper (200, model = helper's name), as 24.10 and S-15.32 say, not `kind_mismatch`; the 24.9 review note ("a classifier entry is a `kind_mismatch`") no longer holds. The test asserts the 24.10 behaviour. Please confirm that is intended.
+
+Conductor (2026-12-03): embeddings naming a local non-embedding model get the default helper, not kind_mismatch: S-15.32 says so explicitly ("so the answer always comes from an embedding model, as C-15.1 asks"); C-11.3's general kind_mismatch still applies to rerank and to online models.
