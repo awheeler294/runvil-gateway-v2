@@ -74,6 +74,18 @@ Each is one helper session, test-first, with a fresh reviewer after it.
 "Inside" = tests next to the code; "outside" = `gateway-conformance` tests
 that start the built program (no dependence on the Gateway's code).
 
+**Order change (the owner, 2026-12-04, after a real load ran out of
+graphics memory on this laptop's Intel Arc 140V, which shares the laptop's
+memory):** the out-of-memory retry comes FIRST, as a new 25.0, before 25.1.
+25.0 builds the parts of 25.8 that need no fitting: recognising an
+out-of-memory end from the model server's last lines (the spec's two word
+lists), starting again with the next safer step (one slot, flash attention
+off, projector on the processor, `--fit off`, then the processor replay, in
+S-13.37's order, at most 3 retries), `fit_retries` in the status, and the
+D-122 message when no step is left. The steps that need 25.6's fitting
+(dropping a card placement) and the rest of 25.8 (experts in memory, the
+Windows warning) stay in 25.8. Everything else keeps its number and order.
+
 ### 25.1 Card tools and live use (feature 13)
 - IDs: S-12.2 (the table of tools), S-12.3, S-12.4, S-12.7, S-12.9, S-12.10
   (`gpu_source` all five values, `gpu_note`), S-12.45, S-12.47. S-12.3's
