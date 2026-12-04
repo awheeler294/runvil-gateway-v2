@@ -35,6 +35,7 @@ use crate::http::error::{ApiError, ErrorType};
 use crate::library::Library;
 use crate::library::hide::hide_paths;
 use crate::llama::models::Models;
+use crate::progress::{Kind, Queue};
 pub(crate) use job::Jobs;
 pub(crate) use job::Row;
 use job::{Counts, Job};
@@ -57,6 +58,8 @@ pub(crate) struct Downloads {
     models: Models,
     /// The library, which shows names to key holders (S-3.9).
     library: Arc<Library>,
+    /// The command queue, where each job takes a place (S-18.36).
+    queue: Queue,
 }
 
 /// What `POST /admin/downloads` asks for (S-18.15). Its `Debug` never
@@ -115,12 +118,19 @@ fn load_in_progress(repo: &str) -> ApiError {
 impl Downloads {
     /// The manager of `jobs`, downloading into `work`'s models folder, with
     /// the loads' states in `models`.
-    pub(crate) fn new(jobs: Jobs, work: Work, models: Models, library: Arc<Library>) -> Self {
+    pub(crate) fn new(
+        jobs: Jobs,
+        work: Work,
+        models: Models,
+        library: Arc<Library>,
+        queue: Queue,
+    ) -> Self {
         Self {
             jobs,
             work,
             models,
             library,
+            queue,
         }
     }
 
@@ -137,7 +147,7 @@ impl Downloads {
             local_models: Arc::new(Vec::new()),
             library: None,
         };
-        Self::new(Jobs::default(), work, models, library)
+        Self::new(Jobs::default(), work, models, library, Queue::default())
     }
 
     /// The `source` a known model downloads from: its `[[local_model]]`
@@ -181,7 +191,12 @@ impl Downloads {
             if let Some(job) = table.running(&asked.source) {
                 return Ok((job, false));
             }
-            table.add(asked.source, asked.parsed)
+            let job = table.add(asked.source, asked.parsed);
+            job.queued(
+                self.queue
+                    .add(job.source.clone(), Kind::Download(job.id), true),
+            );
+            job
         };
         tracing::info!("download {} of {} started", job.id, job.source);
         let work = Work {
@@ -242,6 +257,20 @@ impl Downloads {
             job.wait_ended(STOP_WAIT).await;
         }
         Some(())
+    }
+
+    /// Cancels job `id` if it is running and not past its commit point
+    /// (S-18.17), waiting up to [`STOP_WAIT`] for it to write its mark, for
+    /// the command queue (S-18.36): whether it was cancelled.
+    pub(crate) async fn cancel_running(&self, id: u64) -> bool {
+        let Some(job) = self.jobs.find(id) else {
+            return false;
+        };
+        let cancelled = job.cancel();
+        if cancelled {
+            job.wait_ended(STOP_WAIT).await;
+        }
+        cancelled
     }
 
     /// The models folder, where downloads go.

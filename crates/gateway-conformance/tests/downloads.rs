@@ -376,3 +376,7 @@ mod loads;
 #[cfg(test)]
 #[path = "downloads/remove.rs"]
 mod remove;
+
+#[cfg(test)]
+#[path = "downloads/queue.rs"]
+mod queue;

@@ -296,6 +296,10 @@ and cancel downloads of one version each into the models folder, with the
 repo's projector, resuming, checksums and a free-space check; a finished
 download is a model on `GET /admin/library`, a cancelled one leaves its
 mark, and the stop marks running ones.
+`POST /admin/queue/cancel` and `POST /admin/queue/cancel-pending` (key or
+cookie) cancel the command queue's active or `pending[index]` command: a
+download, or an apply that has not begun writing; the speech load shows in
+`queue` but answers `false`.
 
 Every route also answers in `GET /openapi.json` (E-2.1, chunk 38a): an
 OpenAPI 3.1 document made from the routes themselves. Each route's sign-up

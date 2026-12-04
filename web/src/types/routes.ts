@@ -93,6 +93,8 @@ export interface Routes {
     | "/admin/local-models"
     | "/admin/models"
     | "/admin/profiles"
+    | "/admin/queue/cancel"
+    | "/admin/queue/cancel-pending"
     | "/admin/reveal"
     | "/admin/stt-models"
     | "/admin/switch-profile"

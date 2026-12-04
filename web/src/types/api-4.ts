@@ -2,9 +2,27 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
-import type { Applies, Card, Cpu, Disk, DryRunAnswer, EndpointRow } from "./api.ts";
+import type { Applies, Card, Cpu, Disk, DryRunAnswer, EndpointRow, Family } from "./api.ts";
 import type { LocalModelEntry2 } from "./api-2.ts";
 import type { NamedEntry, ProgressSummary, Ram } from "./api-3.ts";
+
+/** One log source (S-21.5). */
+export interface Source2 {
+  id: string;
+  family: Family;
+  label: string;
+  path: string;
+  size_bytes: number;
+  modified_at: number;
+  is_current: boolean;
+}
+
+/** A live-transcription model's entry (S-9.3, C-5.1): exactly these three fields, with no `context`, so the Harness client skips it (C-5.2). */
+export interface SpeechModelListEntry {
+  id: string;
+  object: string;
+  kind: string;
+}
 
 /** `speech` in `/admin/status`, in the existing Gateway's shape (S-23.6). */
 export interface SpeechStatus {

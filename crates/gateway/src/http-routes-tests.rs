@@ -59,6 +59,8 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         ("POST", "/admin/switch-profile", Access::KeyOrCookie),
         ("GET", "/admin/status", Access::KeyOrCookie),
         ("GET", "/admin/progress", Access::KeyOrCookie),
+        ("POST", "/admin/queue/cancel", Access::KeyOrCookie),
+        ("POST", "/admin/queue/cancel-pending", Access::KeyOrCookie),
         ("GET", "/admin/system", Access::ThisComputerKeyOrCookie),
         (
             "GET",

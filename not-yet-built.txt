@@ -37,7 +37,7 @@ S-1.26  partly built: the Settings page's stop button (S-20.28); the tray's Quit
 S-2.4  partly built: the checks when an edit is applied (S-2.9); the path checks of S-2.18 and S-2.19 for the paths still listed there; S-12's other card checks
 S-2.6  partly built: `server.lan_access`'s `addresses` (S-2.28), entries for local models' settings other than `env`
 S-2.7  partly built: the page's new entry for a model found on disk (S-20.30) comes with the page
-S-2.9  partly built: steps 1, 3 and 4 are built, except that changes to `server.lan_access` and `lan_port` (step 2, S-2.28), `model_storage_dir`, `[hf] cache_dir` and `token` still wait for the next start (answering `restart_required`); aliases and favourites have nothing to rebuild until they are built; `POST /admin/queue/cancel` stopping an apply (feature 18)
+S-2.9  partly built: steps 1, 3 and 4 are built, except that changes to `server.lan_access` and `lan_port` (step 2, S-2.28), `model_storage_dir`, `[hf] cache_dir` and `token` still wait for the next start (answering `restart_required`); aliases and favourites have nothing to rebuild until they are built
 S-2.16  partly built: refusing a `cache_dir` or `model_storage_dir` by S-2.20, and by S-2.19's resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); the other files and folders listed there come with their own sections (hf-cache-history.toml, download-folders.toml, whisper.cpp, engines)
 S-2.17  partly built: the earlier locations in `hf-cache-history.toml` (feature 26f)
 S-2.18  partly built: only `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs`, `--scan-dir`, `[hf] cache_dir`, `chat_template_file`, the file options of `extra_args` (S-11.15 step 6), the folder browser and the settings file's own path are refused from their text; not yet `RUNVIL_LLAMA_SERVER`, model sources and their projectors, adapters and download folders
@@ -167,7 +167,7 @@ S-10.10  partly built: only chat requests are counted; in a line or holding a sl
 S-10.12  partly built: steps 3 to 6, `allow_partial_fit` and the graphics card's part, which need S-12's estimate (feature 13)
 S-10.21  partly built: the size of the conversation memory is worked out from the model file's header alone (layers, cache width, context, memory formats), not by S-12's estimate, which comes with feature 13
 S-10.22  partly built: the resident memory on Linux and macOS (S-1.11); an abandoned load resetting the numbers (S-1.19)
-S-10.24  partly built: `vram_gb` is 0 until memory is planned (S-12, feature 13) and `queue` is empty until the command queue exists (S-18.36, feature 18); the Settings page's fields
+S-10.24  partly built: `vram_gb` is 0 until memory is planned (S-12, feature 13); the Settings page's fields
 S-10.25  partly built: `recommended_sampling` (S-6.11) and `max_context` and the load report's fields of sections 12 to 15 are null (feature 13 and later); `slots`, `running` and `waiting` count no waiting line until S-8.11 to S-8.13
 S-10.28  partly built: the refusals of cards, `co_residency` and engines (S-12, S-10.12, S-22.14)
 S-10.29  partly built: from an entry or the load route it gives `--fit on` with no layer count, the same options as `"auto"` (OVERNIGHT-DECISIONS.md 332); the difference from `"auto"` (never a plan, never a shortened context, no card chosen) shows once section 12's fitting exists
@@ -395,14 +395,13 @@ S-18.25
 S-18.26
 S-18.27
 S-18.28
-S-18.29  partly built: what the mark changes in the transport route (S-18.28) and the progress route (S-18.26), and its transport in the version list (S-17.20), none of which read it yet; a cancel by the command queue (S-18.36); a mark in a chosen folder (S-18.22)
+S-18.29  partly built: what the mark changes in the transport route (S-18.28) and the progress route (S-18.26), and its transport in the version list (S-17.20), none of which read it yet; a mark in a chosen folder (S-18.22)
 S-18.30
 S-18.31
 S-18.32
 S-18.33
 S-18.34  partly built: a download started by a load route (no load routes yet, S-10.5)
 S-18.35  partly built: the names for jobs from the download routes or a request (`source`)
-S-18.36
 S-18.37  partly built: the projector's and helper model's own links and pinned files (their tables' `source` and `sha256` are checked at start-up only; `--mmproj` and helper models are not built, S-14.34, S-15.30); the speed limit (S-18.12, not built for any download)
 S-18.38
 S-18.39
@@ -489,7 +488,6 @@ S-22.23
 S-22.24
 S-22.25  partly built: only the note of engines planned for later (decision 623); the engines list itself waits for feature 33
 S-23.4  partly built: Linux's GCC 12 check and the Linux and macOS builds are written but never run here
-S-23.5  partly built: showing in the command queue (S-18.36, not built)
 S-23.10  partly built: every row and the Gateway's own failures are built and replayed from outside, except that `audio_queue_lag` keeps Vinnie's measure (8 cancelled interim passes unfinished at a clear or commit; decision 625, question 5) instead of the 2-second one
 C-1.3  partly built: on Linux and macOS, the file readable and writable by its owner only (0600) is in the code but untested on this Windows laptop (stage 6, other platforms); "a failed write leaves the previous contents" is true by design (temporary file, then rename) but has no test
 C-1.5  partly built: not applying the check while bound to a non-loopback address is in the code but has no test (it needs a non-loopback bind, C-1.6 or S-2.28, stage 2)
@@ -504,7 +502,7 @@ C-5.2  partly built: the body kept at or under 64 KiB for the discovery proof (a
 C-7.4  partly built: the stream merges changes that come faster than a reader takes them into the newest one
 C-8.1  partly built: the 403 for a caller on another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
 C-8.4
-C-8.5  partly built: of the routes the new page calls, `GET /admin/system`, `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `POST /admin/unload-model`, `GET /admin/load-progress`, `POST /admin/library/remove`, `POST /admin/library/remove-preview`, `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` with its `/versions` and `/readme`, `POST /admin/downloads`, `GET /admin/downloads`, `DELETE /admin/downloads/{id}`, `GET /admin/config`, `PUT /admin/config`, `GET /admin/config-pending`, `GET /admin/config-dirty`, `POST /admin/config-apply`, `POST /admin/config-revert`, `GET /admin/cloud-models` with its refresh, `GET`, `POST` and `DELETE /admin/endpoints`, `GET /admin/profiles`, `GET /admin/status` and `POST /admin/switch-profile` are built; the routes of the page's later screens come with those screens
+C-8.5  partly built: of the routes the new page calls, `GET /admin/system`, `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `POST /admin/unload-model`, `GET /admin/load-progress`, `POST /admin/library/remove`, `POST /admin/library/remove-preview`, `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` with its `/versions` and `/readme`, `POST /admin/downloads`, `GET /admin/downloads`, `DELETE /admin/downloads/{id}`, `GET /admin/config`, `PUT /admin/config`, `GET /admin/config-pending`, `GET /admin/config-dirty`, `POST /admin/config-apply`, `POST /admin/config-revert`, `GET /admin/cloud-models` with its refresh, `GET`, `POST` and `DELETE /admin/endpoints`, `GET /admin/profiles`, `GET /admin/status`, `POST /admin/switch-profile`, `POST /admin/queue/cancel` and `POST /admin/queue/cancel-pending` are built; the routes of the page's later screens come with those screens
 C-10.4  partly built: the routes not built yet (the other `/admin/config*` routes, `/admin/restart`, `/admin/chat-templates`) are kept to this computer when they come; the built ones are tested
 C-11.2  partly built: only the rows the MVP can produce (400 `malformed_request` and `kind_mismatch`, 401, 404 `model_not_found` and `not_found` (web search not set up), the backend's own 4xx and 5xx, 429 `upstream_rate_limited`, 502 `upstream_transport`, `upstream_connect` and `upstream_protocol`, 503 `model_provisioning`, `model_loading` and `upstream_unavailable` (web search with no key)); every other row
 C-13.1

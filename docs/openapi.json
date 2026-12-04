@@ -7973,6 +7973,119 @@
         }
       }
     },
+    "/admin/queue/cancel": {
+      "post": {
+        "operationId": "cancel_queue_active",
+        "description": "Cancels the running command that started last, the one `queue.active` in get_status names: a download as cancel_download does, or an apply that has not begun writing. It takes no body. It answers `cancelled` true when a command was cancelled, and false when there was none or it cannot be cancelled (a command past its last step, or the speech load). To cancel one of the other commands, use cancel_queue_pending instead.",
+        "tags": [
+          "Profiles, status and progress"
+        ],
+        "x-applies": "at_once",
+        "x-scope": "admin",
+        "x-restart": false,
+        "x-destructive": true,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Whether a command was cancelled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueCancelled"
+                },
+                "example": {
+                  "cancelled": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/queue/cancel-pending": {
+      "post": {
+        "operationId": "cancel_queue_pending",
+        "description": "Cancels the command at place `index` (counting from 0) in `queue.pending` of get_status, as the list stands when this arrives: a job that ended since it was read moves the later ones up, so read the queue just before cancelling. It answers `cancelled` true when a command was cancelled, and false when there was none at that place or it cannot be cancelled. To cancel the active command, use cancel_queue_active instead.",
+        "tags": [
+          "Profiles, status and progress"
+        ],
+        "x-applies": "at_once",
+        "x-scope": "admin",
+        "x-restart": false,
+        "x-destructive": true,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PendingRequest"
+              },
+              "example": {
+                "index": 0
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Whether a command was cancelled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueCancelled"
+                },
+                "example": {
+                  "cancelled": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/requests": {
       "get": {
         "operationId": "list_requests",
@@ -16956,6 +17069,21 @@
         ],
         "description": "The saved profile selection (C-12.2)."
       },
+      "PendingRequest": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0,
+            "description": "The place in `queue.pending`, counting from 0."
+          }
+        },
+        "required": [
+          "index"
+        ],
+        "description": "Which pending command to cancel (S-18.36)."
+      },
       "Profile": {
         "type": "object",
         "properties": {
@@ -17148,6 +17276,19 @@
           "free"
         ],
         "description": "The slots, running requests, waiting requests and free slots of the\nloaded local models (S-21.21, decision 574)."
+      },
+      "QueueCancelled": {
+        "type": "object",
+        "properties": {
+          "cancelled": {
+            "type": "boolean",
+            "description": "True when a command was cancelled."
+          }
+        },
+        "required": [
+          "cancelled"
+        ],
+        "description": "The answer of both routes (S-18.36)."
       },
       "Ram": {
         "type": "object",

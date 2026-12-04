@@ -3,8 +3,7 @@
 //! are shown as location codes to key holders, and paths in error texts
 //! are replaced (S-3.9, S-3.10); the sign-in cookie sees both as they are.
 //!
-//! Not built yet, so answered empty: `queue` (the command queue's jobs,
-//! S-18.36, feature 18), `vram_gb` (the cards' planned memory, S-12,
+//! Not built yet, so answered empty: `vram_gb` (the cards' planned memory, S-12,
 //! feature 13), and an entry's `recommended_sampling` (S-6.11) and
 //! `max_context` (S-12).
 
@@ -87,6 +86,19 @@ struct Pending {
     name: String,
     /// Seconds since 1970 when it was queued or started.
     queued_at: u64,
+}
+
+/// The command queue now (S-18.36).
+fn queue(gate: &Gate) -> Queue {
+    let listing = gate.progress.queue().listing();
+    Queue {
+        active: listing
+            .active
+            .map(|(name, started_at)| Active { name, started_at }),
+        pending: (listing.pending.into_iter())
+            .map(|(name, queued_at)| Pending { name, queued_at })
+            .collect(),
+    }
 }
 
 /// One local model's entry (S-10.25).
@@ -175,10 +187,7 @@ pub(super) fn build(gate: &Gate, paths: bool) -> Status {
         }),
         local_children: gate.models.live_servers(),
         vram_gb: 0.0,
-        queue: Queue {
-            active: None,
-            pending: Vec::new(),
-        },
+        queue: queue(gate),
         endpoints: endpoints(gate, &kinds),
         speech: gate.speech.report(),
         version: env!("CARGO_PKG_VERSION"),

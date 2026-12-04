@@ -29,7 +29,7 @@ use super::runtime::{Silero, SpeechRuntime};
 use crate::download::hub::Hub;
 use crate::download::progress_text;
 use crate::hf::OwnToken;
-use crate::progress::{Progress, Task};
+use crate::progress::{Kind, Progress, Task};
 use crate::settings::speech::{Backend, Role, SpeechModel, Stt};
 use crate::speech::Speech;
 use crate::speech::backend::{WhisperConfig, WhisperModelFactory};
@@ -179,8 +179,13 @@ impl Speech {
         // The load's text, ended with it (S-10.23); the first step's text
         // is its first.
         let task = progress.begin(format!("Getting {RUNTIME}"));
+        // In the command queue too, though it cannot be cancelled there
+        // (S-18.36).
+        let queued = progress
+            .queue()
+            .add(format!("Getting {RUNTIME}"), Kind::SpeechLoad, true);
         let outcome = self.steps(setup, &task);
-        drop(task);
+        drop((task, queued));
         match outcome {
             Ok(Some(runtime)) => self.publish(runtime),
             Ok(None) => tracing::info!("the speech load was cancelled by the stop"),

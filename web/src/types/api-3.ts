@@ -2,7 +2,7 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
-import type { AnyModelListEntry, ApiKeyScope, Applies, DryRunAnswer, EntryPending, Family } from "./api.ts";
+import type { AnyModelListEntry, ApiKeyScope, Applies, DryRunAnswer, EntryPending } from "./api.ts";
 import type { StagedChange, State, Thinking } from "./api-4.ts";
 
 /** The model list (C-5.1). */
@@ -161,6 +161,11 @@ export interface PendingProfile {
   active_profile: string | null;
 }
 
+/** Which pending command to cancel (S-18.36). */
+export interface PendingRequest {
+  index: number;
+}
+
 /** One profile (E-1.12). */
 export interface Profile {
   revision: string;
@@ -213,6 +218,11 @@ export interface Queue {
   active: number;
   queued: number;
   free: number;
+}
+
+/** The answer of both routes (S-18.36). */
+export interface QueueCancelled {
+  cancelled: boolean;
 }
 
 /** The computer's memory: total, and available ("free"). */
@@ -425,21 +435,3 @@ export type ShownLayers = number | string;
 
 /** Where a setting's value comes from (S-2.2). */
 export type Source = "command_line" | "file" | "environment" | "stored" | "default";
-
-/** One log source (S-21.5). */
-export interface Source2 {
-  id: string;
-  family: Family;
-  label: string;
-  path: string;
-  size_bytes: number;
-  modified_at: number;
-  is_current: boolean;
-}
-
-/** A live-transcription model's entry (S-9.3, C-5.1): exactly these three fields, with no `context`, so the Harness client skips it (C-5.2). */
-export interface SpeechModelListEntry {
-  id: string;
-  object: string;
-  kind: string;
-}

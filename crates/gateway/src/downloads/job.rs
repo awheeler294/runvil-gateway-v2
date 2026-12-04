@@ -21,6 +21,7 @@ use tokio::sync::watch;
 
 use crate::download::pick::{HfSource, parse_source};
 use crate::library::found;
+use crate::progress::queue::Slot;
 
 /// How many finished jobs the list keeps (S-18.16).
 pub(crate) const KEPT_FINISHED: usize = 50;
@@ -74,6 +75,8 @@ pub(crate) struct Job {
     cancel: watch::Sender<bool>,
     /// Set once its thread has ended, its mark written.
     ended: watch::Sender<bool>,
+    /// Its place in the command queue (S-18.36), left when it ends.
+    slot: Mutex<Option<Slot>>,
 }
 
 impl Job {
@@ -89,7 +92,14 @@ impl Job {
             status: Mutex::new(Status::Running),
             cancel: watch::Sender::new(false),
             ended: watch::Sender::new(false),
+            slot: Mutex::new(None),
         }
+    }
+
+    /// Gives it its place in the command queue (S-18.36), which it leaves
+    /// when it ends.
+    pub(crate) fn queued(&self, slot: Slot) {
+        *self.slot.lock().unwrap_or_else(PoisonError::into_inner) = Some(slot);
     }
 
     /// Its status, locked.
@@ -168,6 +178,12 @@ impl Job {
 
     /// Its thread has ended.
     pub(crate) fn finished(&self) {
+        drop(
+            self.slot
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .take(),
+        );
         self.ended.send_replace(true);
     }
 

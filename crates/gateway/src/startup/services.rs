@@ -201,6 +201,7 @@ pub(super) fn services(
         },
         models.clone(),
         Arc::clone(&library),
+        progress.queue().clone(),
     ));
     let loads = Arc::new(llama::loads::Loads::new(
         Arc::clone(&loader),

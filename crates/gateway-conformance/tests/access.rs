@@ -104,6 +104,8 @@ mod tests {
             ("GET", "/admin/caches/hf_hub"),
             ("POST", "/admin/caches/clear"),
             ("POST", "/admin/load-model"),
+            ("POST", "/admin/queue/cancel"),
+            ("POST", "/admin/queue/cancel-pending"),
             ("POST", "/shutdown"),
         ] {
             let answer = send(&found, method, path, &[]);

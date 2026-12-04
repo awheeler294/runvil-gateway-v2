@@ -71,7 +71,13 @@ fn manager(
         local_models: Arc::new(local),
         library: None,
     };
-    Downloads::new(Jobs::default(), work, models.clone(), library)
+    Downloads::new(
+        Jobs::default(),
+        work,
+        models.clone(),
+        library,
+        crate::progress::Queue::default(),
+    )
 }
 
 fn asked(source: &str) -> Asked {
@@ -338,7 +344,13 @@ async fn s19_2_a_finished_download_brings_the_library_up_to_date() {
         local_models: Arc::new(Vec::new()),
         library: None,
     };
-    let downloads = Downloads::new(Jobs::default(), work, models, Arc::clone(&library));
+    let downloads = Downloads::new(
+        Jobs::default(),
+        work,
+        models,
+        Arc::clone(&library),
+        crate::progress::Queue::default(),
+    );
     let (job, _) = downloads.start(asked("acme/Tiny-GGUF:Q8_0")).unwrap();
     // Nobody asks the library: the job's end brings it up to date.
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);

@@ -12,6 +12,7 @@
 //! reader slower than the changes gets the newest summary, so its last event
 //! always matches the Gateway's state.
 
+pub(crate) mod queue;
 mod routes;
 mod status;
 
@@ -25,6 +26,8 @@ use serde::Serialize;
 use tokio::sync::watch;
 
 use crate::startup::stop::Stop;
+
+pub(crate) use queue::{Kind, Queue};
 
 /// The quiet spell after which the stream sends a heartbeat comment (C-7.4).
 pub(crate) const HEARTBEAT: Duration = Duration::from_secs(15);
@@ -80,6 +83,7 @@ impl Running {
 pub(crate) struct Progress {
     summary: Arc<watch::Sender<Summary>>,
     running: Arc<Mutex<Running>>,
+    queue: Queue,
 }
 
 impl Default for Progress {
@@ -146,12 +150,18 @@ impl Progress {
         Self {
             summary: Arc::new(watch::Sender::new(Summary::default())),
             running: Arc::default(),
+            queue: Queue::default(),
         }
     }
 
     /// The summary now.
     pub(crate) fn snapshot(&self) -> Summary {
         self.summary.borrow().clone()
+    }
+
+    /// The command queue (S-18.36).
+    pub(crate) fn queue(&self) -> &Queue {
+        &self.queue
     }
 
     /// A receiver of the summary, for a reader off the runtime (the tray's

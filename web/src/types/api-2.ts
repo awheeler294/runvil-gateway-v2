@@ -3,8 +3,8 @@
 // 500-line limit and exported from there.
 
 import type { ConfigLogEntry, DryRunAnswer, Entry } from "./api.ts";
-import type { Operation, Queue, RecommendedSampling, Reset, SecretStatus, ShownLayers, Source, Source2 } from "./api-3.ts";
-import type { Status, Status2 } from "./api-4.ts";
+import type { Operation, Queue, RecommendedSampling, Reset, SecretStatus, ShownLayers, Source } from "./api-3.ts";
+import type { Source2, Status, Status2 } from "./api-4.ts";
 
 /** One row in full (S-21.22). */
 export interface Full {

@@ -18,13 +18,14 @@ use linkme::distributed_slice;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use super::{Applied, Job, Refusal, Running, apply, effects, write};
+use super::{APPLYING, Applied, Job, Refusal, Running, apply, effects, write};
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType};
 use crate::http::registry::operation::{Answer, Applies, Content, Marks, Operation, Tag, schema};
 use crate::http::registry::{Access, ROUTES, Route, Scope};
+use crate::progress::queue::Slot;
 use crate::settings::change_log::Action;
-use crate::settings::lock::Late;
+use crate::settings::lock::{Edits, Late};
 use crate::settings::revision;
 use crate::settings::stage::Place;
 use crate::settings::stage::review::by::{By, Kind};
@@ -108,6 +109,13 @@ impl ApplyAnswer {
     }
 }
 
+/// The apply's check just before writing: a revert since `ticket` cancels
+/// it; else the queue's one decision is taken (S-18.36), so a queue cancel
+/// answers true only if it came first. Whether the apply is cancelled.
+fn last_check(queued: &Slot, edits: &Edits, ticket: u64) -> bool {
+    edits.cancelled_since(ticket) || !queued.commit()
+}
+
 /// `POST /admin/config-apply` (S-2.9).
 fn post_apply(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
@@ -125,8 +133,10 @@ fn post_apply(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
         let settings_file = view.settings_file().to_path_buf();
         let progress = gate.progress.clone();
         let edits = view.edits().clone();
-        // A revert asked for from here on cancels this apply (S-2.9).
+        // A revert or a queue cancel from here on cancels this apply (S-2.9),
+        // which waits in the command queue for its turn (S-18.36).
         let ticket = edits.ticket();
+        let queued = (progress.queue()).add(APPLYING, crate::progress::Kind::Apply, false);
         let deadline = write_deadline(Instant::now());
         let running_profile = gate.profiles.running().map(str::to_owned);
         let runtime = tokio::runtime::Handle::current();
@@ -135,11 +145,12 @@ fn post_apply(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
         let work = move || {
             // Under the lock, so nothing is staged between the check and
             // the apply.
+            queued.start();
             checked.notice_hand_edits();
             revision::check(asked.as_deref(), &checked.revision()).map_err(Err)?;
             let var = |name: &str| std::env::var(name).ok();
             let var_os = |name: &str| std::env::var_os(name);
-            let cancelled = || edits.cancelled_since(ticket);
+            let cancelled = || last_check(&queued, &edits, ticket);
             let running = staging.live.get();
             let entries = services.view.report().settings(&var_os);
             let started = AtomicBool::new(false);

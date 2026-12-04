@@ -2,8 +2,8 @@
 // The Gateway's answers and request bodies (E-2.1), as TypeScript types;
 // each operation's answer and body are in operations.ts, exported from here too.
 
-import type { ModelListEntry, NamedEntry, NamedKey, OnlineModelListEntry, SecretStatus, SettingEntry, SpeechModelListEntry } from "./api-3.ts";
-import type { StagedChange, StagedVia, Status2, Variable } from "./api-4.ts";
+import type { ModelListEntry, NamedEntry, NamedKey, OnlineModelListEntry, SecretStatus, SettingEntry } from "./api-3.ts";
+import type { SpeechModelListEntry, StagedChange, StagedVia, Status2, Variable } from "./api-4.ts";
 
 /** One alias (E-1.11). */
 export interface Alias {
