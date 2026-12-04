@@ -1041,3 +1041,14 @@ rerun-and-ignored.
 - **What it printed:** a timing failure (the parse took longer than the test's allowance), as reported by the 24.11 helper; it passed alone afterwards.
 - **What else was running:** the 24.11 helper's whole gateway nextest run (2,761 tests in parallel) on a laptop also busy with other sessions.
 - **Cause (not yet checked):** CPU starvation; the test measures wall-clock time. To make it robust (e.g. a larger allowance under load, or measuring CPU time), test-first.
+
+## Three conformance timeouts in the .tar.gz fix's check run (2026-12-04)
+
+- **Which tests:** not known: the helper kept only the summary (3 timed
+  out in the whole `llama` + `models` run, 445 s).
+- **What they printed:** nextest timeouts, no assertion (as reported).
+- **What else was running:** the machine was busy (the helper's own
+  builds and other sessions). The rerun, nothing else of the helper's
+  running, passed all 270 (290 s, 1 slow).
+- **Cause (not yet checked):** probably CPU starvation, as in the
+  2026-12-03 timeouts above. Next time, keep the test names.

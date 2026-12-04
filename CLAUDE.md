@@ -108,6 +108,9 @@ developer: report briefly and in plain language. The current plan is
   D-108): blocking cross-site requests (S-3.18), saving settings files
   safely (S-2.33), and the time limits on requests and on calls to other
   servers (S-8.5, S-8.3, S-8.6 and each section's own limits).
+- Linux (the owner's decision, 2026-12-04): Andrew is porting the Gateway
+  to Linux on his own branch, and his sessions may do Linux work. This
+  replaces "Linux waits until the owner talks to Andrew".
 - The Gateway and Workshop run independently (the owner's principle,
   2026-11-22). Workshop always needs a Gateway, but the Gateway's life does
   not depend on Workshop's: exiting Workshop leaves the Gateway running,

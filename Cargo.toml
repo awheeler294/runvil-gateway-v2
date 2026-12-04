@@ -86,6 +86,15 @@ sha2 = { version = "0.11.1", default-features = false }
 # MIT. Zip archives shaped like llama.cpp's builds (PLAN.md list), deflated
 # like the real ones: deflate only, through flate2 and zlib-rs.
 zip = { version = "9.6.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+# MIT OR Apache-2.0. Gzip for the Linux llama.cpp builds (`.tar.gz`; the
+# .tar.gz fix, PLAN.md list), through zlib-rs like the zip crate above (the
+# same flate2 already in the tree).
+flate2 = { version = "1.1.11", default-features = false, features = ["zlib-rs"] }
+# MIT OR Apache-2.0. Reads the Linux llama.cpp builds' tar files (the
+# .tar.gz fix, PLAN.md list); only its entry reader is used, never its own
+# unpack, so every check stays ours. No xattr; filetime (MIT OR Apache-2.0)
+# comes with it.
+tar = { version = "0.4.46", default-features = false }
 # MIT OR Apache-2.0. Stream plumbing for streamed bodies (PLAN.md list).
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 # MIT. The outside tests' WebSocket client (gateway-conformance only; R-7).

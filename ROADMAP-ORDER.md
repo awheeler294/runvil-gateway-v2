@@ -185,7 +185,9 @@ never ahead of what they need:
 
 **Listed separately, to place after the owner talks to Andrew** (confirmed
 by the owner, 2026-12-01):
-- 40 Linux and macOS (3 to 4): needs those machines.
+- 40 Linux and macOS (3 to 4): needs those machines. Linux: Andrew is
+  porting the Gateway on his own branch, and his sessions may do Linux
+  work (the owner, 2026-12-04).
 - 41 Releases, CI and last checks (2): release files in the shape
   Workshop's tools fetch, `--version`, automatic checks, the contract's
   last rule tests, `npm audit`, other browsers, the CSS limit. Where

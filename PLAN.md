@@ -255,6 +255,8 @@ All are within the 15 allowed licenses; `cargo deny` checks every one, direct an
 | subtle | BSD-3-Clause | Constant-time key comparison |
 | rand | MIT/Apache-2.0 | Key generation |
 | zip | MIT | llama.cpp archives |
+| flate2 (zlib-rs) | MIT/Apache-2.0 | Gzip for the Linux llama.cpp `.tar.gz` builds (the .tar.gz fix); already in the tree through zip |
+| tar | MIT/Apache-2.0 | Reading the Linux llama.cpp `.tar.gz` builds (the .tar.gz fix); no xattr; brings filetime (MIT/Apache-2.0) |
 | time | MIT/Apache-2.0 | `started_at` timestamps |
 | windows-sys | MIT/Apache-2.0 | Job object, process creation flags; the conformance tests' `ctrl-c` helper (console Ctrl+C, the owner's OK 2026-11-21) |
 | futures-util | MIT/Apache-2.0 | Stream plumbing |

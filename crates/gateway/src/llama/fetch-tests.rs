@@ -55,3 +55,40 @@ async fn s13_12_progress_never_goes_backwards_when_downloading_again() {
     assert_eq!(heard.last(), Some(&4096));
     assert!(heard.windows(2).all(|pair| pair[0] <= pair[1]), "{heard:?}");
 }
+
+/// S-13.11: the checksum check is by file content, not by the file's kind:
+/// a `.tar.gz` build that does not match its published checksum is refused
+/// (and so never reaches the unpacking).
+#[tokio::test]
+async fn s13_11_a_tar_gz_with_the_wrong_checksum_is_refused() {
+    let scratch = crate::llama::scratch::Scratch::new("fetch_targz_checksum");
+    let body = vec![9u8; 64];
+    let mut answer = format!(
+        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    )
+    .into_bytes();
+    answer.extend_from_slice(&body);
+    let address = crate::llama::scratch::serving(answer).await;
+    let asset = Asset {
+        name: "llama-b1-bin-ubuntu-x64.tar.gz".to_owned(),
+        size: body.len() as u64,
+        digest: None,
+        browser_download_url: format!("{address}/x.tar.gz"),
+    };
+    let wanted = super::Wanted {
+        tag: "b1",
+        asset: &asset,
+        sha256: "0000",
+    };
+    let client = reqwest::Client::new();
+    let folder = scratch.join("download");
+    let error = super::download(&client, wanted, &folder, &mut |_, _| {})
+        .await
+        .unwrap_err();
+    assert!(
+        error.starts_with("llama-b1-bin-ubuntu-x64.tar.gz checksum mismatch after retry"),
+        "{error}"
+    );
+    assert!(!folder.exists());
+}
