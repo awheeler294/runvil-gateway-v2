@@ -47,3 +47,17 @@ Files: `chat/body.rs`, `chat/body/{schema,optional,history}.rs` (+ `-tests`), `c
 Left: S-5.13's control words (S-5.23 to S-5.25), section 7's `tool_choice`, several answers (S-5.27), section 6's sampling fields; S-5.20 on `/v1/messages` and `/v1/responses` (24.18, S-5.32); milestones 24.16 to 24.18.
 
 Proposed decisions: (1) "callable tools" in S-5.19 means a non-empty `tools` list with `tool_choice` not `"none"`, read from the request (section 7 is not built); only exactly `{"type": "text"}` stays under tools. (2) In S-5.18 an object's own optional keys and its `allOf` parts' add up. (3) S-5.20's message replaces the model server's on a chat completion only; completions and the other routes pass the server's own message. (4) A whitespace-only `reasoning_content` does not start a prefill. (5) In S-5.19 a top-level `schema` is also made safe when `json_schema` is given; `schema` takes the place of `json_schema` in key order.
+
+## Done: 24.16 (sprint 24, feature 15: control words, S-5.23 to S-5.26)
+
+The Gateway now gives each running local model its own control words, built once on its first chat from its file's vocabulary, its special tokens and its chat template (the reported one, else the file's); a model with none gets the fallback lists. A chat to a local model then has those words disarmed with one space after the first character: messages by role (assistant turns keep their thinking words), always-full fields, tool-call ids, names and arguments; `tool_calls` on other turns are removed. Tools whose name or exact values carry a word are dropped with a log warning, the rest disarmed, and a `tool_choice` naming a dropped tool becomes `"auto"`.
+
+Files: `llama/words.rs`, `llama/words/{matcher,fallback,template}.rs` (+ tests), `library/gguf/vocabulary.rs` (+ tests), `library/template.rs` (`control_source`), `chat/body/words.rs` (+ tests), `chat/body.rs`, `chat/on_request/early.rs` (`words_of`), `llama/models.rs` (`Upstream.words`), `llama/template.rs` (`Template.text`), STATE-OWNERSHIP.md, `not-yet-built.txt`, outside `tests/serving/chat_words.rs`.
+
+Left: section 7's `tool_choice` rules; the real-model check of S-5.23 and S-5.24; S-5.25 and S-5.26 only against the fake server.
+
+Proposed decisions: (1) S-5.24 says the fallback turns `<<SYS>>` into `<< SYS>>`, but S-5.26's table lists `<<SYS>>` as one word, which gives `< <SYS>>`; the table is built (owner to settle). (2) DeepSeek's tool-output words stay in the turn-boundary list (tool-result words); only its tool-call words leave it. (3) A template delimiter counts as a vocabulary token only when it is delimiter-shaped. (4) Tools left empty after drops are sent as an empty list (section 7 not built). (5) A file that cannot be read in time gives words from the template alone, not kept.
+
+### 24.16 review (conductor, 2026-12-04)
+
+No bugs. Decision recorded: a template-derived word with a name or value over 200 characters (`ANY_LIMIT`) is not matched; the fallback `<function=` still disarms itself. The vocabulary set fills the word limit in no fixed order, which cannot overflow today (20,000 kept, 30,000 limit). The `<<SYS>>` spelling is SPEC-QUESTIONS row 86.

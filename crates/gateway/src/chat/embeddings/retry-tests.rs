@@ -118,6 +118,7 @@ fn gate_on(port: u16) -> Arc<Gate> {
         port,
         key: SERVER_KEY.to_owned(),
         template: None,
+        words: crate::llama::words::Cell::default(),
     };
     assert!(gate.models.ready("emb", listing, upstream));
     gate

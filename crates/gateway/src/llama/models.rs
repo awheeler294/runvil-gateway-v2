@@ -42,6 +42,7 @@ use tokio::sync::watch;
 
 use super::server::Server;
 use super::template::{Template, Thinking};
+use super::words::Cell;
 
 /// The error of a ready model whose model server died (S-1.18).
 pub(crate) const DIED: &str = "llama-server exited unexpectedly; the next request starts it again";
@@ -107,6 +108,8 @@ pub(crate) struct Upstream {
     /// What its reported chat template understands; `None` when it
     /// reported none.
     pub(crate) template: Option<Template>,
+    /// Its control words (S-5.23), built on its first chat.
+    pub(crate) words: Cell,
 }
 
 #[derive(Debug)]

@@ -2,7 +2,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-
 use tracing::subscriber::DefaultGuard;
 
 use super::super::fake_slots::{Fake, Reply, lists};
@@ -118,6 +117,7 @@ pub(super) fn ready_as(
             port,
             key: "k".to_owned(),
             template: None,
+            words: crate::llama::words::Cell::default(),
         },
     ));
     let file = scratch.join(format!("{name}.gguf"));

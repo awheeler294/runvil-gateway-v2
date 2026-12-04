@@ -16,6 +16,7 @@ fn ready(models: &Models, name: &str) {
         port: 4321,
         key: "server-key".to_owned(),
         template: None,
+        words: crate::llama::words::Cell::default(),
     };
     assert!(models.ready(name, listing, upstream));
 }

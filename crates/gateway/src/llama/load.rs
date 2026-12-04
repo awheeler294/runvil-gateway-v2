@@ -218,6 +218,7 @@ impl Loader {
                     port: started.port,
                     key: started.key.clone(),
                     template: started.template.as_deref().map(Template::read),
+                    words: crate::llama::words::Cell::default(),
                 };
                 let launched = Launched::new(model, inputs, options.clone(), (file, program));
                 self.restore_and_record(name, launched, (started.port, &started.key));

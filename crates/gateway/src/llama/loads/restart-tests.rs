@@ -52,6 +52,7 @@ fn died_beside_a_ready_model(scratch: &Scratch) -> (Arc<Loads>, Models) {
         port: 1,
         key: "k".to_owned(),
         template: None,
+        words: crate::llama::words::Cell::default(),
     };
     assert!(models.ready("other", listing, upstream));
     (loads, models)

@@ -40,6 +40,35 @@ impl Library {
     }
 }
 
+impl Library {
+    /// What S-5.23 reads of the first file of the local model `given`
+    /// names: its vocabulary's delimiter-shaped tokens, special tokens and
+    /// template, read as [`gguf::read_source`] says, one read at a time per
+    /// file. `Ok(None)` when it names no model, its file is not on disk or
+    /// is not GGUF; `Err` when the disk could not be read in time, so a
+    /// caller does not keep what it built without it.
+    pub(crate) async fn control_source(
+        self: Arc<Self>,
+        given: &str,
+    ) -> Result<Option<gguf::Source>, String> {
+        let deadline = Instant::now() + self.wait;
+        let known = self.current(deadline).await?;
+        let Ok(Some(known)) = self.named(known, given, Forms::Aliases, false) else {
+            return Ok(None);
+        };
+        let Some(file) = known.files.and_then(|files| files.into_iter().next()) else {
+            return Ok(None);
+        };
+        let key = file.clone();
+        let read = move || gguf::read_source(&file);
+        match self.word_sources.run(key, left(deadline), read).await {
+            Outcome::Done(source) => Ok(source),
+            Outcome::Failed(reason) => Err(reason),
+            Outcome::TimedOut => Err("the disk did not answer in time".to_owned()),
+        }
+    }
+}
+
 #[cfg(test)]
 #[path = "template-tests.rs"]
 mod tests;

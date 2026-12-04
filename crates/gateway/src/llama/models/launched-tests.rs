@@ -24,6 +24,7 @@ fn ready(models: &Models, launched: &LocalModel) {
         port: 4321,
         key: "server-key".to_owned(),
         template: None,
+        words: crate::llama::words::Cell::default(),
     };
     assert!(models.ready("m", listing, upstream));
 }
@@ -102,6 +103,7 @@ fn s2_9_s9_2_an_apply_keeps_what_the_file_said() {
         port: 4321,
         key: "server-key".to_owned(),
         template: None,
+        words: crate::llama::words::Cell::default(),
     };
     assert!(models.ready("m", listing, upstream));
     let described = LocalModel {

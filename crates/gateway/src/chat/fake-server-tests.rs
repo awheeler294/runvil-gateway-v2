@@ -132,6 +132,7 @@ pub(super) fn gate_with(
                 port: *port,
                 key: SERVER_KEY.to_owned(),
                 template: None,
+                words: crate::llama::words::Cell::default(),
             };
             assert!(models.ready(name, listing, upstream));
         }

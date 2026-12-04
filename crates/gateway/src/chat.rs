@@ -369,7 +369,14 @@ async fn send(
     let (upstream, own_parallel) = ready(&gate.models, name)?;
     // Its errors, mid-stream ones included, name it by its public name.
     let shown = public_name(name);
-    match on_request::sent(&gate.models, name, ask, (&upstream, own_parallel)) {
+    let words = on_request::words_of(&gate.library, name, ask, &upstream).await;
+    match on_request::sent(
+        &gate.models,
+        name,
+        ask,
+        (&upstream, own_parallel),
+        words.as_deref(),
+    ) {
         Sent::Post(path, body) => {
             let shape = ask.shape();
             upstream::send(&gate.chat, &shown, &upstream, (path, &body, shape), started).await

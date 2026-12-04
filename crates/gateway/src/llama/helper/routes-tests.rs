@@ -65,6 +65,7 @@ fn ready(gate: &Gate, name: &str) {
         port: 1,
         key: "k".to_owned(),
         template: None,
+        words: crate::llama::words::Cell::default(),
     };
     assert!(gate.models.ready(name, listing, upstream));
 }

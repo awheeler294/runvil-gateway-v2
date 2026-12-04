@@ -63,6 +63,7 @@ pub(crate) mod speed;
 pub(crate) mod template;
 pub(crate) mod template_check;
 pub(crate) mod unpack;
+pub(crate) mod words;
 
 use std::ffi::OsString;
 use std::fs;

@@ -3,6 +3,7 @@
 use serde_json::{Map, Value, json};
 
 use super::build;
+use crate::llama::words::Words;
 
 fn object(value: Value) -> Map<String, Value> {
     match value {
@@ -12,7 +13,12 @@ fn object(value: Value) -> Map<String, Value> {
 }
 
 fn body_in(request: Value, context: Option<u32>) -> Value {
-    Value::Object(build(&object(request), ("m", None, context), None))
+    Value::Object(build(
+        &object(request),
+        ("m", None, context),
+        None,
+        &Words::fallback(),
+    ))
 }
 
 fn body(request: Value) -> Value {

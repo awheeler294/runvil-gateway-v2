@@ -154,6 +154,8 @@ pub(crate) struct Library {
     reads: Shared<PathBuf, Option<Header>>,
     /// The chat template reads under way, by file (S-9.19).
     templates: Shared<PathBuf, Option<String>>,
+    /// The control-word source reads under way, by file (S-5.23).
+    word_sources: Shared<PathBuf, Option<gguf::Source>>,
     /// The last list a scan gave.
     last: Mutex<Option<Vec<Known>>>,
     /// How long a request waits for the disk.
@@ -194,6 +196,7 @@ impl Library {
             scans: Shared::new(),
             reads: Shared::new(),
             templates: Shared::new(),
+            word_sources: Shared::new(),
             last: Mutex::new(None),
             wait: WAIT,
             opener: reveal::opener::Opener::default(),

@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 mod early;
-pub(super) use early::{Held, Sent, send as send_early, sent};
+pub(super) use early::{Held, Sent, send as send_early, sent, words_of};
 
 use super::limits::Clock;
 use crate::http::Gate;

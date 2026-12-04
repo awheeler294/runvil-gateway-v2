@@ -72,3 +72,7 @@ mod chat_checks;
 #[cfg(test)]
 #[path = "serving/chat_body.rs"]
 mod chat_body;
+
+#[cfg(test)]
+#[path = "serving/chat_words.rs"]
+mod chat_words;

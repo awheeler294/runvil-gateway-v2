@@ -1,9 +1,8 @@
+use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-
-use serde_json::{Value, json};
 
 use super::found::tests::download;
 use super::gguf::tests::{Builder, qwen3};
@@ -11,6 +10,15 @@ use super::{FOUND_CONTEXT, Library};
 use crate::llama::models::Models;
 use crate::llama::scratch::Scratch;
 use crate::settings::LocalModel;
+
+fn plain_upstream() -> crate::llama::models::Upstream {
+    crate::llama::models::Upstream {
+        port: 1,
+        key: String::new(),
+        template: None,
+        words: crate::llama::words::Cell::default(),
+    }
+}
 
 fn entry(name: &str, source: &str, context: Option<u32>) -> LocalModel {
     LocalModel {
@@ -87,7 +95,7 @@ async fn s9_7_s19_7_s19_14_the_settings_models_then_the_downloads() {
 
 #[tokio::test]
 async fn s11_4_s12_37_s9_7_a_loaded_model_below_32768_tokens_carries_the_note() {
-    use crate::llama::models::{Fields, Listing, Upstream};
+    use crate::llama::models::{Fields, Listing};
     use crate::llama::template::Thinking;
     let scratch = Scratch::new("library-note");
     let models_dir = scratch.join("models");
@@ -123,11 +131,7 @@ async fn s11_4_s12_37_s9_7_a_loaded_model_below_32768_tokens_carries_the_note() 
             fields: Fields::default(),
             file: crate::llama::models::FileFacts::default(),
         };
-        let upstream = Upstream {
-            port: 1,
-            key: String::new(),
-            template: None,
-        };
+        let upstream = plain_upstream();
         models.ready(name, listing, upstream);
     }
     let listed = rows(&library, true).await;
@@ -395,7 +399,7 @@ async fn s19_3_a_settings_file_spelled_another_way_is_listed_once() {
 
 #[tokio::test]
 async fn s9_10_a_public_name_finds_the_loaded_model_first() {
-    use crate::llama::models::{Fields, Listing, Upstream};
+    use crate::llama::models::{Fields, Listing};
     use crate::llama::template::Thinking;
     let scratch = Scratch::new("library-public");
     let first = scratch.join("a").join("Same.gguf");
@@ -429,11 +433,7 @@ async fn s9_10_a_public_name_finds_the_loaded_model_first() {
         fields: Fields::default(),
         file: crate::llama::models::FileFacts::default(),
     };
-    let upstream = Upstream {
-        port: 1,
-        key: String::new(),
-        template: None,
-    };
+    let upstream = plain_upstream();
     models.ready(&second, listing, upstream);
     let found = ask().await.unwrap().unwrap();
     assert_eq!(

@@ -146,6 +146,7 @@ async fn s10_24_a_row_is_ready_for_a_listed_kind_and_provisioning_for_a_loading_
         port: 1,
         key: "server-key".to_owned(),
         template: None,
+        words: crate::llama::words::Cell::default(),
     };
     assert!(models.ready("vectors", listing, upstream));
     models.loading("ranker");
@@ -204,6 +205,7 @@ async fn s9_4_s10_24_status_models_leave_out_a_speech_id_a_local_model_has() {
         port: 1,
         key: "server-key".to_owned(),
         template: None,
+        words: crate::llama::words::Cell::default(),
     };
     assert!(models.ready("ears", listing, upstream));
     let gate = Arc::new(Gate {

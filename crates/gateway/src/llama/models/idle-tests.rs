@@ -24,6 +24,7 @@ fn ready(models: &Models, name: &str) {
             port: 7,
             key: "k".to_owned(),
             template: None,
+            words: crate::llama::words::Cell::default(),
         },
     ));
 }
@@ -109,6 +110,7 @@ fn s10_16_requested_only_spares_the_models_the_owner_loaded() {
                 port: 1,
                 key: String::new(),
                 template: None,
+                words: crate::llama::words::Cell::default(),
             },
         ));
         models.age(name, Duration::from_secs(100));

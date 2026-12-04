@@ -70,6 +70,7 @@ fn gate_with_model(port: u16) -> Arc<Gate> {
         port,
         key: "server-key".to_owned(),
         template: None,
+        words: crate::llama::words::Cell::default(),
     };
     assert!(models.ready("m", listing, upstream));
     Arc::new(Gate {

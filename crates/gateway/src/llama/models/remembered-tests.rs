@@ -187,6 +187,7 @@ fn s10_7_reload_required_compares_the_settings_in_effect() {
         port: 4321,
         key: "server-key".to_owned(),
         template: None,
+        words: crate::llama::words::Cell::default(),
     };
     assert!(models.ready("m", listing, upstream));
     assert!(!models.reload_required("m", Some(&entry())));

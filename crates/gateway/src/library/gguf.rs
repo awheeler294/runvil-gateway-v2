@@ -362,3 +362,6 @@ fn cls_tensor(reader: &mut Limited<impl Read>, count: u64) -> Result<bool, Bad> 
 #[cfg(test)]
 #[path = "gguf-tests.rs"]
 pub(crate) mod tests;
+
+mod vocabulary;
+pub(crate) use vocabulary::{Source, read_source};

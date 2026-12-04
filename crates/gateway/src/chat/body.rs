@@ -17,9 +17,11 @@ use serde_json::{Map, Value, json};
 mod history;
 mod optional;
 mod schema;
+mod words;
 
 use super::{checks, thinking};
 use crate::llama::template::Template;
+use crate::llama::words::Words;
 
 /// The fields passed as sent when present and not `null` (S-5.13).
 const AS_SENT: [&str; 8] = [
@@ -41,6 +43,7 @@ pub(crate) fn build(
     request: &Map<String, Value>,
     (model, own_parallel, context): (&str, Option<bool>, Option<u32>),
     template: Option<&Template>,
+    words: &Words,
 ) -> Map<String, Value> {
     let given = |key: &str| request.get(key).filter(|value| !value.is_null());
     let mut body = Map::new();
@@ -52,10 +55,17 @@ pub(crate) fn build(
     }
     if let Some(Value::Array(messages)) = given("messages") {
         let tidied = history::tidy(messages, !checks::tool_or_format(request));
-        body.insert("messages".to_owned(), Value::Array(tidied));
+        body.insert(
+            "messages".to_owned(),
+            Value::Array(words::messages(&tidied, words)),
+        );
     }
     if let Some(tools) = given("tools") {
-        body.insert("tools".to_owned(), safe_tools(tools));
+        let (tools, choice) = words::tools(tools, given("tool_choice"), words);
+        body.insert("tools".to_owned(), safe_tools(&tools));
+        if let Some(choice) = choice {
+            body.insert("tool_choice".to_owned(), choice);
+        }
     }
     if let Some(format) = reply_format(request, &body) {
         body.insert("response_format".to_owned(), format);

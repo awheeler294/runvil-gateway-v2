@@ -16,9 +16,11 @@ use super::super::{Ask, body, completions, llama_routes, named_as, ready, upstre
 use super::wait;
 use crate::http::Gate;
 use crate::http::error::ApiError;
+use crate::library::Library;
 use crate::library::hide::public_name;
 use crate::llama::loads::Loads;
 use crate::llama::models::{Models, Upstream};
+use crate::llama::words::Words;
 
 /// A request that streams, owned, so that it can wait inside a future.
 #[derive(Debug)]
@@ -74,6 +76,7 @@ pub(in crate::chat) fn sent(
     name: &str,
     ask: Ask<'_>,
     (upstream, own_parallel): (&Upstream, Option<bool>),
+    words: Option<&Words>,
 ) -> Sent {
     let started_as = crate::llama::server::command::server_name(name);
     let context = models
@@ -88,6 +91,7 @@ pub(in crate::chat) fn sent(
                 request,
                 (&started_as, own_parallel, context),
                 upstream.template.as_ref(),
+                words.unwrap_or(&Words::fallback()),
             ),
         ),
         Ask::Completions(request) => Sent::Post(
@@ -96,6 +100,36 @@ pub(in crate::chat) fn sent(
         ),
         Ask::Post(path, request, _) => Sent::Post(path, llama_routes::passed(request, &started_as)),
         Ask::Get(path) => Sent::Get(path),
+    }
+}
+
+/// The control words of the model `name` for `ask` (S-5.23), only a chat
+/// needs them: built on the model's first chat from its file and its
+/// template, then kept with its server. When the file could not be read in
+/// time they are built without it and not kept.
+pub(in crate::chat) async fn words_of(
+    library: &Arc<Library>,
+    name: &str,
+    ask: Ask<'_>,
+    upstream: &Upstream,
+) -> Option<Arc<Words>> {
+    if !matches!(ask, Ask::Chat(_)) {
+        return None;
+    }
+    if let Some(words) = upstream.words.get() {
+        return Some(words);
+    }
+    let template = upstream
+        .template
+        .as_ref()
+        .map(|template| template.text.as_str());
+    match Arc::clone(library).control_source(name).await {
+        Ok(source) => Some(
+            upstream
+                .words
+                .get_or_build(|| Words::of(source.as_ref(), template)),
+        ),
+        Err(_) => Some(Arc::new(Words::of(None, template))),
     }
 }
 
@@ -115,6 +149,7 @@ pub(in crate::chat) async fn send(
     let clock = Clock::start(gate.chat.limits(), started);
     let shape = held.ask().shape().unwrap_or(Shape::Chat);
     let (loads, models): (Arc<Loads>, Models) = (Arc::clone(&gate.loads), gate.models.clone());
+    let library = Arc::clone(&gate.library);
     let client = gate.chat.client.clone();
     let (owned, waited) = (name.to_owned(), clock.clone());
     let fetching = async move {
@@ -122,8 +157,14 @@ pub(in crate::chat) async fn send(
             wait(&loads, &waited, &owned).await?;
             super::installing(&loads, &models, &owned)?;
             let (upstream, own_parallel) = ready(&models, &owned)?;
-            let (request, chat) = match sent(&models, &owned, held.ask(), (&upstream, own_parallel))
-            {
+            let words = words_of(&library, &owned, held.ask(), &upstream).await;
+            let (request, chat) = match sent(
+                &models,
+                &owned,
+                held.ask(),
+                (&upstream, own_parallel),
+                words.as_deref(),
+            ) {
                 Sent::Post(path, body) => (
                     upstream::post_to(&client, &upstream, path, &body),
                     upstream::is_chat(path),

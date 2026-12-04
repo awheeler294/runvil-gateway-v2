@@ -38,6 +38,7 @@ fn beside(scratch: &Scratch, names: &[&str]) -> (Arc<Loads>, Models) {
             port: 1,
             key: "k".to_owned(),
             template: None,
+            words: crate::llama::words::Cell::default(),
         };
         assert!(models.ready(name, listing, upstream));
         std::thread::sleep(std::time::Duration::from_millis(5));

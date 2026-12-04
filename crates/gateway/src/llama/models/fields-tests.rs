@@ -29,6 +29,7 @@ fn listed(model: &LocalModel) -> Value {
         port: 1,
         key: "k".to_owned(),
         template: None,
+        words: crate::llama::words::Cell::default(),
     };
     assert!(models.ready("m", listing, upstream));
     let list: Value = serde_json::from_slice(&models.list_body()).unwrap();
@@ -86,6 +87,7 @@ fn s9_2_entry_kind_description_and_capabilities_are_listed() {
         port: 1,
         key: "k".to_owned(),
         template: None,
+        words: crate::llama::words::Cell::default(),
     };
     models.ready("c", listing, upstream);
     let body = String::from_utf8(models.list_body()).unwrap();

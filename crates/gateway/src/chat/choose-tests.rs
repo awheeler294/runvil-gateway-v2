@@ -21,6 +21,7 @@ fn upstream() -> Upstream {
         port: 1,
         key: "k".to_owned(),
         template: None,
+        words: crate::llama::words::Cell::default(),
     }
 }
 

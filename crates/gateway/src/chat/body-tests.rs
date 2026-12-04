@@ -2,6 +2,7 @@ use serde_json::{Map, Value, json};
 
 use super::build;
 use crate::llama::template::{Kind, Template};
+use crate::llama::words::Words;
 
 fn object(value: Value) -> Map<String, Value> {
     match value {
@@ -11,7 +12,12 @@ fn object(value: Value) -> Map<String, Value> {
 }
 
 fn body(request: Value) -> Value {
-    Value::Object(build(&object(request), ("the-model", None, None), None))
+    Value::Object(build(
+        &object(request),
+        ("the-model", None, None),
+        None,
+        &Words::fallback(),
+    ))
 }
 
 #[test]
@@ -96,7 +102,7 @@ fn s5_13_the_entry_s_own_parallel_tool_calls_is_used_when_the_caller_says_nothin
     // true; still only with `tools`.
     let tools = json!([{"type": "function", "function": {"name": "f", "parameters": {}}}]);
     let parallel = |request: Value, own: Option<bool>| {
-        build(&object(request), ("m", own, None), None)
+        build(&object(request), ("m", own, None), None, &Words::fallback())
             .get("parallel_tool_calls")
             .cloned()
     };
@@ -185,9 +191,15 @@ fn s5_13_s6_15_chat_template_kwargs_are_changed_for_the_template() {
         levels: Vec::new(),
         keeps_thinking: false,
         takes_tools: false,
+        text: String::new(),
     };
     let request = object(json!({"chat_template_kwargs": {"enable_thinking": false, "x": 1}}));
-    let sent = build(&request, ("m", None, None), Some(&qwen3));
+    let sent = build(
+        &request,
+        ("m", None, None),
+        Some(&qwen3),
+        &Words::fallback(),
+    );
     assert_eq!(
         sent["chat_template_kwargs"],
         json!({"x": 1, "enable_thinking": false})

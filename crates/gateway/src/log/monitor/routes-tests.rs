@@ -48,6 +48,7 @@ fn gate_with(ready: &[(&str, Option<u32>)]) -> Arc<Gate> {
             port: 1,
             key: "k".to_owned(),
             template: None,
+            words: crate::llama::words::Cell::default(),
         };
         assert!(models.ready(name, listing, upstream));
     }

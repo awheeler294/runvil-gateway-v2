@@ -16,6 +16,7 @@ fn ready(models: &Models, name: &str) -> bool {
             port: 1,
             key: "k".to_owned(),
             template: None,
+            words: crate::llama::words::Cell::default(),
         },
     )
 }
@@ -297,6 +298,7 @@ fn s17_7_a_load_read_without_the_token_ends_its_memory_warning_with_the_notice()
         port: 2,
         key: "k".to_owned(),
         template: None,
+        words: crate::llama::words::Cell::default(),
     };
     assert!(models.ready("b", listing, upstream));
     let own = crate::library::short_context_note(8192);

@@ -420,6 +420,7 @@ async fn s10_7_s10_6_a_call_that_would_restart_a_model_answering_is_refused_and_
         port: 4321,
         key: "server-key".to_owned(),
         template: None,
+        words: crate::llama::words::Cell::default(),
     };
     assert!(models.ready("m", listing, upstream));
     let answering = models.request("m");

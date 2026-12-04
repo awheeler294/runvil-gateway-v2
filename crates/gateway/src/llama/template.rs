@@ -38,6 +38,8 @@ pub(crate) struct Template {
     pub(crate) keeps_thinking: bool,
     /// Whether it can use tools ([`takes_tools`], S-5.12).
     pub(crate) takes_tools: bool,
+    /// The template itself, kept for S-5.23 (the model's control words).
+    pub(crate) text: String,
 }
 
 impl Template {
@@ -60,6 +62,7 @@ impl Template {
             levels,
             keeps_thinking: template.contains("preserve_thinking"),
             takes_tools: takes_tools(template),
+            text: template.to_owned(),
         }
     }
 }

@@ -28,6 +28,7 @@ fn upstream() -> Upstream {
         port: 4321,
         key: "server-key".to_owned(),
         template: None,
+        words: crate::llama::words::Cell::default(),
     }
 }
 
