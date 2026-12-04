@@ -298,7 +298,11 @@ fn s19_24_s10_28_a_model_answering_a_request_is_not_removed() {
     assert_eq!(loaded.status, 200, "{}", loaded.text());
     let caller = found.clone();
     let chat = thread::spawn(move || {
-        let body = json!({"model": MODEL, "messages": []}).to_string();
+        let body = json!({
+            "model": MODEL,
+            "messages": [{"role": "user", "content": "hi"}]
+        })
+        .to_string();
         post(
             caller.port,
             "/v1/chat/completions",
