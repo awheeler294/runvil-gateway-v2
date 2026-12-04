@@ -99,7 +99,16 @@ pub(super) async fn send(
     let request = post_to(&relay.client, upstream, path, body);
     let streamed = shape.is_some() && body.get("stream") == Some(&Value::Bool(true));
     let shape = shape.unwrap_or(Shape::Chat);
-    relay_from(relay, name, upstream, request, (streamed, shape), started).await
+    let chat = is_chat(path);
+    relay_from(
+        relay,
+        name,
+        upstream,
+        request,
+        (streamed, shape, chat),
+        started,
+    )
+    .await
 }
 
 /// `POST path` with `body` to the model server at `upstream`, without its
@@ -142,7 +151,7 @@ pub(super) async fn get(
         name,
         upstream,
         request,
-        (false, Shape::Chat),
+        (false, Shape::Chat, false),
         started,
     )
     .await
@@ -155,12 +164,12 @@ async fn relay_from(
     name: &str,
     upstream: &Upstream,
     request: reqwest::RequestBuilder,
-    (streamed, shape): (bool, Shape),
+    (streamed, shape, chat): (bool, Shape, bool),
     started: Instant,
 ) -> Result<Response, ApiError> {
     let request = request.bearer_auth(&upstream.key);
     let clock = Clock::start(relay.limits(), started);
-    let fetching = within(fetch_now(request, name.to_owned()), clock.clone());
+    let fetching = within(fetch_now(request, name.to_owned(), chat), clock.clone());
     let reach = format!("llama-server for model {name}");
     relay_reply(fetching, (streamed, shape), clock, reach).await
 }
@@ -211,11 +220,26 @@ where
     }
 }
 
+/// The model server's route for chat completions, the only one whose
+/// grammar error has its own message (S-5.20).
+pub(super) const CHAT_PATH: &str = "/v1/chat/completions";
+
+/// Whether `path` is the model server's chat completions route.
+pub(super) fn is_chat(path: &str) -> bool {
+    path == CHAT_PATH
+}
+
+/// What a chat to a local model is told when the model server cannot
+/// compile its grammar (S-5.20).
+const GRAMMAR_MESSAGE: &str = "The model couldn't compile a grammar for this request. A tool or response_format schema in it carries a constraint llama-server's grammar engine cannot compile, which does not depend on the model or quant. Update the Gateway, which drops the constraints known to break it, and report the schemas if it still fails.";
+
 /// Sends `request`, for the model `name`: its 2xx reply, or the error
-/// answer for it.
+/// answer for it; `chat` for a chat completion, whose grammar error has
+/// its own message (S-5.20).
 pub(super) async fn fetch_now(
     request: reqwest::RequestBuilder,
     name: String,
+    chat: bool,
 ) -> Result<Fetched, ApiError> {
     let reply = request
         .send()
@@ -226,6 +250,9 @@ pub(super) async fn fetch_now(
         let text = read_bounded(reply, ERROR_BODY_LIMIT)
             .await
             .map_err(|error| unreachable(&name, &error))?;
+        if chat && String::from_utf8_lossy(&text).contains("failed to parse grammar") {
+            return Err(error_envelope(status, GRAMMAR_MESSAGE.to_owned()));
+        }
         return Err(own_error(status, &text));
     }
     let streamed = reply
@@ -341,6 +368,12 @@ pub(super) fn own_error(status: StatusCode, body: &[u8]) -> ApiError {
         .chars()
         .take(MESSAGE_LIMIT)
         .collect();
+    error_envelope(status, message)
+}
+
+/// The envelope for the model server's error `status` with `message`:
+/// type and code follow the status (S-4.18).
+fn error_envelope(status: StatusCode, message: String) -> ApiError {
     let (kind, code) = match status.as_u16() {
         429 => (ErrorType::RateLimit, "upstream_rate_limited"),
         401 | 403 => (ErrorType::Authentication, "upstream_client_error"),

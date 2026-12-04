@@ -76,26 +76,24 @@ pub(in crate::chat) fn sent(
     (upstream, own_parallel): (&Upstream, Option<bool>),
 ) -> Sent {
     let started_as = crate::llama::server::command::server_name(name);
+    let context = models
+        .serving()
+        .into_iter()
+        .find(|(serving, ..)| serving == name)
+        .and_then(|(_, context, _)| context);
     match ask {
         Ask::Chat(request) => Sent::Post(
             "/v1/chat/completions",
             body::build(
                 request,
-                (&started_as, own_parallel),
+                (&started_as, own_parallel, context),
                 upstream.template.as_ref(),
             ),
         ),
-        Ask::Completions(request) => {
-            let context = models
-                .serving()
-                .into_iter()
-                .find(|(serving, ..)| serving == name)
-                .and_then(|(_, context, _)| context);
-            Sent::Post(
-                completions::PATH,
-                completions::body(request, &started_as, context),
-            )
-        }
+        Ask::Completions(request) => Sent::Post(
+            completions::PATH,
+            completions::body(request, &started_as, context),
+        ),
         Ask::Post(path, request, _) => Sent::Post(path, llama_routes::passed(request, &started_as)),
         Ask::Get(path) => Sent::Get(path),
     }
@@ -124,12 +122,16 @@ pub(in crate::chat) async fn send(
             wait(&loads, &waited, &owned).await?;
             super::installing(&loads, &models, &owned)?;
             let (upstream, own_parallel) = ready(&models, &owned)?;
-            let request = match sent(&models, &owned, held.ask(), (&upstream, own_parallel)) {
-                Sent::Post(path, body) => upstream::post_to(&client, &upstream, path, &body),
-                Sent::Get(path) => upstream::get_to(&client, &upstream, path),
-            }
-            .bearer_auth(&upstream.key);
-            upstream::within(upstream::fetch_now(request, shown), waited.clone()).await
+            let (request, chat) = match sent(&models, &owned, held.ask(), (&upstream, own_parallel))
+            {
+                Sent::Post(path, body) => (
+                    upstream::post_to(&client, &upstream, path, &body),
+                    upstream::is_chat(path),
+                ),
+                Sent::Get(path) => (upstream::get_to(&client, &upstream, path), false),
+            };
+            let request = request.bearer_auth(&upstream.key);
+            upstream::within(upstream::fetch_now(request, shown, chat), waited.clone()).await
         }
         .await;
         fetched.map_err(|error| named_as(error, &owned))

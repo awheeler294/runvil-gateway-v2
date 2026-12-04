@@ -11,7 +11,7 @@ fn object(value: Value) -> Map<String, Value> {
 }
 
 fn body(request: Value) -> Value {
-    Value::Object(build(&object(request), ("the-model", None), None))
+    Value::Object(build(&object(request), ("the-model", None, None), None))
 }
 
 #[test]
@@ -50,14 +50,16 @@ fn s5_13_only_the_listed_fields_go_through() {
         "frequency_penalty",
         "tools",
         "tool_choice",
-        "response_format",
-        "max_tokens",
         "seed",
         "stream_options",
         "parallel_tool_calls",
     ] {
         expected.insert(key.to_owned(), request[key].clone());
     }
+    // S-5.14: `max_completion_tokens` wins; S-5.15: a fixed seed; S-5.19:
+    // callable tools leave a JSON reply out.
+    expected.insert("max_tokens".to_owned(), json!(50));
+    expected.insert("cache_prompt".to_owned(), json!(false));
     assert_eq!(sent, Value::Object(expected));
 }
 
@@ -94,7 +96,7 @@ fn s5_13_the_entry_s_own_parallel_tool_calls_is_used_when_the_caller_says_nothin
     // true; still only with `tools`.
     let tools = json!([{"type": "function", "function": {"name": "f", "parameters": {}}}]);
     let parallel = |request: Value, own: Option<bool>| {
-        build(&object(request), ("m", own), None)
+        build(&object(request), ("m", own, None), None)
             .get("parallel_tool_calls")
             .cloned()
     };
@@ -127,11 +129,11 @@ fn s5_13_nulls_are_left_out_and_stream_options_needs_stream() {
         body(
             json!({"messages": null, "temperature": null, "stream_options": {"include_usage": true}})
         ),
-        json!({"model": "the-model"})
+        json!({"model": "the-model", "max_tokens": 32768})
     );
     assert_eq!(
         body(json!({"stream": false, "stream_options": {"include_usage": true}})),
-        json!({"model": "the-model", "stream": false})
+        json!({"model": "the-model", "stream": false, "max_tokens": 32768})
     );
 }
 
@@ -161,7 +163,7 @@ fn s5_13_stop_repeat_penalty_and_logit_bias() {
 
 #[test]
 fn s5_16_keys_inside_fields_keep_the_callers_order() {
-    let text = r#"{"model":"m","response_format":{"type":"json_schema","json_schema":{"schema":{"properties":{"reasoning":{"type":"string"},"answer":{"type":"string"},"b":1,"a":2}}}},"tools":[{"type":"function","function":{"name":"f","parameters":{"properties":{"zeta":{},"alpha":{}}}}}],"messages":[{"role":"user","content":"x"}]}"#;
+    let text = r#"{"model":"m","response_format":{"type":"json_schema","json_schema":{"schema":{"properties":{"reasoning":{"type":"string"},"answer":{"type":"string"},"b":1,"a":2}}}},"tools":[{"type":"function","function":{"name":"f","parameters":{"properties":{"zeta":{},"alpha":{}}}}}],"tool_choice":"none","messages":[{"role":"user","content":"x"}]}"#;
     let request: Value = serde_json::from_str(text).unwrap();
     let sent = serde_json::to_string(&body(request)).unwrap();
     for (first, second) in [
@@ -185,7 +187,7 @@ fn s5_13_s6_15_chat_template_kwargs_are_changed_for_the_template() {
         takes_tools: false,
     };
     let request = object(json!({"chat_template_kwargs": {"enable_thinking": false, "x": 1}}));
-    let sent = build(&request, ("m", None), Some(&qwen3));
+    let sent = build(&request, ("m", None, None), Some(&qwen3));
     assert_eq!(
         sent["chat_template_kwargs"],
         json!({"x": 1, "enable_thinking": false})

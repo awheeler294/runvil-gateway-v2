@@ -13,7 +13,7 @@
 //! and their count, S-4.6 to S-4.8), `embeddings.rs` (embeddings, C-15.1,
 //! S-15.31), `helper.rs` (the default embedding helper, S-15.32, S-15.36,
 //! S-15.37, S-15.40 to S-15.42, S-10.13), `rerank.rs` (rerank, C-15.2,
-//! S-15.43, S-15.44) and `errors.rs` (every serving
+//! S-15.43, S-15.44) and `chat_body.rs` (the body a local chat sends, S-5.13 to S-5.22) and `errors.rs` (every serving
 //! route's errors and what reaches the model server, S-4.2, S-4.18,
 //! S-4.19).
 
@@ -68,3 +68,7 @@ mod choose;
 #[cfg(test)]
 #[path = "serving/chat_checks.rs"]
 mod chat_checks;
+
+#[cfg(test)]
+#[path = "serving/chat_body.rs"]
+mod chat_body;

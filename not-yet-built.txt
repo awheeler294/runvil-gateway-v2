@@ -66,15 +66,7 @@ S-4.1  partly built: only `POST /v1/chat/completions`, `/tokenize`, `/detokenize
 S-4.3  partly built: the request checks and clean-up of section 5 beyond S-5.13, the sampling fill-in of section 6, tool-call repair (section 7), pictures, audio and video (S-14), and section 8's waiting, time limits and cancelling
 S-5.1  partly built: steps 1 to 5 for local chats (feature 15, milestone 24.14); step 6, the thinking checks (S-6) and the picture, audio and video checks (S-14), is not
 S-5.12  partly built: a template file whose path starts with `~` counts as unknown (the home folder is not resolved for this check)
-S-5.13  partly built: the fields go as sent where the list names other entries: `messages` (S-5.21 to S-5.24), `tools` and `tool_choice` (S-5.17, S-5.18, S-5.25, section 7), `response_format` (S-5.19), `max_tokens` (S-5.14), `seed` and `cache_prompt` (S-5.15), `continue_final_message` and `add_generation_prompt` (S-5.22, never sent), several answers (S-5.27) and section 6's sampling fields
-S-5.14
-S-5.15
-S-5.17
-S-5.18
-S-5.19
-S-5.20
-S-5.21
-S-5.22
+S-5.13  partly built: `messages` and `tools` still go without S-5.23 to S-5.25, `tool_choice` and `tools` without section 7, several answers (S-5.27) and section 6's sampling fields
 S-5.23
 S-5.24
 S-5.25

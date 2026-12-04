@@ -37,3 +37,13 @@ Files: `chat/checks.rs`, `chat/checks/template.rs` (+ `-tests`), `chat/checks-te
 Left: S-5.1's step 6 (thinking and media checks); S-5.12 for a template file path starting with `~` (counts as unknown); milestones 24.15 to 24.18.
 
 Proposed decisions: (1) the kind check runs right after the model is chosen, before S-5.3. (2) "mentions `tools`" in S-5.12 is a text match inside template code (so `tool_calls` and `tools` both match). (3) For a model that is not running, `extra_args`' last `--chat-template` or `--chat-template-file` wins over the entry's `chat_template`, which wins over its `chat_template_file`, as at a load.
+
+## Done: the body sent to a local model (milestone 24.15)
+
+The Gateway now builds a local chat's body as S-5.13 lists it, with: `max_tokens` from `max_completion_tokens`, else `max_tokens`, else the model's context, else 32,768 (S-5.14); a fixed seed adds `cache_prompt: false` and a caller's own `cache_prompt` is never sent (S-5.15); tool `parameters` and reply schemas made safe (bad `pattern`s and over-large limits removed, S-5.17) and nested objects with two or more optional keys accepting any order (tools only, S-5.18); `response_format` left out under callable tools, `schema` moved under `json_schema` (S-5.19); the model server's "failed to parse grammar" errors on a chat answered with S-5.20's message and the status's own type and code; history tidied (empty assistant turns, user turns merged unless tool-or-format, system and developer turns joined first, S-5.21); a started reply continued (S-5.22). Streamed and plain chats both get S-5.20.
+
+Files: `chat/body.rs`, `chat/body/{schema,optional,history}.rs` (+ `-tests`), `chat/body-fields-tests.rs`, `chat/body-tests.rs`, `chat/upstream.rs` (grammar message), `chat/on_request/early.rs` (context passed to `build`), `not-yet-built.txt`, outside `tests/serving/chat_body.rs`.
+
+Left: S-5.13's control words (S-5.23 to S-5.25), section 7's `tool_choice`, several answers (S-5.27), section 6's sampling fields; S-5.20 on `/v1/messages` and `/v1/responses` (24.18, S-5.32); milestones 24.16 to 24.18.
+
+Proposed decisions: (1) "callable tools" in S-5.19 means a non-empty `tools` list with `tool_choice` not `"none"`, read from the request (section 7 is not built); only exactly `{"type": "text"}` stays under tools. (2) In S-5.18 an object's own optional keys and its `allOf` parts' add up. (3) S-5.20's message replaces the model server's on a chat completion only; completions and the other routes pass the server's own message. (4) A whitespace-only `reasoning_content` does not start a prefill. (5) In S-5.19 a top-level `schema` is also made safe when `json_schema` is given; `schema` takes the place of `json_schema` in key order.
