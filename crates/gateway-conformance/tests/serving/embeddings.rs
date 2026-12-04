@@ -1,8 +1,9 @@
 //! Embeddings from outside (C-15.1, S-15.31, S-15.32, S-15.33, S-15.35,
 //! C-11.3): the model server of an embedding model is started with
 //! `--embeddings` after the Gateway's options, two strings give two
-//! vectors, `truncate` and `dimensions` never reach the model server, a
-//! chat model is a `kind_mismatch` and a keyless request is refused.
+//! vectors, `truncate` and `dimensions` never reach the model server and a
+//! keyless request is refused. A chat model named is answered by the
+//! default embedding model instead (`helper.rs`, S-15.32).
 
 use gateway_fakes::llama::{self, Control};
 use serde_json::{Value, json};
@@ -59,26 +60,9 @@ fn c11_3_s15_31_s15_35_refusals_come_before_anything_is_sent() {
         "c11_3_embeddings_refusals",
         &Control::default(),
         &[EMBEDDER, "tiny"],
-        // A model with a `kind` in its entry that is not loaded.
-        "[[local_model]]
-name = \"ranker\"
-source = \"org/ranker-GGUF:Q4_K_M\"
-kind = \"classifier\"
-",
+        "",
     );
     let cases = [
-        (
-            json!({"model": "ranker", "input": "a"}),
-            true,
-            400,
-            "kind_mismatch",
-        ),
-        (
-            json!({"model": "tiny", "input": "a"}),
-            true,
-            400,
-            "kind_mismatch",
-        ),
         (
             json!({"model": "nope", "input": "a"}),
             true,

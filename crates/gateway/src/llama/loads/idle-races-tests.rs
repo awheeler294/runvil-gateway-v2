@@ -197,8 +197,34 @@ async fn s10_19_s11_18_a_model_with_a_chat_template_file_is_restored_at_its_next
     loads
         .loader
         .saves
-        .restore_at_load(&now, (server.port, "k"), Duration::from_secs(5))
+        .restore(&now, (server.port, "k"), Duration::from_secs(5), false)
         .await;
     assert_eq!(server.paths(), ["/slots/0?action=restore"]);
     assert!(files(&slots).is_empty());
+}
+
+#[tokio::test]
+async fn s10_14_s10_18_the_helper_is_unloaded_for_idleness_like_any_model_and_saves_as_one_does() {
+    let scratch = Scratch::new("idle-helper");
+    let (loads, models) = loads_of(&scratch, &["a", "emb"]);
+    loads.set_loading(Loading {
+        idle_unload_requested_only: true,
+        ..on()
+    });
+    let slots = scratch.join("slots");
+    let fake = lists(slots.clone(), (200, r#"[{"id":0}]"#), |_| {
+        Reply::Answer(200, r#"{"n_saved":3}"#)
+    });
+    ready(&models, &scratch, "emb", (fake.port, Starter::Request));
+    models.mark_helper("emb", -1);
+    ready(&models, &scratch, "a", (fake.port, Starter::Route));
+    // The helper's own load was begun by a request, so S-10.16 does not
+    // spare it; the model the owner loaded is spared.
+    assert_eq!(loads.idle_check().await, ["emb"]);
+    assert_eq!(state(&models, "emb"), Some(State::Unloaded));
+    assert_eq!(state(&models, "a"), Some(State::Ready));
+    // S-10.18 applies to it as to every model: its conversations were
+    // asked for at `GET /slots` and saved.
+    assert!(loads.kept_save());
+    assert_eq!(files(&slots).len(), 1);
 }

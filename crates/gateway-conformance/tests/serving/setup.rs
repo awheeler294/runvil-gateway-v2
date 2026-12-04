@@ -19,6 +19,8 @@ const BACKGROUND: Duration = Duration::from_secs(60);
 /// A test's Gateway and fake llama-server.
 pub(super) struct Setup {
     gateway: Option<RunningGateway>,
+    /// The fake Hugging Face of a test that downloads (`hosted`).
+    hf: Option<gateway_fakes::FakeServer>,
     pub(super) found: Discovery,
     home: Option<TestHome>,
     state: PathBuf,
@@ -41,8 +43,23 @@ impl Setup {
         extra: &str,
         prepare: impl FnOnce(&TestHome),
     ) -> Self {
+        Self::hosted(test_name, control, models, extra, |home| {
+            prepare(home);
+            (NO_HF.to_owned(), None)
+        })
+    }
+
+    /// [`Self::new`], with the Hugging Face address and fake that
+    /// `hugging_face` makes on the test home before the Gateway starts.
+    pub(super) fn hosted(
+        test_name: &str,
+        control: &Control,
+        models: &[&str],
+        extra: &str,
+        hugging_face: impl FnOnce(&TestHome) -> (String, Option<gateway_fakes::FakeServer>),
+    ) -> Self {
         let home = TestHome::new(test_name).unwrap();
-        prepare(&home);
+        let (hf_url, hf) = hugging_face(&home);
         let bin = home.root().join("llama-bin");
         let state = home.root().join("llama-state");
         fs::create_dir_all(&bin).unwrap();
@@ -52,7 +69,7 @@ impl Setup {
         llama::write_control(&state, control).unwrap();
         let mut text = format!(
             "config-version = 0\n\n[server]\nbind = \"127.0.0.1:0\"\napi_key = \"serving-test-key\"\n\n\
-             [hf]\nbase_url = \"{NO_HF}\"\n\n{extra}\n"
+             [hf]\nbase_url = \"{hf_url}\"\n\n{extra}\n"
         );
         for name in models {
             let file = home.root().join("gguf").join(format!("{name}.gguf"));
@@ -80,6 +97,7 @@ impl Setup {
         let (gateway, found) = start_live(&home, command).unwrap();
         let setup = Self {
             gateway: Some(gateway),
+            hf,
             found,
             home: Some(home),
             state,
@@ -160,6 +178,12 @@ impl Setup {
             .collect()
     }
 
+    /// The requests the fake Hugging Face received so far (`hosted`).
+    pub(super) fn hf_requests(&self) -> Vec<RequestRecord> {
+        let home = self.home.as_ref().unwrap();
+        gateway_fakes::record::requests(&home.root().join("hf")).unwrap_or_default()
+    }
+
     /// The fake's state folder, where its runs and requests are recorded.
     pub(super) fn state_dir(&self) -> PathBuf {
         self.state.clone()
@@ -188,6 +212,9 @@ impl Setup {
     pub(super) fn finish(mut self) {
         if let Some(gateway) = self.gateway.take() {
             gateway.kill().unwrap();
+        }
+        if let Some(hf) = self.hf.take() {
+            hf.stop().unwrap();
         }
         if let Some(home) = self.home.take() {
             home.remove().unwrap();

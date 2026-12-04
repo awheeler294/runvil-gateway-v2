@@ -2,9 +2,53 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
-import type { AnyModelListEntry, ConfigLogEntry, DryRunAnswer, Entry } from "./api.ts";
+import type { ConfigLogEntry, DryRunAnswer, Entry } from "./api.ts";
 import type { Operation, Queue, RecommendedSampling, Reset, SecretStatus, ShownLayers, Source, Source2 } from "./api-3.ts";
-import type { Status, Thinking } from "./api-4.ts";
+import type { Status, Status2 } from "./api-4.ts";
+
+/** One row in full (S-21.22). */
+export interface Full {
+  id: string;
+  route: string;
+  method: string;
+  model: string | null;
+  with_key: boolean;
+  kind: string;
+  status: Status2;
+  started_at: number;
+  updated_at: number;
+  finished_at: number | null;
+  duration_ms: number;
+  prompt_preview: string;
+  reply_preview: string;
+  prompt_truncated: boolean;
+  reply_truncated: boolean;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  total_tokens: number | null;
+  tokens_per_second: number | null;
+  prompt_tokens_per_second: number | null;
+  decode_ms: number | null;
+  first_token_ms: number | null;
+  stop_reason: string | null;
+  error: string | null;
+  reply: string;
+  prompt: string | null;
+}
+
+/** `GET /health`'s body (C-2.1, S-4.15). */
+export interface Health {
+  status: string;
+  models: HealthModel[];
+  hf_relay: string | null;
+  version?: string | null;
+}
+
+/** One model of `/health` (S-4.15). */
+export interface HealthModel {
+  id: string;
+  state: string;
+}
 
 /** `GET /admin/hf/token`'s answer (S-17.8). */
 export interface HfToken {
@@ -400,35 +444,4 @@ export interface ModelInfo {
   downloaded: boolean;
   loaded: boolean;
   load_settings: LoadSettings | null;
-}
-
-/** The model list (C-5.1). */
-export interface ModelList {
-  object: string;
-  data: AnyModelListEntry[];
-}
-
-/** One entry of the list, in S-9.2's order. */
-export interface ModelListEntry {
-  id: string;
-  object: string;
-  kind: string;
-  description: string;
-  context: number;
-  thinking: Thinking;
-  images: boolean;
-  parallel_tool_calls: boolean;
-  alias_for?: string | null;
-  created?: number | null;
-  default_temperature?: number;
-  max_output?: number;
-  native_context?: number | null;
-  owned_by?: string | null;
-  quant?: string | null;
-}
-
-/** `GET /admin/model-path`'s answer (S-19.30). */
-export interface ModelPath {
-  path: string;
-  folder: boolean;
 }

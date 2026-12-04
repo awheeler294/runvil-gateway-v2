@@ -179,16 +179,15 @@ S-9.16  partly built: the entry's `extra_args` and `[local_model.multimodal_proj
 S-9.17  partly built: `recommended_sampling` (S-6.11) is left out; in `load_settings`, `gpus` and `tensor_split` are always `null` until section 12's cards (feature 13)
 S-9.18  partly built: `recommended_sampling` for the repo (S-6.3, OVERNIGHT-DECISIONS.md 8) is left out; the file list from ModelScope when it is the source (S-17.1)
 S-9.20  partly built: `invalid_gpus`, `invalid_load_settings` and `co_residency_refused` (S-12 and the card measure, feature 13): `gpus`, `tensor_split`, `context`, `parallel`, `cache_type_k` and `cache_type_v` are not read, `allow_partial_fit` is read and checked only
-S-9.21  partly built: `fits` and `estimate` are always null (the memory estimate, S-12, feature 13; the simple estimate from the file size does not give the whole `estimate` answer); `would_unload` and `busy` follow S-10.11 and S-10.12 steps 1 and 2 only (steps 3 to 6 need the cards); the default embedding model is not named or spared yet (S-10.13, feature 21)
+S-9.21  partly built: `fits` and `estimate` are always null (the memory estimate, S-12, feature 13; the simple estimate from the file size does not give the whole `estimate` answer); `would_unload` and `busy` follow S-10.11 and S-10.12 steps 1 and 2 only (steps 3 to 6 need the cards)
 S-9.23
 S-10.1  partly built: `unloaded` after an abandoned load (S-1.19), which does not exist yet
 S-10.5  partly built: `recommended_sampling` (S-6.11, OVERNIGHT-DECISIONS.md 8) and the load report's fields of sections 11 to 13 and 15 other than S-11.4's note in `memory_warning` (`max_context` is `null`, no plan is made, S-12); `allow_partial_fit` acts only with the card's part of S-10.12 (feature 13)
 S-10.7  partly built: the cards (S-12) among what is compared, with section 12 (feature 13)
 S-10.8  partly built: with `force`, cut-off replies get S-8.7's `model_unloaded` event and waiting requests S-8.21's answer (the reply is now simply cut); the default embedding model's own route (S-15)
 S-10.10  partly built: only chat requests are counted; in a line or holding a slot (S-8.11, S-8.12), the routes that take no slot, embeddings and several answers come with those
-S-10.11  partly built: the default embedding model (S-10.13, feature 21)
 S-10.12  partly built: steps 3 to 6, `allow_partial_fit` and the graphics card's part, which need S-12's estimate (feature 13)
-S-10.13
+S-10.13  partly built: the 503 `model_busy` for a request still holding a helper that a setting change has just replaced (it comes with the apply that replaces the helper, S-15.37, S-15.39)
 S-10.21  partly built: the size of the conversation memory is worked out from the model file's header alone (layers, cache width, context, memory formats), not by S-12's estimate, which comes with feature 13
 S-10.22  partly built: the resident memory on Linux and macOS (S-1.11); an abandoned load resetting the numbers (S-1.19)
 S-10.24  partly built: `vram_gb` is 0 until memory is planned (S-12, feature 13) and `queue` is empty until the command queue exists (S-18.36, feature 18); the Settings page's fields
@@ -341,16 +340,11 @@ S-15.26
 S-15.27
 S-15.28
 S-15.30
-S-15.31  partly built: waiting for a request slot and the share it costs (S-8.12, S-8.15), the request id (S-8.17), and the shortening of inputs too long (S-15.34)
-S-15.32  partly built: the default embedding model (S-15.36, S-15.37): a model known not to make embeddings is refused with `kind_mismatch` for now, and with no model and none loaded the usual rules answer
-S-15.34
-S-15.36
-S-15.37
-S-15.38  partly built: the default model's load and the waiting and time limits of sections 8 and 10 for embeddings (the request slot, S-8.12), the model server's errors on a shortened retry (S-15.34)
+S-15.31  partly built: waiting for a request slot and the share it costs (S-8.12, S-8.15), the request id (S-8.17)
+S-15.37  partly built: an applied change of `[local] embedding_model` or `embedding_device` does not yet take the helper off the model list and unload it (S-15.39, milestone 24.11); the model setting is read at start
+S-15.38  partly built: the waiting and time limits of sections 8 and 10 for embeddings (the request slot, S-8.12)
 S-15.39
-S-15.40
-S-15.41
-S-15.42
+S-15.40  partly built: `embedding_model` is the setting as read at start; an applied change comes with S-15.39 (milestone 24.11)
 S-15.43
 S-15.44
 S-15.45
@@ -545,7 +539,6 @@ C-11.2  partly built: only the rows the MVP can produce (400 `malformed_request`
 C-11.3  partly built: 400 `kind_mismatch` for a local model of the wrong kind (online chats and embeddings, local and online, check it, S-16.5; local chats and the other chat routes do not yet, feature 15; rerank, feature 21)
 C-13.1
 C-13.2
-C-15.1  partly built: the default embedding model (S-15.36, S-15.37) and the shortening of inputs too long (S-15.34)
 C-15.2
 C-15.3
 C-15.4

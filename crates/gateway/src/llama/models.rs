@@ -11,6 +11,7 @@
 
 pub(crate) mod fields;
 mod found;
+mod helper;
 mod idle;
 mod launched;
 pub(crate) mod list;
@@ -154,6 +155,8 @@ struct Entry {
     read_without_token: bool,
     /// What load route calls left behind (S-10.6).
     remembered: Kept,
+    /// For the default embedding helper (S-15.37): its fixed `--n-gpu-layers`.
+    helper: Option<i64>,
 }
 
 impl Entry {
@@ -183,6 +186,7 @@ impl Entry {
             removed: false,
             read_without_token: false,
             remembered: Kept::default(),
+            helper: None,
         }
     }
 }

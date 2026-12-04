@@ -4,7 +4,38 @@
 
 import type { Applies, Card, Cpu, Disk, DryRunAnswer, EndpointRow } from "./api.ts";
 import type { LocalModelEntry2 } from "./api-2.ts";
-import type { NamedEntry, ProgressSummary, Ram, SpeechStatus, StagedBy } from "./api-3.ts";
+import type { NamedEntry, ProgressSummary, Ram } from "./api-3.ts";
+
+/** `speech` in `/admin/status`, in the existing Gateway's shape (S-23.6). */
+export interface SpeechStatus {
+  configured: boolean;
+  ready: boolean;
+  gpu: boolean;
+}
+
+/** `PUT /admin/config`'s answer (S-2.7). */
+export interface StageAnswer {
+  staged: string[];
+  revision: string;
+  kept_from_disk?: string[];
+  secrets_missing?: string[];
+}
+
+/** A whole configuration to stage (S-2.7). */
+export interface StageRequest {
+  config: Record<string, unknown>;
+  force?: boolean | null;
+}
+
+/** `PUT /admin/config`'s answers, for the OpenAPI document only: the staged files, or a dry run's changes (E-1.4). */
+export type StageResult = StageAnswer | DryRunAnswer;
+
+/** Who staged a change (E-1.15), as the change log's `by` (E-1.19). */
+export interface StagedBy {
+  kind: StagedByKind;
+  name: string | null;
+  via: StagedVia;
+}
 
 /** Who a caller is (E-1.19's `kind`). */
 export type StagedByKind = "page" | "gateway_key" | "named_key";

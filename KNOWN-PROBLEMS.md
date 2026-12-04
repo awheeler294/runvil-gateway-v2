@@ -1012,3 +1012,25 @@ rerun-and-ignored.
 - **Cause (not yet checked):** probably timing under load: the fake model
   server's planned crash came after the Gateway had already seen it ready.
   To be made independent of timing, test-first, in feature 11's work.
+
+## Eight model-load conformance tests timed out under CPU load in 24.10's check run (2026-12-03)
+
+- **Which tests** (all `gateway-conformance::models`): 
+  `load_route_restart::s10_7_s10_6_a_model_answering_is_not_stopped_and_the_call_keeps_nothing`,
+  `load_route_restart::s10_7_s11_7_s11_3_a_call_starts_a_running_model_again_only_when_its_start_differs`,
+  `load_route_restart::s11_18_s10_7_a_changed_template_text_starts_the_model_again`,
+  `load_route_restart::s11_3_s10_7_an_apply_leaving_the_start_the_same_needs_no_reload`,
+  `load_route_restart::s9_17_s10_6_the_details_show_what_the_model_would_load_with_now`,
+  `load_route_settings::c8_5_s11_7_the_settings_page_s_plain_body_still_loads_with_the_entry_s_settings`,
+  `load_route_settings::s10_27_an_apply_removing_the_entry_forgets_what_calls_left_behind`,
+  `load_route_settings::s10_6_a_failed_call_puts_the_earlier_settings_back`.
+- **What they printed:** no assertion. Each hit nextest's 2-minute limit
+  (`TIMEOUT [120.0s]`, "has been running for over 60 seconds", "test
+  timed out"); other tests in the same run took 90 s or more.
+- **What else was running:** my own `cargo doc --workspace` (rustdoc of
+  the conformance crate) at the same time as the 270-test `llama` +
+  `models` run, on a laptop already at about 87% CPU from other
+  sessions. All 8 passed together on rerun (55 of 55 with serving,
+  scopes and online routes, 33 s), nothing else of mine running.
+- **Cause (not yet checked):** probably CPU starvation, not the code: the
+  run was 514 s and 31 tests were slow. Not looked into further.

@@ -166,25 +166,6 @@ async fn s15_32_a_request_without_a_model_goes_to_the_first_loaded_embedding_mod
 }
 
 #[tokio::test]
-async fn c11_3_a_local_model_that_is_not_an_embedding_model_is_a_kind_mismatch() {
-    let (port, log) = model_server(vectors()).await;
-    let gate = gate_for(&[("chat", port)], &[], &[]);
-    let body = json!({"model": "chat", "input": "a"});
-    assert_eq!(
-        refused(&gate, &body).await,
-        (
-            400,
-            "kind_mismatch".to_owned(),
-            "The model `chat` is a chat model; this route needs a embedding model.".to_owned()
-        )
-    );
-    // Unknown names are 404 as ever.
-    let body = json!({"model": "nope", "input": "a"});
-    assert_eq!(refused(&gate, &body).await.1, "model_not_found");
-    assert!(log.lock().unwrap().is_empty());
-}
-
-#[tokio::test]
 async fn s15_35_dimensions_must_be_the_width_of_the_first_vector() {
     let (port, _) = model_server(vectors()).await;
     let gate = gate_for(&[("emb", port)], &["emb"], &[]);
@@ -251,35 +232,6 @@ async fn s15_38_s4_18_the_model_server_s_refusal_passes_without_a_width_check() 
     let body = json!({"model": "emb", "input": "a", "dimensions": 9});
     let (status, _, message) = refused(&gate, &body).await;
     assert_eq!((status, message.as_str()), (500, "boom"));
-}
-
-#[tokio::test]
-async fn c11_3_a_model_not_loaded_with_a_kind_in_its_entry_is_refused_without_loading() {
-    let (port, log) = model_server(vectors()).await;
-    let gate = gate_for(&[("other", port)], &[], &[]);
-    let entry = |name: &str, kind: &str| -> crate::settings::LocalModel {
-        toml::from_str(&format!(
-            "name = \"{name}\"\nsource = \"C:/m.gguf\"\nkind = \"{kind}\"\n"
-        ))
-        .unwrap()
-    };
-    gate.models.know("ranker");
-    gate.library.set_local_models(vec![
-        entry("ranker", "classifier"),
-        entry("vec", "embedding"),
-    ]);
-    let body = json!({"model": "ranker", "input": "a"});
-    assert_eq!(
-        refused(&gate, &body).await,
-        (
-            400,
-            "kind_mismatch".to_owned(),
-            "The model `ranker` is a classifier model; this route needs a embedding model."
-                .to_owned()
-        )
-    );
-    // Nothing was loaded or sent.
-    assert!(log.lock().unwrap().is_empty());
 }
 
 #[tokio::test]

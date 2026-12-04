@@ -10,7 +10,8 @@ use super::usage::occupies;
 use super::{Models, State};
 use crate::llama::server::Server;
 
-/// A model other than the one loading that occupies room (S-10.11).
+/// A model other than the one loading that occupies room (S-10.11); the
+/// default embedding helper never does (S-10.13).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Slot {
     /// Its name.
@@ -28,7 +29,7 @@ impl Models {
         self.read(|entries| {
             entries
                 .iter()
-                .filter(|entry| entry.name != name && occupies(entry))
+                .filter(|entry| entry.name != name && entry.helper.is_none() && occupies(entry))
                 .map(|entry| Slot {
                     name: entry.name.clone(),
                     candidate: entry.state == State::Ready

@@ -2721,6 +2721,189 @@
         }
       }
     },
+    "/admin/embedding-model": {
+      "get": {
+        "operationId": "get_embedding_model",
+        "description": "Tells which model answers embeddings by default and whether it runs: the embedding model in effect and its GGUF repo, the built-in default, whether `[local] embedding_model` names another model, whether the model that answers for it is running and ready, whether it or the helper the Gateway added is running, and the device setting. To change them, edit `[local] embedding_model` and `[local] embedding_device` in the settings. This call changes nothing.",
+        "tags": [
+          "Loading and unloading models"
+        ],
+        "x-applies": "none",
+        "x-scope": "read",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The embedding model's state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbeddingModelState"
+                },
+                "example": {
+                  "embedding_model": "unsloth/bge-small-en-v1.5",
+                  "gguf_repo": "unsloth/bge-small-en-v1.5-GGUF",
+                  "default_model": "unsloth/bge-small-en-v1.5",
+                  "default_gguf_repo": "unsloth/bge-small-en-v1.5-GGUF",
+                  "custom": false,
+                  "loaded": false,
+                  "helper_loaded": false,
+                  "device": "auto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/embedding-model/resolve": {
+      "get": {
+        "operationId": "resolve_embedding_model",
+        "description": "Tells, without downloading anything, what choosing a model as the embedding model would download: the GGUF repo, the files, whether they are on the computer and their size. When the files cannot be planned (no such repo, no file for the quant, no network), `error` says why. It changes nothing.",
+        "tags": [
+          "Loading and unloading models"
+        ],
+        "x-applies": "none",
+        "x-scope": "read",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "description": "The model, `org/repo` or `org/repo:QUANT`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "unsloth/bge-small-en-v1.5"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the choice would download, or why it cannot be planned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbeddingModelChoice"
+                },
+                "example": {
+                  "model": "unsloth/bge-small-en-v1.5",
+                  "repo": "unsloth/bge-small-en-v1.5-GGUF",
+                  "files": [
+                    "bge-small-en-v1.5-F16.gguf"
+                  ],
+                  "on_disk": false,
+                  "size_bytes": 66000000,
+                  "error": null
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/embedding-model/unload": {
+      "post": {
+        "operationId": "unload_embedding_helper",
+        "description": "Unloads the embedding helper the Gateway added, even mid-reply; the next request that needs it starts it again. A configured model that answers for the setting is not touched (unload_model unloads it). It changes no setting and deletes no file.",
+        "tags": [
+          "Loading and unloading models"
+        ],
+        "x-applies": "at_once",
+        "x-scope": "admin",
+        "x-restart": false,
+        "x-destructive": true,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The embedding model's state after the unload.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbeddingModelState"
+                },
+                "example": {
+                  "embedding_model": "unsloth/bge-small-en-v1.5",
+                  "gguf_repo": "unsloth/bge-small-en-v1.5-GGUF",
+                  "default_model": "unsloth/bge-small-en-v1.5",
+                  "default_gguf_repo": "unsloth/bge-small-en-v1.5-GGUF",
+                  "custom": false,
+                  "loaded": false,
+                  "helper_loaded": false,
+                  "device": "auto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/endpoints": {
       "get": {
         "operationId": "list_endpoints",
@@ -12919,6 +13102,109 @@
           "restart_required"
         ],
         "description": "The answer to a dry run (E-1.4)."
+      },
+      "EmbeddingModelChoice": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "The name as given."
+          },
+          "repo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The GGUF repo."
+          },
+          "files": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The files' paths in the repo."
+          },
+          "on_disk": {
+            "type": "boolean",
+            "description": "Whether all are on the computer already."
+          },
+          "size_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0,
+            "description": "Their total size; `null` when all are on disk."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the files cannot be planned."
+          }
+        },
+        "required": [
+          "model",
+          "repo",
+          "files",
+          "on_disk",
+          "size_bytes",
+          "error"
+        ],
+        "description": "S-15.41's answer."
+      },
+      "EmbeddingModelState": {
+        "type": "object",
+        "properties": {
+          "embedding_model": {
+            "type": "string",
+            "description": "The embedding model in effect."
+          },
+          "gguf_repo": {
+            "type": "string",
+            "description": "Its GGUF repo."
+          },
+          "default_model": {
+            "type": "string",
+            "description": "The built-in default."
+          },
+          "default_gguf_repo": {
+            "type": "string",
+            "description": "The built-in default's GGUF repo."
+          },
+          "custom": {
+            "type": "boolean",
+            "description": "Whether `[local] embedding_model` names another model."
+          },
+          "loaded": {
+            "type": "boolean",
+            "description": "Whether the model that answers for it is running and ready."
+          },
+          "helper_loaded": {
+            "type": "boolean",
+            "description": "Whether that model or the helper the Gateway added is running."
+          },
+          "device": {
+            "type": "string",
+            "description": "`auto`, `cpu` or `gpu`."
+          }
+        },
+        "required": [
+          "embedding_model",
+          "gguf_repo",
+          "default_model",
+          "default_gguf_repo",
+          "custom",
+          "loaded",
+          "helper_loaded",
+          "device"
+        ],
+        "description": "S-15.40's answer."
       },
       "Endpoint": {
         "type": "object",

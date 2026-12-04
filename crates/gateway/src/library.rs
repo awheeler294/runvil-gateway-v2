@@ -215,11 +215,36 @@ impl Library {
 
     /// The entries an apply made take effect (S-2.9): a new entry can be
     /// loaded at once, a changed one loads with its new settings next time.
-    pub(crate) fn set_local_models(&self, entries: Vec<LocalModel>) {
-        *self
+    ///
+    /// The default embedding helper (S-15.37) stays in the list, unless an
+    /// entry of the same name takes its place.
+    pub(crate) fn set_local_models(&self, mut entries: Vec<LocalModel>) {
+        let mut list = self
             .local_models
             .write()
-            .unwrap_or_else(PoisonError::into_inner) = Arc::new(entries);
+            .unwrap_or_else(PoisonError::into_inner);
+        let helper = list
+            .iter()
+            .find(|entry| self.models.helper_layers(&entry.name).is_some())
+            .filter(|helper| !entries.iter().any(|entry| entry.name == helper.name))
+            .cloned();
+        entries.extend(helper);
+        *list = Arc::new(entries);
+    }
+
+    /// Adds the helper's entry `helper` to the list, unless the list has
+    /// an entry of its name (S-15.37).
+    pub(crate) fn add_helper(&self, helper: LocalModel) {
+        let mut list = self
+            .local_models
+            .write()
+            .unwrap_or_else(PoisonError::into_inner);
+        if list.iter().any(|entry| entry.name == helper.name) {
+            return;
+        }
+        let mut entries = list.as_ref().clone();
+        entries.push(helper);
+        *list = Arc::new(entries);
     }
 
     /// Brings the models found on disk up to date with the disk (S-19.2),

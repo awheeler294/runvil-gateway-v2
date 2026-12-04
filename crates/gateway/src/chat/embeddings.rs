@@ -12,12 +12,20 @@
 //! asks for (S-15.35). The model server's answer, its status and headers
 //! go back as they came.
 //!
-//! Not built yet (feature 21's later milestones): the default embedding
-//! model and its helper, and a known non-embedding model answered by it
-//! (S-15.32, S-15.36, S-15.37), the shortening of inputs too long
-//! (S-15.34), and the wait for a request slot (S-8.12).
+//! A model named as the default embedding model, a local model known not
+//! to make embeddings, or no model at all may be answered by the default
+//! embedding model, which is the helper the Gateway adds on first need and
+//! loads whatever `load_on_request` says (S-15.32, S-15.36, [`pick`],
+//! [`helper`]). Inputs the model server refuses as too large are cut and
+//! sent again ([`retry`], S-15.34).
+//!
+//! Not built yet (feature 21's later milestones): the wait for a request
+//! slot (S-8.12).
 
+mod helper;
 mod input;
+mod pick;
+mod retry;
 mod routes;
 
 use std::io;
@@ -28,15 +36,14 @@ use axum::http::{StatusCode, header};
 use axum::response::Response;
 use serde_json::{Map, Value};
 
-use super::choose::Chosen;
 use super::online::{self, Route};
 use super::stream::Shape;
-use super::{Ask, chosen, held, read_object, relayed};
+use super::{held, read_object};
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType};
 use crate::library::hide::public_name;
-use crate::library::names::Forms;
 use crate::llama::models::ModelKind;
+use pick::Picked;
 
 /// The route's path.
 const PATH: &str = "/v1/embeddings";
@@ -62,32 +69,29 @@ async fn answer(gate: &Gate, mut request: Map<String, Value>) -> Result<Response
     {
         request.shift_remove("model");
     }
-    let named = if request.contains_key("model") {
-        chosen(gate, &request, true, Forms::Aliases)?
-    } else {
-        match first_embedding(gate) {
-            Some(name) => Chosen::Local(name),
-            None => chosen(gate, &request, true, Forms::Aliases)?,
-        }
-    };
-    let name = match named {
-        Chosen::Local(name) => name,
-        Chosen::Online(name) => {
+    let name = match pick::pick(gate, &request)? {
+        Picked::Online(name) => {
             let started = tokio::time::Instant::now();
             let route = Route::Passed(PATH, Shape::Chat);
             return online::answer(&gate.chat, &name, request, false, started, route).await;
         }
+        Picked::Local(name) => name,
+        Picked::Helper => helper::name(gate).await,
     };
-    if let Some(kind) = kind_of(gate, &name)
+    if let Some(kind) = pick::kind_of(gate, &name)
         && kind != ModelKind::Embedding
     {
         return Err(kind_mismatch(&public_name(&name), kind));
     }
     let dimensions = request.shift_remove("dimensions");
-    request.shift_remove("truncate");
+    // `truncate` is true unless it is `false` (S-15.34).
+    let truncate = request.shift_remove("truncate") != Some(Value::Bool(false));
     // In progress from the moment its model is chosen (S-10.10).
     let in_progress = gate.models.request(&name);
-    let response = relayed(gate, &name, Ask::Post(PATH, &request, None)).await?;
+    if gate.models.helper_layers(&name).is_some() {
+        helper::loaded(gate, &name).await?;
+    }
+    let response = retry::send(gate, &name, &mut request, truncate).await?;
     match dimensions.filter(|wanted| !wanted.is_null()) {
         Some(wanted) if response.status() == StatusCode::OK => {
             let shown = public_name(&name);
@@ -97,29 +101,6 @@ async fn answer(gate: &Gate, mut request: Map<String, Value>) -> Result<Response
         }
         _ => Ok(held(response, in_progress)),
     }
-}
-
-/// The first loaded, `ready` local model that makes embeddings (S-15.32).
-fn first_embedding(gate: &Gate) -> Option<String> {
-    gate.models
-        .running()
-        .into_iter()
-        .find(|name| kind_of(gate, name) == Some(ModelKind::Embedding))
-}
-
-/// The kind of the local model `name` when it is known now: as listed
-/// while it is ready (its file read at the load, S-9.16), else as its
-/// entry's `kind` says; `None` when neither tells (nothing is read from
-/// disk, decision 505).
-fn kind_of(gate: &Gate, name: &str) -> Option<ModelKind> {
-    gate.models.listed_kind(name).or_else(|| {
-        gate.library
-            .local_models()
-            .iter()
-            .find(|entry| entry.name == name)
-            .and_then(|entry| entry.kind.as_deref())
-            .map(|kind| ModelKind::of(Some(kind)))
-    })
 }
 
 /// The refusal of a local model of the wrong kind (C-11.3, S-16.5's words).
@@ -184,3 +165,11 @@ fn first_width(answer: &Value) -> Option<u64> {
         _ => None,
     }
 }
+
+#[cfg(test)]
+#[path = "embeddings/helper-tests.rs"]
+mod helper_tests;
+
+#[cfg(test)]
+#[path = "embeddings/retry-tests.rs"]
+mod retry_tests;

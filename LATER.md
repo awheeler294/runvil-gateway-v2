@@ -386,3 +386,5 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
   existing file", same link); or Claude in Chrome connected once, then the
   conductor replaces it; a split download was considered and dropped (new
   links every build). Until then the owner uses SWAP-IN-NEW-GATEWAY.cmd.
+
+- Embedding helper's resolve route (`GET /admin/embedding-model/resolve`, S-15.41) asks Hugging Face with no token for now, so a private or gated repo answers "not found". Add the caller's own token as the load and download routes do (S-3.8, S-18.13). Noted in 24.10's review fixes.

@@ -37,6 +37,7 @@ pub(crate) mod fetch;
 pub(crate) mod find;
 pub(crate) mod github;
 pub(crate) mod help;
+pub(crate) mod helper;
 pub(crate) mod identity;
 pub(crate) mod install;
 pub(crate) mod job;

@@ -1,0 +1,10 @@
+{
+  "embedding_model": "unsloth/bge-small-en-v1.5",
+  "gguf_repo": "unsloth/bge-small-en-v1.5-GGUF",
+  "default_model": "unsloth/bge-small-en-v1.5",
+  "default_gguf_repo": "unsloth/bge-small-en-v1.5-GGUF",
+  "custom": false,
+  "loaded": false,
+  "helper_loaded": false,
+  "device": "auto"
+}

@@ -2,8 +2,39 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
-import type { ApiKeyScope, Applies, DryRunAnswer, EntryPending, Family } from "./api.ts";
-import type { StagedByKind, StagedChange, StagedVia, State } from "./api-4.ts";
+import type { AnyModelListEntry, ApiKeyScope, Applies, DryRunAnswer, EntryPending, Family } from "./api.ts";
+import type { StagedChange, State, Thinking } from "./api-4.ts";
+
+/** The model list (C-5.1). */
+export interface ModelList {
+  object: string;
+  data: AnyModelListEntry[];
+}
+
+/** One entry of the list, in S-9.2's order. */
+export interface ModelListEntry {
+  id: string;
+  object: string;
+  kind: string;
+  description: string;
+  context: number;
+  thinking: Thinking;
+  images: boolean;
+  parallel_tool_calls: boolean;
+  alias_for?: string | null;
+  created?: number | null;
+  default_temperature?: number;
+  max_output?: number;
+  native_context?: number | null;
+  owned_by?: string | null;
+  quant?: string | null;
+}
+
+/** `GET /admin/model-path`'s answer (S-19.30). */
+export interface ModelPath {
+  path: string;
+  folder: boolean;
+}
 
 /** One row of the version list (S-17.17), in its order. */
 export interface ModelVersion {
@@ -411,35 +442,4 @@ export interface SpeechModelListEntry {
   id: string;
   object: string;
   kind: string;
-}
-
-/** `speech` in `/admin/status`, in the existing Gateway's shape (S-23.6). */
-export interface SpeechStatus {
-  configured: boolean;
-  ready: boolean;
-  gpu: boolean;
-}
-
-/** `PUT /admin/config`'s answer (S-2.7). */
-export interface StageAnswer {
-  staged: string[];
-  revision: string;
-  kept_from_disk?: string[];
-  secrets_missing?: string[];
-}
-
-/** A whole configuration to stage (S-2.7). */
-export interface StageRequest {
-  config: Record<string, unknown>;
-  force?: boolean | null;
-}
-
-/** `PUT /admin/config`'s answers, for the OpenAPI document only: the staged files, or a dry run's changes (E-1.4). */
-export type StageResult = StageAnswer | DryRunAnswer;
-
-/** Who staged a change (E-1.15), as the change log's `by` (E-1.19). */
-export interface StagedBy {
-  kind: StagedByKind;
-  name: string | null;
-  via: StagedVia;
 }

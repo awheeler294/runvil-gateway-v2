@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::{CoResidency, Loading};
+use super::{CoResidency, EmbeddingDevice, Loading};
 use crate::settings::parse;
 
 /// A settings file with `local` as its `[local]` section.
@@ -45,4 +45,18 @@ fn s2_23_s10_11_zero_loaded_models_means_no_limit_and_always_is_read() {
     assert_eq!(CoResidency::Always.name(), "always");
     assert_eq!(CoResidency::Fit.name(), "fit");
     assert_eq!(CoResidency::Off.name(), "off");
+}
+
+#[test]
+fn s15_37_the_embedding_device_is_read_with_the_loading_keys_and_defaults_to_auto() {
+    assert_eq!(read("").embedding_device, EmbeddingDevice::Auto);
+    for (text, device) in [
+        ("auto", EmbeddingDevice::Auto),
+        ("cpu", EmbeddingDevice::Cpu),
+        ("gpu", EmbeddingDevice::Gpu),
+    ] {
+        let loading = read(&format!("embedding_device = \"{text}\"\n"));
+        assert_eq!(loading.embedding_device, device);
+        assert_eq!(device.name(), text);
+    }
 }

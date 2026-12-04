@@ -128,6 +128,10 @@ const VERDICTS: Readonly<Record<string, string>> = {
   "POST /admin/switch-profile": "ask",
   "GET /admin/system": "reading",
   "POST /admin/unload-model": "red",
+  // The embedding helper (milestone 24.10): the state and the plan of a choice are reads; the unload stops the helper.
+  "GET /admin/embedding-model": "reading",
+  "GET /admin/embedding-model/resolve": "reading",
+  "POST /admin/embedding-model/unload": "red",
   "POST /admin/validate-chat-template": "light",
   "POST /admin/validate-model": "light",
   "GET /auth": "key",
@@ -174,7 +178,7 @@ test("e2_4_try_it_every_route_of_the_committed_description_has_its_verdict", () 
   const doc = readApiDoc(committed);
   assert.ok(doc !== undefined);
   const found = Object.fromEntries(doc.groups.flatMap((group) => group.routes).map((route) => [route.key, short(route.tryIt)]));
-  assert.equal(Object.keys(VERDICTS).length, 133);
+  assert.equal(Object.keys(VERDICTS).length, 136);
   assert.deepEqual(found, VERDICTS, "a route added, removed or changed needs its verdict written here");
 });
 

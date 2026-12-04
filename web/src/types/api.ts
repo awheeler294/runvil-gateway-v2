@@ -2,8 +2,7 @@
 // The Gateway's answers and request bodies (E-2.1), as TypeScript types;
 // each operation's answer and body are in operations.ts, exported from here too.
 
-import type { ModelListEntry } from "./api-2.ts";
-import type { NamedEntry, NamedKey, OnlineModelListEntry, SecretStatus, SettingEntry, SpeechModelListEntry } from "./api-3.ts";
+import type { ModelListEntry, NamedEntry, NamedKey, OnlineModelListEntry, SecretStatus, SettingEntry, SpeechModelListEntry } from "./api-3.ts";
 import type { StagedChange, StagedVia, Status2, Variable } from "./api-4.ts";
 
 /** One alias (E-1.11). */
@@ -217,6 +216,28 @@ export interface DryRunAnswer {
   secrets_missing?: string[];
 }
 
+/** S-15.41's answer. */
+export interface EmbeddingModelChoice {
+  model: string;
+  repo: string | null;
+  files: string[] | null;
+  on_disk: boolean;
+  size_bytes: number | null;
+  error: string | null;
+}
+
+/** S-15.40's answer. */
+export interface EmbeddingModelState {
+  embedding_model: string;
+  gguf_repo: string;
+  default_model: string;
+  default_gguf_repo: string;
+  custom: boolean;
+  loaded: boolean;
+  helper_loaded: boolean;
+  device: string;
+}
+
 /** One connection (S-16.26), its key only as `status` and `hint`. */
 export interface Endpoint {
   id: string;
@@ -395,50 +416,6 @@ export type ErrorType = "authentication_error" | "invalid_request_error" | "rate
 
 /** A log's family (S-21.5). */
 export type Family = "llama-server" | "gateway";
-
-/** One row in full (S-21.22). */
-export interface Full {
-  id: string;
-  route: string;
-  method: string;
-  model: string | null;
-  with_key: boolean;
-  kind: string;
-  status: Status2;
-  started_at: number;
-  updated_at: number;
-  finished_at: number | null;
-  duration_ms: number;
-  prompt_preview: string;
-  reply_preview: string;
-  prompt_truncated: boolean;
-  reply_truncated: boolean;
-  prompt_tokens: number | null;
-  completion_tokens: number | null;
-  total_tokens: number | null;
-  tokens_per_second: number | null;
-  prompt_tokens_per_second: number | null;
-  decode_ms: number | null;
-  first_token_ms: number | null;
-  stop_reason: string | null;
-  error: string | null;
-  reply: string;
-  prompt: string | null;
-}
-
-/** `GET /health`'s body (C-2.1, S-4.15). */
-export interface Health {
-  status: string;
-  models: HealthModel[];
-  hf_relay: string | null;
-  version?: string | null;
-}
-
-/** One model of `/health` (S-4.15). */
-export interface HealthModel {
-  id: string;
-  state: string;
-}
 
 export * from "./api-2.ts";
 export * from "./api-3.ts";

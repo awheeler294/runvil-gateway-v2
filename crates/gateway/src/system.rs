@@ -191,6 +191,12 @@ impl System {
         }
     }
 
+    /// The cards the model server reports (S-12.6), for the embedding
+    /// helper's `auto` device (S-15.37).
+    pub(crate) async fn card_list(&self) -> Vec<Card> {
+        self.cards().await.cards
+    }
+
     /// The cards: the last detection when it is of the program in use and
     /// ended at most [`FRESH`] ago; else the detection under way, started
     /// now if there is none, waited for at most [`WAIT`].

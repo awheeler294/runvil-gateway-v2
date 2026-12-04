@@ -125,6 +125,31 @@ impl LoadOptions {
         tracing::info!("starting in embedding mode (--embeddings)");
     }
 
+    /// Puts `--n-gpu-layers <layers> --fit off` among the Gateway's own
+    /// options, before the model's `extra_args` (S-15.37), in place of the
+    /// layer options the model's settings gave.
+    fn fixed_layers(&mut self, layers: i64) {
+        let own = self.args.len().saturating_sub(self.extra_args.len());
+        let mut kept: Vec<OsString> = Vec::new();
+        let mut skip = false;
+        for arg in self.args.drain(..own) {
+            if skip {
+                skip = false;
+            } else if arg == "--fit" || arg == "--n-gpu-layers" {
+                skip = true;
+            } else {
+                kept.push(arg);
+            }
+        }
+        kept.extend([
+            "--n-gpu-layers".into(),
+            layers.to_string().into(),
+            "--fit".into(),
+            "off".into(),
+        ]);
+        self.args.splice(0..0, kept);
+    }
+
     /// Whether a model server started with these options and one started
     /// with `other` get the same command line and environment (S-11.3):
     /// the same options and `chat_template` (its text too, S-11.18), and
@@ -166,6 +191,9 @@ pub(crate) struct Inputs {
     /// Whether the model's file makes it an embedding model (S-9.16), which
     /// starts in embedding mode (S-15.33).
     pub(crate) embedding: bool,
+    /// For the default embedding helper: its fixed `--n-gpu-layers`, with
+    /// `--fit off` (S-15.37).
+    pub(crate) helper_layers: Option<i64>,
 }
 
 impl Inputs {
@@ -180,6 +208,9 @@ impl Inputs {
         );
         if self.embedding {
             options.embedding_mode();
+        }
+        if let Some(layers) = self.helper_layers {
+            options.fixed_layers(layers);
         }
         options
     }

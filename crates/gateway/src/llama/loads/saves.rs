@@ -238,16 +238,30 @@ impl Saves {
         self.inner().kept.is_some()
     }
 
+    /// Whether the kept save belongs to `model`.
+    fn is_kept_for(&self, model: &str) -> bool {
+        self.inner()
+            .kept
+            .as_ref()
+            .is_some_and(|kept| kept.fingerprint.model == model)
+    }
+
     /// Takes the kept save at a load of the model `now` describes whose
     /// model server answers on `port` with `key` (S-10.19): when it
     /// belongs to it and nothing changed, each slot is restored (a failure
-    /// is only logged); restored or not, its files are deleted.
-    pub(super) async fn restore_at_load(
+    /// is only logged); restored or not, its files are deleted. The
+    /// default embedding model's load (`own_only`) takes only a save of its
+    /// own and leaves another model's where it is.
+    pub(super) async fn restore(
         &self,
         now: &Fingerprint,
         (port, key): (u16, &str),
         answer: Duration,
+        own_only: bool,
     ) {
+        if own_only && !self.is_kept_for(&now.model) {
+            return;
+        }
         let Some(kept) = self.take() else {
             return;
         };
@@ -267,13 +281,14 @@ impl Saves {
         kept.delete_files();
     }
 
-    /// [`Saves::restore_at_load`] for a load that runs on a thread of its
+    /// `restore` for a load that runs on a thread of its
     /// own (`Loader::load`): the model `name` started from `file` by
     /// `program` with `args`, its model server on `port` with `key`.
     pub(crate) fn restore_blocking(
         &self,
         (name, file, program, args): (&str, &Path, &Path, &[OsString]),
         (port, key): (u16, &str),
+        helper: bool,
     ) {
         if !self.is_kept() {
             return;
@@ -283,7 +298,7 @@ impl Saves {
             .enable_all()
             .build();
         match runtime {
-            Ok(runtime) => runtime.block_on(self.restore_at_load(&now, (port, key), ANSWER)),
+            Ok(runtime) => runtime.block_on(self.restore(&now, (port, key), ANSWER, helper)),
             Err(error) => {
                 tracing::warn!("cannot restore saved conversations: {error}");
                 self.delete();

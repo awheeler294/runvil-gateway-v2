@@ -14,6 +14,8 @@ export interface Routes {
     | "/admin/config-log"
     | "/admin/config-pending"
     | "/admin/downloads"
+    | "/admin/embedding-model"
+    | "/admin/embedding-model/resolve"
     | "/admin/endpoints"
     | `/admin/endpoints/${string}`
     | "/admin/env"
@@ -78,6 +80,7 @@ export interface Routes {
     | "/admin/config-apply"
     | "/admin/config-revert"
     | "/admin/downloads"
+    | "/admin/embedding-model/unload"
     | `/admin/endpoints/${string}`
     | "/admin/hf/token/validate"
     | "/admin/identity"

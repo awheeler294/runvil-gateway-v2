@@ -52,6 +52,11 @@ impl Loads {
         between: &mut (dyn FnMut() + Send),
     ) -> Result<(), ApiError> {
         let models = &self.loader.models;
+        // The default embedding helper is never refused for lack of room
+        // and never unloads another model (S-10.13).
+        if models.helper_layers(name).is_some() {
+            return Ok(());
+        }
         let loading = self.loading();
         let rules = Rules {
             limit: loading.max_loaded_models,

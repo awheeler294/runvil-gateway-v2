@@ -2,7 +2,7 @@
 //! `max_loaded_models` (S-10.11), `co_residency` (S-10.12),
 //! `load_on_request` (S-10.2), `idle_unload_seconds` (S-10.15),
 //! `idle_unload_save_slots` (S-10.18) and `idle_unload_requested_only`
-//! (S-10.16). They are read at start and again at each apply; the checks of
+//! (S-10.16), and `embedding_device` (S-15.37). They are read at start and again at each apply; the checks of
 //! [`super::keys`] have refused every wrong value (a negative number, the
 //! checks test `s2_4_s2_22_s2_23_every_problem_is_reported_in_one_message`, with
 //! `max_loaded_models = -1`) before they are read.
@@ -32,6 +32,31 @@ impl CoResidency {
     }
 }
 
+/// `[local] embedding_device` (S-15.37): where the default embedding helper
+/// runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum EmbeddingDevice {
+    /// On a graphics card when one has room (decided when the helper is
+    /// added).
+    Auto,
+    /// On the processor.
+    Cpu,
+    /// On the graphics card.
+    Gpu,
+}
+
+impl EmbeddingDevice {
+    /// Its name as the settings file and `GET /admin/embedding-model` write
+    /// it.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Cpu => "cpu",
+            Self::Gpu => "gpu",
+        }
+    }
+}
+
 /// The loading keys in effect.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Loading {
@@ -47,6 +72,8 @@ pub(crate) struct Loading {
     pub(crate) idle_unload_save_slots: bool,
     /// `idle_unload_requested_only` (default `false`).
     pub(crate) idle_unload_requested_only: bool,
+    /// `embedding_device` (default `auto`).
+    pub(crate) embedding_device: EmbeddingDevice,
 }
 
 impl Default for Loading {
@@ -59,6 +86,7 @@ impl Default for Loading {
             idle_unload_seconds: 0,
             idle_unload_save_slots: true,
             idle_unload_requested_only: false,
+            embedding_device: EmbeddingDevice::Auto,
         }
     }
 }
@@ -72,6 +100,7 @@ pub(super) struct Written {
     idle_unload_seconds: Option<u64>,
     idle_unload_save_slots: Option<bool>,
     idle_unload_requested_only: Option<bool>,
+    embedding_device: Option<String>,
 }
 
 impl Written {
@@ -82,6 +111,11 @@ impl Written {
             Some("fit") => CoResidency::Fit,
             Some("always") => CoResidency::Always,
             _ => CoResidency::Off,
+        };
+        let embedding_device = match self.embedding_device.as_deref() {
+            Some("cpu") => EmbeddingDevice::Cpu,
+            Some("gpu") => EmbeddingDevice::Gpu,
+            _ => EmbeddingDevice::Auto,
         };
         Loading {
             max_loaded_models: self.max_loaded_models.unwrap_or(default.max_loaded_models),
@@ -96,6 +130,7 @@ impl Written {
             idle_unload_requested_only: self
                 .idle_unload_requested_only
                 .unwrap_or(default.idle_unload_requested_only),
+            embedding_device,
         }
     }
 }

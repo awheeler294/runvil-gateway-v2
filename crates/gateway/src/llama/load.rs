@@ -168,7 +168,7 @@ impl Loader {
         // embedding model starts in embedding mode (S-15.33).
         let facts = crate::library::facts::at_load(model, file, quant);
         let fields = Fields::of(model, facts.embedding);
-        let inputs = self.inputs(help, fields.kind == ModelKind::Embedding);
+        let inputs = self.inputs(help, fields.kind == ModelKind::Embedding, name);
         let options = inputs.options(model);
         let launch = Launch {
             program,
@@ -246,16 +246,29 @@ impl Loader {
     /// Restores the kept saved conversations if they belong to this start
     /// of `name` (S-10.19), before it is marked ready, and records how its
     /// model server was started (S-10.7).
-    fn restore_and_record(&self, name: &str, launched: Launched, (port, key): (u16, &str)) {
+    pub(in crate::llama) fn restore_and_record(
+        &self,
+        name: &str,
+        launched: Launched,
+        (port, key): (u16, &str),
+    ) {
         let (file, program, options) = launched.run();
-        self.saves
-            .restore_blocking((name, file, program, &options.args), (port, key));
+        self.saves.restore_blocking(
+            (name, file, program, &options.args),
+            (port, key),
+            self.models.helper_layers(name).is_some(),
+        );
         self.models.launched_as(name, launched);
     }
 
     /// What a load's options are worked out from with the build's `help`,
     /// kept with the model to compare later loads with this one (S-11.3).
-    fn inputs(&self, help: std::sync::Arc<help::Help>, embedding: bool) -> options::Inputs {
+    fn inputs(
+        &self,
+        help: std::sync::Arc<help::Help>,
+        embedding: bool,
+        name: &str,
+    ) -> options::Inputs {
         options::Inputs {
             slots: help::slots_folder(&help, &self.slots_dir),
             help,
@@ -263,6 +276,7 @@ impl Loader {
             home: self.home.clone(),
             templates: self.templates_dir.clone(),
             embedding,
+            helper_layers: self.models.helper_layers(name),
         }
     }
 

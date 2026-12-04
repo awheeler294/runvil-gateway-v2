@@ -55,3 +55,52 @@ fn s15_33_a_hand_written_embedding_option_is_the_only_one() {
         assert_eq!(count, 1, "{given:?}");
     }
 }
+
+/// The arguments of a helper load with `layers`.
+fn helper_args(lines: &str, layers: i64) -> Vec<String> {
+    let inputs = Inputs {
+        embedding: true,
+        helper_layers: Some(layers),
+        ..Inputs::default()
+    };
+    inputs
+        .options(&entry(lines))
+        .args
+        .iter()
+        .map(|arg: &OsString| arg.to_string_lossy().into_owned())
+        .collect()
+}
+
+#[test]
+fn s15_37_the_helper_runs_with_fixed_layers_and_fit_off_after_embeddings_before_extra_args() {
+    for layers in [-1, 0] {
+        let given = helper_args("extra_args = [\"--threads\", \"2\"]\n", layers);
+        let at = given.iter().position(|arg| arg == "--embeddings").unwrap();
+        assert_eq!(
+            given[at..],
+            [
+                "--embeddings",
+                "--n-gpu-layers",
+                &layers.to_string(),
+                "--fit",
+                "off",
+                "--threads",
+                "2"
+            ],
+            "{given:?}"
+        );
+    }
+    // The layer options the settings gave are replaced, not repeated.
+    let given = helper_args("", 0);
+    assert_eq!(
+        given.iter().filter(|arg| *arg == "--fit").count(),
+        1,
+        "{given:?}"
+    );
+    assert_eq!(
+        given.iter().filter(|arg| *arg == "--n-gpu-layers").count(),
+        1
+    );
+    // A model that is no helper gets none of it.
+    assert!(!args("", true).iter().any(|arg| arg == "--n-gpu-layers"));
+}

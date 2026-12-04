@@ -191,9 +191,7 @@ async fn s10_19_a_save_of_this_model_with_nothing_changed_is_restored_then_delet
     let saves = Saves::default();
     saves.keep(kept(&slots, "m", &stamp));
     let fake = Fake::new(|_| Reply::Answer(200, r#"{"n_restored":1}"#));
-    saves
-        .restore_at_load(&stamp, (fake.port, KEY), ANSWER)
-        .await;
+    saves.restore(&stamp, (fake.port, KEY), ANSWER, false).await;
     let seen = fake.seen();
     assert_eq!(
         seen.iter().map(|s| s.path.as_str()).collect::<Vec<_>>(),
@@ -228,7 +226,7 @@ async fn s10_19_a_save_that_does_not_match_is_deleted_and_not_restored() {
         let saves = Saves::default();
         saves.keep(kept(&slots, "m", &stamp));
         let fake = Fake::new(|_| Reply::Answer(200, "{}"));
-        saves.restore_at_load(&now, (fake.port, KEY), ANSWER).await;
+        saves.restore(&now, (fake.port, KEY), ANSWER, false).await;
         assert!(fake.seen().is_empty(), "{now:?}");
         assert!(files(&slots).is_empty());
         assert!(!saves.is_kept());
@@ -265,7 +263,7 @@ async fn s10_19_a_changed_model_file_or_program_is_not_restored() {
             &[],
         );
         let fake = Fake::new(|_| Reply::Answer(200, "{}"));
-        saves.restore_at_load(&now, (fake.port, KEY), ANSWER).await;
+        saves.restore(&now, (fake.port, KEY), ANSWER, false).await;
         assert!(fake.seen().is_empty(), "{path}");
         assert!(files(&slots).is_empty());
     }
@@ -285,9 +283,7 @@ async fn s10_19_a_failed_restore_is_only_logged_and_the_files_still_go() {
             Reply::Hang
         }
     });
-    saves
-        .restore_at_load(&stamp, (fake.port, KEY), ANSWER)
-        .await;
+    saves.restore(&stamp, (fake.port, KEY), ANSWER, false).await;
     assert_eq!(
         fake.seen().len(),
         2,
@@ -346,4 +342,83 @@ fn s10_20_a_save_made_before_a_delete_is_not_kept_after_it() {
     saves.keep_since(kept(&folder, "b", &stamp), since).unwrap();
     saves.withdraw(old);
     assert!(saves.is_kept());
+}
+
+#[tokio::test]
+async fn s10_19_the_helper_s_load_takes_only_a_save_of_its_own() {
+    let scratch = Scratch::new("saves-helper");
+    let slots = scratch.join("slots");
+    fs::create_dir(&slots).unwrap();
+    let stamp = stamp(&scratch, &[]);
+    let helper = Fingerprint {
+        model: "emb".to_owned(),
+        ..stamp.clone()
+    };
+    // A save of another model is left alone, files and all.
+    let saves = Saves::default();
+    saves.keep(kept(&slots, "m", &stamp));
+    let fake = Fake::new(|_| Reply::Answer(200, "{}"));
+    saves.restore(&helper, (fake.port, KEY), ANSWER, true).await;
+    assert!(fake.seen().is_empty());
+    assert!(saves.is_kept());
+    assert_eq!(files(&slots).len(), 2);
+    // Its own is restored and deleted as any save is (S-10.19).
+    saves.delete();
+    saves.keep(kept(&slots, "emb", &helper));
+    saves.restore(&helper, (fake.port, KEY), ANSWER, true).await;
+    assert_eq!(fake.seen().len(), 2);
+    assert!(!saves.is_kept());
+    assert!(files(&slots).is_empty());
+}
+
+/// The load's own wiring: the loader asks for the helper's restore exactly
+/// when the model it loads is the marked helper (S-10.19).
+#[test]
+fn s10_19_the_loader_gives_only_the_helper_s_load_the_own_save_rule() {
+    use crate::library::Library;
+    use crate::llama::loads::Loads;
+    use crate::llama::models::{Launched, Models};
+    use crate::llama::options::{Inputs, LoadOptions};
+    use crate::settings::LocalModel;
+    let scratch = Scratch::new("saves-wiring");
+    let slots = scratch.join("slots");
+    fs::create_dir(&slots).unwrap();
+    let stamp = stamp(&scratch, &[]);
+    let (file, program) = (scratch.join("m.gguf"), scratch.join("llama-server"));
+    let models = Models::new(Vec::<String>::new(), 0);
+    let library = std::sync::Arc::new(
+        Library::new(scratch.join("models"), Vec::new(), models.clone()).unwrap(),
+    );
+    let loads = Loads::for_tests(models.clone(), library);
+    models.mark_helper("emb", 0);
+    let launched = || {
+        Launched::new(
+            &LocalModel::default(),
+            Inputs::default(),
+            LoadOptions::default(),
+            (&file, &program),
+        )
+    };
+    let fake = Fake::new(|_| Reply::Answer(200, "{}"));
+    let saves = &loads.loader.saves;
+    // A save of another model: the helper's load leaves it, another
+    // model's load takes (and deletes) it.
+    saves.keep(kept(&slots, "m", &stamp));
+    loads
+        .loader
+        .restore_and_record("emb", launched(), (fake.port, KEY));
+    assert!(saves.is_kept());
+    assert!(fake.seen().is_empty());
+    loads
+        .loader
+        .restore_and_record("chat", launched(), (fake.port, KEY));
+    assert!(!saves.is_kept());
+    assert!(files(&slots).is_empty());
+    // The helper's own save is restored.
+    saves.keep(kept(&slots, "emb", &stamp));
+    loads
+        .loader
+        .restore_and_record("emb", launched(), (fake.port, KEY));
+    assert!(!saves.is_kept());
+    assert_eq!(fake.seen().len(), 2);
 }

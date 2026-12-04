@@ -34,6 +34,7 @@ mod body;
 mod fake_slots;
 mod files;
 pub(crate) mod gate;
+mod helper;
 mod hold;
 mod idle;
 mod named;
@@ -107,6 +108,8 @@ pub(crate) struct Loads {
     room: Arc<Mutex<()>>,
     /// The `[local]` loading keys in effect (S-2.23).
     loading: std::sync::Mutex<crate::settings::Loading>,
+    /// `[local] embedding_model` as written, fixed for the run (S-15.36).
+    embedding_model: std::sync::Mutex<Option<String>>,
 }
 
 /// A load route's answer (S-10.5).
@@ -196,6 +199,7 @@ impl Loads {
             job,
             room: Arc::new(Mutex::new(())),
             loading: std::sync::Mutex::default(),
+            embedding_model: std::sync::Mutex::default(),
         }
     }
 

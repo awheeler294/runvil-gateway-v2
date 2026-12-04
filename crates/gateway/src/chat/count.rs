@@ -34,7 +34,7 @@ use crate::library::names::Forms;
 use crate::llama::models::Upstream;
 
 /// How long each of the two steps may take (S-4.5).
-const STEP_LIMIT: Duration = Duration::from_secs(30);
+pub(super) const STEP_LIMIT: Duration = Duration::from_secs(30);
 
 /// The most of a step's answer that is read, in bytes.
 const STEP_BODY_LIMIT: usize = 16 * 1024 * 1024;

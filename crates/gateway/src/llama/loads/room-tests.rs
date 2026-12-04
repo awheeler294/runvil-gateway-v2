@@ -199,3 +199,38 @@ async fn s10_11_a_model_that_starts_answering_before_its_turn_is_skipped_and_ano
     assert_eq!(state(&models, "a"), Some(State::Ready));
     drop(answering);
 }
+
+#[tokio::test]
+async fn s10_13_the_helper_is_not_counted_and_never_unloaded_to_make_room() {
+    let scratch = Scratch::new("room_helper");
+    let (loads, models) = beside(&scratch, &["a", "emb"]);
+    models.mark_helper("emb", -1);
+    // A limit of 1 with `a` loaded: only `a` gives way, in every mode.
+    for co in [CoResidency::Off, CoResidency::Fit, CoResidency::Always] {
+        let (loads, models) = beside(&scratch, &["a", "emb"]);
+        models.mark_helper("emb", -1);
+        loads.set_loading(keys(1, co));
+        let (evicted, made) = room(&loads, false).await;
+        assert!(made.is_ok());
+        assert_eq!(evicted, ["a"], "{co:?}");
+        assert_eq!(state(&models, "emb"), Some(State::Ready), "{co:?}");
+    }
+    // `POST /admin/validate-model` works from the same slots and never names
+    // it either (S-9.21).
+    let rules = crate::llama::loads::plan::Rules {
+        limit: 1,
+        co: CoResidency::Always,
+        keep_loaded: false,
+    };
+    assert_eq!(
+        crate::llama::loads::plan::would_unload(models.room_slots("new"), &rules),
+        Ok(vec!["a".to_owned()])
+    );
+    // Loading the helper itself never unloads anything and is never refused.
+    loads.set_loading(keys(1, CoResidency::Always));
+    models.mark_helper("new", 0);
+    let (evicted, made) = room(&loads, false).await;
+    assert!(made.is_ok());
+    assert!(evicted.is_empty());
+    assert_eq!(state(&models, "a"), Some(State::Ready));
+}
