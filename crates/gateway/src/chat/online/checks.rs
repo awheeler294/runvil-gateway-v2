@@ -81,7 +81,7 @@ pub(super) fn check(
         ));
     }
     unknown_parts(request)?;
-    chat_kind(model)
+    kind(model, "chat")
 }
 
 /// The checks on a request passed on as it is (`path`: old-style
@@ -110,12 +110,18 @@ pub(super) fn check_passed(
             ),
         ));
     }
-    chat_kind(model)
+    // Embeddings need an embedding model, every other route a chat model.
+    let wanted = if path == "/v1/embeddings" {
+        "embedding"
+    } else {
+        "chat"
+    };
+    kind(model, wanted)
 }
 
-/// The refusal of a model that is not a chat model (S-16.5).
-fn chat_kind(model: &OnlineModel) -> Result<(), ApiError> {
-    if model.kind == "chat" {
+/// The refusal of a model whose kind is not `wanted` (S-16.5).
+fn kind(model: &OnlineModel, wanted: &str) -> Result<(), ApiError> {
+    if model.kind == wanted {
         return Ok(());
     }
     Err(ApiError::new(
@@ -123,7 +129,7 @@ fn chat_kind(model: &OnlineModel) -> Result<(), ApiError> {
         ErrorType::InvalidRequest,
         "kind_mismatch",
         format!(
-            "The model `{}` is a {} model; this route needs a chat model.",
+            "The model `{}` is a {} model; this route needs a {wanted} model.",
             model.name, model.kind
         ),
     ))

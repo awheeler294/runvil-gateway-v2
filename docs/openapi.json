@@ -11316,6 +11316,91 @@
         }
       }
     },
+    "/v1/embeddings": {
+      "post": {
+        "operationId": "create_embeddings",
+        "description": "Turns text into vectors in OpenAI's embeddings shape. Only models that make embeddings answer: name one in `model`, or leave it out for the first loaded embedding model. `input` is a text, a list of texts or token lists; `encoding_format` is `float` (the default) or `base64`; `dimensions`, when given, must be the width the model makes. Needs the key or the sign-in cookie.",
+        "tags": [
+          "Serving routes for local models"
+        ],
+        "x-applies": "none",
+        "x-scope": "read",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "example": {
+                "model": "bge-small-en-v1.5",
+                "input": [
+                  "first text",
+                  "second text"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One vector for each input, in order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "example": {
+                  "object": "list",
+                  "model": "bge-small-en-v1.5",
+                  "data": [
+                    {
+                      "object": "embedding",
+                      "index": 0,
+                      "embedding": [
+                        0.01,
+                        -0.02,
+                        0.03
+                      ]
+                    }
+                  ],
+                  "usage": {
+                    "prompt_tokens": 2,
+                    "total_tokens": 2
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/messages": {
       "post": {
         "operationId": "create_message",

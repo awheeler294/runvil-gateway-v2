@@ -27,6 +27,7 @@
 //!   `~` read as the home folder (S-11.19, D-143; blank and `builtin:`
 //!   names pass nothing);
 //! - the start-up defaults (S-11.11);
+//! - `--embeddings` for an embedding model (S-15.33, [`Inputs::embedding`]);
 //! - last, the model's `extra_args` as written, so they win (S-11.3),
 //!   except the memory options S-11.10 takes out of them.
 //!
@@ -108,6 +109,22 @@ impl LoadOptions {
         self.args.push(value.to_string().into());
     }
 
+    /// Adds `--embeddings` after the Gateway's own options and before the
+    /// model's `extra_args`, unless they hold `--embedding` or
+    /// `--embeddings` (S-15.33).
+    fn embedding_mode(&mut self) {
+        if self
+            .extra_args
+            .iter()
+            .any(|arg| arg == "--embedding" || arg == "--embeddings")
+        {
+            return;
+        }
+        let at = self.args.len().saturating_sub(self.extra_args.len());
+        self.args.insert(at, "--embeddings".into());
+        tracing::info!("starting in embedding mode (--embeddings)");
+    }
+
     /// Whether a model server started with these options and one started
     /// with `other` get the same command line and environment (S-11.3):
     /// the same options and `chat_template` (its text too, S-11.18), and
@@ -146,18 +163,25 @@ pub(crate) struct Inputs {
     pub(crate) home: PathBuf,
     /// The chat templates folder (S-11.18).
     pub(crate) templates: PathBuf,
+    /// Whether the model's file makes it an embedding model (S-9.16), which
+    /// starts in embedding mode (S-15.33).
+    pub(crate) embedding: bool,
 }
 
 impl Inputs {
     /// The options and environment a load of `model` gives.
     pub(crate) fn options(&self, model: &LocalModel) -> LoadOptions {
-        of(
+        let mut options = of(
             model,
             self.hold,
             &self.help,
             self.slots.as_deref(),
             (&self.home, &self.templates),
-        )
+        );
+        if self.embedding {
+            options.embedding_mode();
+        }
+        options
     }
 }
 
@@ -300,3 +324,7 @@ mod batch_tests;
 #[cfg(test)]
 #[path = "options/memory-tests.rs"]
 mod memory_tests;
+
+#[cfg(test)]
+#[path = "options/embedding-tests.rs"]
+mod embedding_tests;

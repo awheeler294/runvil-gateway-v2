@@ -10,6 +10,9 @@
 //! - `POST /tokenize` gives one token per character of `content` (the
 //!   character's code), after token 1 when `add_special` is true.
 //! - `POST /detokenize` turns each token back into its character.
+//! - `POST /v1/embeddings` answers one vector of three numbers for each
+//!   input item (a text, or a list of tokens, counts as one), as a list of
+//!   numbers or, with `encoding_format` `base64`, 12 bytes of text.
 //! - `POST /v1/messages/count_tokens` answers `{"input_tokens": <n>}`, one
 //!   token per four characters of `messages` written as JSON.
 
@@ -19,7 +22,7 @@ use axum::response::Response;
 use serde_json::{Value, json};
 
 use super::server::Shared;
-use crate::http::{Received, json};
+use crate::http::{Received, embedding_items, json};
 
 /// `POST /apply-template`.
 pub(super) fn apply_template(shared: &Shared, received: &Received) -> Response {
@@ -43,6 +46,28 @@ pub(super) fn apply_template(shared: &Shared, received: &Received) -> Response {
         let _ = write!(prompt, "tools:{tools};");
     }
     json(200, &json!({"prompt": prompt}))
+}
+
+/// `POST /v1/embeddings`.
+pub(super) fn embeddings(shared: &Shared, received: &Received) -> Response {
+    let body = body_of(received);
+    let items = embedding_items(&body["input"]);
+    let base64 = body["encoding_format"] == "base64";
+    let data: Vec<Value> = (0..items)
+        .map(|index| {
+            let vector = if base64 {
+                json!("AAAAAAAAAAAAAAAA")
+            } else {
+                json!([0.1, 0.2, 0.3])
+            };
+            json!({"object": "embedding", "index": index, "embedding": vector})
+        })
+        .collect();
+    json(
+        200,
+        &json!({"object": "list", "data": data, "model": shared.setup.args.model_name(),
+            "usage": {"prompt_tokens": items, "total_tokens": items}}),
+    )
 }
 
 /// The body of `received` as JSON; `null` when it is not JSON.

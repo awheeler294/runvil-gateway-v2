@@ -16,7 +16,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use super::models::{Fields, Launched, Listing, Models, Upstream};
+use super::models::{Fields, Launched, Listing, ModelKind, Models, Upstream};
 use super::port::Ports;
 use super::server::{Launch, Limits, STOPPING, Server};
 use super::template::{Template, Thinking};
@@ -164,7 +164,11 @@ impl Loader {
         let help = self
             .help
             .get(program, |program| help::read(program, help::HELP_LIMIT));
-        let inputs = self.inputs(help);
+        // What the list shows of its file, read now (decision 506); an
+        // embedding model starts in embedding mode (S-15.33).
+        let facts = crate::library::facts::at_load(model, file, quant);
+        let fields = Fields::of(model, facts.embedding);
+        let inputs = self.inputs(help, fields.kind == ModelKind::Embedding);
         let options = inputs.options(model);
         let launch = Launch {
             program,
@@ -194,9 +198,6 @@ impl Loader {
             .and_then(|runtime| runtime.block_on(self.fallback.start(&launch, &self.models)));
         match started {
             Ok(started) => {
-                // What the list shows of its file, read now (decision 506).
-                let facts = crate::library::facts::at_load(model, file, quant);
-                let fields = Fields::of(model, facts.embedding);
                 let listing = Listing {
                     context: started.context.or(model.context),
                     thinking: Thinking::of(
@@ -254,13 +255,14 @@ impl Loader {
 
     /// What a load's options are worked out from with the build's `help`,
     /// kept with the model to compare later loads with this one (S-11.3).
-    fn inputs(&self, help: std::sync::Arc<help::Help>) -> options::Inputs {
+    fn inputs(&self, help: std::sync::Arc<help::Help>, embedding: bool) -> options::Inputs {
         options::Inputs {
             slots: help::slots_folder(&help, &self.slots_dir),
             help,
             hold: self.hold_now(),
             home: self.home.clone(),
             templates: self.templates_dir.clone(),
+            embedding,
         }
     }
 

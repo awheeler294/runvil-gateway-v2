@@ -10,7 +10,8 @@
 //! (llama-server's router routes and `/health`'s models, S-4.13, S-4.15),
 //! `completions.rs` (old-style completions, S-4.4) and `responses.rs`
 //! (OpenAI Responses, S-4.9, S-5.5), `messages.rs` (Anthropic Messages
-//! and their count, S-4.6 to S-4.8) and `errors.rs` (every serving
+//! and their count, S-4.6 to S-4.8), `embeddings.rs` (embeddings, C-15.1,
+//! S-15.31) and `errors.rs` (every serving
 //! route's errors and what reaches the model server, S-4.2, S-4.18,
 //! S-4.19).
 
@@ -45,3 +46,7 @@ mod messages;
 #[cfg(test)]
 #[path = "serving/errors.rs"]
 mod errors;
+
+#[cfg(test)]
+#[path = "serving/embeddings.rs"]
+mod embeddings;

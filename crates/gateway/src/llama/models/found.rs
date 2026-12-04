@@ -1,6 +1,8 @@
 //! A known model as a request finds it (S-10.3), and what started its load.
 
-use super::{State, Upstream};
+use std::sync::PoisonError;
+
+use super::{ModelKind, Models, State, Upstream};
 
 /// What began a load (S-10.3, S-10.16): the start-up profile, a load route
 /// (`POST /admin/load-model`, `POST /models/load`) or a request that names
@@ -34,4 +36,20 @@ pub(crate) struct Found {
     /// Whether the start-up profile began its latest load (S-10.3); a
     /// request never joins or starts one of those. In memory only.
     pub(crate) started_up: bool,
+}
+
+impl Models {
+    /// The kind of the local model `name` as listed while it is ready (its
+    /// file read at the load, S-9.16); `None` when it was never listed.
+    pub(crate) fn listed_kind(&self, name: &str) -> Option<ModelKind> {
+        let entries = self
+            .0
+            .entries
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        entries
+            .iter()
+            .find(|entry| entry.name == name && !entry.removed)
+            .and_then(|entry| entry.listing.as_ref().map(|listing| listing.fields.kind))
+    }
 }

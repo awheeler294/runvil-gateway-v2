@@ -34,6 +34,7 @@ mod body;
 mod choose;
 mod completions;
 mod count;
+mod embeddings;
 mod limits;
 mod llama_routes;
 mod messages;
@@ -448,3 +449,7 @@ mod serving_tests;
 #[cfg(test)]
 #[path = "chat/count-tests.rs"]
 mod count_tests;
+
+#[cfg(test)]
+#[path = "chat/embeddings-tests.rs"]
+mod embeddings_tests;

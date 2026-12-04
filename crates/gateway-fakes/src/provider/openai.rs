@@ -1,14 +1,15 @@
 //! The fake provider's OpenAI routes beside chat: `POST <any>/completions`
 //! (not `/chat/completions`) answers a `text_completion`, and
 //! `POST <any>/responses` a `response`, each holding the reply's text and
-//! the request's `model`. With `"stream": true`: one completion chunk and
+//! the request's `model`; `POST <any>/embeddings` answers one vector of three
+//! numbers for each input item. With `"stream": true`: one completion chunk and
 //! `data: [DONE]`; or the Responses events `response.created` and
 //! `response.completed`, with no `data: [DONE]`, as OpenAI sends them.
 
 use axum::response::Response;
 use serde_json::{Value, json};
 
-use crate::http::{answer, json as json_answer};
+use crate::http::{answer, embedding_items, json as json_answer};
 
 /// Which route.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,12 +18,16 @@ pub(super) enum Route {
     Completions,
     /// `<any>/responses`.
     Responses,
+    /// `<any>/embeddings`.
+    Embeddings,
 }
 
 impl Route {
     /// The route `path` asks for, when it is one of these.
     pub(super) fn of(path: &str) -> Option<Self> {
-        if path.ends_with("/responses") {
+        if path.ends_with("/embeddings") {
+            Some(Self::Embeddings)
+        } else if path.ends_with("/responses") {
             Some(Self::Responses)
         } else if path.ends_with("/completions") && !path.ends_with("/chat/completions") {
             Some(Self::Completions)
@@ -47,6 +52,16 @@ pub(super) fn answer_route(route: Route, body: &Value, reply: &str) -> Response 
         )
     };
     match route {
+        Route::Embeddings => {
+            let items = embedding_items(&body["input"]);
+            let data: Vec<Value> = (0..items)
+                .map(|index| json!({"object": "embedding", "index": index, "embedding": [0.1, 0.2, 0.3]}))
+                .collect();
+            json_answer(
+                200,
+                &json!({"object": "list", "data": data, "model": model}),
+            )
+        }
         Route::Completions => {
             let completion = json!({"id": "cmpl-fake-1", "object": "text_completion", "created": 1,
                 "model": model, "choices": [{"index": 0, "text": reply, "finish_reason": "stop"}]});

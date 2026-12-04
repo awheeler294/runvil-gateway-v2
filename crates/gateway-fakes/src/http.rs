@@ -150,6 +150,17 @@ pub(crate) fn answer(status: u16, headers: &[(&str, &str)], body: impl Into<Body
     response
 }
 
+/// How many vectors an embeddings request's `input` asks for: a text, or a
+/// list of numbers (one item of tokens), is one; any other list, one for
+/// each element.
+pub(crate) fn embedding_items(input: &serde_json::Value) -> usize {
+    match input {
+        serde_json::Value::Array(items) if items.iter().all(serde_json::Value::is_number) => 1,
+        serde_json::Value::Array(items) => items.len(),
+        _ => 1,
+    }
+}
+
 /// A JSON answer.
 pub(crate) fn json(status: u16, value: &serde_json::Value) -> Response {
     answer(

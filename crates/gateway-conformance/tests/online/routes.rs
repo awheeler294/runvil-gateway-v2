@@ -116,7 +116,7 @@ fn s3_7_s16_4_s16_5_refusals_come_before_anything_is_sent() {
     );
     let bearer = setup.found.bearer();
     let key = [bearer.as_str()];
-    let cases: [(&str, bool, &str, u16, &str, &str); 8] = [
+    let cases: [(&str, bool, &str, u16, &str, &str); 10] = [
         ("/v1/completions", false, "fake/chat", 401, "unauthorized", "Online models need the Gateway's API key: send Authorization: Bearer <key>."),
         ("/v1/responses", false, "fake/chat", 401, "unauthorized", "Online models need the Gateway's API key: send Authorization: Bearer <key>."),
         ("/v1/completions", false, "nope", 404, "model_not_found", "The model `nope` does not exist."),
@@ -124,6 +124,8 @@ fn s3_7_s16_4_s16_5_refusals_come_before_anything_is_sent() {
         ("/v1/responses", true, "anth/chat", 400, "route_unsupported", "`/v1/responses` is not available for the online model `anth/chat`"),
         ("/v1/completions", true, "fake/embed", 400, "kind_mismatch", "The model `fake/embed` is a embedding model; this route needs a chat model."),
         ("/v1/responses", true, "fake/embed", 400, "kind_mismatch", "The model `fake/embed` is a embedding model; this route needs a chat model."),
+        ("/v1/embeddings", true, "fake/chat", 400, "kind_mismatch", "The model `fake/chat` is a chat model; this route needs a embedding model."),
+        ("/v1/embeddings", true, "anth/chat", 400, "route_unsupported", "`/v1/embeddings` is not available for the online model `anth/chat`"),
         // The key comes first: a keyless caller learns nothing more.
         ("/v1/responses", false, "anth/chat", 401, "unauthorized", "Online models need the Gateway's API key: send Authorization: Bearer <key>."),
     ];
@@ -134,6 +136,41 @@ fn s3_7_s16_4_s16_5_refusals_come_before_anything_is_sent() {
         assert_eq!((got, got_code.as_str(), got_message.as_str()), (status, code, message), "{path} {model}");
     }
     assert!(setup.sent().is_empty(), "nothing is sent before the checks pass");
+    setup.finish();
+}
+
+#[test]
+fn s15_31_s16_4_s16_5_embeddings_are_passed_on_to_an_embedding_model() {
+    let setup = Setup::new(
+        "s15_31_online_embeddings_passed_on",
+        &ProviderConfig::default(),
+        &key_line(),
+        "",
+    );
+    let bearer = setup.found.bearer();
+    // `truncate` and `dimensions` go on unchanged online (S-16.5).
+    let body = json!({"model": "fake/embed", "input": ["a", "b"], "truncate": false,
+        "dimensions": 3, "client_run_id": "r"});
+    let answer = send(&setup, "/v1/embeddings", &[&bearer], &body);
+    assert_eq!(answer.status, 200, "{}", answer.text());
+    assert_eq!(answer.json().unwrap()["data"].as_array().unwrap().len(), 2);
+    let sent = setup.sent();
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].path(), "/v1/embeddings");
+    // The upstream model name, and only the provider's own key (S-16.11).
+    assert_eq!(
+        sent[0].body,
+        json!({"model": "fake/embed", "input": ["a", "b"], "truncate": false, "dimensions": 3})
+            .to_string()
+    );
+    assert_eq!(
+        sent[0].header("authorization"),
+        Some(format!("Bearer {PROVIDER_KEY}").as_str())
+    );
+    assert!(!sent[0].body.contains("gateway-key"));
+    for (name, value) in &sent[0].headers {
+        assert!(!value.contains("gateway-key"), "{name}: {value}");
+    }
     setup.finish();
 }
 

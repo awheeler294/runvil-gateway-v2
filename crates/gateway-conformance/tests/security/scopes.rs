@@ -95,6 +95,17 @@ fn e1_18_e1_17_a_read_key_reads_and_tries_but_changes_nothing() {
     let answer = call(&found, &read, "PUT", &write, Some(&staged));
     assert_scope_refused(&answer, "read", "PUT /admin/config");
     assert!(!dirty(&found));
+    // A model request needs only read (E-1.18): not a scope refusal.
+    let answer = call(
+        &found,
+        &read,
+        "POST",
+        "/v1/embeddings",
+        Some(&json!({"input": "a"})),
+    );
+    let code = answer.json().unwrap()["error"]["code"].clone();
+    assert_ne!(code, "api_key_scope_refused", "{}", answer.text());
+    assert_ne!(answer.status, 403, "{}", answer.text());
     // A dry run needs only read (E-1.4).
     let answer = call(
         &found,

@@ -160,6 +160,11 @@ impl Setup {
             .collect()
     }
 
+    /// The fake's state folder, where its runs and requests are recorded.
+    pub(super) fn state_dir(&self) -> PathBuf {
+        self.state.clone()
+    }
+
     /// How many times the fake model server was started to serve (its
     /// other runs, such as reading its options, left out).
     pub(super) fn starts(&self) -> usize {

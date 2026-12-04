@@ -229,6 +229,19 @@ fn r25_s4_16_refused_paths_are_not_found_unless_served_with_the_method() {
     ));
 }
 
+/// The serving routes that answer a model request, which a `read` key may
+/// use (E-1.18); a new one is listed here by hand.
+const MODEL_REQUESTS: [&str; 8] = [
+    "/v1/chat/completions",
+    "/v1/chat/completions/count_tokens",
+    "/v1/completions",
+    "/v1/embeddings",
+    "/v1/messages",
+    "/v1/messages/count_tokens",
+    "/v1/responses",
+    "/v1/tools/web_search",
+];
+
 /// The scope E-1.18's table gives a route.
 fn e1_18_scope(route: &Route) -> super::Scope {
     use super::Scope;
@@ -259,6 +272,7 @@ fn e1_18_scope(route: &Route) -> super::Scope {
     {
         Scope::Admin
     } else if matches!(route.method, "GET" | "HEAD")
+        || (route.method == "POST" && MODEL_REQUESTS.contains(&route.pattern))
         || (route.method == "POST" && CHECKS.contains(&route.pattern))
     {
         Scope::Read
