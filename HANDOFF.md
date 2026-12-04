@@ -1,9 +1,51 @@
-# Handoff: sprint 23 (page structure and state ownership) is finished; sprint 24 (matching the old Gateway) is next (written 2026-12-01)
+# Handoff: sprint 24 (matching the old Gateway) is finished; sprint 25 (graphics cards and memory) is next, in a fresh session (written 2026-12-04)
 
-Read CLAUDE.md first. **Sprint 23 is finished** (started early on
-2026-12-01, the owner's choice): milestones 23.1 to 23.8, each reviewed by
-a fresh helper, fixed, and pushed with every check passing. Details in
-PLAN-23.md ("Done: 23.N") and STATE-OWNERSHIP.md.
+Read CLAUDE.md first. **Sprint 24 is finished**: milestones 24.1 to 24.21,
+each reviewed by a fresh helper, fixed, and pushed with every check passing
+(SPRINT-24-BUILDS.md; plans PLAN-24-LOADING.md, PLAN-24-EMBEDDINGS.md,
+PLAN-24-REQUESTS.md, PLAN-24-QUEUE.md, PLAN-24-GATEWAY-SCREEN.md).
+
+## Next: sprint 25, graphics cards and memory (feature 13), in a fresh session
+
+- **The plan is PLAN-25-CARDS.md. Nothing of it is built.** The owner may
+  have Fable review it first; start building only when the owner says so.
+- **Order change (the owner, 2026-12-04): 25.0, the out-of-memory retry,
+  comes first** (the plan's "Order change" note at the top of its
+  milestones). Why: on 2026-12-04 a real load of Qwen3-4B (40k context) ran
+  out of graphics memory on this laptop's Intel Arc 140V, which shares the
+  laptop's 16 GB; it loaded once the owner closed some programs.
+- **Questions for the owner in the plan:** (1) may a helper read
+  llama.cpp's public `ggml-backend.h`, and may the program run a hidden
+  probe mode with `libloading`? (recommended: yes); (2) 10 milestones
+  against the roadmap's 4 to 6 (recommended: 25.0 to 25.8 and 25.10, leave
+  25.9 for later). New folders `llama/estimate/` and `llama/fit/` sit inside
+  the llama area (no approval needed).
+- **The Workshop try (WORKSHOP-TRY.md) at the end of the sprint**, steps in
+  full, File Explorer opened on the swap file.
+
+## Done in sprint 24
+
+- **24.1:** the three realistic test templates written fresh (a second
+  attempt; the first still followed Qwen's and Llama's structure).
+- **24.2 to 24.8, loading and unloading (feature 11):** full
+  `/admin/status`; making room; a request loading the model it names (with
+  keep-alives when streamed); `/admin/validate-model`; idle unload with
+  saved conversations; the busy message as a stack of tasks (Workshop's bar
+  can't stick); a real-model check.
+- **24.9 to 24.13, embeddings and rerank (feature 21):** `/v1/embeddings`,
+  the default embedding helper, choosing the embedding model,
+  `/v1/rerank`; a real-model check.
+- **24.14 to 24.18, request clean-up (feature 15):** checks before the
+  model sees a chat, the body sent, control words, several answers per
+  reply, clean-up on Messages and Responses.
+- **24.19:** the command queue and its two cancel routes.
+- **24.20:** Settings > Gateway with the Stop button, from the approved
+  sketch.
+- **24.21 (the owner's decision, beyond the spec):** a successful load
+  clears that model's own red failure notice on the page.
+- Spec-side questions: SPEC-QUESTIONS rows 86 to 90. One-off test failures
+  in KNOWN-PROBLEMS.md. Decisions the conductor took are in each plan's
+  Done notes.
 
 ## Done in sprint 23
 
@@ -98,12 +140,8 @@ never delete it; the R-95 rules still apply (dictation only).
 
 ## How the conductor works (keep doing this)
 
-- **Tonight (the owner, 2026-12-03):** keep helper reports and messages very
-  short; stop at 97% weekly usage (resets about 3 AM; after the reset keep
-  going); if sprint 25 (graphics cards) is reached, write its plan only,
-  do not build it (the owner may have Fable review the plan).
-- **Settings > Gateway sketch approved 2026-12-03 as recommended**
-  (ROADMAP-ORDER.md sprint 24 item 1).
+- **Keep helper reports and messages short** (the owner, 2026-12-03), and
+  give the owner every hand step in full, in one place.
 
 - **The Workshop try (the owner, 2026-12-03):** at the end of every
   sprint, after the last push, send the owner WORKSHOP-TRY.md's steps in
@@ -160,11 +198,16 @@ never delete it; the R-95 rules still apply (dictation only).
 0a. The extra "is it really our model server?" readiness check (24.3's
    finding; KNOWN-PROBLEMS.md's one-off test failure): recommended as a
    SPEC-QUESTIONS row first, not built.
-1. The Settings > General sketch with the Stop button, at the start of
-   sprint 24: the owner approves it separately before that screen is
-   built.
-2. Where Linux and macOS, releases and the last checks go (after the
+1. Sprint 25's plan (PLAN-25-CARDS.md): the owner's go-ahead (after Fable's
+   review, if wanted) and its two questions (reading `ggml-backend.h` and
+   a probe mode; the sprint's size).
+2. The Workshop try for sprint 24 (WORKSHOP-TRY.md), if not done yet.
+3. Where Linux and macOS, releases and the last checks go (after the
    owner talks to Andrew).
+
+Settled 2026-12-04: the Settings > Gateway sketch was approved as
+recommended and built (24.20); a good load clears that model's failure
+notice (24.21); 25.0, the out-of-memory retry, goes first in sprint 25.
 
 Settled 2026-12-01: sprint 23 started early and finished the same day;
 the three test templates are replaced in sprint 24 (24.1).
