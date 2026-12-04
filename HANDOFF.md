@@ -87,6 +87,13 @@ never delete it; the R-95 rules still apply (dictation only).
 
 ## How the conductor works (keep doing this)
 
+- **Tonight (the owner, 2026-12-03):** keep helper reports and messages very
+  short; stop at 97% weekly usage (resets about 3 AM; after the reset keep
+  going); if sprint 25 (graphics cards) is reached, write its plan only,
+  do not build it (the owner may have Fable review the plan).
+- **Settings > Gateway sketch approved 2026-12-03 as recommended**
+  (ROADMAP-ORDER.md sprint 24 item 1).
+
 - **The Workshop try (the owner, 2026-12-03):** at the end of every
   sprint, after the last push, send the owner WORKSHOP-TRY.md's steps in
   full, in one message, with File Explorer opened on the swap file

@@ -79,7 +79,9 @@ long sprint, possibly spilling into a second). What Workshop and the old
 Gateway's contract (COMPATIBILITY.md) rely on that isn't built yet:
 1. A sketch of Settings > General with the Stop button first (S-20.25's
    General part, S-20.28), updating `sketches/stop-button.html`, which was
-   never approved. Shown to the owner at the start; the page part is built
+   **approved 2026-12-03 as recommended** (sketches/stop-button.html: the tab is
+   "Gateway", Stop in its own box at the bottom, an in-page question, a red
+   notice on a refusal). Was never approved before. Shown to the owner at the start; the page part is built
    last, only after the OK, which the owner gives separately (the owner,
    2026-12-01). Behind-the-scenes work goes on meanwhile.
 2. **Done 2026-12-02 as 24.2 to 24.8, built first at the owner's request
