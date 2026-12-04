@@ -59,6 +59,7 @@ pub(super) async fn answer(
     if let Some(recording) = recording {
         recording.chose_local(&name);
     }
+    super::checks::kind(gate, &name)?;
     checks::check(&request, false)?;
     // In progress from the moment its model is chosen (S-10.10).
     let in_progress = gate.models.request(&name);
@@ -84,6 +85,7 @@ pub(super) async fn count_tokens(gate: &Gate, request: Request) -> Response {
                 return online::answer(&gate.chat, &name, body, keyless, started, route).await;
             }
         };
+        super::checks::kind(gate, &name)?;
         checks::check(&body, true)?;
         swap::swapped(&mut body)?;
         // In progress while it runs, with no request slot (S-4.2, S-10.10).

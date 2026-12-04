@@ -64,14 +64,8 @@ S-3.17  partly built: the 403 for another computer has only an inside test (an o
 S-3.21  partly built: Linux (stage 6, untried) and macOS (Cloudflare's macOS release is a .tgz, which the Gateway cannot unpack yet)
 S-4.1  partly built: only `POST /v1/chat/completions`, `/tokenize`, `/detokenize` and `GET /props` choose a model (the chat count, `/metrics` and `/slots` use loaded models, S-4.5, S-4.12)
 S-4.3  partly built: the request checks and clean-up of section 5 beyond S-5.13, the sampling fill-in of section 6, tool-call repair (section 7), pictures, audio and video (S-14), and section 8's waiting, time limits and cancelling
-S-5.1
-S-5.3
-S-5.6  partly built: its use in S-5.3's checks on chats (feature 15); S-5.2's `n` and S-5.5's Responses checks are built
-S-5.8  partly built: local chats (feature 15, decision 430); built for online chats and `/v1/chat/completions/count_tokens`
-S-5.9
-S-5.10  partly built: local chats (feature 15, decision 430); built for online chats
-S-5.11
-S-5.12
+S-5.1  partly built: steps 1 to 5 for local chats (feature 15, milestone 24.14); step 6, the thinking checks (S-6) and the picture, audio and video checks (S-14), is not
+S-5.12  partly built: a template file whose path starts with `~` counts as unknown (the home folder is not resolved for this check)
 S-5.13  partly built: the fields go as sent where the list names other entries: `messages` (S-5.21 to S-5.24), `tools` and `tool_choice` (S-5.17, S-5.18, S-5.25, section 7), `response_format` (S-5.19), `max_tokens` (S-5.14), `seed` and `cache_prompt` (S-5.15), `continue_final_message` and `add_generation_prompt` (S-5.22, never sent), several answers (S-5.27) and section 6's sampling fields
 S-5.14
 S-5.15
@@ -527,8 +521,7 @@ C-8.1  partly built: the 403 for a caller on another computer has only an inside
 C-8.4
 C-8.5  partly built: of the routes the new page calls, `GET /admin/system`, `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `POST /admin/unload-model`, `GET /admin/load-progress`, `POST /admin/library/remove`, `POST /admin/library/remove-preview`, `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` with its `/versions` and `/readme`, `POST /admin/downloads`, `GET /admin/downloads`, `DELETE /admin/downloads/{id}`, `GET /admin/config`, `PUT /admin/config`, `GET /admin/config-pending`, `GET /admin/config-dirty`, `POST /admin/config-apply`, `POST /admin/config-revert`, `GET /admin/cloud-models` with its refresh, `GET`, `POST` and `DELETE /admin/endpoints`, `GET /admin/profiles`, `GET /admin/status` and `POST /admin/switch-profile` are built; the routes of the page's later screens come with those screens
 C-10.4  partly built: the routes not built yet (the other `/admin/config*` routes, `/admin/restart`, `/admin/chat-templates`) are kept to this computer when they come; the built ones are tested
-C-11.2  partly built: only the rows the MVP can produce (400 `malformed_request`, 401, 404 `model_not_found` and `not_found` (web search not set up), the backend's own 4xx and 5xx, 429 `upstream_rate_limited`, 502 `upstream_transport`, `upstream_connect` and `upstream_protocol`, 503 `model_provisioning`, `model_loading` and `upstream_unavailable` (web search with no key)); every other row
-C-11.3  partly built: 400 `kind_mismatch` for a local model of the wrong kind (online chats, embeddings and rerank, local and online, check it, S-16.5; local chats and the other chat routes do not yet, feature 15)
+C-11.2  partly built: only the rows the MVP can produce (400 `malformed_request` and `kind_mismatch`, 401, 404 `model_not_found` and `not_found` (web search not set up), the backend's own 4xx and 5xx, 429 `upstream_rate_limited`, 502 `upstream_transport`, `upstream_connect` and `upstream_protocol`, 503 `model_provisioning`, `model_loading` and `upstream_unavailable` (web search with no key)); every other row
 C-13.1
 C-13.2
 C-15.3

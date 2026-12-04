@@ -139,7 +139,8 @@ fn s10_7_s10_6_a_model_answering_is_not_stopped_and_the_call_keeps_nothing() {
     wait_for_list(&found, &["m"]);
     let caller = found.clone();
     let chat = thread::spawn(move || {
-        let body = json!({ "model": "m", "messages": [] }).to_string();
+        let body =
+            json!({ "model": "m", "messages": [{"role": "user", "content": "hi"}] }).to_string();
         post(
             caller.port,
             "/v1/chat/completions",

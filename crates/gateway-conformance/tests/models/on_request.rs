@@ -281,7 +281,7 @@ fn s10_2_s10_11_a_second_model_asked_for_while_the_first_loads_is_refused_busy()
         &found,
         "/v1/chat/completions",
         &[&found.bearer()],
-        &json!({"model": NAME, "messages": []}).to_string(),
+        &json!({"model": NAME, "messages": [{"role": "user", "content": "hi"}]}).to_string(),
     );
     assert_eq!(answer.status, 503, "{}", answer.text());
     assert_eq!(answer.header("retry-after"), Some("5"));
@@ -303,7 +303,7 @@ max_loaded_models = 0",
     );
     let (gateway, found) = launch(&setup);
     wait_for_list(&found, &[NAME]);
-    let body = json!({"model": OTHER, "messages": []}).to_string();
+    let body = json!({"model": OTHER, "messages": [{"role": "user", "content": "hi"}]}).to_string();
     let beginner = send_post(
         found.port,
         "/v1/chat/completions",

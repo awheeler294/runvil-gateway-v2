@@ -19,6 +19,7 @@ fn template(kind: Kind, levels: &[&str], keeps_thinking: bool) -> Template {
         kind,
         levels: levels.iter().map(|level| (*level).to_owned()).collect(),
         keeps_thinking,
+        takes_tools: false,
     }
 }
 

@@ -331,7 +331,7 @@ fn s10_9_s10_3_s10_23_s9_1_an_unload_cancels_a_load_in_progress() {
         &found,
         "/v1/chat/completions",
         &[&found.bearer()],
-        "{\"model\": \"other\", \"messages\": []}",
+        "{\"model\": \"other\", \"messages\": [{\"role\": \"user\", \"content\": \"hi\"}]}",
     );
     assert_eq!(chat.status, 503);
     assert_eq!(chat.json().unwrap()["error"]["code"], "model_loading");
@@ -375,7 +375,7 @@ fn s10_10_s10_8_s10_11_a_model_answering_a_request_is_kept_unless_forced() {
             &caller,
             "/v1/chat/completions",
             &[&caller.bearer()],
-            &format!("{{\"model\": \"{NAME}\", \"messages\": []}}"),
+            &format!("{{\"model\": \"{NAME}\", \"messages\": [{{\"role\": \"user\", \"content\": \"hi\"}}]}}"),
         )
         .status
     });
@@ -428,7 +428,7 @@ fn s10_10_s10_8_s10_11_a_model_answering_a_request_is_kept_unless_forced() {
             &caller,
             "/v1/chat/completions",
             &[&caller.bearer()],
-            &format!("{{\"model\": \"{NAME}\", \"messages\": []}}"),
+            &format!("{{\"model\": \"{NAME}\", \"messages\": [{{\"role\": \"user\", \"content\": \"hi\"}}]}}"),
         )
         .status
     });

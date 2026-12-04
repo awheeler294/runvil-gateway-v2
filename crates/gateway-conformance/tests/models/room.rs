@@ -183,7 +183,7 @@ fn s10_7_s10_8_s10_11_a_model_answering_is_skipped_for_room_and_all_busy_gives_5
 /// A chat to `model` that the fake holds open, on a thread of its own.
 pub(super) fn held_chat(found: &Discovery, model: &str) -> std::thread::JoinHandle<u16> {
     let caller = found.clone();
-    let body = json!({"model": model, "messages": []}).to_string();
+    let body = json!({"model": model, "messages": [{"role": "user", "content": "hi"}]}).to_string();
     std::thread::spawn(move || {
         send(&caller, "/v1/chat/completions", &[&caller.bearer()], &body).status
     })

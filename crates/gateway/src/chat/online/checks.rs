@@ -194,7 +194,7 @@ fn unknown_part(request: &Map<String, Value>) -> Option<String> {
 }
 
 /// A 400 `unsupported_parameter` with `message`, naming `param`.
-fn unsupported(message: &str, param: Option<&'static str>) -> ApiError {
+pub(in crate::chat) fn unsupported(message: &str, param: Option<&'static str>) -> ApiError {
     let error = ApiError::new(
         StatusCode::BAD_REQUEST,
         ErrorType::InvalidRequest,

@@ -64,3 +64,7 @@ mod rerank;
 #[cfg(test)]
 #[path = "serving/choose.rs"]
 mod choose;
+
+#[cfg(test)]
+#[path = "serving/chat_checks.rs"]
+mod chat_checks;

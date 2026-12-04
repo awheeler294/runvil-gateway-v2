@@ -9,9 +9,9 @@ use serde_json::{Value, json};
 
 use super::args::Args;
 
-/// A chat template that can think, as Qwen3's does: it names
-/// `enable_thinking` (S-6.21).
-pub const THINKING_TEMPLATE: &str = "{%- if enable_thinking is defined and enable_thinking is false %}{{- '<think>\\n\\n</think>\\n\\n' }}{%- endif %}{%- for message in messages %}{{- message.content }}{%- endfor %}";
+/// A chat template that can think and use tools, as Qwen3's does: it names
+/// `enable_thinking` (S-6.21) and `tools` (S-5.12).
+pub const THINKING_TEMPLATE: &str = "{%- if enable_thinking is defined and enable_thinking is false %}{{- '<think>\\n\\n</think>\\n\\n' }}{%- endif %}{%- for message in messages %}{{- message.content }}{%- endfor %}{%- for tool in tools or [] %}{{- tool.function.name }}{%- endfor %}";
 
 /// A chat template that cannot think.
 pub const PLAIN_TEMPLATE: &str =

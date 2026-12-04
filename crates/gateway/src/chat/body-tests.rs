@@ -182,6 +182,7 @@ fn s5_13_s6_15_chat_template_kwargs_are_changed_for_the_template() {
         kind: Kind::OnOffOnly,
         levels: Vec::new(),
         keeps_thinking: false,
+        takes_tools: false,
     };
     let request = object(json!({"chat_template_kwargs": {"enable_thinking": false, "x": 1}}));
     let sent = build(&request, ("m", None), Some(&qwen3));

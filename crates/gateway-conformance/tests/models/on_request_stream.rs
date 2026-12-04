@@ -226,13 +226,14 @@ fn s10_2_s8_2_s10_11_a_busy_refusal_stays_before_the_stream() {
         super::on_request::post_json(
             &caller,
             "/v1/chat/completions",
-            &json!({"model": OTHER, "messages": []}),
+            &json!({"model": OTHER, "messages": [{"role": "user", "content": "hi"}]}),
         )
         .0
     });
     super::tests::wait_for_runs(&setup, 2);
     // The limit is one and the model loading holds it.
-    let body = json!({"model": NAME, "stream": true, "messages": []});
+    let body =
+        json!({"model": NAME, "stream": true, "messages": [{"role": "user", "content": "hi"}]});
     let answer = super::loads::send(
         &found,
         "/v1/chat/completions",

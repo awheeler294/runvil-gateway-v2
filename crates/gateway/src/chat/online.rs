@@ -48,6 +48,7 @@ mod gemini;
 mod shapes;
 mod translate;
 
+pub(in crate::chat) use checks::unsupported;
 pub(super) use checks::{count, needs_the_key, unknown_parts};
 
 use std::sync::{Arc, PoisonError, RwLock};

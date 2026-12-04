@@ -35,7 +35,7 @@ fn c10_2_c17_1_s3_2_a_program_here_chats_and_lists_without_a_key() {
     let chat = post(found.port, "/v1/chat/completions", &[], &body.to_string()).unwrap();
     assert_eq!(chat.status, 200, "{}", chat.text());
     // Exact names only, and nothing is fetched (S-3.2).
-    let other = json!({"model": "Qwen/Qwen3-4B-GGUF:Q4_K_M", "messages": []});
+    let other = json!({"model": "Qwen/Qwen3-4B-GGUF:Q4_K_M", "messages": [{"role": "user", "content": "hi"}]});
     let missing = post(found.port, "/v1/chat/completions", &[], &other.to_string()).unwrap();
     assert_eq!(missing.status, 404, "{}", missing.text());
     // A browser's request from another site still needs the key.

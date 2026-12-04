@@ -36,6 +36,8 @@ pub(crate) struct Template {
     pub(crate) levels: Vec<String>,
     /// Whether it keeps earlier thinking (it holds `preserve_thinking`).
     pub(crate) keeps_thinking: bool,
+    /// Whether it can use tools ([`takes_tools`], S-5.12).
+    pub(crate) takes_tools: bool,
 }
 
 impl Template {
@@ -57,6 +59,7 @@ impl Template {
             kind,
             levels,
             keeps_thinking: template.contains("preserve_thinking"),
+            takes_tools: takes_tools(template),
         }
     }
 }
@@ -95,6 +98,42 @@ fn checked_levels(template: &str) -> Option<Vec<String>> {
         .filter(|item| !item.is_empty())
         .collect();
     (!levels.is_empty()).then_some(levels)
+}
+
+/// Whether `template` can use tools (S-5.12): it contains `tool`, and at
+/// least one piece of its template code (`{% ... %}` or `{{ ... }}`;
+/// comments and the text around them do not count) mentions `tools`,
+/// `tool_calls`, or a quoted `'tool'` or `"tool"`.
+pub(crate) fn takes_tools(template: &str) -> bool {
+    if !template.contains("tool") {
+        return false;
+    }
+    let mentions = |code: &str| {
+        code.contains("tools")
+            || code.contains("tool_calls")
+            || code.contains("'tool'")
+            || code.contains("\"tool\"")
+    };
+    let mut rest = template;
+    while let Some(at) = rest.find('{') {
+        let after = &rest[at + 1..];
+        let close = match after.chars().next() {
+            Some('%') => "%}",
+            Some('{') => "}}",
+            Some('#') => "#}",
+            _ => {
+                rest = after;
+                continue;
+            }
+        };
+        let body = &after[1..];
+        let end = body.find(close).unwrap_or(body.len());
+        if close != "#}" && mentions(&body[..end]) {
+            return true;
+        }
+        rest = &body[(end + close.len()).min(body.len())..];
+    }
+    false
 }
 
 /// The kind of `template`, by S-6.14's plain text checks.

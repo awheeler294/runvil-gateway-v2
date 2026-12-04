@@ -149,7 +149,8 @@ fn s10_27_s2_9_a_removed_entry_is_unloaded_once_its_reply_ends() {
     wait_for_list(&found, &["m"]);
     let caller = found.clone();
     let chat = thread::spawn(move || {
-        let body = json!({"model": "m", "messages": []}).to_string();
+        let body =
+            json!({"model": "m", "messages": [{"role": "user", "content": "hi"}]}).to_string();
         post(
             caller.port,
             "/v1/chat/completions",
@@ -179,7 +180,8 @@ fn s10_27_s2_9_a_removed_entry_is_unloaded_once_its_reply_ends() {
     let (sent, answered) = std::sync::mpsc::channel();
     let caller = found.clone();
     thread::spawn(move || {
-        let body = json!({"model": "m", "messages": []}).to_string();
+        let body =
+            json!({"model": "m", "messages": [{"role": "user", "content": "hi"}]}).to_string();
         let answer = post(
             caller.port,
             "/v1/chat/completions",

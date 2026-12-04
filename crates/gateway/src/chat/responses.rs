@@ -50,6 +50,7 @@ pub(super) async fn answer(
     if let Some(recording) = recording {
         recording.chose_local(&name);
     }
+    super::checks::kind(gate, &name)?;
     checks::check(&request)?;
     let in_progress = gate.models.request(&name);
     let response = relayed(

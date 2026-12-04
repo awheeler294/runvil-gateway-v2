@@ -51,6 +51,7 @@ pub(super) async fn answer(
     if let Some(recording) = recording {
         recording.chose_local(&name);
     }
+    super::checks::kind(gate, &name)?;
     check(&request)?;
     // In progress from the moment its model is chosen (S-10.10).
     let in_progress = gate.models.request(&name);

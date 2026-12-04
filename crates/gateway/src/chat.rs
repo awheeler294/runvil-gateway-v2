@@ -24,13 +24,16 @@
 //! the same way ([`mod@on_request`], S-10.2). A request that could not
 //! connect at all is sent once more, after that same check (S-1.13).
 //!
-//! Not built yet (LATER.md): the request checks of section 5, waiting for
+//! A chat to a local model is checked first ([`checks`], S-5.1: the model's
+//! kind, S-5.3, S-5.8 to S-5.12). Not built yet (LATER.md): the clean-up of
+//! section 5 (S-5.13 on), waiting for
 //! a request slot and its time limit (S-8.12, S-8.14), the early stream's
 //! `: queued`, `: admitted` and request id (S-8.2), prompt progress
 //! (S-8.3). A chat naming an online model, or an alias of one, goes to its
 //! provider instead ([`online`]).
 
 mod body;
+mod checks;
 mod choose;
 mod completions;
 mod count;
@@ -239,6 +242,12 @@ async fn answer(
     if let Some(recording) = recording {
         recording.chose_local(&name);
     }
+    // S-5.1 steps 4 and 5, before anything is loaded or switched, and the
+    // model's kind (C-11.3).
+    checks::kind(gate, &name)?;
+    checks::before_switch(&request)?;
+    checks::before_load(&request)?;
+    checks::tools_refused(gate, &name, &request).await?;
     // In progress from the moment its model is chosen (S-10.10).
     let in_progress = gate.models.request(&name);
     let response = relayed(gate, &name, Ask::Chat(&request)).await?;
