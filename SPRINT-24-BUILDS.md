@@ -25,3 +25,17 @@ New share kit zip with all of sprint 24 (made 2026-12-03 from commit bb722cf):
 `38a10f9119a10591423da2f7b89592c54631207a6a41a4faac84c84e9f290a1a`. The copy
 on Google Drive is older (2026-11-30, before 22.5's stuck-bar fix) until the
 owner uploads this one as a new version of the same file.
+
+## The rest of sprint 24 (2026-12-03 to 12-04, overnight)
+
+- **24.1, test templates: the three realistic test templates are written fresh, not based on any model's template.**
+  A first attempt still followed Qwen's and Llama's structure and was redone from a list of features only.
+- **24.9 to 24.13, embeddings and rerank (feature 21): `/v1/embeddings` and `/v1/rerank` work for local and online models, with a default embedding helper.**
+  Checked with real models (bge-small embeddings, bge-reranker): right widths, sensible ranking.
+- **24.14 to 24.18, request clean-up (feature 15): chats to local models are checked, cleaned and made safe before the model sees them.**
+  Bad requests get clear refusals; tool and reply schemas, history, control words and several answers per reply follow the spec.
+- **24.19, the command queue: `/admin/status` lists queued work, and two routes cancel exactly the named command.**
+- **24.20, Settings > Gateway: the screen from the approved sketch, with the Stop button.**
+  It asks first, shows a red notice on a refusal, and is hidden inside Workshop.
+
+Questions sent to the spec side: SPEC-QUESTIONS rows 86 to 89. One-off test failures recorded in KNOWN-PROBLEMS.md.

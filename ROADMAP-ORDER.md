@@ -74,7 +74,7 @@ one number on. Two parts:
    they can, fix it with a failing test first. About 1 to 2 milestones,
    plus a fix if needed.
 
-**Sprint 24, matching the old Gateway** (after sprint 23; about 10 to 14 milestones; one
+**Sprint 24, matching the old Gateway: DONE 2026-12-04 (24.1 to 24.20, SPRINT-24-BUILDS.md).** (after sprint 23; about 10 to 14 milestones; one
 long sprint, possibly spilling into a second). What Workshop and the old
 Gateway's contract (COMPATIBILITY.md) rely on that isn't built yet:
 1. A sketch of Settings > General with the Stop button first (S-20.25's

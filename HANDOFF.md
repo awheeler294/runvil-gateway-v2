@@ -51,6 +51,17 @@ unknown). **The owner's answer (2026-12-01): replace them** with
 templates written fresh, of the same size and features, in sprint 24
 (below).
 
+**Sprint 24 is finished (2026-12-04, overnight): 24.1 to 24.20**
+(SPRINT-24-BUILDS.md; plans PLAN-24-LOADING.md, PLAN-24-EMBEDDINGS.md,
+PLAN-24-REQUESTS.md, PLAN-24-QUEUE.md, PLAN-24-GATEWAY-SCREEN.md). Next:
+the owner's Workshop try (WORKSHOP-TRY.md), then **sprint 25, graphics
+cards (feature 13): PLAN-25-CARDS.md is written, NOT built** (the owner's
+order: Fable may review it first). Its questions for the owner: (1) may a
+helper read llama.cpp's public `ggml-backend.h`, and may the program run a
+hidden probe mode with `libloading`? (2) 10 milestones against the
+roadmap's 4 to 6. New folders `llama/estimate/` and `llama/fit/` sit
+inside the llama area (no approval needed).
+
 **Feature 11, loading and unloading, is done (sprint 24, 2026-12-02,
 milestones 24.2 to 24.8; the owner asked for it ahead of 24.1 and the
 sketch): SPRINT-24-BUILDS.md, PLAN-24-LOADING.md.** Still in sprint 24, in
