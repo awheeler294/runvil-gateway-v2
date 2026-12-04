@@ -25,6 +25,9 @@
 //! - the scan folders (S-19.15): the library takes the new `[local]
 //!   scan_dirs` folders, the `--scan-dir` ones kept; the apply route then
 //!   has it look at the disk at once ([`Effects::scan_changed`]);
+//! - the embedding model and its device (S-15.37): a helper that no longer
+//!   matches is taken off the model list and unloaded, even mid-reply, and
+//!   a configured entry of the helper's name takes its place;
 //! - the public address, stopped when turned off (S-3.21; turning it on
 //!   starts it in step 2, `apply/routes.rs`);
 //! - `GET /admin/config`'s values in effect (S-2.6).
@@ -37,6 +40,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use crate::http::Gate;
+use crate::llama::helper::Names;
 use crate::log::Secrets;
 use crate::settings::Settings;
 use crate::settings::live::{Live, waits_for_start};
@@ -73,6 +77,9 @@ pub(crate) struct Effects {
     /// Whether the scan folders changed, for
     /// [`crate::library::Library::follow_scan_change`].
     pub(crate) scan_changed: bool,
+    /// The embedding helper this apply took off the model list, for
+    /// [`crate::llama::loads::Loads::unload_replaced_helper`] (S-15.37).
+    pub(crate) helper: Option<String>,
 }
 
 /// Takes `applied` into effect in `gate`'s services, `live` holding the
@@ -118,6 +125,15 @@ pub(crate) fn take_effect(
     );
     gate.loads.set_hold(after.hold);
     gate.loads.set_loading(after.loading);
+    // A helper that no longer matches the embedding model or its device
+    // is taken off the list, and unloaded by the apply route (S-15.37).
+    gate.loads
+        .set_embedding_model(after.embedding_model.clone());
+    let helper = gate.loads.apply_embedding(
+        Names::of(before.embedding_model.as_deref()) != Names::of(after.embedding_model.as_deref())
+            || before.loading.embedding_device != after.loading.embedding_device,
+        &after.local_models,
+    );
     gate.chat.set_limits(crate::chat::Limits::from_seconds(
         after.keepalive_seconds,
         after.first_token_seconds,
@@ -143,6 +159,7 @@ pub(crate) fn take_effect(
     Effects {
         removed,
         scan_changed,
+        helper,
     }
 }
 

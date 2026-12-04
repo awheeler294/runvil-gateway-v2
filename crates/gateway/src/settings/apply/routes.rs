@@ -187,6 +187,11 @@ fn post_apply(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
                 let loads = Arc::clone(&services.loads);
                 drop(runtime.spawn(async move { loads.unload_removed(&name).await }));
             }
+            // A replaced embedding helper is unloaded, even mid-reply.
+            if let Some(name) = effects.helper {
+                let loads = Arc::clone(&services.loads);
+                drop(runtime.spawn(async move { loads.unload_replaced_helper(&name).await }));
+            }
             // A new scan folder's models are found at once, a removed
             // one's dropped once they answer nothing (S-19.15, S-19.2).
             if effects.scan_changed {

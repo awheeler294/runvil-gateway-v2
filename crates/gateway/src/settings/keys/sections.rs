@@ -107,7 +107,7 @@ pub(super) const LOCAL: &[Key] = &[
     Key::new("stats_interval_seconds", Whole(0, i64::MAX))
         .said("local.stats_interval_seconds must be a whole number, 0 or more (0 = off)")
         .means("Speed statistics in the log every this many seconds; 0 means off."),
-    Key::new("embedding_model", Text)
+    Key::new("embedding_model", Custom(values::EMBEDDING_MODEL))
         .means("The model that answers embeddings by default. Left out: the built-in default."),
     Key::new("embedding_device", OneOf(&["auto", "cpu", "gpu"]))
         .said("local.embedding_device must be auto, cpu, or gpu")

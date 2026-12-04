@@ -19,6 +19,33 @@ impl Models {
         });
     }
 
+    /// `name` is no longer the helper: its mark is gone and, like a removed
+    /// entry (S-10.27), no new request finds it while those in progress go
+    /// on (S-15.37, S-10.13).
+    pub(crate) fn drop_helper(&self, name: &str) {
+        self.change(name, |entry| {
+            entry.helper = None;
+            entry.replaced = true;
+            entry.removed = true;
+            entry.remembered = super::Kept::default();
+        });
+    }
+
+    /// Whether `name` is a helper an apply replaced that is still going.
+    pub(crate) fn is_replaced(&self, name: &str) -> bool {
+        self.read(|entries| {
+            entries
+                .iter()
+                .any(|entry| entry.name == name && entry.replaced && entry.removed)
+        })
+    }
+
+    /// `name` stays in the list as an ordinary model: a configured entry
+    /// of its name took the helper's place (S-15.37).
+    pub(crate) fn unmark_helper(&self, name: &str) {
+        self.change(name, |entry| entry.helper = None);
+    }
+
     /// `name`'s fixed layers when it is the helper.
     pub(crate) fn helper_layers(&self, name: &str) -> Option<i64> {
         self.read(|entries| {
@@ -50,6 +77,13 @@ impl Models {
             .unwrap_or_else(PoisonError::into_inner);
         if let Some(entry) = entries.iter().find(|entry| entry.helper.is_some()) {
             return entry.name.clone();
+        }
+        if entries
+            .iter()
+            .any(|entry| entry.name == name && entry.replaced && entry.removed)
+        {
+            // The helper of that name was just replaced and is still going.
+            return name.to_owned();
         }
         if !entries.iter().any(|entry| entry.name == name) {
             entries.push(super::Entry::new(name.to_owned()));

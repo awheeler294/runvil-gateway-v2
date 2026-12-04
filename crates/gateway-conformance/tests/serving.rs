@@ -55,3 +55,7 @@ mod embeddings;
 #[cfg(test)]
 #[path = "serving/helper.rs"]
 mod helper;
+
+#[cfg(test)]
+#[path = "serving/choose.rs"]
+mod choose;

@@ -469,3 +469,16 @@ pub(super) const SHA256: Check = Check::new(
     sha256,
     r#"{"type": "string", "pattern": "^\\s*[0-9A-Fa-f]{64}\\s*$"}"#,
 );
+
+/// `[local] embedding_model` (S-15.39 step 1): text of the right length
+/// and shape.
+pub(super) fn embedding_model(value: &Value) -> Option<String> {
+    match value.as_str() {
+        None => Some("{at}.{key}: text".to_owned()),
+        Some(name) => crate::llama::helper::name_problem(name).map(str::to_owned),
+    }
+}
+
+/// A Hugging Face model name: [`embedding_model`], with its shape (E-2.3).
+pub(super) const EMBEDDING_MODEL: Check =
+    Check::new(embedding_model, r#"{"type": "string", "minLength": 1}"#);

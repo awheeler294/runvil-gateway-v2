@@ -311,3 +311,121 @@ kind = \"embedding\"
         (503, Some("model_not_loaded"))
     );
 }
+
+#[tokio::test]
+async fn s15_37_an_apply_takes_a_helper_that_no_longer_matches_off_the_list() {
+    let gate = shared();
+    gate.loads.add_helper(0);
+    // Nothing changed: it stays.
+    assert_eq!(gate.loads.apply_embedding(false, &[]), None);
+    assert_eq!(gate.models.helper_name().as_deref(), Some(DEFAULT));
+    // The model or device changed: off the list and no longer the helper.
+    assert_eq!(
+        gate.loads.apply_embedding(true, &[]).as_deref(),
+        Some(DEFAULT)
+    );
+    assert_eq!(gate.models.helper_name(), None);
+    assert!(
+        !gate
+            .library
+            .local_models()
+            .iter()
+            .any(|entry| entry.name == DEFAULT)
+    );
+    // While it is going, a new helper of that name is not added over it.
+    gate.loads.add_helper(0);
+    assert_eq!(gate.models.helper_name(), None);
+    assert!(gate.library.local_models().is_empty());
+    // Once it is forgotten, the next need adds a new one.
+    gate.models.forget(DEFAULT);
+    gate.loads.add_helper(-1);
+    assert_eq!(gate.models.helper_layers(DEFAULT), Some(-1));
+}
+
+#[tokio::test]
+async fn s15_37_a_configured_entry_of_the_helper_s_name_makes_it_an_ordinary_model() {
+    let gate = shared();
+    gate.loads.add_helper(0);
+    let entry: crate::settings::LocalModel =
+        toml::from_str(&format!("name = \"{DEFAULT}\"\nsource = \"C:/m.gguf\"\n")).unwrap();
+    gate.library.set_local_models(vec![entry.clone()]);
+    assert_eq!(gate.loads.apply_embedding(true, &[entry]), None);
+    assert_eq!(gate.models.helper_layers(DEFAULT), None);
+    assert!(gate.loads.embedding_configured());
+}
+
+#[tokio::test]
+async fn s10_13_a_request_holding_a_replaced_helper_that_would_start_it_again_gets_503() {
+    let gate = shared();
+    let name = gate.loads.add_helper(0);
+    gate.loads.apply_embedding(true, &[]);
+    let error = super::helper::loaded(&gate, &clock(), &name)
+        .await
+        .unwrap_err();
+    assert_eq!(error.status().as_u16(), 503);
+    assert_eq!(error.code(), "model_busy");
+    assert_eq!(
+        error.message(),
+        format!("`{DEFAULT}` was just removed or replaced; try again")
+    );
+}
+
+#[tokio::test]
+async fn s10_13_a_new_request_waits_for_the_replaced_helper_to_go_then_adds_a_new_one() {
+    let gate = shared();
+    gate.loads.add_helper(0);
+    gate.loads.apply_embedding(true, &[]);
+    let waiting = {
+        let gate = Arc::clone(&gate);
+        tokio::spawn(async move { super::helper::name(&gate, &clock()).await })
+    };
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+    assert!(!waiting.is_finished());
+    gate.models.forget(DEFAULT);
+    let name = tokio::time::timeout(std::time::Duration::from_secs(10), waiting)
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    assert_eq!(name, DEFAULT);
+    assert!(gate.models.helper_layers(DEFAULT).is_some());
+}
+
+/// The clocks of a request now, with the limits in effect.
+fn clock() -> crate::chat::limits::Clock {
+    crate::chat::limits::Clock::start(
+        crate::chat::Limits::from_seconds(1, 1, 120),
+        tokio::time::Instant::now(),
+    )
+}
+
+#[tokio::test]
+async fn s8_5_s15_37_the_wait_for_a_replaced_helper_ends_at_the_first_word_limit() {
+    let gate = shared();
+    gate.loads.add_helper(0);
+    gate.loads.apply_embedding(true, &[]);
+    // Nothing ever forgets the old helper: the wait ends at the limit,
+    // with the answer S-8.5 gives.
+    let error = super::helper::name(&gate, &clock()).await.unwrap_err();
+    assert_eq!(error.status().as_u16(), 504);
+    assert_eq!(error.code(), "first_token_timeout");
+}
+
+#[tokio::test]
+async fn s10_27_a_removed_configured_model_is_not_answered_as_a_replaced_helper() {
+    let gate = shared();
+    let entry: crate::settings::LocalModel = toml::from_str(
+        "name = \"own\"
+source = \"C:/m.gguf\"
+kind = \"embedding\"
+",
+    )
+    .unwrap();
+    gate.library.set_local_models(vec![entry]);
+    gate.models.know("own");
+    gate.models.removing("own");
+    let (_, body) = ask(&gate, &json!({"model": "own", "input": "a"})).await;
+    assert_ne!(body["error"]["code"], "model_busy", "{body}");
+}

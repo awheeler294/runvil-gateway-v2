@@ -157,6 +157,8 @@ struct Entry {
     remembered: Kept,
     /// For the default embedding helper (S-15.37): its fixed `--n-gpu-layers`.
     helper: Option<i64>,
+    /// A helper an apply replaced and that is still going (with `removed`).
+    replaced: bool,
 }
 
 impl Entry {
@@ -187,6 +189,7 @@ impl Entry {
             read_without_token: false,
             remembered: Kept::default(),
             helper: None,
+            replaced: false,
         }
     }
 }

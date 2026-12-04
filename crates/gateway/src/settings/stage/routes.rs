@@ -20,6 +20,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 mod answers;
+mod embedding;
 mod revert;
 pub(crate) mod write;
 
@@ -244,6 +245,10 @@ fn put_config(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
             Ok(body) => body,
             Err(error) => return error.structured().into_response(),
         };
+        // S-15.39 step 2, before the edits lock: it asks Hugging Face.
+        if let Err(error) = embedding::verify(&gate, &body).await {
+            return error.structured().into_response();
+        }
         let import = asked.import;
         let written =
             write::staging_write(&gate, (asked, caller), move |_, _| Ok(body), |_, _, _| ()).await;

@@ -18,6 +18,7 @@ use crate::http::Gate;
 use crate::http::error::{ApiError, json as answer};
 use crate::http::registry::operation::{Answer, Content, Marks, Operation, Parameter, Tag, schema};
 use crate::http::registry::{Access, ROUTES, Route, Scope};
+use crate::llama::helper::name_problem;
 
 /// S-15.40's answer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
@@ -199,34 +200,11 @@ fn resolve(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     let model = query_value(request.uri().query().unwrap_or_default(), "model");
     Box::pin(async move {
         let model = model.unwrap_or_default();
-        if let Err(error) = shape(&model) {
-            return error.into_response();
+        if let Some(message) = name_problem(&model) {
+            return ApiError::malformed(message).into_response();
         }
         ok(&gate.loads.resolve(&model).await)
     })
-}
-
-/// The messages of S-15.39's step 1.
-const LENGTH: &str = "local.embedding_model must be a Hugging Face repo id of 1 to 512 characters";
-const SHAPE: &str = "local.embedding_model: the Gateway runs embedding models as GGUF files in the model server; give org/repo or org/repo:QUANT";
-
-/// S-15.39's step 1 for `name`: 1 to 512 characters without control
-/// characters once surrounding spaces are removed, and `org/repo` or
-/// `org/repo:QUANT`.
-fn shape(name: &str) -> Result<(), ApiError> {
-    let name = name.trim();
-    let length = name.chars().count();
-    if !(1..=512).contains(&length) || name.chars().any(char::is_control) {
-        return Err(ApiError::malformed(LENGTH));
-    }
-    let with_quant = if name.contains(':') {
-        name.to_owned()
-    } else {
-        format!("{name}:F16")
-    };
-    crate::download::pick::parse_source(&with_quant)
-        .map(|_| ())
-        .map_err(|_| ApiError::malformed(SHAPE))
 }
 
 #[cfg(test)]

@@ -298,8 +298,9 @@
         },
         "embedding_model": {
           "type": "string",
+          "minLength": 1,
           "description": "The model that answers embeddings by default. Left out: the built-in default.",
-          "x-applies": "next_start"
+          "x-applies": "apply"
         },
         "embedding_device": {
           "type": "string",

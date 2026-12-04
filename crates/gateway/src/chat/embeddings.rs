@@ -36,6 +36,7 @@ use axum::http::{StatusCode, header};
 use axum::response::Response;
 use serde_json::{Map, Value};
 
+use super::limits::Clock;
 use super::online::{self, Route};
 use super::stream::Shape;
 use super::{held, read_object};
@@ -63,6 +64,9 @@ async fn handle(gate: &Gate, request: Request) -> Response {
 /// The answer to `request`, or the failure before any reply started.
 async fn answer(gate: &Gate, mut request: Map<String, Value>) -> Result<Response, ApiError> {
     input::check(&request)?;
+    // The helper's wait and load count against the first-word limit from
+    // here (S-8.5).
+    let clock = Clock::start(gate.chat.limits(), tokio::time::Instant::now());
     // A `model` left out is one that is empty (S-15.32).
     if matches!(request.get("model"), Some(Value::Null))
         || matches!(request.get("model"), Some(Value::String(name)) if name.is_empty())
@@ -76,7 +80,7 @@ async fn answer(gate: &Gate, mut request: Map<String, Value>) -> Result<Response
             return online::answer(&gate.chat, &name, request, false, started, route).await;
         }
         Picked::Local(name) => name,
-        Picked::Helper => helper::name(gate).await,
+        Picked::Helper => helper::name(gate, &clock).await?,
     };
     if let Some(kind) = pick::kind_of(gate, &name)
         && kind != ModelKind::Embedding
@@ -88,8 +92,8 @@ async fn answer(gate: &Gate, mut request: Map<String, Value>) -> Result<Response
     let truncate = request.shift_remove("truncate") != Some(Value::Bool(false));
     // In progress from the moment its model is chosen (S-10.10).
     let in_progress = gate.models.request(&name);
-    if gate.models.helper_layers(&name).is_some() {
-        helper::loaded(gate, &name).await?;
+    if gate.models.helper_layers(&name).is_some() || gate.models.is_replaced(&name) {
+        helper::loaded(gate, &clock, &name).await?;
     }
     let response = retry::send(gate, &name, &mut request, truncate).await?;
     match dimensions.filter(|wanted| !wanted.is_null()) {

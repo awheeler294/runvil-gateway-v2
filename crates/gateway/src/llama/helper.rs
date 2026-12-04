@@ -82,6 +82,33 @@ impl Names {
     }
 }
 
+/// S-15.39 step 1's message for a name too short, too long or holding a
+/// control character.
+const LENGTH: &str = "local.embedding_model must be a Hugging Face repo id of 1 to 512 characters";
+
+/// S-15.39 step 1's message for a name that is not `org/repo` or
+/// `org/repo:QUANT`.
+const SHAPE: &str = "local.embedding_model: the Gateway runs embedding models as GGUF files in the model server; give org/repo or org/repo:QUANT";
+
+/// S-15.39's step 1 for `name`: 1 to 512 characters without control
+/// characters once surrounding spaces are removed, and `org/repo` or
+/// `org/repo:QUANT`; the problem's message when it fails.
+pub(crate) fn name_problem(name: &str) -> Option<&'static str> {
+    let name = name.trim();
+    let length = name.chars().count();
+    if !(1..=512).contains(&length) || name.chars().any(char::is_control) {
+        return Some(LENGTH);
+    }
+    let with_quant = if name.contains(':') {
+        name.to_owned()
+    } else {
+        format!("{name}:{DEFAULT_QUANT}")
+    };
+    crate::download::pick::parse_source(&with_quant)
+        .is_err()
+        .then_some(SHAPE)
+}
+
 /// The helper's `--n-gpu-layers` for `auto` (S-15.37): -1 (every layer on
 /// the card) when some card the model server reports has at least 1 GiB
 /// free or is an Apple chip, else 0.

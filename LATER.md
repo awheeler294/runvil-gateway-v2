@@ -388,6 +388,7 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
   links every build). Until then the owner uses SWAP-IN-NEW-GATEWAY.cmd.
 
 - Embedding helper's resolve route (`GET /admin/embedding-model/resolve`, S-15.41) asks Hugging Face with no token for now, so a private or gated repo answers "not found". Add the caller's own token as the load and download routes do (S-3.8, S-18.13). Noted in 24.10's review fixes.
+- Verifying a chosen embedding model (`PUT /admin/config`, S-15.39 step 2) also asks Hugging Face with no token, so a private or gated repo is refused unless `force` is sent; use the caller's own token as above. Only `PUT /admin/config` verifies; the section and resource routes do not (S-15.39 names the staging request's `force`). Noted in 24.11's review fixes.
 - **Tidying the repo (the owner, 2026-12-03: not yet).** Move the 65
   planning documents from the top level into one folder (needs the owner's
   OK as a new top-level area), and replace sprint/milestone history in code

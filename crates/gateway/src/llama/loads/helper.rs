@@ -51,6 +51,10 @@ impl Loads {
     /// before its file is read (S-9.2).
     pub(crate) fn add_helper(&self, layers: i64) -> String {
         let names = self.embedding_names();
+        if self.loader.models.is_replaced(&names.name) {
+            // Still going after a replacement: no second entry of its name.
+            return names.name;
+        }
         // In the model list before it is marked, so whoever finds it
         // marked finds its entry.
         self.library.add_helper(LocalModel {
@@ -60,6 +64,39 @@ impl Loads {
             ..LocalModel::default()
         });
         self.loader.models.add_helper_once(&names.name, layers)
+    }
+
+    /// What an apply does to the helper (S-15.37, S-2.9): when a configured
+    /// entry of its name took its place it is an ordinary model from now
+    /// on; else, when `changed` (the embedding model's name or download, or
+    /// its device, no longer matches), it is taken off the model list and
+    /// its name is given, for [`Self::unload_replaced_helper`].
+    pub(crate) fn apply_embedding(
+        &self,
+        changed: bool,
+        configured: &[LocalModel],
+    ) -> Option<String> {
+        let models = &self.loader.models;
+        let name = models.helper_name()?;
+        if configured.iter().any(|entry| entry.name == name) {
+            models.unmark_helper(&name);
+            return None;
+        }
+        if !changed {
+            return None;
+        }
+        self.library.remove_helper(&name);
+        models.drop_helper(&name);
+        Some(name)
+    }
+
+    /// Unloads the helper `name` an apply took off the list, even
+    /// mid-reply (as the unload route's `force` does), then forgets it.
+    pub(crate) async fn unload_replaced_helper(&self, name: &str) {
+        if let Err(error) = self.unload_known(name, true).await {
+            tracing::warn!("the replaced embedding helper \"{name}\" was not unloaded: {error:?}");
+        }
+        self.loader.models.forget(name);
     }
 
     /// Whether a model with exactly the embedding model's name is in the

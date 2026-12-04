@@ -1034,3 +1034,10 @@ rerun-and-ignored.
   scopes and online routes, 33 s), nothing else of mine running.
 - **Cause (not yet checked):** probably CPU starvation, not the code: the
   run was 514 s and 31 tests were slow. Not looked into further.
+
+## A template time-limit test failed once in 24.11's check run (2026-12-03)
+
+- **Which test:** `gateway::llama::template_check::limits::tests::s11_20_the_worst_admitted_template_fills_the_limit_in_time`.
+- **What it printed:** a timing failure (the parse took longer than the test's allowance), as reported by the 24.11 helper; it passed alone afterwards.
+- **What else was running:** the 24.11 helper's whole gateway nextest run (2,761 tests in parallel) on a laptop also busy with other sessions.
+- **Cause (not yet checked):** CPU starvation; the test measures wall-clock time. To make it robust (e.g. a larger allowance under load, or measuring CPU time), test-first.

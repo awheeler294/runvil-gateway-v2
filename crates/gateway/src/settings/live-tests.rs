@@ -168,3 +168,20 @@ fn s2_9_s19_15_scan_folders_take_effect_at_apply() {
         .applies();
     assert_eq!(when, Applies::Apply);
 }
+
+#[test]
+fn s15_39_s15_37_the_embedding_model_takes_effect_at_apply() {
+    let path = Path::new("gateway.toml");
+    let live = Live::new(parse(path, RUNNING).unwrap());
+    let applied = format!("{APPLIED}[local]\nembedding_model = \"acme/embed:Q8_0\"\n");
+    let (before, after) = live.apply(parse(path, &applied).unwrap());
+    assert_eq!(before.embedding_model, None);
+    assert_eq!(after.embedding_model.as_deref(), Some("acme/embed:Q8_0"));
+    assert!(!not_yet_live("local.embedding_model"));
+    let when = crate::settings::view::entries::SETTINGS
+        .iter()
+        .find(|setting| setting.name == "local.embedding_model")
+        .unwrap()
+        .applies();
+    assert_eq!(when, Applies::Apply);
+}

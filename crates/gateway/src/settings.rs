@@ -492,3 +492,7 @@ mod tests;
 #[cfg(test)]
 #[path = "settings/checks-tests.rs"]
 mod checks_tests;
+
+#[cfg(test)]
+#[path = "settings/embedding-tests.rs"]
+mod embedding_tests;

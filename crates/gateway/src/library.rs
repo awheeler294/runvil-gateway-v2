@@ -232,6 +232,20 @@ impl Library {
         *list = Arc::new(entries);
     }
 
+    /// Takes the helper's entry `name` off the list (S-15.37).
+    pub(crate) fn remove_helper(&self, name: &str) {
+        let mut list = self
+            .local_models
+            .write()
+            .unwrap_or_else(PoisonError::into_inner);
+        let entries: Vec<LocalModel> = list
+            .iter()
+            .filter(|entry| entry.name != name)
+            .cloned()
+            .collect();
+        *list = Arc::new(entries);
+    }
+
     /// Adds the helper's entry `helper` to the list, unless the list has
     /// an entry of its name (S-15.37).
     pub(crate) fn add_helper(&self, helper: LocalModel) {
