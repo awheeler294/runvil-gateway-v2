@@ -12009,6 +12009,92 @@
         }
       }
     },
+    "/v1/rerank": {
+      "post": {
+        "operationId": "create_rerank",
+        "description": "Scores documents against a query in the rerank shape of llama-server, Jina and Cohere. Only models of kind `classifier` answer. `model`, `query` and `documents` (a list of texts) are needed; `top_n`, when given, is a whole number from 0 up. Other fields go to the model unchanged. Needs the key or the sign-in cookie.",
+        "tags": [
+          "Serving routes for local models"
+        ],
+        "x-applies": "none",
+        "x-scope": "read",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "example": {
+                "model": "bge-reranker-v2-m3",
+                "query": "which is a fruit?",
+                "documents": [
+                  "a car",
+                  "an apple",
+                  "a road"
+                ],
+                "top_n": 2
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The results, each with its document's `index` and `relevance_score`, as the model server ordered them.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "example": {
+                  "model": "bge-reranker-v2-m3",
+                  "results": [
+                    {
+                      "index": 1,
+                      "relevance_score": 0.97
+                    },
+                    {
+                      "index": 0,
+                      "relevance_score": 0.02
+                    }
+                  ],
+                  "usage": {
+                    "prompt_tokens": 20,
+                    "total_tokens": 20
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/responses": {
       "post": {
         "operationId": "create_response",

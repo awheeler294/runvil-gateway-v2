@@ -110,6 +110,7 @@ export interface Routes {
     | "/v1/embeddings"
     | "/v1/messages"
     | "/v1/messages/count_tokens"
+    | "/v1/rerank"
     | "/v1/responses"
     | "/v1/tools/web_search";
   PUT:

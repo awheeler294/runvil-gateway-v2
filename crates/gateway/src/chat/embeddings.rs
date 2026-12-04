@@ -28,10 +28,13 @@ mod pick;
 mod retry;
 mod routes;
 
+pub(super) use pick::kind_of;
+
 use std::io;
 
 use axum::body::{Body, Bytes, to_bytes};
 use axum::extract::Request;
+use axum::http::response::Parts;
 use axum::http::{StatusCode, header};
 use axum::response::Response;
 use serde_json::{Map, Value};
@@ -85,7 +88,11 @@ async fn answer(gate: &Gate, mut request: Map<String, Value>) -> Result<Response
     if let Some(kind) = pick::kind_of(gate, &name)
         && kind != ModelKind::Embedding
     {
-        return Err(kind_mismatch(&public_name(&name), kind));
+        return Err(kind_mismatch(
+            &public_name(&name),
+            kind,
+            ModelKind::Embedding,
+        ));
     }
     let dimensions = request.shift_remove("dimensions");
     // `truncate` is true unless it is `false` (S-15.34).
@@ -107,15 +114,17 @@ async fn answer(gate: &Gate, mut request: Map<String, Value>) -> Result<Response
     }
 }
 
-/// The refusal of a local model of the wrong kind (C-11.3, S-16.5's words).
-fn kind_mismatch(shown: &str, kind: ModelKind) -> ApiError {
+/// The refusal of a local model of the wrong kind, the route needing a
+/// model of kind `wanted` (C-11.3, S-16.5's words).
+pub(super) fn kind_mismatch(shown: &str, kind: ModelKind, wanted: ModelKind) -> ApiError {
     ApiError::new(
         StatusCode::BAD_REQUEST,
         ErrorType::InvalidRequest,
         "kind_mismatch",
         format!(
-            "The model `{shown}` is a {} model; this route needs a embedding model.",
-            kind.name()
+            "The model `{shown}` is a {} model; this route needs a {} model.",
+            kind.name(),
+            wanted.name()
         ),
     )
 }
@@ -127,14 +136,9 @@ async fn width_checked(
     wanted: &Value,
     shown: &str,
 ) -> Result<Response, ApiError> {
-    let (mut parts, body) = response.into_parts();
-    // The body comes within the stall limit like any plain reply's (S-8.6);
-    // one that breaks or stalls is cut off with nothing added, as the
-    // other routes cut one off.
-    let Ok(bytes) = to_bytes(body, ANSWER_LIMIT).await else {
-        let cut =
-            futures_util::stream::once(async { Err::<Bytes, _>(io::Error::other("cut off")) });
-        return Ok(Response::from_parts(parts, Body::from_stream(cut)));
+    let (parts, bytes) = match whole(response).await {
+        Ok(read) => read,
+        Err(cut) => return Ok(*cut),
     };
     let width = serde_json::from_slice::<Value>(&bytes)
         .ok()
@@ -147,9 +151,30 @@ async fn width_checked(
             format!("'dimensions' is not supported by {shown}."),
         ));
     }
+    Ok(rebuilt(parts, bytes))
+}
+
+/// The head and the whole body of `response`. The body comes within the
+/// stall limit like any plain reply's (S-8.6); one that breaks or stalls
+/// is cut off with nothing added, as the other routes cut one off: that
+/// reply is the `Err`.
+pub(super) async fn whole(response: Response) -> Result<(Parts, Bytes), Box<Response>> {
+    let (parts, body) = response.into_parts();
+    if let Ok(bytes) = to_bytes(body, ANSWER_LIMIT).await {
+        return Ok((parts, bytes));
+    }
+    let cut = futures_util::stream::once(async { Err::<Bytes, _>(io::Error::other("cut off")) });
+    Err(Box::new(Response::from_parts(
+        parts,
+        Body::from_stream(cut),
+    )))
+}
+
+/// A reply of `parts` with `bytes` as its body, its length worked out again.
+pub(super) fn rebuilt(mut parts: Parts, bytes: Bytes) -> Response {
     parts.headers.remove(header::CONTENT_LENGTH);
     parts.headers.remove(header::TRANSFER_ENCODING);
-    Ok(Response::from_parts(parts, Body::from(bytes)))
+    Response::from_parts(parts, Body::from(bytes))
 }
 
 /// The width of `answer`'s first vector: a list's length, or a base64

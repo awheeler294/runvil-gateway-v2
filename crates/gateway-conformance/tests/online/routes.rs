@@ -21,6 +21,15 @@ const ANTHROPIC: &str = "[[endpoint]]\nid = \"anth\"\nprotocol = \"anthropic\"\n
     base_url = \"https://api.anthropic.com/v1\"\napi_key = \"sk-anth-key\"\n\n\
     [[model]]\nname = \"anth/chat\"\nendpoints = [\"anth\"]\n";
 
+/// A classifier on the fake provider's connection, for rerank.
+const RERANKER: &str = "[[model]]
+name = \"fake/rerank\"
+upstream = \"real-rerank-1\"
+\n    kind = \"classifier\"
+context = 8192
+endpoints = [\"fake\"]
+";
+
 /// `POST path` with `headers` and `body`, its body read whole whether
 /// framed by `Content-Length` or chunked (a stream).
 fn send(setup: &Setup, path: &str, headers: &[&str], body: &Value) -> RawResponse {
@@ -116,7 +125,7 @@ fn s3_7_s16_4_s16_5_refusals_come_before_anything_is_sent() {
     );
     let bearer = setup.found.bearer();
     let key = [bearer.as_str()];
-    let cases: [(&str, bool, &str, u16, &str, &str); 10] = [
+    let cases: [(&str, bool, &str, u16, &str, &str); 12] = [
         ("/v1/completions", false, "fake/chat", 401, "unauthorized", "Online models need the Gateway's API key: send Authorization: Bearer <key>."),
         ("/v1/responses", false, "fake/chat", 401, "unauthorized", "Online models need the Gateway's API key: send Authorization: Bearer <key>."),
         ("/v1/completions", false, "nope", 404, "model_not_found", "The model `nope` does not exist."),
@@ -126,11 +135,13 @@ fn s3_7_s16_4_s16_5_refusals_come_before_anything_is_sent() {
         ("/v1/responses", true, "fake/embed", 400, "kind_mismatch", "The model `fake/embed` is a embedding model; this route needs a chat model."),
         ("/v1/embeddings", true, "fake/chat", 400, "kind_mismatch", "The model `fake/chat` is a chat model; this route needs a embedding model."),
         ("/v1/embeddings", true, "anth/chat", 400, "route_unsupported", "`/v1/embeddings` is not available for the online model `anth/chat`"),
+        ("/v1/rerank", true, "fake/chat", 400, "kind_mismatch", "The model `fake/chat` is a chat model; this route needs a classifier model."),
+        ("/v1/rerank", true, "anth/chat", 400, "route_unsupported", "`/v1/rerank` is not available for the online model `anth/chat`"),
         // The key comes first: a keyless caller learns nothing more.
         ("/v1/responses", false, "anth/chat", 401, "unauthorized", "Online models need the Gateway's API key: send Authorization: Bearer <key>."),
     ];
     for (path, keyed, model, status, code, message) in cases {
-        let body = json!({"model": model, "prompt": "a", "input": "a"});
+        let body = json!({"model": model, "prompt": "a", "input": "a", "query": "a", "documents": ["a"]});
         let answer = send(&setup, path, if keyed { &key } else { &[] }, &body);
         let (got, _, got_code, got_message) = refusal(&answer);
         assert_eq!((got, got_code.as_str(), got_message.as_str()), (status, code, message), "{path} {model}");
@@ -234,5 +245,41 @@ fn s16_4_s4_8_anthropic_messages_are_refused_on_an_openai_connection() {
         );
     }
     assert!(setup.sent().is_empty(), "nothing is sent");
+    setup.finish();
+}
+
+#[test]
+fn s15_43_s16_5_rerank_is_passed_on_to_a_classifier_and_its_answer_names_the_model_asked() {
+    let setup = Setup::new(
+        "s15_43_online_rerank_passed_on",
+        &ProviderConfig::default(),
+        &key_line(),
+        RERANKER,
+    );
+    let bearer = setup.found.bearer();
+    let body = json!({"model": "fake/rerank", "query": "red fruit",
+        "documents": ["a car", "a red apple", "a road"], "top_n": 2, "client_run_id": "r"});
+    let answer = send(&setup, "/v1/rerank", &[&bearer], &body);
+    assert_eq!(answer.status, 200, "{}", answer.text());
+    let reply = answer.json().unwrap();
+    // The provider named its own model; the answer names the one asked.
+    assert_eq!(reply["model"], "fake/rerank");
+    let results = reply["results"].as_array().unwrap();
+    assert_eq!(results.len(), 2);
+    assert_eq!(results[0]["index"], 1);
+    let sent = setup.sent();
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].path(), "/v1/rerank");
+    // The upstream model name, S-8.17's fields removed, the rest as sent.
+    assert_eq!(
+        sent[0].body,
+        json!({"model": "real-rerank-1", "query": "red fruit",
+            "documents": ["a car", "a red apple", "a road"], "top_n": 2})
+        .to_string()
+    );
+    assert_eq!(
+        sent[0].header("authorization"),
+        Some(format!("Bearer {PROVIDER_KEY}").as_str())
+    );
     setup.finish();
 }

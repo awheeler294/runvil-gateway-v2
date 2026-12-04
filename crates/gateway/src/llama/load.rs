@@ -168,7 +168,7 @@ impl Loader {
         // embedding model starts in embedding mode (S-15.33).
         let facts = crate::library::facts::at_load(model, file, quant);
         let fields = Fields::of(model, facts.embedding);
-        let inputs = self.inputs(help, fields.kind == ModelKind::Embedding, name);
+        let inputs = self.inputs(help, fields.kind, name);
         let options = inputs.options(model);
         let launch = Launch {
             program,
@@ -266,7 +266,7 @@ impl Loader {
     fn inputs(
         &self,
         help: std::sync::Arc<help::Help>,
-        embedding: bool,
+        kind: ModelKind,
         name: &str,
     ) -> options::Inputs {
         options::Inputs {
@@ -275,7 +275,8 @@ impl Loader {
             hold: self.hold_now(),
             home: self.home.clone(),
             templates: self.templates_dir.clone(),
-            embedding,
+            embedding: kind == ModelKind::Embedding,
+            rerank: kind == ModelKind::Classifier,
             helper_layers: self.models.helper_layers(name),
         }
     }

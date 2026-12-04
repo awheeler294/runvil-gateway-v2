@@ -110,11 +110,12 @@ pub(super) fn check_passed(
             ),
         ));
     }
-    // Embeddings need an embedding model, every other route a chat model.
-    let wanted = if path == "/v1/embeddings" {
-        "embedding"
-    } else {
-        "chat"
+    // Embeddings need an embedding model, rerank a classifier, every
+    // other route a chat model.
+    let wanted = match path.rsplit('/').next() {
+        Some("embeddings") => "embedding",
+        Some("rerank") => "classifier",
+        _ => "chat",
     };
     kind(model, wanted)
 }

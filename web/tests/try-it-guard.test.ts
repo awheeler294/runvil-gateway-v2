@@ -161,6 +161,7 @@ const VERDICTS: Readonly<Record<string, string>> = {
   "POST /v1/completions": "light",
   // Embeddings (milestone 24.9): change no settings; a model named loads on request.
   "POST /v1/embeddings": "light",
+  "POST /v1/rerank": "light",
   // Anthropic Messages and their count (milestone 19.13): they change no settings.
   "POST /v1/messages": "light",
   "POST /v1/messages/count_tokens": "light",
@@ -178,7 +179,7 @@ test("e2_4_try_it_every_route_of_the_committed_description_has_its_verdict", () 
   const doc = readApiDoc(committed);
   assert.ok(doc !== undefined);
   const found = Object.fromEntries(doc.groups.flatMap((group) => group.routes).map((route) => [route.key, short(route.tryIt)]));
-  assert.equal(Object.keys(VERDICTS).length, 136);
+  assert.equal(Object.keys(VERDICTS).length, 137);
   assert.deepEqual(found, VERDICTS, "a route added, removed or changed needs its verdict written here");
 });
 

@@ -76,9 +76,15 @@ impl Setup {
             fs::create_dir_all(file.parent().unwrap()).unwrap();
             fs::write(&file, b"GGUF for the fake").unwrap();
             let source = file.display().to_string().replace('\\', "/");
+            // A name ending `-rerank` is a classifier (S-9.2, S-15.44).
+            let kind = if name.ends_with("-rerank") {
+                "kind = \"classifier\"\n"
+            } else {
+                ""
+            };
             writeln!(
                 text,
-                "[[local_model]]\nname = \"{name}\"\nsource = \"{source}\"\n"
+                "[[local_model]]\nname = \"{name}\"\nsource = \"{source}\"\n{kind}"
             )
             .unwrap();
         }

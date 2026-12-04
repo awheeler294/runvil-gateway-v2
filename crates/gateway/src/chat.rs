@@ -41,6 +41,7 @@ mod messages;
 mod on_request;
 pub(crate) mod online;
 mod read;
+mod rerank;
 mod responses;
 mod routes;
 mod sse;
@@ -191,8 +192,12 @@ async fn monitored(gate: &Gate, request: Request, round: Round) -> Response {
 
 /// The request's body, which must be a JSON object (S-4.2).
 async fn read_object(request: Request) -> Result<Map<String, Value>, ApiError> {
-    let bytes = read_body(request).await?;
-    let request: Value = serde_json::from_slice(&bytes)
+    object_of(&read_body(request).await?)
+}
+
+/// `bytes` as the JSON object a body must be (S-4.2).
+fn object_of(bytes: &[u8]) -> Result<Map<String, Value>, ApiError> {
+    let request: Value = serde_json::from_slice(bytes)
         .map_err(|error| ApiError::malformed(format!("request body is not valid JSON: {error}")))?;
     match request {
         Value::Object(request) => Ok(request),
@@ -453,3 +458,7 @@ mod count_tests;
 #[cfg(test)]
 #[path = "chat/embeddings-tests.rs"]
 mod embeddings_tests;
+
+#[cfg(test)]
+#[path = "chat/rerank-tests.rs"]
+mod rerank_tests;

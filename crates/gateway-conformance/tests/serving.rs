@@ -12,7 +12,8 @@
 //! (OpenAI Responses, S-4.9, S-5.5), `messages.rs` (Anthropic Messages
 //! and their count, S-4.6 to S-4.8), `embeddings.rs` (embeddings, C-15.1,
 //! S-15.31), `helper.rs` (the default embedding helper, S-15.32, S-15.36,
-//! S-15.37, S-15.40 to S-15.42, S-10.13) and `errors.rs` (every serving
+//! S-15.37, S-15.40 to S-15.42, S-10.13), `rerank.rs` (rerank, C-15.2,
+//! S-15.43, S-15.44) and `errors.rs` (every serving
 //! route's errors and what reaches the model server, S-4.2, S-4.18,
 //! S-4.19).
 
@@ -55,6 +56,10 @@ mod embeddings;
 #[cfg(test)]
 #[path = "serving/helper.rs"]
 mod helper;
+
+#[cfg(test)]
+#[path = "serving/rerank.rs"]
+mod rerank;
 
 #[cfg(test)]
 #[path = "serving/choose.rs"]

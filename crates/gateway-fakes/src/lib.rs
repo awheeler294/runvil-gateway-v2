@@ -36,6 +36,7 @@ pub mod llama;
 mod process;
 pub mod provider;
 pub mod record;
+mod rerank;
 pub mod rule;
 mod testdir;
 

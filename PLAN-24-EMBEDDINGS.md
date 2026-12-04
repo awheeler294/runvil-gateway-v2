@@ -87,3 +87,13 @@ Left: the library's hidden repos (S-19.5) still read the embedding model at star
 - The wait in `helper::name` ends at the request's first-word limit (S-8.5) with the 504 `first_token_timeout`; the clock now starts at the top of the embeddings request and is shared with the helper's load.
 - Only `PUT /admin/config` verifies a chosen model (S-15.39 ties `force` to that staging request); verifying uses no Hugging Face token, so a private repo needs `force` (on LATER.md with the resolve line).
 - `LENGTH` and `SHAPE` in `llama/helper.rs` are private.
+
+## Done: 24.12 (sprint 24, feature 21: rerank)
+
+The Gateway now answers `POST /v1/rerank` (key or cookie; a read key may call it, E-1.18): the body is checked first (`model`, `query` not empty after trimming, `documents` a non-empty list of texts, `top_n` a whole number from 0, none of the four named twice), the model is chosen as on embeddings, a local or online model that is not a classifier is a 400 `kind_mismatch`, a local classifier is started with `--reranking` after the Gateway's options and before `extra_args` unless `extra_args` hold `--rerank` or `--reranking` (S-15.44), and the request goes to the model server's or the provider's `/rerank` as it came. The answer's results must each hold `index` and `relevance_score` (else 502 `upstream_protocol`) and its `model` is the name the request used.
+
+Files: `chat/rerank.rs`, `chat/rerank/{input,routes}.rs`, `chat/embeddings.rs` (`kind_mismatch`, `whole`, `rebuilt` shared), `chat/online/checks.rs`, `llama/options.rs` (`Inputs::rerank`), `llama/load.rs`, the fakes (`rerank.rs`, a rerank route on both), conformance `serving/rerank.rs`, `online/routes.rs`, `not-yet-built.txt`, `docs/` and the page's generated types, `web/tests/try-it-guard.test.ts` (one line).
+
+A model is a classifier only when its entry says `kind = "classifier"` (S-15.43, S-15.44); a file cannot make it one, so a model of unknown kind gets `kind_mismatch` on rerank.
+
+Left: the request slot (S-8.12, S-8.15) and request id (S-8.17); a real-model check (24.13). Page: nothing.

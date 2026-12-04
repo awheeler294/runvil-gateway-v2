@@ -2,7 +2,8 @@
 //! (not `/chat/completions`) answers a `text_completion`, and
 //! `POST <any>/responses` a `response`, each holding the reply's text and
 //! the request's `model`; `POST <any>/embeddings` answers one vector of three
-//! numbers for each input item. With `"stream": true`: one completion chunk and
+//! numbers for each input item; `POST <any>/rerank` answers each document's
+//! index and score ([`rerank_results`]) under the provider's own model name. With `"stream": true`: one completion chunk and
 //! `data: [DONE]`; or the Responses events `response.created` and
 //! `response.completed`, with no `data: [DONE]`, as OpenAI sends them.
 
@@ -10,6 +11,7 @@ use axum::response::Response;
 use serde_json::{Value, json};
 
 use crate::http::{answer, embedding_items, json as json_answer};
+use crate::rerank::rerank_results;
 
 /// Which route.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,6 +22,8 @@ pub(super) enum Route {
     Responses,
     /// `<any>/embeddings`.
     Embeddings,
+    /// `<any>/rerank`.
+    Rerank,
 }
 
 impl Route {
@@ -27,6 +31,8 @@ impl Route {
     pub(super) fn of(path: &str) -> Option<Self> {
         if path.ends_with("/embeddings") {
             Some(Self::Embeddings)
+        } else if path.ends_with("/rerank") {
+            Some(Self::Rerank)
         } else if path.ends_with("/responses") {
             Some(Self::Responses)
         } else if path.ends_with("/completions") && !path.ends_with("/chat/completions") {
@@ -52,6 +58,10 @@ pub(super) fn answer_route(route: Route, body: &Value, reply: &str) -> Response 
         )
     };
     match route {
+        Route::Rerank => json_answer(
+            200,
+            &json!({"model": model, "results": rerank_results(body)}),
+        ),
         Route::Embeddings => {
             let items = embedding_items(&body["input"]);
             let data: Vec<Value> = (0..items)

@@ -16,12 +16,21 @@ use crate::llama::template::Thinking;
 /// A gate knowing `local` models (each ready on its port, as chat models
 /// except the `embedding` ones) and the online models `online`.
 fn gate_for(local: &[(&str, u16)], embedding: &[&str], online: &[&str]) -> Arc<Gate> {
+    gate_of_kind(local, (embedding, ModelKind::Embedding), online)
+}
+
+/// [`gate_for`], the models of `others` listed as the kind given.
+pub(super) fn gate_of_kind(
+    local: &[(&str, u16)],
+    (others, kind): (&[&str], ModelKind),
+    online: &[&str],
+) -> Arc<Gate> {
     let known: Vec<(&str, Option<u16>)> = local.iter().map(|(n, p)| (*n, Some(*p))).collect();
     let gate = gate_with(&known, &[], online);
     for (name, port) in local {
-        if embedding.contains(name) {
+        if others.contains(name) {
             let fields = Fields {
-                kind: ModelKind::Embedding,
+                kind,
                 ..Fields::default()
             };
             let listing = Listing {

@@ -55,7 +55,6 @@ S-3.3  partly built: the 403 for `/auth` from another computer has only an insid
 S-3.4  partly built: the routes it lists that are not built yet join as they are built; the 403 for another computer has only inside tests (an outside test needs an address other computers reach)
 S-3.5  partly built: the home-network listener, where the check does not apply (S-2.28), has only an inside test
 S-3.6  partly built: keyless requests never reach the routes built so far that need the key (every built route is tried, inside and outside); embeddings are built; the embedding model's routes, the replies routes and the settings routes come with those
-S-3.7  partly built: rerank (feature 21); chats, old-style completions, Responses, Anthropic Messages and embeddings are built
 S-3.8  partly built: `GET /admin/download-progress` (S-18.26)
 S-3.9  partly built: `GET /admin/library`, `GET /admin/system`, `GET /admin/load-progress` and the load and unload answers hide paths; `GET /admin/status` and the download routes come with those routes
 S-3.11  partly built: codes are made and shown in the library and `/admin/status`, and taken back by the load, unload and load-progress routes, by `GET /admin/status?model=` and by `POST /models/load` and `POST /models/unload`; `POST /admin/validate-model` (S-9.20) takes them too; the routes of later features that take a model come with them
@@ -342,12 +341,8 @@ S-15.30
 S-15.31  partly built: waiting for a request slot and the share it costs (S-8.12, S-8.15), the request id (S-8.17)
 S-15.38  partly built: the waiting and time limits of sections 8 and 10 for embeddings (the request slot, S-8.12)
 S-15.40  partly built: `embedding_model` is the setting as read at start; an applied change comes with S-15.39 (milestone 24.11)
-S-15.43
-S-15.44
+S-15.43  partly built: waiting for a request slot and the share it costs (S-8.12, S-8.15), the request id (S-8.17)
 S-15.45
-S-16.4  partly built: embeddings and rerank (feature 21)
-S-16.5  partly built: rerank (feature 21); chats, old-style completions, Responses, Anthropic Messages and embeddings check it
-S-16.6  partly built: embeddings and rerank (feature 21)
 S-16.7  partly built: the request id (S-8.17, feature 18)
 S-16.10  partly built: request ids and cancelling (S-8.17 to S-8.21, feature 18)
 S-16.17  partly built: the request id (S-8.17, feature 18)
@@ -533,10 +528,9 @@ C-8.4
 C-8.5  partly built: of the routes the new page calls, `GET /admin/system`, `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `POST /admin/unload-model`, `GET /admin/load-progress`, `POST /admin/library/remove`, `POST /admin/library/remove-preview`, `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` with its `/versions` and `/readme`, `POST /admin/downloads`, `GET /admin/downloads`, `DELETE /admin/downloads/{id}`, `GET /admin/config`, `PUT /admin/config`, `GET /admin/config-pending`, `GET /admin/config-dirty`, `POST /admin/config-apply`, `POST /admin/config-revert`, `GET /admin/cloud-models` with its refresh, `GET`, `POST` and `DELETE /admin/endpoints`, `GET /admin/profiles`, `GET /admin/status` and `POST /admin/switch-profile` are built; the routes of the page's later screens come with those screens
 C-10.4  partly built: the routes not built yet (the other `/admin/config*` routes, `/admin/restart`, `/admin/chat-templates`) are kept to this computer when they come; the built ones are tested
 C-11.2  partly built: only the rows the MVP can produce (400 `malformed_request`, 401, 404 `model_not_found` and `not_found` (web search not set up), the backend's own 4xx and 5xx, 429 `upstream_rate_limited`, 502 `upstream_transport`, `upstream_connect` and `upstream_protocol`, 503 `model_provisioning`, `model_loading` and `upstream_unavailable` (web search with no key)); every other row
-C-11.3  partly built: 400 `kind_mismatch` for a local model of the wrong kind (online chats and embeddings, local and online, check it, S-16.5; local chats and the other chat routes do not yet, feature 15; rerank, feature 21)
+C-11.3  partly built: 400 `kind_mismatch` for a local model of the wrong kind (online chats, embeddings and rerank, local and online, check it, S-16.5; local chats and the other chat routes do not yet, feature 15)
 C-13.1
 C-13.2
-C-15.2
 C-15.3
 C-15.4
 C-15.5

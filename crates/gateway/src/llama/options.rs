@@ -113,16 +113,24 @@ impl LoadOptions {
     /// model's `extra_args`, unless they hold `--embedding` or
     /// `--embeddings` (S-15.33).
     fn embedding_mode(&mut self) {
-        if self
-            .extra_args
-            .iter()
-            .any(|arg| arg == "--embedding" || arg == "--embeddings")
-        {
+        self.mode("--embeddings", ["--embedding", "--embeddings"]);
+    }
+
+    /// Adds `--reranking` the same way, unless `extra_args` hold `--rerank`
+    /// or `--reranking` (S-15.44).
+    fn rerank_mode(&mut self) {
+        self.mode("--reranking", ["--rerank", "--reranking"]);
+    }
+
+    /// Adds `option` after the Gateway's own options and before the model's
+    /// `extra_args`, unless they hold one of `written`.
+    fn mode(&mut self, option: &str, written: [&str; 2]) {
+        if self.extra_args.iter().any(|arg| written.contains(&&**arg)) {
             return;
         }
         let at = self.args.len().saturating_sub(self.extra_args.len());
-        self.args.insert(at, "--embeddings".into());
-        tracing::info!("starting in embedding mode (--embeddings)");
+        self.args.insert(at, option.into());
+        tracing::info!("starting in {} mode ({option})", &option[2..]);
     }
 
     /// Puts `--n-gpu-layers <layers> --fit off` among the Gateway's own
@@ -191,6 +199,9 @@ pub(crate) struct Inputs {
     /// Whether the model's file makes it an embedding model (S-9.16), which
     /// starts in embedding mode (S-15.33).
     pub(crate) embedding: bool,
+    /// Whether its entry says `kind = "classifier"`, which starts it in
+    /// rerank mode (S-15.44).
+    pub(crate) rerank: bool,
     /// For the default embedding helper: its fixed `--n-gpu-layers`, with
     /// `--fit off` (S-15.37).
     pub(crate) helper_layers: Option<i64>,
@@ -208,6 +219,9 @@ impl Inputs {
         );
         if self.embedding {
             options.embedding_mode();
+        }
+        if self.rerank {
+            options.rerank_mode();
         }
         if let Some(layers) = self.helper_layers {
             options.fixed_layers(layers);
@@ -359,3 +373,7 @@ mod memory_tests;
 #[cfg(test)]
 #[path = "options/embedding-tests.rs"]
 mod embedding_tests;
+
+#[cfg(test)]
+#[path = "options/rerank-tests.rs"]
+mod rerank_tests;

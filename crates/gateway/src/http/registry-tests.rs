@@ -231,13 +231,14 @@ fn r25_s4_16_refused_paths_are_not_found_unless_served_with_the_method() {
 
 /// The serving routes that answer a model request, which a `read` key may
 /// use (E-1.18); a new one is listed here by hand.
-const MODEL_REQUESTS: [&str; 8] = [
+const MODEL_REQUESTS: [&str; 9] = [
     "/v1/chat/completions",
     "/v1/chat/completions/count_tokens",
     "/v1/completions",
     "/v1/embeddings",
     "/v1/messages",
     "/v1/messages/count_tokens",
+    "/v1/rerank",
     "/v1/responses",
     "/v1/tools/web_search",
 ];

@@ -131,7 +131,7 @@ fn makes_no_embeddings(gate: &Gate, name: &str) -> bool {
 /// while it is ready (its file read at the load, S-9.16), else as its
 /// entry's `kind` says; `None` when neither tells (nothing is read from
 /// disk, decision 505).
-pub(super) fn kind_of(gate: &Gate, name: &str) -> Option<ModelKind> {
+pub(in crate::chat) fn kind_of(gate: &Gate, name: &str) -> Option<ModelKind> {
     gate.models.listed_kind(name).or_else(|| {
         gate.library
             .local_models()

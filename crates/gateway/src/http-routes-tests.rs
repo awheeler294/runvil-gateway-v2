@@ -32,6 +32,7 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         ),
         ("POST", "/v1/completions", Access::KeyOrLoopbackTrust),
         ("POST", "/v1/embeddings", Access::KeyOrCookie),
+        ("POST", "/v1/rerank", Access::KeyOrCookie),
         ("POST", "/v1/responses", Access::KeyOrLoopbackTrust),
         ("POST", "/v1/messages", Access::KeyOrLoopbackTrust),
         (

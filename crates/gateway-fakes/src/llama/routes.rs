@@ -13,6 +13,8 @@
 //! - `POST /v1/embeddings` answers one vector of three numbers for each
 //!   input item (a text, or a list of tokens, counts as one), as a list of
 //!   numbers or, with `encoding_format` `base64`, 12 bytes of text.
+//! - `POST /v1/rerank` answers each document's index and a score, the share of
+//!   the query's words it holds ([`rerank_results`]), best first, cut to `top_n`.
 //! - `POST /v1/messages/count_tokens` answers `{"input_tokens": <n>}`, one
 //!   token per four characters of `messages` written as JSON.
 
@@ -23,6 +25,7 @@ use serde_json::{Value, json};
 
 use super::server::Shared;
 use crate::http::{Received, embedding_items, json};
+use crate::rerank::rerank_results;
 
 /// `POST /apply-template`.
 pub(super) fn apply_template(shared: &Shared, received: &Received) -> Response {
@@ -46,6 +49,16 @@ pub(super) fn apply_template(shared: &Shared, received: &Received) -> Response {
         let _ = write!(prompt, "tools:{tools};");
     }
     json(200, &json!({"prompt": prompt}))
+}
+
+/// `POST /v1/rerank`.
+pub(super) fn rerank(shared: &Shared, received: &Received) -> Response {
+    let body = body_of(received);
+    json(
+        200,
+        &json!({"model": shared.setup.args.model_name(), "results": rerank_results(&body),
+            "usage": {"prompt_tokens": 1, "total_tokens": 1}}),
+    )
 }
 
 /// `POST /v1/embeddings`.
