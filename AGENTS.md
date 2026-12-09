@@ -1,181 +1,73 @@
 # Rules for contributors
 
-The binding rules for every session are in [CLAUDE.md](CLAUDE.md); the plan
-is [PLAN.md](PLAN.md).
+The binding rules for every session. The clean-room and source-access rules are
+in [clean-room.md](clean-room.md); the process, spec, test, build, page, git,
+and machine-safety rules are in [process.md](process.md). The plan is
+[PLAN.md](PLAN.md).
 
-## Checks before a change is done
+## Definitions
 
-Run each of these from the repository root, one at a time. All must pass
-before every push (there is no CI for the MVP):
+Seven terms have exactly one meaning each, everywhere in this repository: code comments, docs, rulebooks, and plans. Write them capitalized.
 
-```sh
-cargo nextest run --locked --workspace --all-features
-CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --all-targets --all-features
-cargo fmt --all --check
-RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features
-cargo deny check
-cargo test -p xtask
-```
+- **Engine**: the `runvil-*` crates. The Engine parses a prompt and steps a run. Whenever a run needs a model reply, a Pack's render of the tools a section offers it, a Pack tool's result, a timer, or a file operation, the Engine emits an effect and waits for its caller to answer it. In production the caller is the Harness.
+- **Harness**: the `runvil` crate, which is the one crate a Host depends on, and the `harness-*` crates. The Harness steps the Engine, performs every effect, returns each answer, and records every run through the recorder the Host supplies. Production code runs prompts only through the Harness.
+- **Host**: an application that runs prompts through the Harness, such as Workshop or Papergate. The Host makes every policy decision. It may also use the Engine's parser and types to read prompts and show events.
+- **Pack**: code which installs an optional native prelude, an optional Lua prelude, and zero or more tools.
+- **Plugin**: an entry point which installs zero or more Packs.
+- **Static Set**: the tools a section entry renders into the model's tool list at its first loop round, the first round a `models.loop` call sends. It is frozen after that.
+- **Dynamic Set**: the tools the model finds and calls through the Engine's two discovery tools.
 
-Then the page's checks (`web/`, PLAN-MVP2.md milestone 4.2), also one at a
-time, from the repository root:
+### Using the terms
 
-```sh
-(cd web && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci)
-(cd web && npm run typecheck)
-(cd web && npm run test:unit)
-cargo xtask web-check
-```
+- "Host", in any capitalization, means only the Host. Other senses use another word: "machine", "real files", "Engine globals", "Engine call", or a verb such as run, serve, embed, or hold.
+- "Engine", "Harness", and "Plugin" mean only the defined terms. Anything else gets a qualified lowercase name, such as the Gateway's speech engine. This repository's own checks are "structural checks", "test support", or "fixtures".
+- Engine crates call the code that steps a run "the caller" and never mention the Host. They name the Harness only to say that a responsibility belongs to it, never how the Harness performs it.
+- Names defined elsewhere keep their own meaning (the HTTP `Host` header, Cargo's `harness = false`), crate names are written as they are, and quotations of people stay verbatim.
+- These rules apply in every `AGENTS.md`, every `## Invariants` crate doc, and every `.cursor/rules` file.
 
-**The browser tests (`npm test`) are switched off** (the owner's order,
-2026-11-19; KNOWN-PROBLEMS.md): starting Chrome with a fresh profile made
-failed Windows sign-ins and locked the account. `web/playwright.config.ts`
-refuses to run unless the owner starts one run with
-`node test.ts --owner-approved` (that run's own random token, which the
-config checks against the mark `test.ts` writes and removes, so
-`npx playwright test` and a variable set or left in a window never count;
-the real Hugging Face test needs `--real-hf` on the same line;
-`web/tests/harness/switch.ts`), refuses UI mode, debug, headed and
-`PWDEBUG` and more than one worker even then, and the pre-push hook
-runs them last (the owner's order, 2026-11-21). Full runs may run as needed, one Chrome per run with
-the alarm on (the owner's order, 2026-11-21); nothing else may start
-Chrome. **Never run
-any other Playwright command** (`npx playwright codegen`, `open`, `cr`,
-`ff`, `wk`, `screenshot`, `pdf`, `show-report`, `show-trace`, `install`
-and the like): they start a browser or server without the config, so the
-switch and the guard do not apply. The npm scripts expose none of them. A run
-starts Chrome once, on one profile prepared in global setup and shared by
-every test, and goes on past failing tests: Chrome is started by global
-setup in the runner, and each worker, a new one after a failure included,
-only connects to it (`web/tests/harness/global-setup.ts`,
-`chrome-profile.ts`, `fixtures.ts`). After Chrome closes, the run's
-teardown judges the profile; on any doubt (Chrome cut off,
-`Local State` missing or unreadable, an answer other than ours or what
-Chrome writes when it skips the check) it writes `web/CHROME-ALARM.txt`,
-which stops every later run. `web/CHROME-RUN-UNCHECKED.txt` is there while
-a run has not finished its checks, so a run cut off also stops the next.
-The profile cannot prove that Chrome made no failed sign-in; only the
-owner's look at Windows' Security log (Event 4625) can. Never delete either
-file without the owner's OK.
+## Principles
 
-- `npm run test:unit` runs the Node tests (`web/tests/**/*.test.ts`, and
-  `web/src/**/<name>.test.ts` beside the page's `<name>.ts`) with Node's
-  own test runner, without Chrome: the prepared profile and its alarm, the
-  harness's small checks, the page registries, and the page's own logic
-  (stores, timers, filters, the fit badge, progress; OVERNIGHT-DECISIONS.md
-  entry 5). The pre-push hook runs it. A `.test.ts` file never imports the
-  browser fixtures; one in `web/src` imports only `node:` modules and the
-  file beside it, and no file imports a test.
+- Design for human review. A reviewer reads one crate at a time: its code, its surface (every item another crate can name, methods, fields, and variants included), and the items it names from other crates. Keep all three small, and prefer more, smaller crates to fewer, larger ones.
+- Do more with less. Before building, check whether existing facilities subsume the work: reuse one; else make the smallest improvement that enables the feature, preferring one that serves a problem class beyond this case when it costs no more; else add a new facility, which needs a material benefit beyond tidiness. Prefer simple primitives that generalize over mechanisms specified as a list of requirements.
+- Error and status messages assume a model reads them: concise, factual, and self-contained, naming what is missing or unmet with required versus actual.
+- There are no users and no recorded runs, logs, or stored data to preserve, so backward compatibility does not matter: change formats, schemas, and APIs freely, and never bump a format, schema, or crate version number.
 
-- `npm ci` installs the exact versions in `web/package-lock.json`;
-  `web/.npmrc` runs no install scripts and prefers npm's cache, so it works
-  offline after the first run. npm and the installed Google Chrome are tools
-  only (the owner's decision, 2026-11-19): nothing from them goes into the
-  Gateway, and no browser is ever downloaded.
-- `npm run typecheck` is the TypeScript type check (`tsc --noEmit`, strict)
-  of the page (`tsconfig.json`) and of the build script and the browser and
-  Node tests, those beside the page's files included (`tsconfig.node.json`).
-- `cargo xtask web-check`: no `.ts` file over 500 lines; no file outside a
-  screen's or part's folder (`web/src/screens/<name>/`,
-  `web/src/parts/<name>/`) imports it; imports go one way, `core` ←
-  `services` (shared state, one store per subject) ← screens and parts, so
-  `core` never imports `services`; `registerScreen` and `registerPart`
-  are called only in that folder's `register.ts`, and no two screens share
-  a hash; every package in `package-lock.json` has an allowed license (the
-  list in `deny.toml`) and comes from the npm registry, and `package.json`
-  pins exact versions; only `web/tests/harness/fixtures.ts` uses
-  Playwright itself (other test files `import type` only), every
-  `*.spec.ts` takes `test` from those guarded fixtures and none uses
-  `test.fail`; no other file names a way to start or drive a browser,
-  overrides the fixtures (`.extend`, `.use`) or calls `.pause`; test files
-  import only `node:` modules, Playwright's types and files under
-  `web/tests` or `web/src` (Node tests may also import `jsdom`, a
-  test-only document for checking the cleaning of model cards;
-  OVERNIGHT-DECISIONS.md entry 66); no Node test reaches the fixtures; every test file is a `web/tests/**/*.spec.ts`,
-  a `web/tests/**/*.test.ts` or a `web/src/**/<name>.test.ts` beside its
-  `<name>.ts`, which a runner runs; and a fresh build
-  (`node build.ts`, into a temporary folder) equals the committed
-  `web/dist`. After changing the page, run
-  `npm run build` in `web` and commit `web/dist`.
-- `npm test` runs the browser tests (`web/tests/**/*.spec.ts`) with Playwright
-  in the installed Chrome. Each test starts the built Gateway through the
-  conformance crate's `browser-gateway` program, in its own temporary
-  folder with the test safeguard, and stops it and removes the folder
-  afterwards; it fails on any request to a host other than the Gateway and
-  the stand-in Workshop (`web/tests/harness/standin.ts`, which copies
-  Workshop's panel as `web/WORKSHOP-PANEL.md` describes). A browser test's
-  title starts with its spec ID like a Rust test's name (`s20_9_...`), and
-  the ID check reads those titles too.
+## Design decisions
 
-`cargo xtask tidy` prints the architecture-check report.
+The design pages describe the design as it stands today, with the reason for each part where one is known. Runvil is an exploration, so a page is the current answer, and it changes when the code does.
 
-`cargo xtask harness-tests` runs the Harness client's own tests at the pinned
-commit in a temporary checkout (C-17.1, layer 1; see `crates/xtask/README.md`).
-It is not part of the list above (it compiles much of Runvil); run it on its
-own, never beside another suite.
+- Read the page for a part as background before changing how that part behaves.
+- The code is the fact. When a page differs from the code, correct the page in the same change.
+- An entry states the rule as its reader sees it, then the reason, in plain words. A quote stays word for word, or it goes with the sentence that holds it.
+- An entry is free of file paths, internal names, counts of things in the code, test names, dates, and history.
+- Settle a small open point yourself and state the choice in the entry. Questions stay out of the pages.
 
-## Spec IDs and `not-yet-built.txt`
+## Engineering
 
-- The ID check reads the spec from `../gateway-spec` (a checkout beside this
-  repository) and fails if it is missing.
-- A test covering a spec ID starts its name with the ID in lower case, `-`
-  and `.` written `_` (`c3_4_launch_with_workshop_lock_held`); one test may
-  name several (`c3_3_c3_5_...`).
-- `not-yet-built.txt` lists every ID that is not fully built. A plain line
-  (`S-4.1`) is an ID with no test yet. A line
-  `C-3.5  partly built: <what is still missing>` is an ID that has a test
-  but is only partly built.
-- When an ID's first test is written and the ID is fully built, remove its
-  line. If it is only partly built, turn its line into a `partly built:`
-  line that says exactly what is missing. The owner's rule (2026-11-18): a
-  partly built line comes off only when the ID is fully built. The list
-  only shrinks.
-- The ID check fails when a plain line's ID has a test, when a partly built
-  line's ID has none, when a partly built line does not say what is
-  missing, and when an ID is listed twice.
-- When the spec checkout moves to a new commit, the check fails until the new
-  and changed IDs are reviewed and the commit in the list's header updated.
+- Prefer types and compiler checks, then behavior tests and deterministic fault injection. Gate on yes/no properties, never on a score threshold that ordinary work edits.
+- Behavior changes ship with tests in the same change. Preserve product and behavior tests during refactors.
+- A Cargo feature gates a real constraint such as a toolchain requirement or heavy native build, not product shape. Feature-disabled builds must not leak optional types into core paths.
+- Runtime and serve paths never compile native dependencies or invoke build tools.
+- Unsafe code stays in its explicitly owned boundary.
+- Comments explain a non-obvious constraint, ordering requirement, or workaround. A platform or external-bug workaround cites its upstream issue URL.
+- JSON that reaches a recorder or a replay comparison round-trips exactly: object keys sorted, numbers finite, parsed with `float_roundtrip`. A value derived and then logged is rounded to its meaningful precision at the source.
+- No `unwrap`, `expect`, `panic!`, `todo!` or `exit` outside tests and `main`. Silence a lint only with `#[expect(..., reason = "...")]`, never `allow`.
 
-## Test safety
+## Verification
 
-- Tests use only their own temporary folders (`TestHome` in
-  `gateway-conformance`, or a per-test folder in the crate's own tests).
-- Test builds of `runvil-gateway` contain the test safeguard: it refuses to
-  start unless every folder it would use is inside the temporary folder.
-- Never set environment variables on a test process; pass them to the
-  started Gateway instead.
+- Tests: `cargo nextest run --locked --workspace --all-features`.
+- Lint: `CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --all-targets --all-features`.
+- Format: `cargo fmt --all --check`.
+- Docs: `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features`.
+- Licenses: `cargo deny check`.
+- Structural checks: `cargo test -p xtask`.
+- The page's checks and the browser-test rules are in [process.md](process.md).
 
-## Git hooks
+## Structural Rules
 
-Turn the hooks on once per clone:
-
-```sh
-git config core.hooksPath .githooks
-```
-
-`pre-commit` runs the formatting check; `pre-push` runs the rest of the list
-above, then the page's checks.
-
-## The two test suites
-
-- The fast suite is `cargo nextest run` (the default profile). It needs no
-  graphics card, no model and no network.
-- The real-model suite is `cargo nextest run --profile real`. It runs only
-  tests inside a module named `real` (full names contain `real::`), one test
-  at a time, and its tests are skipped unless their `RUNVIL_GATEWAY_TEST_*`
-  variables are set. The fast suite leaves them out.
-- **Never run the fast suite and the real-model suite at the same time.** Run
-  the fast suite, wait for it to finish, then run the real-model suite.
-  Together they load a 16 GB laptop enough to make timing-sensitive steps
-  fail.
-
-## Code rules
-
-- Lints are set once in the root `Cargo.toml`; every crate has
-  `[lints] workspace = true`. Silence a lint only with
-  `#[expect(..., reason = "...")]`, never `allow`.
-- No `unwrap`, `expect`, `panic!`, `todo!` or `exit` outside tests and
-  `main`. No Rust file over 500 lines.
-- Every public item has a doc comment; every crate has a `README.md`.
-- Every library, direct and indirect, uses one of the licenses in
-  `deny.toml`.
+- If Cargo rejects a dependency cycle, the design is wrong, not the graph.
+- Pseudo-random test input comes only from a fixed seed that the failure prints. Temporary directory names come from the test's name, the process id, and a counter.
+- A file holds one concept and has no length limit. Split a file only when it holds a second unrelated concept.
+- Production code uses the standard module layout: `foo.rs`, with `foo/bar.rs` for its children. No `#[path]`, and no inline `mod` blocks. A module never has exactly one child file (tests aside): merge it, or make it a peer module `foo_bar.rs` declared beside `foo.rs`.
+- Test code goes at the bottom of the file under test in a `#[cfg(test)] mod tests { }` block when practical (if in doubt, beside), and otherwise in `foo-tests.rs` beside it, wired with `#[path = "foo-tests.rs"] mod tests;`. A big test file may split by topic into siblings named after it, `<stem>-<topic>.rs` (so `foo-tests-topic.rs`). These and cfg-selected platform files are the only files wired with `#[path]`, so a hyphen in a file name means test code. Top-level `tests/` and `benches/` trees follow Cargo's conventions.
+- Crates outside the Engine and Harness keep their older layout until their own pass.

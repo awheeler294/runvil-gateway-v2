@@ -20,7 +20,7 @@ You never talk to the owner; the conductor relays. Sprint 20 is dictation
   `test_support`, `tests/it/support`, `tests/it/main.rs`), the root
   `Cargo.toml`, `vibe/`. Whatever those did is written fresh from the spec
   and from this repo's own code. If you think you need one, stop and report.
-- Port = read, copy and adapt to THIS repo's rules (lints, 500-line limit, no
+- Port = read, copy and adapt to THIS repo's rules (lints, no
   unwrap/expect/panic outside tests, doc comments, test names starting with
   the spec ID). COMPATIBILITY.md and SPEC.md say what the Gateway does; where
   the old code does something different, do NOT choose: report it as a
@@ -88,8 +88,6 @@ You never talk to the owner; the conductor relays. Sprint 20 is dictation
   needs its not-yet-built.txt line removed or made "partly built" (20.12's
   push failed on this).
 - Outside tests: run the whole of each related conformance test file (config, online, online_anthropic, models, requests, logs, page, security, serving, access, routes), not a narrow filter. Any change to loading or `llama/` code: always run the whole `llama` AND `models` files.
-- No Rust file over 500 lines (split inside the same area if needed and say
-  so). No unwrap/expect/panic/todo/exit outside tests and main.
 - Append a "## Done: <part> (milestone 20.N)" section to PLAN-32.md: what
   the Gateway now does, files touched, what's left. Plain, short.
 - Report back to the conductor in under 300 words: what is built, tests
