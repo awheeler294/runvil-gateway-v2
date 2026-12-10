@@ -151,6 +151,7 @@ impl Running {
 
     /// When it started: unknown here.
     #[cfg(not(windows))]
+    #[expect(clippy::unused_self, reason = "matches Windows method signature")]
     pub(crate) fn started(&self) -> u64 {
         0
     }
@@ -183,6 +184,7 @@ impl Running {
 
     /// Its program: unknown here.
     #[cfg(not(windows))]
+    #[expect(clippy::unused_self, reason = "matches Windows method signature")]
     pub(crate) fn program(&self) -> Option<PathBuf> {
         None
     }
@@ -199,6 +201,7 @@ impl Running {
 
     /// Whether it has exited: always, here.
     #[cfg(not(windows))]
+    #[expect(clippy::unused_self, reason = "matches Windows method signature")]
     pub(crate) fn has_exited(&self) -> bool {
         true
     }
@@ -214,6 +217,7 @@ impl Running {
 
     /// Ends nothing here.
     #[cfg(not(windows))]
+    #[expect(clippy::unused_self, reason = "matches Windows method signature")]
     pub(crate) fn end(&self) {}
 
     /// Waits until it has exited or `deadline` passes; whether it exited.

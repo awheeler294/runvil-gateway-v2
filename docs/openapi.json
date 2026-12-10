@@ -12386,54 +12386,45 @@
         "type": "object",
         "properties": {
           "revision": {
-            "type": "string",
-            "description": "The settings' revision (E-1.1), also in `ETag`."
+            "type": "string"
           },
           "alias": {
-            "$ref": "#/components/schemas/NamedEntry",
-            "description": "The alias as it will be once applied."
+            "$ref": "#/components/schemas/NamedEntry"
           },
           "running": {
             "type": [
               "object",
               "null"
             ],
-            "additionalProperties": true,
-            "description": "The alias as in effect now; null when it does not run."
+            "additionalProperties": true
           }
         },
         "required": [
           "revision",
           "alias",
           "running"
-        ],
-        "description": "One alias (E-1.11)."
+        ]
       },
       "AliasRemoveResult": {
         "anyOf": [
           {
-            "$ref": "#/components/schemas/AliasRemovedStaged",
-            "description": "The removal is staged."
+            "$ref": "#/components/schemas/AliasRemovedStaged"
           },
           {
-            "$ref": "#/components/schemas/DryRunAnswer",
-            "description": "A dry run: nothing is staged."
+            "$ref": "#/components/schemas/DryRunAnswer"
           }
-        ],
-        "description": "A removal's answers, for the OpenAPI document only."
+        ]
       },
       "AliasRemoved": {
         "type": "object",
         "properties": {
           "alias": {
-            "type": "string",
-            "description": "The alias's name, as it was written."
+            "type": "string"
           }
         },
         "required": [
           "alias"
-        ],
-        "description": "What a removal removed (E-1.6)."
+        ]
       },
       "AliasRemovedStaged": {
         "type": "object",
@@ -12442,24 +12433,20 @@
             "type": "array",
             "items": {
               "type": "string"
-            },
-            "description": "Each staged file written."
+            }
           },
           "revision": {
-            "type": "string",
-            "description": "The settings' revision after the write (E-1.1)."
+            "type": "string"
           },
           "removed": {
-            "$ref": "#/components/schemas/AliasRemoved",
-            "description": "The alias removed."
+            "$ref": "#/components/schemas/AliasRemoved"
           }
         },
         "required": [
           "staged",
           "revision",
           "removed"
-        ],
-        "description": "A removal's answer (E-1.6)."
+        ]
       },
       "AliasStaged": {
         "type": "object",
@@ -12468,24 +12455,20 @@
             "type": "array",
             "items": {
               "type": "string"
-            },
-            "description": "Each staged file written."
+            }
           },
           "revision": {
-            "type": "string",
-            "description": "The settings' revision after the write (E-1.1)."
+            "type": "string"
           },
           "alias": {
-            "$ref": "#/components/schemas/NamedEntry",
-            "description": "The alias as staged."
+            "$ref": "#/components/schemas/NamedEntry"
           }
         },
         "required": [
           "staged",
           "revision",
           "alias"
-        ],
-        "description": "A write's answer (E-1.6)."
+        ]
       },
       "AliasValues": {
         "type": "object",
@@ -12495,36 +12478,30 @@
       "AliasWriteResult": {
         "anyOf": [
           {
-            "$ref": "#/components/schemas/AliasStaged",
-            "description": "The alias is staged."
+            "$ref": "#/components/schemas/AliasStaged"
           },
           {
-            "$ref": "#/components/schemas/DryRunAnswer",
-            "description": "A dry run: nothing is staged."
+            "$ref": "#/components/schemas/DryRunAnswer"
           }
-        ],
-        "description": "A write's answers, for the OpenAPI document only."
+        ]
       },
       "Aliases": {
         "type": "object",
         "properties": {
           "revision": {
-            "type": "string",
-            "description": "The settings' revision (E-1.1), also in `ETag`."
+            "type": "string"
           },
           "aliases": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/NamedEntry"
-            },
-            "description": "The aliases in file order, then those the staged edit removes."
+            }
           }
         },
         "required": [
           "revision",
           "aliases"
-        ],
-        "description": "The list (E-1.11)."
+        ]
       },
       "AnyModelListEntry": {
         "anyOf": [
@@ -16735,28 +16712,24 @@
         "type": "object",
         "properties": {
           "revision": {
-            "type": "string",
-            "description": "The settings' revision (E-1.1), also in `ETag`."
+            "type": "string"
           },
           "model": {
-            "$ref": "#/components/schemas/NamedEntry",
-            "description": "The entry as it will be once applied."
+            "$ref": "#/components/schemas/NamedEntry"
           },
           "running": {
             "type": [
               "object",
               "null"
             ],
-            "additionalProperties": true,
-            "description": "The entry as in effect now; null when it does not run."
+            "additionalProperties": true
           }
         },
         "required": [
           "revision",
           "model",
           "running"
-        ],
-        "description": "One entry (E-1.9)."
+        ]
       },
       "OnlineModelListEntry": {
         "type": "object",
@@ -16821,36 +16794,30 @@
       "OnlineModelRemoveResult": {
         "anyOf": [
           {
-            "$ref": "#/components/schemas/OnlineModelRemovedStaged",
-            "description": "The removal is staged."
+            "$ref": "#/components/schemas/OnlineModelRemovedStaged"
           },
           {
-            "$ref": "#/components/schemas/DryRunAnswer",
-            "description": "A dry run: nothing is staged."
+            "$ref": "#/components/schemas/DryRunAnswer"
           }
-        ],
-        "description": "A removal's answers, for the OpenAPI document only."
+        ]
       },
       "OnlineModelRemoved": {
         "type": "object",
         "properties": {
           "model": {
-            "type": "string",
-            "description": "The entry's name, as it was written."
+            "type": "string"
           },
           "aliases": {
             "type": "array",
             "items": {
               "type": "string"
-            },
-            "description": "The aliases that pointed at it, removed."
+            }
           }
         },
         "required": [
           "model",
           "aliases"
-        ],
-        "description": "What a removal removed (E-1.9)."
+        ]
       },
       "OnlineModelRemovedStaged": {
         "type": "object",
@@ -16859,24 +16826,20 @@
             "type": "array",
             "items": {
               "type": "string"
-            },
-            "description": "Each staged file written."
+            }
           },
           "revision": {
-            "type": "string",
-            "description": "The settings' revision after the write (E-1.1)."
+            "type": "string"
           },
           "removed": {
-            "$ref": "#/components/schemas/OnlineModelRemoved",
-            "description": "The entry and the aliases removed."
+            "$ref": "#/components/schemas/OnlineModelRemoved"
           }
         },
         "required": [
           "staged",
           "revision",
           "removed"
-        ],
-        "description": "A removal's answer (E-1.9)."
+        ]
       },
       "OnlineModelStaged": {
         "type": "object",
@@ -16885,24 +16848,20 @@
             "type": "array",
             "items": {
               "type": "string"
-            },
-            "description": "Each staged file written."
+            }
           },
           "revision": {
-            "type": "string",
-            "description": "The settings' revision after the write (E-1.1)."
+            "type": "string"
           },
           "model": {
-            "$ref": "#/components/schemas/NamedEntry",
-            "description": "The entry as staged."
+            "$ref": "#/components/schemas/NamedEntry"
           }
         },
         "required": [
           "staged",
           "revision",
           "model"
-        ],
-        "description": "A write's answer (E-1.6)."
+        ]
       },
       "OnlineModelValues": {
         "type": "object",
@@ -16912,36 +16871,30 @@
       "OnlineModelWriteResult": {
         "anyOf": [
           {
-            "$ref": "#/components/schemas/OnlineModelStaged",
-            "description": "The entry is staged."
+            "$ref": "#/components/schemas/OnlineModelStaged"
           },
           {
-            "$ref": "#/components/schemas/DryRunAnswer",
-            "description": "A dry run: nothing is staged."
+            "$ref": "#/components/schemas/DryRunAnswer"
           }
-        ],
-        "description": "A write's answers, for the OpenAPI document only."
+        ]
       },
       "OnlineModels": {
         "type": "object",
         "properties": {
           "revision": {
-            "type": "string",
-            "description": "The settings' revision (E-1.1), also in `ETag`."
+            "type": "string"
           },
           "models": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/NamedEntry"
-            },
-            "description": "The entries in file order, then those the staged edit removes."
+            }
           }
         },
         "required": [
           "revision",
           "models"
-        ],
-        "description": "The list (E-1.9)."
+        ]
       },
       "OnlineModelsRead": {
         "anyOf": [
@@ -17088,54 +17041,45 @@
         "type": "object",
         "properties": {
           "revision": {
-            "type": "string",
-            "description": "The settings' revision (E-1.1), also in `ETag`."
+            "type": "string"
           },
           "profile": {
-            "$ref": "#/components/schemas/NamedEntry",
-            "description": "The profile as it will be once applied."
+            "$ref": "#/components/schemas/NamedEntry"
           },
           "running": {
             "type": [
               "object",
               "null"
             ],
-            "additionalProperties": true,
-            "description": "The profile as in effect now; null when it does not run."
+            "additionalProperties": true
           }
         },
         "required": [
           "revision",
           "profile",
           "running"
-        ],
-        "description": "One profile (E-1.12)."
+        ]
       },
       "ProfileRemoveResult": {
         "anyOf": [
           {
-            "$ref": "#/components/schemas/ProfileRemovedStaged",
-            "description": "The removal is staged."
+            "$ref": "#/components/schemas/ProfileRemovedStaged"
           },
           {
-            "$ref": "#/components/schemas/DryRunAnswer",
-            "description": "A dry run: nothing is staged."
+            "$ref": "#/components/schemas/DryRunAnswer"
           }
-        ],
-        "description": "A removal's answers, for the OpenAPI document only."
+        ]
       },
       "ProfileRemoved": {
         "type": "object",
         "properties": {
           "profile": {
-            "type": "string",
-            "description": "The profile's name, as it was written."
+            "type": "string"
           }
         },
         "required": [
           "profile"
-        ],
-        "description": "What a removal removed (E-1.6)."
+        ]
       },
       "ProfileRemovedStaged": {
         "type": "object",
@@ -17144,24 +17088,20 @@
             "type": "array",
             "items": {
               "type": "string"
-            },
-            "description": "Each staged file written."
+            }
           },
           "revision": {
-            "type": "string",
-            "description": "The settings' revision after the write (E-1.1)."
+            "type": "string"
           },
           "removed": {
-            "$ref": "#/components/schemas/ProfileRemoved",
-            "description": "The profile removed."
+            "$ref": "#/components/schemas/ProfileRemoved"
           }
         },
         "required": [
           "staged",
           "revision",
           "removed"
-        ],
-        "description": "A removal's answer (E-1.6)."
+        ]
       },
       "ProfileStaged": {
         "type": "object",
@@ -17170,24 +17110,20 @@
             "type": "array",
             "items": {
               "type": "string"
-            },
-            "description": "Each staged file written."
+            }
           },
           "revision": {
-            "type": "string",
-            "description": "The settings' revision after the write (E-1.1)."
+            "type": "string"
           },
           "profile": {
-            "$ref": "#/components/schemas/NamedEntry",
-            "description": "The profile as staged."
+            "$ref": "#/components/schemas/NamedEntry"
           }
         },
         "required": [
           "staged",
           "revision",
           "profile"
-        ],
-        "description": "A write's answer (E-1.6)."
+        ]
       },
       "ProfileValues": {
         "type": "object",
@@ -17197,15 +17133,12 @@
       "ProfileWriteResult": {
         "anyOf": [
           {
-            "$ref": "#/components/schemas/ProfileStaged",
-            "description": "The profile is staged."
+            "$ref": "#/components/schemas/ProfileStaged"
           },
           {
-            "$ref": "#/components/schemas/DryRunAnswer",
-            "description": "A dry run: nothing is staged."
+            "$ref": "#/components/schemas/DryRunAnswer"
           }
-        ],
-        "description": "A write's answers, for the OpenAPI document only."
+        ]
       },
       "Profiles": {
         "type": "object",
@@ -18774,62 +18707,52 @@
         "type": "object",
         "properties": {
           "revision": {
-            "type": "string",
-            "description": "The settings' revision (E-1.1), also in `ETag`."
+            "type": "string"
           },
           "stt_model": {
-            "$ref": "#/components/schemas/NamedEntry",
-            "description": "The entry as it will be once applied."
+            "$ref": "#/components/schemas/NamedEntry"
           },
           "running": {
             "type": [
               "object",
               "null"
             ],
-            "additionalProperties": true,
-            "description": "The entry as in effect now; null when it does not run."
+            "additionalProperties": true
           }
         },
         "required": [
           "revision",
           "stt_model",
           "running"
-        ],
-        "description": "One entry (E-1.13)."
+        ]
       },
       "SttModelRemoveResult": {
         "anyOf": [
           {
-            "$ref": "#/components/schemas/SttModelRemovedStaged",
-            "description": "The removal is staged."
+            "$ref": "#/components/schemas/SttModelRemovedStaged"
           },
           {
-            "$ref": "#/components/schemas/DryRunAnswer",
-            "description": "A dry run: nothing is staged."
+            "$ref": "#/components/schemas/DryRunAnswer"
           }
-        ],
-        "description": "A removal's answers, for the OpenAPI document only."
+        ]
       },
       "SttModelRemoved": {
         "type": "object",
         "properties": {
           "stt_model": {
-            "type": "string",
-            "description": "The entry's name, as it was written."
+            "type": "string"
           },
           "profiles": {
             "type": "array",
             "items": {
               "type": "string"
-            },
-            "description": "The profiles whose `models` named it."
+            }
           }
         },
         "required": [
           "stt_model",
           "profiles"
-        ],
-        "description": "What a removal removed (E-1.13)."
+        ]
       },
       "SttModelRemovedStaged": {
         "type": "object",
@@ -18838,24 +18761,20 @@
             "type": "array",
             "items": {
               "type": "string"
-            },
-            "description": "Each staged file written."
+            }
           },
           "revision": {
-            "type": "string",
-            "description": "The settings' revision after the write (E-1.1)."
+            "type": "string"
           },
           "removed": {
-            "$ref": "#/components/schemas/SttModelRemoved",
-            "description": "The entry and the profiles changed."
+            "$ref": "#/components/schemas/SttModelRemoved"
           }
         },
         "required": [
           "staged",
           "revision",
           "removed"
-        ],
-        "description": "A removal's answer (E-1.13)."
+        ]
       },
       "SttModelStaged": {
         "type": "object",
@@ -18864,24 +18783,20 @@
             "type": "array",
             "items": {
               "type": "string"
-            },
-            "description": "Each staged file written."
+            }
           },
           "revision": {
-            "type": "string",
-            "description": "The settings' revision after the write (E-1.1)."
+            "type": "string"
           },
           "stt_model": {
-            "$ref": "#/components/schemas/NamedEntry",
-            "description": "The entry as staged."
+            "$ref": "#/components/schemas/NamedEntry"
           }
         },
         "required": [
           "staged",
           "revision",
           "stt_model"
-        ],
-        "description": "A write's answer (E-1.6)."
+        ]
       },
       "SttModelValues": {
         "type": "object",
@@ -18891,36 +18806,30 @@
       "SttModelWriteResult": {
         "anyOf": [
           {
-            "$ref": "#/components/schemas/SttModelStaged",
-            "description": "The entry is staged."
+            "$ref": "#/components/schemas/SttModelStaged"
           },
           {
-            "$ref": "#/components/schemas/DryRunAnswer",
-            "description": "A dry run: nothing is staged."
+            "$ref": "#/components/schemas/DryRunAnswer"
           }
-        ],
-        "description": "A write's answers, for the OpenAPI document only."
+        ]
       },
       "SttModels": {
         "type": "object",
         "properties": {
           "revision": {
-            "type": "string",
-            "description": "The settings' revision (E-1.1), also in `ETag`."
+            "type": "string"
           },
           "stt_models": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/NamedEntry"
-            },
-            "description": "The entries in file order, then those the staged edit removes."
+            }
           }
         },
         "required": [
           "revision",
           "stt_models"
-        ],
-        "description": "The list (E-1.13)."
+        ]
       },
       "SttModelsRead": {
         "anyOf": [

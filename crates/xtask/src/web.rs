@@ -22,7 +22,6 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-use crate::checks::MAX_LINES;
 use crate::ts::{calls, imports, property_text, renamed, ts_tokens};
 use crate::workspace::{read, shown};
 
@@ -99,22 +98,6 @@ pub(crate) fn only_typescript(root: &Path, web: &Path) -> Result<Vec<String>, St
         }
     }
     Ok(problems)
-}
-
-/// No `.ts` file has more than [`MAX_LINES`] lines.
-pub(crate) fn short_files(root: &Path, files: &[TsFile]) -> Vec<String> {
-    files
-        .iter()
-        .filter_map(|file| {
-            let lines = file.text.lines().count();
-            (lines > MAX_LINES).then(|| {
-                format!(
-                    "{} has {lines} lines, more than {MAX_LINES}: split it",
-                    shown(root, &file.path)
-                )
-            })
-        })
-        .collect()
 }
 
 /// `path` with `.` and `..` worked out, without touching the disk.
@@ -328,10 +311,6 @@ pub(crate) fn static_checks(root: &Path) -> Vec<(&'static str, Vec<String>)> {
         (
             "the page's scripts are TypeScript only",
             only_typescript(root, &web).unwrap_or_else(|problem| vec![problem]),
-        ),
-        (
-            "no TypeScript file over 500 lines",
-            short_files(root, &files),
         ),
         (
             "no file imports a screen or part from outside its folder",

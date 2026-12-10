@@ -9,7 +9,10 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use gateway_conformance::discovery::{LIVE_TIMEOUT, wait_until_live};
+#[cfg(windows)]
+use gateway_conformance::fake_exe;
 use gateway_conformance::http::{post, request};
+#[cfg(windows)]
 use gateway_fakes::gpu_tool::{self, Answer, ToolConfig};
 use gateway_fakes::hf::{FileOptions, HfConfig};
 use serde_json::{Value, json};
@@ -19,7 +22,6 @@ use super::kit::{
     model_place, read, runvil, stop_for_restart, unpacked, wait_for_get, wait_for_ready,
     wait_for_status, zip_key, zip_name, zip_place,
 };
-use gateway_conformance::fake_exe;
 
 /// The `endpoints` list with the live-transcription row's `ready` and
 /// `provisioning`; the other rows idle.

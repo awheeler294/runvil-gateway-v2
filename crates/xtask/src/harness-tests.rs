@@ -1,8 +1,6 @@
 use std::fs;
 
-use super::{
-    NEEDED_FREE, PIN, PREFIX, df_free, enough_space, make_writable, remove, remove_stale, toolchain,
-};
+use super::{NEEDED_FREE, PIN, PREFIX, df_free, enough_space, remove, remove_stale, toolchain};
 
 #[test]
 fn the_pin_is_workshops_full_commit() {

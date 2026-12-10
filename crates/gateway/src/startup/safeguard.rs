@@ -41,10 +41,41 @@ impl System {
             .map_err(|error| Refusal::one(format!("the working folder cannot be read: {error}")))?;
         Ok(Self {
             temp_dir: std::env::temp_dir(),
-            real_home: dirs::home_dir(),
+            real_home: real_home_dir(),
             cwd,
         })
     }
+}
+
+fn real_home_dir() -> Option<PathBuf> {
+    #[cfg(windows)]
+    {
+        dirs::home_dir()
+    }
+    #[cfg(not(windows))]
+    {
+        real_unix_home().or_else(dirs::home_dir)
+    }
+}
+
+#[cfg(not(windows))]
+fn real_unix_home() -> Option<PathBuf> {
+    if let Some(real) = std::env::var_os("RUNVIL_GATEWAY_TEST_REAL_HOME") {
+        return Some(PathBuf::from(real));
+    }
+    let proc_status = Path::new("/").join("proc").join("self").join("status");
+    let status = std::fs::read_to_string(proc_status).ok()?;
+    let uid_line = status.lines().find(|line| line.starts_with("Uid:"))?;
+    let uid = uid_line.split_whitespace().nth(1)?;
+    let etc_passwd = Path::new("/").join("etc").join("passwd");
+    let passwd = std::fs::read_to_string(etc_passwd).ok()?;
+    for line in passwd.lines() {
+        let parts: Vec<&str> = line.split(':').collect();
+        if parts.len() >= 6 && parts[2] == uid {
+            return Some(PathBuf::from(parts[5]));
+        }
+    }
+    None
 }
 
 /// Why the safeguard refused: one line per place.

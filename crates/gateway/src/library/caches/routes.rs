@@ -21,7 +21,7 @@ use super::{Cleared, Entry, Sizes};
 use crate::auth::query_value;
 use crate::http::Gate;
 use crate::http::body::read_json;
-use crate::http::error::{ApiError, ErrorType, json as answer};
+use crate::http::error::{ApiError, json as answer};
 use crate::http::registry::operation::{
     Answer, Content, Marks, Operation, Parameter, RequestBody, Tag, piece, schema,
 };
@@ -233,7 +233,7 @@ fn clear(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
         let holds = (loads_held, downloads_held);
         let results = match Arc::clone(&gate.library).clear_caches(keys, holds).await {
             Ok(results) => results,
-            Err(reason) => return task_failed(&reason).into_response(),
+            Err(reason) => return ApiError::disk_task_failed(&reason).into_response(),
         };
         // The working files held the kept saved conversations (S-19.38).
         if drops_saves {
@@ -244,7 +244,7 @@ fn clear(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
                 StatusCode::OK,
                 serde_json::to_vec(&Cleared::new(results, sizes)).unwrap_or_default(),
             ),
-            Err(reason) => task_failed(&reason).into_response(),
+            Err(reason) => ApiError::disk_task_failed(&reason).into_response(),
         }
     })
 }
@@ -279,18 +279,6 @@ pub(super) fn refresh(given: Option<&str>) -> Result<bool, ApiError> {
     }
 }
 
-/// 500 `blocking_task_failed` for `reason` (decision 13).
-fn task_failed(reason: &str) -> ApiError {
-    let message = format!("reading the disk failed: {reason}");
-    tracing::error!("{message}");
-    ApiError::new(
-        StatusCode::INTERNAL_SERVER_ERROR,
-        ErrorType::Server,
-        "blocking_task_failed",
-        message,
-    )
-}
-
 /// `GET /admin/caches` (S-19.36).
 fn sizes(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
@@ -305,7 +293,7 @@ fn sizes(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
                 StatusCode::OK,
                 serde_json::to_vec(&sizes).unwrap_or_default(),
             ),
-            Err(reason) => task_failed(&reason).into_response(),
+            Err(reason) => ApiError::disk_task_failed(&reason).into_response(),
         }
     })
 }
@@ -327,7 +315,7 @@ fn entries(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
             ),
             Ok(None) => ApiError::malformed("Only Hugging Face caches have a directory breakdown.")
                 .into_response(),
-            Err(reason) => task_failed(&reason).into_response(),
+            Err(reason) => ApiError::disk_task_failed(&reason).into_response(),
         }
     })
 }

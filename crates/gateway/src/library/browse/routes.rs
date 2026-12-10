@@ -158,20 +158,8 @@ pub(super) fn refused(refusal: Refusal) -> ApiError {
             "folder_read_error",
             format!("Could not read {path}"),
         ),
-        Refusal::Task(reason) => task_failed(&reason),
+        Refusal::Task(reason) => ApiError::disk_task_failed(&reason),
     }
-}
-
-/// 500 `blocking_task_failed` for `reason` (decision 13).
-fn task_failed(reason: &str) -> ApiError {
-    let message = format!("reading the disk failed: {reason}");
-    tracing::error!("{message}");
-    ApiError::new(
-        StatusCode::INTERNAL_SERVER_ERROR,
-        ErrorType::Server,
-        "blocking_task_failed",
-        message,
-    )
 }
 
 /// `show_hidden` as given: `true` or `1`, `false` or `0`, any letter case;
@@ -201,7 +189,7 @@ fn suggested(gate: Arc<Gate>, _request: Request) -> BoxFuture<'static, Response>
                 })
                 .unwrap_or_default(),
             ),
-            Err(reason) => task_failed(&reason).into_response(),
+            Err(reason) => ApiError::disk_task_failed(&reason).into_response(),
         }
     })
 }

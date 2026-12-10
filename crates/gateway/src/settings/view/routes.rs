@@ -159,12 +159,17 @@ fn get_config(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
         let read = match tokio::time::timeout(DISK_WAIT, work).await {
             Ok(Ok(read)) => read,
             Ok(Err(error)) => {
-                return task_failed(
-                    "the settings file",
-                    &format!("the disk work stopped: {error}"),
-                );
+                return ApiError::task_failed(format!(
+                    "reading the settings file failed: the disk work stopped: {error}"
+                ))
+                .into_response();
             }
-            Err(_) => return task_failed("the settings file", "the disk did not answer in time"),
+            Err(_) => {
+                return ApiError::task_failed(
+                    "reading the settings file failed: the disk did not answer in time",
+                )
+                .into_response();
+            }
         };
         match read {
             Ok(mut answer) => {
@@ -219,9 +224,17 @@ fn list_env(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
         let listed = match tokio::time::timeout(DISK_WAIT, work).await {
             Ok(Ok(listed)) => listed,
             Ok(Err(error)) => {
-                return task_failed("the .env file", &format!("the disk work stopped: {error}"));
+                return ApiError::task_failed(format!(
+                    "reading the .env file failed: the disk work stopped: {error}"
+                ))
+                .into_response();
             }
-            Err(_) => return task_failed("the .env file", "the disk did not answer in time"),
+            Err(_) => {
+                return ApiError::task_failed(
+                    "reading the .env file failed: the disk did not answer in time",
+                )
+                .into_response();
+            }
         };
         match listed {
             Ok(variables) => json(
@@ -244,20 +257,6 @@ fn list_env(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
             }
         }
     })
-}
-
-/// 500 `blocking_task_failed` for reading `what`, for `reason` (decision
-/// 13).
-fn task_failed(what: &str, reason: &str) -> Response {
-    let message = format!("reading {what} failed: {reason}");
-    tracing::error!("{message}");
-    ApiError::new(
-        StatusCode::INTERNAL_SERVER_ERROR,
-        ErrorType::Server,
-        "blocking_task_failed",
-        message,
-    )
-    .into_response()
 }
 
 #[cfg(test)]

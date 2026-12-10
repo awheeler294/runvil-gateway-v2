@@ -252,18 +252,6 @@ fn refused(refusal: Refusal, shown: impl Fn(&str) -> String, paths: bool) -> Api
     }
 }
 
-/// 500 `blocking_task_failed`: the disk work failed (C-11.2).
-fn task_failed(reason: &str) -> ApiError {
-    let message = format!("reading the models folder failed: {reason}");
-    tracing::error!("{message}");
-    ApiError::new(
-        StatusCode::INTERNAL_SERVER_ERROR,
-        ErrorType::Server,
-        "blocking_task_failed",
-        message,
-    )
-}
-
 /// `POST /admin/library/remove` (S-19.24).
 fn remove(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
@@ -295,7 +283,11 @@ async fn removed(gate: &Arc<Gate>, request: Request) -> Result<Removed, ApiError
             ));
         }
         Ok(Err(refusal)) => return Err(refused(refusal, shown, cookie)),
-        Err(reason) => return Err(task_failed(&reason)),
+        Err(reason) => {
+            return Err(ApiError::task_failed(format!(
+                "reading the models folder failed: {reason}"
+            )));
+        }
     };
     let name = plan.name.clone();
     if let Some(repo) = &plan.repo {
@@ -329,7 +321,9 @@ async fn removed(gate: &Arc<Gate>, request: Request) -> Result<Removed, ApiError
                 },
             ))
         }
-        Err(Failure::Task(reason)) => Err(task_failed(&reason)),
+        Err(Failure::Task(reason)) => Err(ApiError::task_failed(format!(
+            "reading the models folder failed: {reason}"
+        ))),
     }
 }
 
@@ -387,7 +381,9 @@ fn preview(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
             let freed = Arc::clone(&gate.library)
                 .preview(repo.clone(), version.clone())
                 .await
-                .map_err(|reason| task_failed(&reason))?;
+                .map_err(|reason| {
+                    ApiError::task_failed(format!("reading the models folder failed: {reason}"))
+                })?;
             Ok::<_, ApiError>(Previewed {
                 repo,
                 version,

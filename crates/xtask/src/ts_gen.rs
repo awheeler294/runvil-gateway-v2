@@ -15,8 +15,6 @@ use std::fmt::Write as _;
 
 use serde_json::{Map, Value};
 
-mod split;
-
 /// The first line of each generated file.
 pub(crate) const HEADER: &str =
     "// Made by `cargo xtask docs` from docs/openapi.json; do not edit by hand.\n";
@@ -69,13 +67,12 @@ pub(crate) type Files = Vec<(&'static str, String)>;
 ///
 /// When the document has a shape the generator does not know.
 pub(crate) fn generate(document: &Value) -> Result<Files, String> {
-    let (mut shapes, operations) = api(document)?;
-    let more = shapes.split_off(1);
-    let mut files = shapes;
-    files.push(("operations.ts", operations));
-    files.push(("routes.ts", routes(document)?));
-    files.extend(more);
-    Ok(files)
+    let (api_text, operations) = api(document)?;
+    Ok(vec![
+        ("api.ts", api_text),
+        ("operations.ts", operations),
+        ("routes.ts", routes(document)?),
+    ])
 }
 
 /// `text` as a one-line doc comment, or nothing.
@@ -299,11 +296,14 @@ fn json_schema(holder: &Value) -> Option<&Value> {
         .get("schema")
 }
 
-/// `api.ts` (with `api-2.ts` and on when one file would be too long,
-/// [`split`]), each named shape, and `operations.ts`, each operation's
-/// answer and body: split for the 500-line limit, with `api.ts`
-/// exporting all, so the page imports from `api.ts` alone.
-fn api(document: &Value) -> Result<(Files, String), String> {
+/// `api.ts`, each named shape, and `operations.ts`, each operation's
+/// answer and body, with `api.ts` exporting all, so the page imports from
+/// `api.ts` alone.
+#[expect(
+    clippy::too_many_lines,
+    reason = "composes generated TypeScript shapes"
+)]
+fn api(document: &Value) -> Result<(String, String), String> {
     let mut shapes: Vec<(String, String)> = Vec::new();
     let Some(schemas) = document
         .pointer("/components/schemas")
@@ -401,7 +401,16 @@ fn api(document: &Value) -> Result<(Files, String), String> {
         .map_err(|error| error.to_string())?;
     }
     operations_text.push_str(&aliases);
-    Ok((split::files(&shapes)?, operations_text))
+    let mut api_text = String::from(HEADER);
+    api_text.push_str(
+        "// The Gateway's answers and request bodies (E-2.1), as TypeScript types;\n\
+         // each operation's answer and body are in operations.ts, exported from here too.\n",
+    );
+    for (_, text) in shapes {
+        api_text.push_str(&text);
+    }
+    api_text.push_str("\nexport * from \"./operations.ts\";\n");
+    Ok((api_text, operations_text))
 }
 
 /// Whether `text` holds `name` as a whole word (not inside a longer name).

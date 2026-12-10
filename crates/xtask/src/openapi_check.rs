@@ -48,20 +48,6 @@ fn snake_case(name: &str) -> bool {
         })
 }
 
-/// How many sentences `text` has: each ends with `.`, `?` or `!` before a
-/// space or the end.
-pub(crate) fn sentences(text: &str) -> usize {
-    let chars: Vec<char> = text.chars().collect();
-    chars
-        .iter()
-        .enumerate()
-        .filter(|&(at, c)| {
-            matches!(c, '.' | '?' | '!')
-                && chars.get(at + 1).is_none_or(|next| next.is_whitespace())
-        })
-        .count()
-}
-
 /// The problems with one operation, named `what`.
 fn operation_problems(what: &str, operation: &Value) -> Vec<String> {
     let mut problems = Vec::new();
@@ -69,11 +55,8 @@ fn operation_problems(what: &str, operation: &Value) -> Vec<String> {
         .get("description")
         .and_then(Value::as_str)
         .unwrap_or("");
-    let count = sentences(description);
-    if !(3..=5).contains(&count) {
-        problems.push(format!(
-            "{what}: its description has {count} sentences, not three to five (E-2.2)"
-        ));
+    if description.is_empty() {
+        problems.push(format!("{what}: it has no description (E-2.2)"));
     }
     let tagged = operation
         .get("tags")

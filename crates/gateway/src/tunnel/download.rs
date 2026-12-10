@@ -175,7 +175,7 @@ pub(crate) async fn ensure(api: Option<&str>, folder: &Path) -> Result<PathBuf, 
     let record = folder.join(record_name());
     if program.is_file() {
         let recorded = std::fs::read_to_string(&record).ok();
-        let actual = sha256_of(&program).ok();
+        let actual = crate::download::fetch::sha256_of(&program).ok();
         if let (Some(recorded), Some(actual)) = (&recorded, &actual)
             && recorded.trim().eq_ignore_ascii_case(actual)
         {
@@ -190,29 +190,6 @@ pub(crate) async fn ensure(api: Option<&str>, folder: &Path) -> Result<PathBuf, 
     let _ = std::fs::remove_file(&record);
     tracing::info!("downloading cloudflared for the public address");
     fetch(api, folder).await
-}
-
-/// The SHA-256 of `file`, lower-case hex.
-fn sha256_of(file: &Path) -> Result<String, String> {
-    use sha2::{Digest as _, Sha256};
-    use std::fmt::Write as _;
-    let mut hasher = Sha256::new();
-    let mut read = std::fs::File::open(file).map_err(|error| error.to_string())?;
-    let mut chunk = vec![0u8; 64 * 1024];
-    loop {
-        let got = std::io::Read::read(&mut read, &mut chunk).map_err(|error| error.to_string())?;
-        if got == 0 {
-            break;
-        }
-        hasher.update(&chunk[..got]);
-    }
-    Ok(hasher
-        .finalize()
-        .iter()
-        .fold(String::new(), |mut text, byte| {
-            let _ = write!(text, "{byte:02x}");
-            text
-        }))
 }
 
 /// Downloads `cloudflared` from GitHub's API at `api` (as [`chosen_api`]

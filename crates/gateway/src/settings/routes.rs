@@ -196,7 +196,9 @@ fn switch(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
             let profiles = Arc::clone(&gate.profiles);
             let done = tokio::task::spawn_blocking(move || profiles.switch(name.as_deref()))
                 .await
-                .map_err(|error| task_failed(&error.to_string()))?;
+                .map_err(|error| {
+                    ApiError::task_failed(format!("saving the profile selection failed: {error}"))
+                })?;
             match done {
                 Ok(switched) => Ok(switched),
                 Err(SwitchError::Malformed(message)) => Err(switch_failed(message)),
@@ -231,19 +233,6 @@ fn switch(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
             Err(error) => error.into_response(),
         }
     })
-}
-
-/// 500 `blocking_task_failed`: the task saving the selection failed
-/// (C-11.2).
-fn task_failed(reason: &str) -> ApiError {
-    let message = format!("saving the profile selection failed: {reason}");
-    tracing::error!("{message}");
-    ApiError::new(
-        StatusCode::INTERNAL_SERVER_ERROR,
-        ErrorType::Server,
-        "blocking_task_failed",
-        message,
-    )
 }
 
 /// 500 `config_write_error`: the selection could not be saved (C-11.2).

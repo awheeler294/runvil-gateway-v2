@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::named::routes::{How, Wrote, read_all, read_one, write};
-use super::named::{ALIAS, Item};
+use super::named::{ALIAS, Item, resource_list_dto, resource_named_dtos};
 use crate::http::Gate;
 use crate::http::error::json;
 use crate::settings::revision;
@@ -41,89 +41,17 @@ mod routes;
 )]
 pub(crate) struct AliasValues(Map<String, Value>);
 
-/// The list (E-1.11).
-#[derive(Debug, Serialize, JsonSchema)]
-#[schemars(rename = "Aliases")]
-pub(crate) struct ListAnswer {
-    /// The settings' revision (E-1.1), also in `ETag`.
-    revision: String,
-    /// The aliases in file order, then those the staged edit removes.
-    aliases: Vec<Item>,
-}
-
-/// One alias (E-1.11).
-#[derive(Debug, Serialize, JsonSchema)]
-#[schemars(rename = "Alias")]
-pub(crate) struct OneAnswer {
-    /// The settings' revision (E-1.1), also in `ETag`.
-    revision: String,
-    /// The alias as it will be once applied.
-    alias: Item,
-    /// The alias as in effect now; null when it does not run.
-    running: Option<Map<String, Value>>,
-}
-
-/// A write's answer (E-1.6).
-#[derive(Debug, Serialize, JsonSchema)]
-#[schemars(rename = "AliasStaged")]
-pub(crate) struct StagedAnswer {
-    /// Each staged file written.
-    staged: Vec<String>,
-    /// The settings' revision after the write (E-1.1).
-    revision: String,
-    /// The alias as staged.
-    alias: Item,
-}
-
-/// What a removal removed (E-1.6).
-#[derive(Debug, Serialize, JsonSchema)]
-#[schemars(rename = "AliasRemoved")]
-pub(crate) struct Removed {
-    /// The alias's name, as it was written.
-    alias: String,
-}
-
-/// A removal's answer (E-1.6).
-#[derive(Debug, Serialize, JsonSchema)]
-#[schemars(rename = "AliasRemovedStaged")]
-pub(crate) struct RemovedAnswer {
-    /// Each staged file written.
-    staged: Vec<String>,
-    /// The settings' revision after the write (E-1.1).
-    revision: String,
-    /// The alias removed.
-    removed: Removed,
-}
-
-/// A write's answers, for the OpenAPI document only.
-#[derive(Serialize, JsonSchema)]
-#[serde(untagged)]
-#[schemars(rename = "AliasWriteResult")]
-#[expect(
-    dead_code,
-    reason = "only described in the OpenAPI document; the routes answer each kind themselves"
-)]
-pub(crate) enum WriteResult {
-    /// The alias is staged.
-    Staged(StagedAnswer),
-    /// A dry run: nothing is staged.
-    DryRun(DryRunAnswer),
-}
-
-/// A removal's answers, for the OpenAPI document only.
-#[derive(Serialize, JsonSchema)]
-#[serde(untagged)]
-#[schemars(rename = "AliasRemoveResult")]
-#[expect(
-    dead_code,
-    reason = "only described in the OpenAPI document; the routes answer each kind themselves"
-)]
-pub(crate) enum RemoveResult {
-    /// The removal is staged.
-    Removed(RemovedAnswer),
-    /// A dry run: nothing is staged.
-    DryRun(DryRunAnswer),
-}
+resource_list_dto!(item: Item, field: aliases, rename: "Aliases");
+resource_named_dtos!(
+    item: Item,
+    field: alias,
+    one_rename: "Alias",
+    staged_rename: "AliasStaged",
+    removed_rename: "AliasRemoved",
+    removed_staged_rename: "AliasRemovedStaged",
+    write_result_rename: "AliasWriteResult",
+    remove_result_rename: "AliasRemoveResult"
+);
 
 /// `GET /admin/aliases` (E-1.11).
 fn list(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {

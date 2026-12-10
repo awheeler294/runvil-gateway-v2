@@ -46,6 +46,92 @@ macro_rules! staging_words {
 }
 pub(crate) use staging_words;
 
+macro_rules! resource_named_dtos {
+    (
+        item: $item:ty,
+        field: $field:ident,
+        one_rename: $one_rename:literal,
+        staged_rename: $staged_rename:literal,
+        removed_rename: $removed_rename:literal,
+        $(removed_extra: ($($extra_field:ident: $extra_ty:ty),*),)?
+        removed_staged_rename: $removed_staged_rename:literal,
+        write_result_rename: $write_result_rename:literal,
+        remove_result_rename: $remove_result_rename:literal
+    ) => {
+        #[derive(Debug, Serialize, JsonSchema)]
+        #[schemars(rename = $one_rename)]
+        pub(crate) struct OneAnswer {
+            pub(crate) revision: String,
+            pub(crate) $field: $item,
+            pub(crate) running: Option<Map<String, Value>>,
+        }
+
+        #[derive(Debug, Serialize, JsonSchema)]
+        #[schemars(rename = $staged_rename)]
+        pub(crate) struct StagedAnswer {
+            pub(crate) staged: Vec<String>,
+            pub(crate) revision: String,
+            pub(crate) $field: $item,
+        }
+
+        #[derive(Debug, Serialize, JsonSchema)]
+        #[schemars(rename = $removed_rename)]
+        pub(crate) struct Removed {
+            pub(crate) $field: String,
+            $($($extra_field: $extra_ty),*)?
+        }
+
+        #[derive(Debug, Serialize, JsonSchema)]
+        #[schemars(rename = $removed_staged_rename)]
+        pub(crate) struct RemovedAnswer {
+            pub(crate) staged: Vec<String>,
+            pub(crate) revision: String,
+            pub(crate) removed: Removed,
+        }
+
+        #[derive(Serialize, JsonSchema)]
+        #[serde(untagged)]
+        #[schemars(rename = $write_result_rename)]
+        #[expect(
+            dead_code,
+            reason = "only described in the OpenAPI document; the routes send DryRunAnswer or StagedAnswer"
+        )]
+        pub(crate) enum WriteResult {
+            Staged(StagedAnswer),
+            DryRun(DryRunAnswer),
+        }
+
+        #[derive(Serialize, JsonSchema)]
+        #[serde(untagged)]
+        #[schemars(rename = $remove_result_rename)]
+        #[expect(
+            dead_code,
+            reason = "only described in the OpenAPI document; the routes send DryRunAnswer or RemovedAnswer"
+        )]
+        pub(crate) enum RemoveResult {
+            Removed(RemovedAnswer),
+            DryRun(DryRunAnswer),
+        }
+    };
+}
+pub(crate) use resource_named_dtos;
+
+macro_rules! resource_list_dto {
+    (
+        item: $item:ty,
+        field: $field:ident,
+        rename: $rename:literal
+    ) => {
+        #[derive(Debug, Serialize, JsonSchema)]
+        #[schemars(rename = $rename)]
+        pub(crate) struct ListAnswer {
+            pub(crate) revision: String,
+            pub(crate) $field: Vec<$item>,
+        }
+    };
+}
+pub(crate) use resource_list_dto;
+
 /// What a removal also takes out of the settings `doc` with the entry
 /// `name` (as written): the names of what it took.
 pub(crate) type AlsoRemoves = fn(&mut Map<String, Value>, &str) -> Vec<String>;

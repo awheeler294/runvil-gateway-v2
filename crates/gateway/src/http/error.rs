@@ -223,6 +223,23 @@ impl ApiError {
         self.code
     }
 
+    /// 500 `blocking_task_failed` for `message` (decision 13).
+    pub(crate) fn task_failed(message: impl Into<String>) -> Self {
+        let message = message.into();
+        tracing::error!("{message}");
+        Self::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ErrorType::Server,
+            "blocking_task_failed",
+            message,
+        )
+    }
+
+    /// 500 `blocking_task_failed`: reading the disk failed for `reason`.
+    pub(crate) fn disk_task_failed(reason: &str) -> Self {
+        Self::task_failed(format!("reading the disk failed: {reason}"))
+    }
+
     /// Its envelope's `error` object as JSON (C-11.1).
     pub(crate) fn object(&self) -> serde_json::Value {
         let mut object = serde_json::json!({

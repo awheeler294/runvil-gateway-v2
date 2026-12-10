@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::named::routes::{How, Wrote, read_one, write};
-use super::named::{Item, PROFILE};
+use super::named::{Item, PROFILE, resource_named_dtos};
 use crate::http::Gate;
 use crate::http::error::json;
 use crate::settings::revision;
@@ -45,79 +45,16 @@ mod routes;
 )]
 pub(crate) struct ProfileValues(Map<String, Value>);
 
-/// One profile (E-1.12).
-#[derive(Debug, Serialize, JsonSchema)]
-#[schemars(rename = "Profile")]
-pub(crate) struct OneAnswer {
-    /// The settings' revision (E-1.1), also in `ETag`.
-    revision: String,
-    /// The profile as it will be once applied.
-    profile: Item,
-    /// The profile as in effect now; null when it does not run.
-    running: Option<Map<String, Value>>,
-}
-
-/// A write's answer (E-1.6).
-#[derive(Debug, Serialize, JsonSchema)]
-#[schemars(rename = "ProfileStaged")]
-pub(crate) struct StagedAnswer {
-    /// Each staged file written.
-    staged: Vec<String>,
-    /// The settings' revision after the write (E-1.1).
-    revision: String,
-    /// The profile as staged.
-    profile: Item,
-}
-
-/// What a removal removed (E-1.6).
-#[derive(Debug, Serialize, JsonSchema)]
-#[schemars(rename = "ProfileRemoved")]
-pub(crate) struct Removed {
-    /// The profile's name, as it was written.
-    profile: String,
-}
-
-/// A removal's answer (E-1.6).
-#[derive(Debug, Serialize, JsonSchema)]
-#[schemars(rename = "ProfileRemovedStaged")]
-pub(crate) struct RemovedAnswer {
-    /// Each staged file written.
-    staged: Vec<String>,
-    /// The settings' revision after the write (E-1.1).
-    revision: String,
-    /// The profile removed.
-    removed: Removed,
-}
-
-/// A write's answers, for the OpenAPI document only.
-#[derive(Serialize, JsonSchema)]
-#[serde(untagged)]
-#[schemars(rename = "ProfileWriteResult")]
-#[expect(
-    dead_code,
-    reason = "only described in the OpenAPI document; the routes answer each kind themselves"
-)]
-pub(crate) enum WriteResult {
-    /// The profile is staged.
-    Staged(StagedAnswer),
-    /// A dry run: nothing is staged.
-    DryRun(DryRunAnswer),
-}
-
-/// A removal's answers, for the OpenAPI document only.
-#[derive(Serialize, JsonSchema)]
-#[serde(untagged)]
-#[schemars(rename = "ProfileRemoveResult")]
-#[expect(
-    dead_code,
-    reason = "only described in the OpenAPI document; the routes answer each kind themselves"
-)]
-pub(crate) enum RemoveResult {
-    /// The removal is staged.
-    Removed(RemovedAnswer),
-    /// A dry run: nothing is staged.
-    DryRun(DryRunAnswer),
-}
+resource_named_dtos!(
+    item: Item,
+    field: profile,
+    one_rename: "Profile",
+    staged_rename: "ProfileStaged",
+    removed_rename: "ProfileRemoved",
+    removed_staged_rename: "ProfileRemovedStaged",
+    write_result_rename: "ProfileWriteResult",
+    remove_result_rename: "ProfileRemoveResult"
+);
 
 /// `GET /admin/profiles/{name}` (E-1.12).
 fn get(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {

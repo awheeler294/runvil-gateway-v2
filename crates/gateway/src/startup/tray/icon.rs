@@ -30,7 +30,7 @@ const TICK: std::time::Duration = std::time::Duration::from_millis(100);
 
 /// The icon's picture: 32 by 32 RGBA pixels.
 #[cfg_attr(
-    not(windows),
+    all(not(windows), not(test)),
     expect(dead_code, reason = "the tray is built only for Windows")
 )]
 const PICTURE: &[u8; 32 * 32 * 4] = include_bytes!("runvil-icon-32.rgba");
@@ -45,7 +45,7 @@ const TOOLTIP: &str = "Runvil Gateway";
 /// `text` as a Windows menu shows it as written: `&` marks a shortcut
 /// letter there, so it is doubled, and a tab would start a shortcut column.
 #[cfg_attr(
-    not(windows),
+    all(not(windows), not(test)),
     expect(dead_code, reason = "the tray is built only for Windows")
 )]
 fn menu_text(text: &str) -> String {

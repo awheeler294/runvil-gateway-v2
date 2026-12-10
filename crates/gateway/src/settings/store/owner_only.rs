@@ -46,6 +46,10 @@ pub(crate) fn only_owner(path: &Path) -> io::Result<bool> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt as _;
+        #[expect(
+            clippy::verbose_bit_mask,
+            reason = "checks group and other permission bits are zero"
+        )]
         Ok(std::fs::metadata(path)?.permissions().mode() & 0o077 == 0)
     }
 }

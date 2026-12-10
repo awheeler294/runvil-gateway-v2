@@ -31,7 +31,7 @@ use serde_json::{Map, Value};
 
 use super::local_models::routes::name_in_query;
 use super::named::routes::{How, Wrote, read_all, read_named, write};
-use super::named::{Item, Kind};
+use super::named::{Item, Kind, resource_list_dto, resource_named_dtos};
 use crate::http::Gate;
 use crate::http::error::json;
 use crate::settings::revision;
@@ -87,27 +87,18 @@ pub(crate) fn drop_aliases(doc: &mut Map<String, Value>, name: &str) -> Vec<Stri
 )]
 pub(crate) struct ModelValues(Map<String, Value>);
 
-/// The list (E-1.9).
-#[derive(Debug, Serialize, JsonSchema)]
-#[schemars(rename = "OnlineModels")]
-pub(crate) struct ListAnswer {
-    /// The settings' revision (E-1.1), also in `ETag`.
-    revision: String,
-    /// The entries in file order, then those the staged edit removes.
-    models: Vec<Item>,
-}
-
-/// One entry (E-1.9).
-#[derive(Debug, Serialize, JsonSchema)]
-#[schemars(rename = "OnlineModel")]
-pub(crate) struct OneAnswer {
-    /// The settings' revision (E-1.1), also in `ETag`.
-    revision: String,
-    /// The entry as it will be once applied.
-    model: Item,
-    /// The entry as in effect now; null when it does not run.
-    running: Option<Map<String, Value>>,
-}
+resource_list_dto!(item: Item, field: models, rename: "OnlineModels");
+resource_named_dtos!(
+    item: Item,
+    field: model,
+    one_rename: "OnlineModel",
+    staged_rename: "OnlineModelStaged",
+    removed_rename: "OnlineModelRemoved",
+    removed_extra: (aliases: Vec<String>),
+    removed_staged_rename: "OnlineModelRemovedStaged",
+    write_result_rename: "OnlineModelWriteResult",
+    remove_result_rename: "OnlineModelRemoveResult"
+);
 
 /// A read's answers.
 #[derive(Debug, Serialize, JsonSchema)]
@@ -118,70 +109,6 @@ pub(crate) enum ReadAnswer {
     List(ListAnswer),
     /// The one `?name=` names.
     One(OneAnswer),
-}
-
-/// A write's answer (E-1.6).
-#[derive(Debug, Serialize, JsonSchema)]
-#[schemars(rename = "OnlineModelStaged")]
-pub(crate) struct StagedAnswer {
-    /// Each staged file written.
-    staged: Vec<String>,
-    /// The settings' revision after the write (E-1.1).
-    revision: String,
-    /// The entry as staged.
-    model: Item,
-}
-
-/// What a removal removed (E-1.9).
-#[derive(Debug, Serialize, JsonSchema)]
-#[schemars(rename = "OnlineModelRemoved")]
-pub(crate) struct Removed {
-    /// The entry's name, as it was written.
-    model: String,
-    /// The aliases that pointed at it, removed.
-    aliases: Vec<String>,
-}
-
-/// A removal's answer (E-1.9).
-#[derive(Debug, Serialize, JsonSchema)]
-#[schemars(rename = "OnlineModelRemovedStaged")]
-pub(crate) struct RemovedAnswer {
-    /// Each staged file written.
-    staged: Vec<String>,
-    /// The settings' revision after the write (E-1.1).
-    revision: String,
-    /// The entry and the aliases removed.
-    removed: Removed,
-}
-
-/// A write's answers, for the OpenAPI document only.
-#[derive(Serialize, JsonSchema)]
-#[serde(untagged)]
-#[schemars(rename = "OnlineModelWriteResult")]
-#[expect(
-    dead_code,
-    reason = "only described in the OpenAPI document; the routes answer each kind themselves"
-)]
-pub(crate) enum WriteResult {
-    /// The entry is staged.
-    Staged(StagedAnswer),
-    /// A dry run: nothing is staged.
-    DryRun(DryRunAnswer),
-}
-
-/// A removal's answers, for the OpenAPI document only.
-#[derive(Serialize, JsonSchema)]
-#[serde(untagged)]
-#[schemars(rename = "OnlineModelRemoveResult")]
-#[expect(
-    dead_code,
-    reason = "only described in the OpenAPI document; the routes answer each kind themselves"
-)]
-pub(crate) enum RemoveResult {
-    /// The removal is staged.
-    Removed(RemovedAnswer),
-    /// A dry run: nothing is staged.
-    DryRun(DryRunAnswer),
 }
 
 /// `GET /admin/models`, with or without `?name=` (E-1.9).
