@@ -87,14 +87,27 @@ pub(crate) fn drop_aliases(doc: &mut Map<String, Value>, name: &str) -> Vec<Stri
 )]
 pub(crate) struct ModelValues(Map<String, Value>);
 
-resource_list_dto!(item: Item, field: models, rename: "OnlineModels");
+resource_list_dto!(
+    item: Item,
+    field: models,
+    rename: "OnlineModels",
+    doc: "The list (E-1.9).",
+    field_doc: "The entries in file order, then those the staged edit removes."
+);
 resource_named_dtos!(
     item: Item,
     field: model,
+    noun: "entry",
+    one_doc: "One entry (E-1.9).",
+    removed_doc: "What a removal removed (E-1.9).",
+    removed_answer_doc: "A removal's answer (E-1.9).",
+    removed_field_doc: "The entry and the aliases removed.",
     one_rename: "OnlineModel",
     staged_rename: "OnlineModelStaged",
     removed_rename: "OnlineModelRemoved",
-    removed_extra: (aliases: Vec<String>),
+    removed_extra: (
+        #[doc = "The aliases that pointed at it, removed."] aliases: Vec<String>
+    ),
     removed_staged_rename: "OnlineModelRemovedStaged",
     write_result_rename: "OnlineModelWriteResult",
     remove_result_rename: "OnlineModelRemoveResult"

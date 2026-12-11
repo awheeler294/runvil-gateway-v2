@@ -1,5 +1,7 @@
 use std::fs;
 
+#[cfg(windows)]
+use super::make_writable;
 use super::{NEEDED_FREE, PIN, PREFIX, df_free, enough_space, remove, remove_stale, toolchain};
 
 #[test]

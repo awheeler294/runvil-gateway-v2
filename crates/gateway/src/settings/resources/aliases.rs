@@ -41,10 +41,21 @@ mod routes;
 )]
 pub(crate) struct AliasValues(Map<String, Value>);
 
-resource_list_dto!(item: Item, field: aliases, rename: "Aliases");
+resource_list_dto!(
+    item: Item,
+    field: aliases,
+    rename: "Aliases",
+    doc: "The list (E-1.11).",
+    field_doc: "The aliases in file order, then those the staged edit removes."
+);
 resource_named_dtos!(
     item: Item,
     field: alias,
+    noun: "alias",
+    one_doc: "One alias (E-1.11).",
+    removed_doc: "What a removal removed (E-1.6).",
+    removed_answer_doc: "A removal's answer (E-1.6).",
+    removed_field_doc: "The alias removed.",
     one_rename: "Alias",
     staged_rename: "AliasStaged",
     removed_rename: "AliasRemoved",

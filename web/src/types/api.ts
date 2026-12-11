@@ -2,24 +2,29 @@
 // The Gateway's answers and request bodies (E-2.1), as TypeScript types;
 // each operation's answer and body are in operations.ts, exported from here too.
 
+/** One alias (E-1.11). */
 export interface Alias {
   revision: string;
   alias: NamedEntry;
   running: Record<string, unknown> | null;
 }
 
+/** A removal's answers, for the OpenAPI document only. */
 export type AliasRemoveResult = AliasRemovedStaged | DryRunAnswer;
 
+/** What a removal removed (E-1.6). */
 export interface AliasRemoved {
   alias: string;
 }
 
+/** A removal's answer (E-1.6). */
 export interface AliasRemovedStaged {
   staged: string[];
   revision: string;
   removed: AliasRemoved;
 }
 
+/** A write's answer (E-1.6). */
 export interface AliasStaged {
   staged: string[];
   revision: string;
@@ -29,8 +34,10 @@ export interface AliasStaged {
 /** An [[alias]] entry's keys: name (1 to 64 letters, digits, '.', '_' or '-') and model, the model it stands for. */
 export type AliasValues = Record<string, unknown>;
 
+/** A write's answers, for the OpenAPI document only. */
 export type AliasWriteResult = AliasStaged | DryRunAnswer;
 
+/** The list (E-1.11). */
 export interface Aliases {
   revision: string;
   aliases: NamedEntry[];
@@ -920,6 +927,7 @@ export interface NamedKey {
   last_used_at: string | null;
 }
 
+/** One entry (E-1.9). */
 export interface OnlineModel {
   revision: string;
   model: NamedEntry;
@@ -939,19 +947,23 @@ export interface OnlineModelListEntry {
   owned_by?: string | null;
 }
 
+/** A removal's answers, for the OpenAPI document only. */
 export type OnlineModelRemoveResult = OnlineModelRemovedStaged | DryRunAnswer;
 
+/** What a removal removed (E-1.9). */
 export interface OnlineModelRemoved {
   model: string;
   aliases: string[];
 }
 
+/** A removal's answer (E-1.9). */
 export interface OnlineModelRemovedStaged {
   staged: string[];
   revision: string;
   removed: OnlineModelRemoved;
 }
 
+/** A write's answer (E-1.6). */
 export interface OnlineModelStaged {
   staged: string[];
   revision: string;
@@ -961,8 +973,10 @@ export interface OnlineModelStaged {
 /** A [[model]] entry's keys, as get_config's config has them: name, kind, description, context, thinking, upstream, endpoints and the capability fields. */
 export type OnlineModelValues = Record<string, unknown>;
 
+/** A write's answers, for the OpenAPI document only. */
 export type OnlineModelWriteResult = OnlineModelStaged | DryRunAnswer;
 
+/** The list (E-1.9). */
 export interface OnlineModels {
   revision: string;
   models: NamedEntry[];
@@ -1001,24 +1015,29 @@ export interface PendingRequest {
   index: number;
 }
 
+/** One profile (E-1.12). */
 export interface Profile {
   revision: string;
   profile: NamedEntry;
   running: Record<string, unknown> | null;
 }
 
+/** A removal's answers, for the OpenAPI document only. */
 export type ProfileRemoveResult = ProfileRemovedStaged | DryRunAnswer;
 
+/** What a removal removed (E-1.6). */
 export interface ProfileRemoved {
   profile: string;
 }
 
+/** A removal's answer (E-1.6). */
 export interface ProfileRemovedStaged {
   staged: string[];
   revision: string;
   removed: ProfileRemoved;
 }
 
+/** A write's answer (E-1.6). */
 export interface ProfileStaged {
   staged: string[];
   revision: string;
@@ -1028,6 +1047,7 @@ export interface ProfileStaged {
 /** A [[profile]] entry's keys: name and models, the [[local_model]] and [[stt_model]] entries it loads at start-up, in order. */
 export type ProfileValues = Record<string, unknown>;
 
+/** A write's answers, for the OpenAPI document only. */
 export type ProfileWriteResult = ProfileStaged | DryRunAnswer;
 
 /** `GET /admin/profiles`'s body (C-7.1). */
@@ -1380,25 +1400,30 @@ export interface StatusReport {
   co_residency: string;
 }
 
+/** One entry (E-1.13). */
 export interface SttModel {
   revision: string;
   stt_model: NamedEntry;
   running: Record<string, unknown> | null;
 }
 
+/** A removal's answers, for the OpenAPI document only. */
 export type SttModelRemoveResult = SttModelRemovedStaged | DryRunAnswer;
 
+/** What a removal removed (E-1.13). */
 export interface SttModelRemoved {
   stt_model: string;
   profiles: string[];
 }
 
+/** A removal's answer (E-1.13). */
 export interface SttModelRemovedStaged {
   staged: string[];
   revision: string;
   removed: SttModelRemoved;
 }
 
+/** A write's answer (E-1.6). */
 export interface SttModelStaged {
   staged: string[];
   revision: string;
@@ -1408,8 +1433,10 @@ export interface SttModelStaged {
 /** A [[stt_model]] entry's keys, as get_config's config has them: name, role (interim or final), source, sha256, and the accepted vram_gb and dominion. */
 export type SttModelValues = Record<string, unknown>;
 
+/** A write's answers, for the OpenAPI document only. */
 export type SttModelWriteResult = SttModelStaged | DryRunAnswer;
 
+/** The list (E-1.13). */
 export interface SttModels {
   revision: string;
   stt_models: NamedEntry[];

@@ -69,14 +69,27 @@ pub(crate) const STT_MODEL: Kind = Kind {
 )]
 pub(crate) struct SttModelValues(Map<String, Value>);
 
-resource_list_dto!(item: Item, field: stt_models, rename: "SttModels");
+resource_list_dto!(
+    item: Item,
+    field: stt_models,
+    rename: "SttModels",
+    doc: "The list (E-1.13).",
+    field_doc: "The entries in file order, then those the staged edit removes."
+);
 resource_named_dtos!(
     item: Item,
     field: stt_model,
+    noun: "entry",
+    one_doc: "One entry (E-1.13).",
+    removed_doc: "What a removal removed (E-1.13).",
+    removed_answer_doc: "A removal's answer (E-1.13).",
+    removed_field_doc: "The entry and the profiles changed.",
     one_rename: "SttModel",
     staged_rename: "SttModelStaged",
     removed_rename: "SttModelRemoved",
-    removed_extra: (profiles: Vec<String>),
+    removed_extra: (
+        #[doc = "The profiles whose `models` named it."] profiles: Vec<String>
+    ),
     removed_staged_rename: "SttModelRemovedStaged",
     write_result_rename: "SttModelWriteResult",
     remove_result_rename: "SttModelRemoveResult"

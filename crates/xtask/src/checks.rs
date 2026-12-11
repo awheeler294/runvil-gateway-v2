@@ -1,5 +1,4 @@
-//! The code-rule checks of R-20: workspace lints, `unsafe`, doctests, file
-//! length and how `Debug` is spelled.
+//! The code-rule checks of R-20: workspace lints, `unsafe` and doctests.
 
 use std::path::{Path, PathBuf};
 

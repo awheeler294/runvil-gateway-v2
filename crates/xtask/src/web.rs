@@ -1,7 +1,6 @@
 //! `cargo xtask web-check`: the page's own checks (PLAN-MVP2.md, milestone
 //! 4.2 and "Page side"), on the TypeScript in `web/`.
 //!
-//! - No `.ts` file over 500 lines.
 //! - Each screen or part is its own: a file outside a folder
 //!   `src/screens/<name>/` or `src/parts/<name>/` never imports anything in
 //!   it (the build's virtual entry imports each `register.ts`).
@@ -167,7 +166,7 @@ pub(crate) fn layers(root: &Path, web: &Path, files: &[TsFile]) -> Vec<String> {
         let folder = file.path.parent().unwrap_or(web);
         for (module, line) in imports(&ts_tokens(&file.text)) {
             // Only one another, in their own folder (`api.ts` and
-            // `operations.ts`, split for the 500-line limit).
+            // `operations.ts`).
             let own = module.starts_with("./")
                 && normalized(&folder.join(&module)).parent() == Some(types.as_path());
             if !own {

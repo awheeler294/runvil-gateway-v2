@@ -1,9 +1,7 @@
 //! The page's types, made from the committed OpenAPI document
 //! `docs/openapi.json` (E-2.5; PLAN-38A.md): `web/src/types/api.ts`, one
-//! TypeScript type per named shape (going on in `api-2.ts` and on when one
-//! file would be too long, [`split`]), `web/src/types/operations.ts`, one
-//! per answer and request body (split for the 500-line limit; `api.ts`
-//! exports them all), and
+//! TypeScript type per named shape, `web/src/types/operations.ts`, one per
+//! answer and request body (`api.ts` exports them all), and
 //! `web/src/types/routes.ts`, the documented paths for each method.
 //!
 //! It accepts only the parts of JSON Schema that `schemars` writes for the

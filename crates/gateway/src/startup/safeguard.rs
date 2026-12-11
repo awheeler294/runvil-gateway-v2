@@ -47,6 +47,7 @@ impl System {
     }
 }
 
+/// The user's real home folder, whatever `HOME` or `USERPROFILE` says.
 fn real_home_dir() -> Option<PathBuf> {
     #[cfg(windows)]
     {
@@ -58,11 +59,10 @@ fn real_home_dir() -> Option<PathBuf> {
     }
 }
 
+/// The home folder `/etc/passwd` gives this process's user; `None` when
+/// it cannot tell or the entry's home is not an absolute path.
 #[cfg(not(windows))]
 fn real_unix_home() -> Option<PathBuf> {
-    if let Some(real) = std::env::var_os("RUNVIL_GATEWAY_TEST_REAL_HOME") {
-        return Some(PathBuf::from(real));
-    }
     let proc_status = Path::new("/").join("proc").join("self").join("status");
     let status = std::fs::read_to_string(proc_status).ok()?;
     let uid_line = status.lines().find(|line| line.starts_with("Uid:"))?;
@@ -72,7 +72,8 @@ fn real_unix_home() -> Option<PathBuf> {
     for line in passwd.lines() {
         let parts: Vec<&str> = line.split(':').collect();
         if parts.len() >= 6 && parts[2] == uid {
-            return Some(PathBuf::from(parts[5]));
+            let home = Path::new(parts[5]);
+            return home.is_absolute().then(|| home.to_path_buf());
         }
     }
     None

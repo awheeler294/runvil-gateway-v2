@@ -81,7 +81,10 @@ pub(crate) struct Tree {
 
 impl Tree {
     /// Ends every process in the tree now.
-    #[expect(clippy::unused_self, reason = "uses self on Windows")]
+    #[cfg_attr(
+        not(windows),
+        expect(clippy::unused_self, reason = "uses self on Windows")
+    )]
     pub(crate) fn end(&self) {
         #[cfg(windows)]
         windows::end_tree(self.job);
@@ -137,7 +140,10 @@ fn join() {
 /// Places `child` in the Gateway's job object, made at first use, so it ends
 /// with the Gateway (S-1.22); one already in it (started while the Gateway
 /// is in it) is left there. On failure, the reason.
-#[expect(clippy::unnecessary_wraps, reason = "returns Result on Windows")]
+#[cfg_attr(
+    not(windows),
+    expect(clippy::unnecessary_wraps, reason = "returns Result on Windows")
+)]
 fn tie(child: &Child) -> Result<(), String> {
     #[cfg(windows)]
     {
@@ -151,7 +157,10 @@ fn tie(child: &Child) -> Result<(), String> {
 }
 
 /// Lets the suspended `child` run.
-#[expect(clippy::unnecessary_wraps, reason = "returns Result on Windows")]
+#[cfg_attr(
+    not(windows),
+    expect(clippy::unnecessary_wraps, reason = "returns Result on Windows")
+)]
 fn resume(child: &Child) -> Result<(), String> {
     #[cfg(windows)]
     {

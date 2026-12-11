@@ -89,8 +89,7 @@ fn a_document_gives_interfaces_answers_bodies_and_paths() {
             "{HEADER}// The Gateway's answers and request bodies (E-2.1), as TypeScript types;\n// each operation's answer and body are in operations.ts, exported from here too.\n\n/** What went. */\nexport interface Gone {{\n  z: string;\n  id: number;\n  b?: boolean;\n}}\n\nexport * from \"./operations.ts\";\n"
         )
     );
-    // The operations' types, split from api.ts for the 500-line limit,
-    // import only the shapes they name.
+    // The operations' types import only the shapes they name.
     assert_eq!(files[1].0, "operations.ts");
     assert_eq!(
         files[1].1,

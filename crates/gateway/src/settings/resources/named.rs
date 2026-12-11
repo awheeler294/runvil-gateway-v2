@@ -46,49 +46,71 @@ macro_rules! staging_words {
 }
 pub(crate) use staging_words;
 
+/// The answers of one list's single-entry routes, for the OpenAPI document:
+/// `noun` names one entry in the field descriptions ("The alias as staged.").
 macro_rules! resource_named_dtos {
     (
         item: $item:ty,
         field: $field:ident,
+        noun: $noun:literal,
+        one_doc: $one_doc:literal,
+        removed_doc: $removed_doc:literal,
+        removed_answer_doc: $removed_answer_doc:literal,
+        removed_field_doc: $removed_field_doc:literal,
         one_rename: $one_rename:literal,
         staged_rename: $staged_rename:literal,
         removed_rename: $removed_rename:literal,
-        $(removed_extra: ($($extra_field:ident: $extra_ty:ty),*),)?
+        $(removed_extra: ($(#[doc = $extra_doc:literal] $extra_field:ident: $extra_ty:ty),*),)?
         removed_staged_rename: $removed_staged_rename:literal,
         write_result_rename: $write_result_rename:literal,
         remove_result_rename: $remove_result_rename:literal
     ) => {
+        #[doc = $one_doc]
         #[derive(Debug, Serialize, JsonSchema)]
         #[schemars(rename = $one_rename)]
         pub(crate) struct OneAnswer {
+            /// The settings' revision (E-1.1), also in `ETag`.
             pub(crate) revision: String,
+            #[doc = concat!("The ", $noun, " as it will be once applied.")]
             pub(crate) $field: $item,
+            #[doc = concat!("The ", $noun, " as in effect now; null when it does not run.")]
             pub(crate) running: Option<Map<String, Value>>,
         }
 
+        /// A write's answer (E-1.6).
         #[derive(Debug, Serialize, JsonSchema)]
         #[schemars(rename = $staged_rename)]
         pub(crate) struct StagedAnswer {
+            /// Each staged file written.
             pub(crate) staged: Vec<String>,
+            /// The settings' revision after the write (E-1.1).
             pub(crate) revision: String,
+            #[doc = concat!("The ", $noun, " as staged.")]
             pub(crate) $field: $item,
         }
 
+        #[doc = $removed_doc]
         #[derive(Debug, Serialize, JsonSchema)]
         #[schemars(rename = $removed_rename)]
         pub(crate) struct Removed {
+            #[doc = concat!("The ", $noun, "'s name, as it was written.")]
             pub(crate) $field: String,
-            $($($extra_field: $extra_ty),*)?
+            $($(#[doc = $extra_doc] $extra_field: $extra_ty),*)?
         }
 
+        #[doc = $removed_answer_doc]
         #[derive(Debug, Serialize, JsonSchema)]
         #[schemars(rename = $removed_staged_rename)]
         pub(crate) struct RemovedAnswer {
+            /// Each staged file written.
             pub(crate) staged: Vec<String>,
+            /// The settings' revision after the write (E-1.1).
             pub(crate) revision: String,
+            #[doc = $removed_field_doc]
             pub(crate) removed: Removed,
         }
 
+        /// A write's answers, for the OpenAPI document only.
         #[derive(Serialize, JsonSchema)]
         #[serde(untagged)]
         #[schemars(rename = $write_result_rename)]
@@ -97,10 +119,13 @@ macro_rules! resource_named_dtos {
             reason = "only described in the OpenAPI document; the routes send DryRunAnswer or StagedAnswer"
         )]
         pub(crate) enum WriteResult {
+            #[doc = concat!("The ", $noun, " is staged.")]
             Staged(StagedAnswer),
+            /// A dry run: nothing is staged.
             DryRun(DryRunAnswer),
         }
 
+        /// A removal's answers, for the OpenAPI document only.
         #[derive(Serialize, JsonSchema)]
         #[serde(untagged)]
         #[schemars(rename = $remove_result_rename)]
@@ -109,23 +134,31 @@ macro_rules! resource_named_dtos {
             reason = "only described in the OpenAPI document; the routes send DryRunAnswer or RemovedAnswer"
         )]
         pub(crate) enum RemoveResult {
+            /// The removal is staged.
             Removed(RemovedAnswer),
+            /// A dry run: nothing is staged.
             DryRun(DryRunAnswer),
         }
     };
 }
 pub(crate) use resource_named_dtos;
 
+/// A list route's answer, for the OpenAPI document.
 macro_rules! resource_list_dto {
     (
         item: $item:ty,
         field: $field:ident,
-        rename: $rename:literal
+        rename: $rename:literal,
+        doc: $doc:literal,
+        field_doc: $field_doc:literal
     ) => {
+        #[doc = $doc]
         #[derive(Debug, Serialize, JsonSchema)]
         #[schemars(rename = $rename)]
         pub(crate) struct ListAnswer {
+            /// The settings' revision (E-1.1), also in `ETag`.
             pub(crate) revision: String,
+            #[doc = $field_doc]
             pub(crate) $field: Vec<$item>,
         }
     };

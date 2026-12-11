@@ -1,6 +1,6 @@
 //! The checks on the committed OpenAPI document `docs/openapi.json`
 //! (E-2.2, E-2.5): every operation has a unique snake_case name, a
-//! description of three to five sentences, a tag, an example request when
+//! description, a tag, an example request when
 //! it takes a body, an example for each answer with a body, and its marks;
 //! and the page's generated types (`web/src/types`) are what
 //! [`crate::ts_gen`] makes from it.

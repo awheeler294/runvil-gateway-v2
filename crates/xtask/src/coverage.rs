@@ -342,9 +342,6 @@ pub(crate) fn compare(inputs: &Inputs<'_>) -> Vec<String> {
 
 /// Runs the ID check on the workspace at `root`.
 pub(crate) fn check(root: &Path) -> Vec<String> {
-    if spec_dir(root).is_err() {
-        return Vec::new();
-    }
     match gather(root) {
         Ok(problems) => problems,
         Err(problem) => vec![problem],

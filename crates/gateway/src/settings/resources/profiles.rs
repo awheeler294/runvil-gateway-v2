@@ -48,6 +48,11 @@ pub(crate) struct ProfileValues(Map<String, Value>);
 resource_named_dtos!(
     item: Item,
     field: profile,
+    noun: "profile",
+    one_doc: "One profile (E-1.12).",
+    removed_doc: "What a removal removed (E-1.6).",
+    removed_answer_doc: "A removal's answer (E-1.6).",
+    removed_field_doc: "The profile removed.",
     one_rename: "Profile",
     staged_rename: "ProfileStaged",
     removed_rename: "ProfileRemoved",

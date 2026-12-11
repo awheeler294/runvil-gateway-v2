@@ -4,6 +4,8 @@
 //! Tests never open a window: they answer with stand-ins.
 
 use std::fs;
+#[cfg(windows)]
+use std::io;
 
 use swap_installer::Outcome;
 use swap_installer::ask::{self, Answer, Buttons, Topic};
