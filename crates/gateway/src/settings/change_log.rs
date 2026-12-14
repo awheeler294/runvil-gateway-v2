@@ -350,7 +350,7 @@ pub(crate) fn line(entry: &Entry<'_>, digest: Option<&str>) -> io::Result<String
 /// when it cannot be read.
 pub(crate) fn digest(settings_file: &Path) -> Option<String> {
     match std::fs::read(settings_file) {
-        Ok(bytes) => Some(crate::log::digest::sha256_hex(&bytes)),
+        Ok(bytes) => Some(gateway_platform::sha256_hex(&bytes)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Some("absent".to_owned()),
         Err(_) => None,
     }
@@ -434,10 +434,14 @@ pub(crate) fn append(path: &Path, cap: usize, line: &str) -> io::Result<()> {
     };
     let adds = start.len() + line.len() + 1;
     if kept.len() < KEPT && length.saturating_add(adds) <= cap {
-        let mut file = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(path)?;
+        let mut options = std::fs::OpenOptions::new();
+        options.create(true).append(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt as _;
+            options.mode(0o600);
+        }
+        let mut file = options.open(path)?;
         return file.write_all(format!("{start}{line}\n").as_bytes());
     }
     let mut kept = kept;
@@ -450,7 +454,8 @@ pub(crate) fn append(path: &Path, cap: usize, line: &str) -> io::Result<()> {
     }
     let mut text = kept[first..].join(&b"\n"[..]);
     text.push(b'\n');
-    crate::settings::safe_write::replace(path, &text)
+    gateway_platform::atomic_replace_private(path, &text)
+        .map_err(gateway_platform::PlatformError::into_io)
 }
 
 #[cfg(test)]
