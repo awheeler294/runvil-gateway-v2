@@ -11,7 +11,7 @@
 //! installer declined them (C-3.11, S-23.3; [`first_run`]). An existing
 //! file is never overwritten. A file with no `[server] api_key` at all gets
 //! the Gateway's own key, saved encrypted ([`own_key()`], S-2.15; the saved
-//! keys: [`store`], S-2.13). Settings files are written safely
+//! keys: [`gateway_secrets::SecretStore`], S-2.13). Settings files are written safely
 //! (`gateway_platform::atomic_write`, S-2.33).
 //!
 //! Reading a file: its `${NAME}` references are resolved ([`expand`],
@@ -59,7 +59,6 @@ mod routes;
 mod rules;
 pub(crate) mod schema;
 pub(crate) mod stage;
-pub(crate) mod store;
 mod values;
 pub(crate) mod view;
 
@@ -200,7 +199,7 @@ pub(crate) struct Settings {
     pub(crate) notes: Vec<String>,
     /// The keys saved from the Settings page as read at start-up (S-2.13),
     /// with those that must be entered again (S-2.14), kept for the page.
-    pub(crate) saved: self::store::Saved,
+    pub(crate) saved: gateway_secrets::Saved,
     /// The file as written at start-up, before its references were
     /// resolved, for `GET /admin/config` (S-2.6).
     pub(crate) written: self::view::Written,
@@ -445,7 +444,7 @@ pub(crate) fn parse_against(
             cors_origins: server.cors_origins,
             public_tunnel: server.public_tunnel,
             notes,
-            saved: self::store::Saved::default(),
+            saved: gateway_secrets::Saved::default(),
             written,
             log_level: server.log_level,
             online: self::online::Online::of(&document.endpoint, &document.model),
@@ -992,7 +991,7 @@ impl Settings {
     }
 }
 
-use self::store::Saved;
+use gateway_secrets::Saved;
 /// The saved key's setting (S-2.13).
 pub(crate) const SEARCH_KEY: &str = "tools.web_search.api_key";
 
@@ -1110,25 +1109,6 @@ impl Settings {
             .chain(self.web_search.iter().filter_map(|s| s.api_key.as_deref()))
             .collect()
     }
-}
-
-/// Whether `text` is a freshness S-23.8 and S-23.9 accept, other than
-/// `""`: `pd`, `pw`, `pm`, `py` or `YYYY-MM-DDtoYYYY-MM-DD`.
-pub(crate) fn is_freshness(text: &str) -> bool {
-    matches!(text, "pd" | "pw" | "pm" | "py")
-        || text
-            .split_once("to")
-            .is_some_and(|(from, to)| is_date(from) && is_date(to))
-}
-
-/// Whether `text` is written `YYYY-MM-DD`.
-fn is_date(text: &str) -> bool {
-    let bytes = text.as_bytes();
-    bytes.len() == 10
-        && bytes.iter().enumerate().all(|(index, byte)| match index {
-            4 | 7 => *byte == b'-',
-            _ => byte.is_ascii_digit(),
-        })
 }
 
 #[cfg(test)]

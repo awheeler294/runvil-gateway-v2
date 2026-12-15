@@ -14,7 +14,6 @@ use crate::http::body::read_json;
 use crate::http::registry::Access;
 use crate::http::registry::ROUTES;
 use crate::http::registry::Route;
-use crate::http::registry::Scope;
 use crate::http::registry::operation::Answer;
 use crate::http::registry::operation::Applies;
 use crate::http::registry::operation::Content;
@@ -34,6 +33,7 @@ use crate::settings::stage::review::Pending;
 use axum::extract::Request;
 use axum::response::Response;
 use futures_util::future::BoxFuture;
+use gateway_secrets::Scope;
 use linkme::distributed_slice;
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -855,14 +855,19 @@ mod revert_tests {
     use serde_json::json;
 
     use super::{By, Change, staged_by_others};
-    use crate::http::key::{KeyId, KeyName};
-    use crate::http::registry::{Credential, Scope};
+    use crate::http::key::KeyName;
+    use crate::http::registry::Credential;
     use crate::settings::stage::review::Kind;
     use crate::settings::view::entries::Applies;
+    use gateway_secrets::KeyId;
+    use gateway_secrets::Scope;
 
     fn named(id: &[u8; 16], name: &str) -> By {
         let mut extensions = axum::http::Extensions::new();
-        extensions.insert(Credential::NamedKey(KeyId(*id), Scope::Stage));
+        extensions.insert(Credential::NamedKey(
+            KeyId::parse(std::str::from_utf8(id).unwrap()).unwrap(),
+            Scope::Stage,
+        ));
         extensions.insert(KeyName(name.to_owned()));
         By::of(&extensions)
     }

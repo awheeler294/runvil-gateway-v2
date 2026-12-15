@@ -17,17 +17,17 @@ pub(crate) const UNSAFE_ALLOWED: &[&str] = &[
     "crates/gateway-platform/src/process_windows.rs",
     "crates/gateway-platform/src/system/hardware.rs",
     "crates/gateway-platform/src/system/machine_windows.rs",
+    "crates/gateway-speech/src/whisper-params-tests.rs",
+    "crates/gateway-speech/src/whisper.rs",
+    "crates/gateway-speech/src/whisper/context.rs",
+    "crates/gateway-speech/src/whisper/raw.rs",
+    "crates/gateway-speech/src/whisper/real-tests.rs",
     "crates/gateway/src/library/disk/scan-tests.rs",
     "crates/gateway/src/library/remove.rs",
     "crates/gateway/src/library/reveal.rs",
     "crates/gateway/src/llama/children.rs",
     "crates/gateway/src/llama/links.rs",
     "crates/gateway/src/main.rs",
-    "crates/gateway/src/speech/whisper-params-tests.rs",
-    "crates/gateway/src/speech/whisper.rs",
-    "crates/gateway/src/speech/whisper/context.rs",
-    "crates/gateway/src/speech/whisper/raw.rs",
-    "crates/gateway/src/speech/whisper/real-tests.rs",
     "crates/gateway/src/startup/tray-keep_open-tests.rs",
     "crates/gateway/src/startup/tray.rs",
     "crates/swap-installer/src/window/show.rs",
@@ -152,6 +152,11 @@ const STATEFUL_TYPES: &[&str] = &[
     "Sender",
     "Receiver",
     "SyncSender",
+    "UnboundedSender",
+    "UnboundedReceiver",
+    "Notify",
+    "Semaphore",
+    "Barrier",
 ];
 
 fn is_internal_library_crate(krate: &str) -> bool {
@@ -185,13 +190,18 @@ pub(crate) fn library_public_surface(root: &Path, files: &[SourceFile]) -> Vec<S
             // Note: `pub(crate)` / `pub(super)` has `(` immediately after `pub`.
             match found.get(index + 1) {
                 Some(Token::Ident(kind, _)) if kind == "mod" => {
-                    if let Some(Token::Ident(name, _)) = found.get(index + 2)
-                        && name != "test_support"
-                    {
-                        problems.push(format!(
-                            "{path}:{line}: `pub mod {name}` in library crate {}: keep internal modules private and re-export a flat facade from `src/lib.rs`",
-                            file.krate
-                        ));
+                    if let Some(Token::Ident(name, _)) = found.get(index + 2) {
+                        if name != "test_support" {
+                            problems.push(format!(
+                                "{path}:{line}: `pub mod {name}` in library crate {}: keep internal modules private and re-export a flat facade from `src/lib.rs`",
+                                file.krate
+                            ));
+                        } else if !has_cfg_attribute_before(&found[..index]) {
+                            problems.push(format!(
+                                "{path}:{line}: `pub mod test_support` in library crate {} must be gated with `#[cfg(any(test, feature = \"test-support\"))]`",
+                                file.krate
+                            ));
+                        }
                     }
                 }
                 Some(Token::Ident(kind, _)) if kind == "use" => {
@@ -216,6 +226,27 @@ pub(crate) fn library_public_surface(root: &Path, files: &[SourceFile]) -> Vec<S
         check_stateful_pub_fields(&path, &file.krate, &found, &mut problems);
     }
     problems
+}
+
+/// Checks whether the attribute list immediately preceding an item contains a
+/// `#[cfg(...)]` gate.
+fn has_cfg_attribute_before(before: &[Token]) -> bool {
+    let mut bracket_depth = 0usize;
+    for tok in before.iter().rev() {
+        if tok.is_punct(']') {
+            bracket_depth += 1;
+        } else if tok.is_punct('[') {
+            bracket_depth = bracket_depth.saturating_sub(1);
+        } else if bracket_depth == 0 && (tok.is_punct(';') || tok.is_punct('}')) {
+            break;
+        } else if bracket_depth > 0
+            && let Token::Ident(word, _) = tok
+            && word == "cfg"
+        {
+            return true;
+        }
+    }
+    false
 }
 
 fn check_stateful_pub_fields(path: &str, krate: &str, found: &[Token], problems: &mut Vec<String>) {

@@ -226,7 +226,7 @@ async fn s3_3_the_cookie_counts_as_the_key_only_from_the_page_itself() {
 
 #[tokio::test]
 async fn s3_3_a_cookie_from_another_run_is_ignored() {
-    let other = crate::auth::Session::for_tests(8).value("the-key");
+    let other = gateway_secrets::Session::for_tests(8).value("the-key");
     let response = answer(
         "/admin/status",
         HERE,

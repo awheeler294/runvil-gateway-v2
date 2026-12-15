@@ -160,6 +160,7 @@ fn s8_5_what_counts_as_a_progress_event() {
         json!({"prompt_progress": bar, "usage": {"prompt_tokens": 1}}),
         json!({"prompt_progress": bar, "choices": [{"delta": {"content": "Hi"}}]}),
         json!({"prompt_progress": bar, "choices": [{"delta": {"reasoning_content": "Hm"}}]}),
+        json!({"prompt_progress": bar, "choices": [{"delta": {"reasoning": "Hm"}}]}),
         json!({"prompt_progress": bar, "choices": [{"text": "x"}]}),
         json!({"prompt_progress": bar, "choices": [{"delta": {}, "finish_reason": "stop"}]}),
         json!({"prompt_progress": bar, "choices": [{"delta": {"tool_calls": [{"index": 0}]}}]}),

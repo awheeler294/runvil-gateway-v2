@@ -7,7 +7,6 @@ use crate::http::Gate;
 use crate::http::registry::Access;
 use crate::http::registry::ROUTES;
 use crate::http::registry::Route;
-use crate::http::registry::Scope;
 use crate::http::registry::operation::Answer;
 use crate::http::registry::operation::Content;
 use crate::http::registry::operation::Marks;
@@ -19,6 +18,7 @@ use crate::http::registry::operation::schema;
 use axum::extract::Request;
 use axum::response::Response;
 use futures_util::future::BoxFuture;
+use gateway_secrets::Scope;
 use linkme::distributed_slice;
 use serde_json::Map;
 use serde_json::Value;
@@ -689,7 +689,7 @@ fn responses(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> 
     )
 }
 
-use crate::chat::web_search::Reply;
+use gateway_providers::SearchReply as Reply;
 use schemars::JsonSchema;
 use serde::Deserialize;
 

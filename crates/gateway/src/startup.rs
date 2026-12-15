@@ -283,7 +283,7 @@ fn hand_over(
         );
     }));
     let feed = self::tray::Feed::new(progress);
-    let settings_url = crate::auth::settings_url(port, key);
+    let settings_url = gateway_secrets::settings_url(port, key);
     let gateway = tray_gateway(stop, settings_url, places, registry);
     let tray = self::tray::show(launch, &feed, gateway);
     (feed, tray)

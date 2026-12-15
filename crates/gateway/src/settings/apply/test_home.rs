@@ -17,11 +17,11 @@ use crate::settings::stage::review;
 use crate::settings::stage::review::By;
 use crate::settings::stage::review::Pending;
 use crate::settings::stage::review::Review;
-use crate::settings::store::Raw;
-use crate::settings::store::Store;
 use crate::startup::places::HOME_VARIABLE;
 use crate::startup::places::Places;
 use gateway_platform::Secrets;
+use gateway_secrets::RawSecret as Raw;
+use gateway_secrets::SecretStore as Store;
 use serde_json::Value;
 use serde_json::json;
 use std::ffi::OsString;
@@ -222,7 +222,7 @@ impl Home {
         let read = |path: &PathBuf| fs::read(path).ok();
         Files {
             settings: read(&self.settings_file),
-            store: self.store.raw(),
+            store: self.store.raw().map_err(|e| e.to_string()),
             next: read(&self.next()),
             next_store: read(&self.store.next_file()),
             previous: self.store.previous_file().exists(),

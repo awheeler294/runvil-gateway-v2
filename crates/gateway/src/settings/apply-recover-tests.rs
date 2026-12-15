@@ -5,7 +5,7 @@ use super::at_start;
 use super::test_home::BASE;
 use super::test_home::Home;
 use super::test_home::base;
-use crate::settings::store::HF_TOKEN;
+use gateway_secrets::HF_TOKEN;
 use std::fs;
 #[test]
 fn s2_9_recover_finishes_when_the_file_matches_next() {

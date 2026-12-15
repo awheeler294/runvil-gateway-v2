@@ -204,7 +204,7 @@ pub(crate) fn read_settings(
     tracing::info!("using the settings file {}", path.display());
     // S-2.18 and S-2.19, before the `.env` and the saved keys beside it are read.
     settings::settings_file_place(path)?;
-    let store = settings::store::Store::new(places.secrets_file(), places.key_file());
+    let store = gateway_secrets::SecretStore::new(places.secrets_file(), places.key_file());
     // An apply cut short by a stop is finished or undone before the file
     // is read (S-2.9, S-1.1 step 4).
     settings::apply::at_start(path, &store);
@@ -395,7 +395,7 @@ pub(crate) fn view(
     let view = settings::view::View::new(&places.settings_file)
         .with_report(report, report_places)
         .with_staging(settings::view::Staging {
-            store: settings::store::Store::new(places.secrets_file(), places.key_file()),
+            store: gateway_secrets::SecretStore::new(places.secrets_file(), places.key_file()),
             state_file: places.state_file(),
             places: bare,
             live: std::sync::Arc::new(settings::live::Live::new(settings.clone())),

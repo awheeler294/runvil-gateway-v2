@@ -43,12 +43,12 @@ use crate::settings::problem::Place as Spot;
 use crate::settings::problem::Problem;
 use crate::settings::problem::Problems;
 use crate::settings::problem::Refused;
-use crate::settings::store::Raw;
-use crate::settings::store::Store;
 use crate::settings::unsaved_key;
 use crate::settings::view as config;
 use crate::startup::places::Places;
 use gateway_platform::PathPolicy;
+use gateway_secrets::RawSecret as Raw;
+use gateway_secrets::SecretStore as Store;
 use serde_json::Map;
 use serde_json::Value;
 use std::ffi::OsString;
@@ -628,7 +628,7 @@ pub(crate) struct Asked {
 /// or `false`; the revision's own refusals (E-1.2).
 pub(crate) fn asked(parts: &Parts) -> Result<Asked, ApiError> {
     let query = parts.uri.query().unwrap_or_default();
-    let flag = |name: &str| match crate::auth::query_value(query, name).as_deref() {
+    let flag = |name: &str| match gateway_secrets::query_value(query, name).as_deref() {
         None | Some("false") => Ok(false),
         Some("true") => Ok(true),
         Some(_) => Err(ApiError::malformed(format!("{name} must be true or false"))),

@@ -14,8 +14,8 @@ pub(crate) use self::report::Report;
 use crate::settings::live::Edits;
 use crate::settings::revision;
 use crate::settings::revision::Start;
-use crate::settings::store::Store;
 use crate::startup::places::Places;
+use gateway_secrets::SecretStore as Store;
 use std::fmt;
 use std::path::Path;
 use std::path::PathBuf;
@@ -222,8 +222,8 @@ impl View {
     }
 }
 
-use crate::settings::store::HF_TOKEN;
-use crate::settings::store::OWN_KEY;
+use gateway_secrets::HF_TOKEN;
+use gateway_secrets::OWN_KEY;
 use serde_json::Map;
 use serde_json::Value;
 use toml::Table;
@@ -730,20 +730,7 @@ pub(crate) fn shown(value: &toml::Value) -> serde_json::Value {
     }
 }
 
-/// `value`'s hint (S-2.12): for a value longer than 10 characters its
-/// first 3 characters, `…` and its last 4 (`sk-…6789`), otherwise `••••`;
-/// `None` when there is no value.
-pub(crate) fn hint(value: Option<&str>) -> Option<String> {
-    let value = value.filter(|value| !value.is_empty())?;
-    let chars: Vec<char> = value.chars().collect();
-    if chars.len() > 10 {
-        let first: String = chars.iter().take(3).collect();
-        let last: String = chars.iter().skip(chars.len() - 4).collect();
-        Some(format!("{first}\u{2026}{last}"))
-    } else {
-        Some("\u{2022}\u{2022}\u{2022}\u{2022}".to_owned())
-    }
-}
+use gateway_secrets::secret_hint as hint;
 
 #[cfg(test)]
 #[path = "view-config-tests.rs"]

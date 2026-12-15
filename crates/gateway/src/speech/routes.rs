@@ -13,7 +13,6 @@ use crate::http::error::bare;
 use crate::http::registry::Access;
 use crate::http::registry::ROUTES;
 use crate::http::registry::Route;
-use crate::http::registry::Scope;
 use crate::http::registry::operation::Answer;
 use crate::http::registry::operation::Content;
 use crate::http::registry::operation::Marks;
@@ -21,8 +20,7 @@ use crate::http::registry::operation::Operation;
 use crate::http::registry::operation::Parameter;
 use crate::http::registry::operation::Tag;
 use crate::http::registry::operation::schema;
-use crate::speech::realtime as query;
-use crate::speech::realtime::socket;
+use crate::speech::socket;
 use axum::extract::FromRequestParts;
 use axum::extract::Request;
 use axum::extract::ws::WebSocketUpgrade;
@@ -30,6 +28,8 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::response::Response;
 use futures_util::future::BoxFuture;
+use gateway_secrets::Scope;
+use gateway_speech::realtime_query_accepted;
 use linkme::distributed_slice;
 use std::sync::Arc;
 #[distributed_slice(ROUTES)]
@@ -80,7 +80,7 @@ const MESSAGE_LIMIT: usize = 24 * 1024 * 1024;
     reason = "the registry's handlers take the request by value"
 )]
 fn realtime(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
-    let accepted = query::accepted(request.uri().query());
+    let accepted = realtime_query_accepted(request.uri().query());
     let speech = Arc::clone(&gate.speech);
     let (mut parts, _) = request.into_parts();
     Box::pin(async move {

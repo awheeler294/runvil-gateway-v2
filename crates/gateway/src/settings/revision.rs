@@ -24,7 +24,6 @@ use crate::http::registry::operation::Parameter;
 use crate::http::registry::operation::schema;
 use crate::settings::stage::files::base_file;
 use crate::settings::stage::files::next_file;
-use crate::settings::store::Store;
 use axum::http::HeaderValue;
 use axum::http::Response;
 use axum::http::StatusCode;
@@ -32,6 +31,7 @@ use axum::http::header::ETAG;
 use axum::http::header::IF_MATCH;
 use axum::http::request::Parts;
 use gateway_platform::hex_encode;
+use gateway_secrets::SecretStore as Store;
 use rand::TryRng as _;
 use sha2::Digest as _;
 use std::fmt;
@@ -183,7 +183,7 @@ fn if_match(parts: &Parts) -> Result<Option<Vec<String>>, ApiError> {
 /// `If-Match` names, or `If-Match` cannot be read.
 pub(crate) fn asked(parts: &Parts, required: bool) -> Result<Option<Vec<String>>, ApiError> {
     let header = if_match(parts)?;
-    let query = crate::auth::query_value(parts.uri.query().unwrap_or_default(), "revision")
+    let query = gateway_secrets::query_value(parts.uri.query().unwrap_or_default(), "revision")
         .filter(|query| !query.is_empty());
     let named = match (header, query) {
         (Some(header), Some(query)) if !header.contains(&query) => {

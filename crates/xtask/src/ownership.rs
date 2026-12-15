@@ -123,8 +123,24 @@ fn writes(text: &str) -> bool {
         && WRITERS
             .iter()
             .any(|writer| code.contains(&format!("{writer}(")));
+    let secret_store_write = [
+        ".write_entries(",
+        ".write_next(",
+        ".restore_next(",
+        ".write_previous(",
+        ".restore_bytes(",
+        ".store.save(",
+        ".store.seal(",
+    ]
+    .iter()
+    .any(|method| code.contains(method))
+        || ((code.contains("SecretStore") || code.contains("gateway_secrets"))
+            && [".save(", ".seal("]
+                .iter()
+                .any(|method| code.contains(method)));
     code.contains("settings::create_new(")
         || glob_use
+        || secret_store_write
         || aliases.iter().any(|module| {
             code.split(module.as_str()).skip(1).any(|after| {
                 after.strip_prefix('{').map_or_else(

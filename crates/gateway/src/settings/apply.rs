@@ -293,7 +293,7 @@ pub(crate) fn own_hf_token(
     var: &dyn Fn(&str) -> Option<String>,
 ) -> Option<String> {
     let variable = var("HF_TOKEN");
-    crate::settings::store::hf_token(after.hf_token.as_deref(), variable.as_deref(), &after.saved)
+    gateway_secrets::hf_token(after.hf_token.as_deref(), variable.as_deref(), &after.saved)
 }
 
 /// What the apply route starts once the changes are in effect.
@@ -415,9 +415,9 @@ fn set_scan_dirs(gate: &Gate, after: &Settings) -> bool {
         ))
 }
 
-use crate::settings::store::OWN_KEY;
-use crate::settings::store::Raw;
-use crate::settings::store::Store;
+use gateway_secrets::OWN_KEY;
+use gateway_secrets::RawSecret as Raw;
+use gateway_secrets::SecretStore as Store;
 use std::fs;
 use std::io;
 /// What the start found.
@@ -503,7 +503,7 @@ pub(crate) fn at_start(settings_file: &Path, store: &Store) -> Recovered {
     let store_written = match (&keys, store.raw()) {
         (None, _) => None,
         (Some(keys), Ok(now)) => Some(without_own(&now) == without_own(keys)),
-        (Some(_), Err(why)) => return unknown(why),
+        (Some(_), Err(why)) => return unknown(why.to_string()),
     };
     if on_disk == staged && store_written != Some(false) {
         warn_remove(&store.next_file());
@@ -517,8 +517,11 @@ pub(crate) fn at_start(settings_file: &Path, store: &Store) -> Recovered {
         return Recovered::Nothing;
     }
     if store_written == Some(true) {
-        let put_back =
-            fs::read(&previous).and_then(|bytes| Store::write_bytes(store.file(), &bytes));
+        let put_back = fs::read(&previous).and_then(|bytes| {
+            store
+                .restore_bytes(&bytes)
+                .map_err(gateway_secrets::SecretsError::into_io)
+        });
         if let Err(error) = put_back {
             tracing::warn!(
                 "cannot put {} back from {}: {error}; the next start tries again",
@@ -669,13 +672,19 @@ pub(crate) fn write(staged: &Staged<'_>, hook: &dyn Fn(Point) -> Flow) -> Result
             .map_err(|why| Failed::NotWritten(format!("{why}; it is kept as it is")))?;
         let bytes = store
             .bytes_or_empty()
-            .map_err(|error| cannot(store.file(), error))?;
+            .map_err(|error| cannot(store.file(), error.into_io()))?;
         step(hook, Point::Previous, || {
-            Store::write_bytes(&previous, &bytes)
+            store
+                .write_previous(&bytes)
+                .map_err(gateway_secrets::SecretsError::into_io)
         })?
         .map_err(|error| cannot(&previous, error))?;
         let keys = with_own_key(keys, &current);
-        if let Err(error) = step(hook, Point::Store, || store.write_all(&keys))? {
+        if let Err(error) = step(hook, Point::Store, || {
+            store
+                .write_entries(&keys)
+                .map_err(gateway_secrets::SecretsError::into_io)
+        })? {
             forget_previous(&previous);
             return Err(cannot(store.file(), error));
         }
@@ -688,7 +697,10 @@ pub(crate) fn write(staged: &Staged<'_>, hook: &dyn Fn(Point) -> Flow) -> Result
             .map_err(gateway_platform::PlatformError::into_io)
     })? {
         if let Some(bytes) = &before {
-            match Store::write_bytes(store.file(), bytes) {
+            match store
+                .restore_bytes(bytes)
+                .map_err(gateway_secrets::SecretsError::into_io)
+            {
                 Ok(()) => forget_previous(&previous),
                 // `.previous` stays, so the next start puts it back.
                 Err(back) => tracing::error!(

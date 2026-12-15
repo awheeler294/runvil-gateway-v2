@@ -363,7 +363,7 @@ pub(crate) fn digest(settings_file: &Path) -> Option<String> {
 ///
 /// 400 `malformed_request` for anything else.
 pub(crate) fn limit(query: &str) -> Result<usize, ApiError> {
-    let Some(text) = crate::auth::query_value(query, "limit") else {
+    let Some(text) = gateway_secrets::query_value(query, "limit") else {
         return Ok(DEFAULT_LIMIT);
     };
     text.parse::<usize>()

@@ -8,6 +8,7 @@ use super::Piece;
 use super::Translation;
 use super::tests::NOW;
 use super::tests::bytes;
+use gateway_providers::ProviderError;
 use std::time::Duration;
 use tokio::sync::mpsc;
 use tokio::time::Instant;
@@ -21,7 +22,7 @@ struct Upper {
 }
 
 impl Translation for Upper {
-    fn push(&mut self, bytes: &[u8]) -> (bool, Vec<String>) {
+    fn push(&mut self, bytes: &[u8]) -> Result<(bool, Vec<String>), ProviderError> {
         self.held.push_str(&String::from_utf8_lossy(bytes));
         let mut sent = Vec::new();
         let mut any = false;
@@ -40,12 +41,12 @@ impl Translation for Upper {
                 other => sent.push(format!("data: {}\n\n", other.to_uppercase())),
             }
         }
-        (any, sent)
+        Ok((any, sent))
     }
 
-    fn end(&mut self) -> Vec<String> {
+    fn end(&mut self) -> Result<Vec<String>, ProviderError> {
         self.over = true;
-        vec!["data: END\n\n".to_owned()]
+        Ok(vec!["data: END\n\n".to_owned()])
     }
 
     fn finished(&self) -> bool {

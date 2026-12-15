@@ -33,11 +33,13 @@
 use crate::chat::limits::Clock;
 use crate::chat::limits::Expired;
 use crate::chat::limits::sleep_until;
-use crate::chat::sse::Splitter;
-use crate::chat::sse::data;
 use axum::body::Body;
 use axum::body::Bytes;
 use gateway_platform::causes;
+use gateway_providers::{
+    ProviderError, SseSplitter as Splitter, ends_sse_event, sse_data as data, sse_lines,
+    sse_lines_inclusive,
+};
 use std::collections::VecDeque;
 use std::convert::Infallible;
 use std::fmt;
@@ -48,9 +50,9 @@ use tokio::time::Instant;
 pub(super) trait Translation: Send + fmt::Debug {
     /// Takes the provider's `bytes`: whether they completed any event
     /// carrying `data:` (the first word, S-8.5), and the text to send.
-    fn push(&mut self, bytes: &[u8]) -> (bool, Vec<String>);
+    fn push(&mut self, bytes: &[u8]) -> Result<(bool, Vec<String>), ProviderError>;
     /// The provider's stream ended: the text left to send.
-    fn end(&mut self) -> Vec<String>;
+    fn end(&mut self) -> Result<Vec<String>, ProviderError>;
     /// Whether the translated stream is over, so nothing more is read.
     fn finished(&self) -> bool;
 }
@@ -281,23 +283,38 @@ impl Events {
         }
         self.clock.piece(now);
         if let Some(translation) = self.translation.as_mut() {
-            let (any, sent) = translation.push(bytes);
-            let over = translation.finished();
-            if any {
-                self.clock.first_word(now);
-            }
-            self.send_all(sent);
-            if over {
-                self.ended_well = true;
-                self.finished = true;
-                self.pieces.close();
+            match translation.push(bytes) {
+                Ok((any, sent)) => {
+                    let over = translation.finished();
+                    if any {
+                        self.clock.first_word(now);
+                    }
+                    self.send_all(sent);
+                    if over {
+                        self.ended_well = true;
+                        self.finished = true;
+                        self.pieces.close();
+                    }
+                }
+                Err(error) => {
+                    self.pieces.close();
+                    self.broke(&error.to_string());
+                }
             }
             return;
         }
-        for event in self.splitter.push(bytes) {
-            self.event(event, now);
-            if self.finished {
-                break;
+        match self.splitter.push(bytes) {
+            Ok(events) => {
+                for event in events {
+                    self.event(event, now);
+                    if self.finished {
+                        break;
+                    }
+                }
+            }
+            Err(error) => {
+                self.pieces.close();
+                self.broke(&error.to_string());
             }
         }
     }
@@ -312,7 +329,7 @@ impl Events {
     /// Queues `bytes` to be sent.
     fn send(&mut self, bytes: Bytes) {
         if !bytes.is_empty() {
-            self.at_boundary = bytes.ends_with(b"\n\n") || bytes.ends_with(b"\r\n\r\n");
+            self.at_boundary = ends_sse_event(&bytes);
             self.out.push_back(bytes);
         }
     }
@@ -360,10 +377,14 @@ impl Events {
     fn end(&mut self) {
         if let Some(translation) = self.translation.as_mut() {
             // A translated stream's ending is the translation's (S-16.17).
-            let sent = translation.end();
-            self.send_all(sent);
-            self.ended_well = true;
-            self.finished = true;
+            match translation.end() {
+                Ok(sent) => {
+                    self.send_all(sent);
+                    self.ended_well = true;
+                    self.finished = true;
+                }
+                Err(error) => self.broke(&error.to_string()),
+            }
             return;
         }
         let rest = self.splitter.take();
@@ -502,7 +523,7 @@ pub(crate) fn error_event(event: &[u8], data: &str) -> Option<Vec<u8>> {
     *error = contract_error(error);
     let mut out = String::new();
     let mut placed = false;
-    for line in String::from_utf8_lossy(event).lines() {
+    for line in sse_lines(&String::from_utf8_lossy(event)) {
         if line.is_empty() {
             continue;
         }
@@ -631,7 +652,9 @@ impl Shape {
             Self::Chat | Self::Completions { .. } => return false,
         };
         let text = String::from_utf8_lossy(event);
-        let named = text.lines().find_map(|line| line.strip_prefix("event:"));
+        let named = sse_lines(&text)
+            .into_iter()
+            .find_map(|line| line.strip_prefix("event:"));
         if named.is_some_and(|name| endings.contains(&name.trim())) {
             return true;
         }
@@ -700,15 +723,10 @@ fn without_usage(event: &[u8]) -> Option<Vec<u8>> {
     let text = String::from_utf8_lossy(event);
     let mut changed = false;
     let mut out = String::with_capacity(text.len());
-    for line in text.split_inclusive('\n') {
-        let (body, end) = match line.strip_suffix("\r\n") {
-            Some(body) => (body, "\r\n"),
-            None => line
-                .strip_suffix('\n')
-                .map_or((line, ""), |body| (body, "\n")),
-        };
+    for (body, end) in sse_lines_inclusive(&text) {
         let Some(value) = body.strip_prefix("data:") else {
-            out.push_str(line);
+            out.push_str(body);
+            out.push_str(end);
             continue;
         };
         let value = value.strip_prefix(' ').unwrap_or(value);
@@ -729,7 +747,10 @@ fn without_usage(event: &[u8]) -> Option<Vec<u8>> {
                 out.push_str(end);
                 changed = true;
             }
-            _ => out.push_str(line),
+            _ => {
+                out.push_str(body);
+                out.push_str(end);
+            }
         }
     }
     Some(if changed {

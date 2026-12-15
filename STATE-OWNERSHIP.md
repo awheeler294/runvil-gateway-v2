@@ -26,8 +26,8 @@ no setting changes it.
 |---|---|---|---|
 | `port` | http | The port listening | at restart |
 | `key` | settings | The bearer key | at restart |
-| `named_keys` | auth::named_keys | The named keys (own file, own lock) | not a setting (changed by its routes) |
-| `session` | auth | This run's sign-in secret | not a setting |
+| `named_keys` | gateway_secrets | The named keys (own file, own lock) | not a setting (changed by `auth/routes.rs`) |
+| `session` | gateway_secrets | This run's sign-in secret | not a setting |
 | `check_host` | http | Whether the Host check applies | at restart |
 | `trust_loopback` | http | Whether this computer may skip the key | at restart |
 | `progress` | progress | The progress summary: the text of the running thing that began last (a load, a download, an apply, the speech load, a llama.cpp install), idle when none runs (S-10.23). Each holds a `Task` from `Progress::begin`, can change only its own text and ends only its own entry, on drop too, so a panic or early return cannot leave it busy. Also the command queue (`progress::queue::Queue`, S-18.36): each download job, apply and the speech load holds a `Slot` from `Queue::add` (a job's is kept in the job and dropped when its thread ends, an apply's in the apply's work, the speech load's in its load), changed only through `add`, `Slot::start`, `Slot::commit` and the slot's drop; the cancel routes only read it (`Queue::at`) and ask the command's owner to cancel (an apply's cancel is its own `Flag`, decided once against its commit) | not a setting |
@@ -59,20 +59,24 @@ llama.cpp files, the discovery file, the owner-only store files) are written
 by their own area only and are not in this table.
 
 Paths are under `crates/gateway/src`. Every writer replaces whole-then-rename
-(S-2.33, `settings/safe_write.rs`), except where it only creates a new file.
+(S-2.33, `gateway_platform`), except where it only creates a new file.
 
 | File | Writes | Lock that keeps writes one at a time |
 |---|---|---|
-| `settings/apply.rs` | The settings file, and the saved-secrets file (with its `.previous`), at apply | The settings edits lock (`Edits`, `settings/live.rs`, via `view.edits().run`) |
-| `settings/stage/files.rs` | The staged files beside the settings file (base record, staged text) | The same edits lock |
-| `settings/store.rs` | The saved-secrets file (`save`), its staged `.next` and `.previous` copies, and the secrets key file (`link_new`, never replaced) | Start-up / edits lock |
-| `settings/first_run.rs` | The settings file on first run, created only if absent | Start-up, before serving; never replaces |
+| `settings/apply.rs` | The settings file, and the saved-secrets file (with its `.previous`, via `SecretStore`), at apply | The settings edits lock (`Edits`, `settings/live.rs`, via `view.edits().run`) |
+| `settings/stage/files.rs` | The staged files beside the settings file (base record, staged text, and `gateway.secrets.toml.next` via `SecretStore`) | The same edits lock |
+| `settings/stage/secrets.rs` | `secret.key` on first sealed secret when staging (`SecretStore::seal`, linked only if absent) | The same edits lock |
+| `settings/first_run.rs` | The settings file on first run (created only if absent), and the generated own key saved via `SecretStore` | Start-up, before serving |
 | `startup/config_file.rs` | `gateway.state.toml` on first run, created only if absent | Start-up, before serving; never replaces |
 | `settings/profiles.rs` | Writes or deletes `gateway.state.toml` (the profile selection; a switch to no profile deletes it), by `Selection::switch` | `Selection`'s own `writing` mutex |
 | `settings/change_log.rs` | The settings change log | `ChangeLog`'s state mutex |
-| `auth/named_keys.rs` | The named keys file | `NamedKeys::writing()` mutex |
 | `download/sheet.rs` | The local copy of the cloud model sheet | One download at a time (`running`) |
 | `llama/server.rs` | A model's chat template file, before it loads | A process-wide owner registry in the same file (one lock). Each start of a model numbers itself and becomes the file's owner as it writes; a stop or let-go deletes the file only while it is still the owner. A slow stop of an old server therefore never deletes the file a newer start of the same model wrote, in either order (fixed in 23.2) |
+
+(`api-keys.toml` is owned by `crates/gateway-secrets::NamedKeys` behind its
+private `writer` mutex; `gateway.secrets.toml` and `secret.key` are written
+through `SecretStore` solely from the Table B startup / `Edits`-locked callers
+above.)
 
 ## Apply and switching profiles
 

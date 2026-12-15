@@ -1,6 +1,4 @@
 use super::asked;
-use crate::auth::named_keys::KeyScope;
-use crate::auth::named_keys::NamedKeys;
 use crate::http::Gate;
 use crate::http::tests::call;
 use crate::http::tests::gate;
@@ -10,6 +8,8 @@ use axum::extract::ConnectInfo;
 use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::response::Response;
+use gateway_secrets::KeyScope;
+use gateway_secrets::NamedKeys;
 use serde_json::Value;
 use serde_json::json;
 use std::net::SocketAddr;

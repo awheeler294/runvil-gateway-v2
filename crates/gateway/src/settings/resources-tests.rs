@@ -12,7 +12,7 @@ use crate::settings::stage::files;
 use crate::settings::stage::review::By;
 use crate::settings::stage::review::Who;
 use crate::settings::stage::routes::Failed;
-use crate::settings::store::Store;
+use gateway_secrets::SecretStore as Store;
 use serde_json::Value;
 use serde_json::json;
 use std::fs;

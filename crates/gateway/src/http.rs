@@ -405,7 +405,15 @@ fn judge_key(gate: &Gate, headers: &axum::http::HeaderMap) -> Result<Credential,
 /// Whether `headers` carry the sign-in cookie, as the page sends it (S-3.3);
 /// never for a request from a listed website (S-3.19).
 fn signed_in(gate: &Gate, headers: &axum::http::HeaderMap, caller: Caller<'_>) -> bool {
-    !caller.listed && gate.session.admits(headers, gate.key.as_str())
+    !caller.listed
+        && gate.session.admits(
+            trust::fetch_site(headers),
+            headers
+                .get_all(axum::http::header::COOKIE)
+                .iter()
+                .filter_map(|value| value.to_str().ok()),
+            gate.key.as_str(),
+        )
 }
 
 /// Whether the request's peer is a loopback address, an IPv4 one written

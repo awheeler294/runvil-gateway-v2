@@ -5,7 +5,6 @@
 //! limit: 10 seconds to list or read, 60 to export. Paths are shown as
 //! they are (S-21.2); every line has keys hidden (S-21.8, S-21.28).
 
-use crate::auth::query_value;
 use crate::http::Gate;
 use crate::http::error::ApiError;
 use crate::http::error::ErrorType;
@@ -13,7 +12,6 @@ use crate::http::error::json;
 use crate::http::registry::Access;
 use crate::http::registry::ROUTES;
 use crate::http::registry::Route;
-use crate::http::registry::Scope;
 use crate::http::registry::operation::Answer;
 use crate::http::registry::operation::Content;
 use crate::http::registry::operation::Marks;
@@ -33,6 +31,8 @@ use axum::http::header::PRAGMA;
 use axum::response::Response;
 use futures_util::future::BoxFuture;
 use gateway_platform::{LogRead, LogSources, log_export_file_name};
+use gateway_secrets::Scope;
+use gateway_secrets::query_value;
 use linkme::distributed_slice;
 use std::sync::Arc;
 use std::time::Duration;

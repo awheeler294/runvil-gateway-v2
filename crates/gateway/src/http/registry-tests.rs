@@ -24,7 +24,7 @@ fn routes(list: &[(&'static str, &'static str)]) -> &'static [Route] {
             method,
             pattern,
             access: Access::KeyOrCookie,
-            scope: super::Scope::Read,
+            scope: gateway_secrets::Scope::Read,
             handler: nothing,
             lists_problems: false,
             doc: super::operation::FOR_TESTS,
@@ -247,9 +247,9 @@ const MODEL_REQUESTS: [&str; 9] = [
 ];
 
 /// The scope E-1.18's table gives a route.
-fn e1_18_scope(route: &Route) -> super::Scope {
-    use super::Scope;
+fn e1_18_scope(route: &Route) -> gateway_secrets::Scope {
     use super::operation::Applies;
+    use gateway_secrets::Scope;
     // The checks that change nothing (E-1.18's `read` row).
     const CHECKS: [&str; 5] = [
         "/admin/validate-model",
@@ -291,7 +291,8 @@ fn e1_18_scope(route: &Route) -> super::Scope {
 
 #[test]
 fn e1_18_e2_2_every_route_s_scope_is_the_one_e1_18_gives() {
-    use super::{ROUTES, Scope};
+    use super::ROUTES;
+    use gateway_secrets::Scope;
     let mut wrong = Vec::new();
     for route in ROUTES {
         if route.scope != e1_18_scope(route) {
@@ -329,7 +330,8 @@ fn e1_18_e2_2_every_route_s_scope_is_the_one_e1_18_gives() {
 
 #[test]
 fn e1_18_e1_4_every_staging_write_but_the_revert_takes_a_dry_run() {
-    use super::{ROUTES, Scope};
+    use super::ROUTES;
+    use gateway_secrets::Scope;
     for route in ROUTES {
         let revert = (route.method, route.pattern) == ("POST", "/admin/config-revert");
         if route.scope == Scope::Stage {

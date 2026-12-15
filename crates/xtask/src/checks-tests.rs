@@ -143,21 +143,23 @@ fn library_public_surface_rejects_pub_mod_glob_reexports_and_stateful_pub_fields
     let bad_mod = SourceFile {
         krate: "gateway-platform".to_owned(),
         path: PathBuf::from("root/crates/gateway-platform/src/lib.rs"),
-        text: "pub mod path_safety;\npub use inner::*;\n".to_owned(),
+        text: "pub mod path_safety;\npub mod test_support {}\npub use inner::*;\n".to_owned(),
     };
     let bad_field = SourceFile {
         krate: "gateway-platform".to_owned(),
         path: PathBuf::from("root/crates/gateway-platform/src/fake.rs"),
-        text: "pub struct Fake<F> where F: Fn(u8) { pub asked: Mutex<Vec<char>> }\npub struct Tuple(pub File);\n"
+        text: "pub struct Fake<F> where F: Fn(u8) { pub asked: Mutex<Vec<char>>, pub wake: Arc<Notify> }\npub struct Tuple(pub File);\n"
             .to_owned(),
     };
     assert!(super::library_public_surface(Path::new("root"), &[good]).is_empty());
     let mod_problems = super::library_public_surface(Path::new("root"), &[bad_mod]);
-    assert_eq!(mod_problems.len(), 2, "{mod_problems:?}");
+    assert_eq!(mod_problems.len(), 3, "{mod_problems:?}");
     assert!(mod_problems[0].contains("pub mod path_safety"));
-    assert!(mod_problems[1].contains("wildcard `pub use`"));
+    assert!(mod_problems[1].contains("pub mod test_support"));
+    assert!(mod_problems[2].contains("wildcard `pub use`"));
     let field_problems = super::library_public_surface(Path::new("root"), &[bad_field]);
-    assert_eq!(field_problems.len(), 2, "{field_problems:?}");
+    assert_eq!(field_problems.len(), 3, "{field_problems:?}");
     assert!(field_problems[0].contains("pub asked"));
-    assert!(field_problems[1].contains("tuple field"));
+    assert!(field_problems[1].contains("pub wake"));
+    assert!(field_problems[2].contains("tuple field"));
 }

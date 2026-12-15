@@ -8,7 +8,7 @@
 
 use crate::settings::problem::Kept;
 use crate::settings::problem::Problems;
-use crate::settings::store::Saved;
+use gateway_secrets::Saved;
 use reqwest::Url;
 use serde_json::Map;
 use serde_json::Value as Json;

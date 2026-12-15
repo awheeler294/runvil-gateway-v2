@@ -458,7 +458,7 @@ impl Places {
     /// `<home>/.runvil/secret.key`, the key that encrypts the saved keys
     /// (S-2.13, S-2.16).
     pub(crate) fn key_file(&self) -> PathBuf {
-        self.state_dir.join(crate::settings::store::NAME)
+        self.state_dir.join(gateway_secrets::SECRET_KEY_FILE)
     }
 
     /// `llama.cpp.<purpose>`, one of the llama.cpp install's three working
@@ -499,7 +499,7 @@ impl Places {
     /// `<home>/.runvil/api-keys.toml`, the named API keys' hashes
     /// (S-3.16), in the state folder whatever settings file is used.
     pub(crate) fn api_keys_file(&self) -> PathBuf {
-        self.state_dir.join(crate::auth::named_keys::FILE_NAME)
+        self.state_dir.join(gateway_secrets::NAMED_KEYS_FILE)
     }
 
     /// `<home>/.runvil/cloudflared`, the program of the public address

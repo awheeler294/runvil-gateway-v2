@@ -10,7 +10,7 @@ use super::staged_from;
 use super::write;
 use super::write_stopping;
 use crate::llama::scratch::Scratch;
-use crate::settings::store::Store;
+use gateway_secrets::SecretStore as Store;
 use std::fs;
 use std::path::PathBuf;
 /// A temporary folder with a settings file holding `DISK`.
@@ -117,7 +117,7 @@ fn s2_10_with_the_staged_file_gone_the_record_goes_too() {
 }
 
 /// The staged keys of `folder` with the token `value`.
-fn token(folder: &Folder, value: &str) -> Vec<crate::settings::store::Raw> {
+fn token(folder: &Folder, value: &str) -> Vec<gateway_secrets::RawSecret> {
     vec![folder.store.seal("hf.token", value).unwrap()]
 }
 
@@ -129,7 +129,7 @@ fn used(folder: &Folder) -> Result<Option<Used>, String> {
     staged_edit(&folder.settings_file, &folder.store).map(|edit| {
         edit.map(|(text, keys)| {
             let marks =
-                keys.map(|keys| keys.iter().map(crate::settings::store::Raw::mark).collect());
+                keys.map(|keys| keys.iter().map(gateway_secrets::RawSecret::mark).collect());
             (text, marks)
         })
     })

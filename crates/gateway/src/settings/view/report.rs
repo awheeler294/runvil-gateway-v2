@@ -7,8 +7,6 @@
 //! written, since `.env`'s values are secrets (S-2.12); `$$` is one `$`.
 
 use crate::library::disk::scan::ScanDir;
-use crate::settings::store;
-use crate::settings::store::Saved;
 use crate::settings::view as hf_cache;
 use crate::settings::view::Status;
 use crate::settings::view::entries::Applies;
@@ -18,10 +16,11 @@ use crate::settings::view::entries::SETTINGS;
 use crate::settings::view::entries::Setting;
 use crate::settings::view::entries::Source;
 use crate::settings::view::hidden;
-use crate::settings::view::hint;
 use crate::settings::view::json;
 use crate::settings::view::label;
 use crate::settings::view::text;
+use gateway_secrets::Saved;
+use gateway_secrets::secret_hint as hint;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -311,7 +310,7 @@ fn secret(start: &Start<'_>, name: &str, setting: &Setting, file: Option<&Toml>)
             .ok()
             .filter(|value| !value.trim().is_empty())
     });
-    let variable = (name == store::HF_TOKEN)
+    let variable = (name == gateway_secrets::HF_TOKEN)
         .then(|| (start.var)("HF_TOKEN"))
         .flatten()
         .filter(|value| !value.trim().is_empty());
@@ -319,14 +318,14 @@ fn secret(start: &Start<'_>, name: &str, setting: &Setting, file: Option<&Toml>)
         (Source::File, Status::Set, hint(Some(value.trim())))
     } else if let Some(value) = variable {
         (Source::Environment, Status::Set, hint(Some(value.trim())))
-    } else if name == store::OWN_KEY {
+    } else if name == gateway_secrets::OWN_KEY {
         (Source::Stored, Status::Set, hint(Some(start.api_key)))
     } else {
         match start.saved.status(name) {
-            Some(store::Status::Set(key)) => {
+            Some(gateway_secrets::Status::Set(key)) => {
                 (Source::Stored, Status::Set, hint(Some(key.as_str())))
             }
-            Some(store::Status::Reenter(_)) => (Source::Stored, Status::Reenter, None),
+            Some(gateway_secrets::Status::Reenter(_)) => (Source::Stored, Status::Reenter, None),
             None => (Source::Default, Status::Missing, None),
         }
     };

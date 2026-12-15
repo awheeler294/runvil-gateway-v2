@@ -7,7 +7,6 @@
 //! that change the install take the llama.cpp job here and run the change
 //! on a thread that may block.
 
-use crate::auth::query_value;
 use crate::http::Gate;
 use crate::http::body::read_json;
 use crate::http::error::ApiError;
@@ -16,7 +15,6 @@ use crate::http::error::json;
 use crate::http::registry::Access;
 use crate::http::registry::ROUTES;
 use crate::http::registry::Route;
-use crate::http::registry::Scope;
 use crate::http::registry::now;
 use crate::http::registry::operation::Answer;
 use crate::http::registry::operation::Content;
@@ -36,6 +34,8 @@ use crate::llama::manage::notes::Notes;
 use crate::llama::manage::switch;
 use crate::llama::manage::switch::SwitchRequest;
 use crate::llama::manage::switch::Switched;
+use gateway_secrets::Scope;
+use gateway_secrets::query_value;
 
 use crate::llama::manage::update::{self, UpdateRequest};
 use axum::extract::Request;

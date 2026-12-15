@@ -2,7 +2,6 @@
 //! away, against servers on this computer.
 
 use super::ANSWER_LIMIT;
-use super::Prepared;
 use super::SEARCH_LIMIT;
 use super::Search;
 use super::ask;
@@ -12,6 +11,7 @@ use super::ask_tests::serving;
 use super::ask_tests::settings;
 use super::request;
 use axum::http::StatusCode;
+use gateway_providers::PreparedSearch as Prepared;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
@@ -124,7 +124,9 @@ fn carries_key(head: &str) -> bool {
 
 const RESULTS: &[u8] = br#"{"web": {"results": [{"url": "https://a.example/1"}]}}"#;
 
-async fn asked(base_url: &str) -> Result<Vec<super::Found>, crate::http::error::ApiError> {
+async fn asked(
+    base_url: &str,
+) -> Result<Vec<gateway_providers::RawSearchHit>, crate::http::error::ApiError> {
     ask(
         &client(),
         &settings(base_url),

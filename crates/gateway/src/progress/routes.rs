@@ -3,7 +3,6 @@
 //! contract's minimum and the fields of S-10.24, with `?model=` for one
 //! local model's entry (S-10.25); its body is built in [`super::status`].
 
-use crate::auth::query_value;
 use crate::chat::online::not_local;
 use crate::http::Gate;
 use crate::http::error::json;
@@ -11,7 +10,6 @@ use crate::http::registry::Access;
 use crate::http::registry::Credential;
 use crate::http::registry::ROUTES;
 use crate::http::registry::Route;
-use crate::http::registry::Scope;
 use crate::http::registry::operation::Answer;
 use crate::http::registry::operation::Content;
 use crate::http::registry::operation::Marks;
@@ -32,6 +30,8 @@ use axum::http::header::CONTENT_TYPE;
 use axum::response::Response;
 use futures_util::future::BoxFuture;
 use gateway_platform::HEARTBEAT;
+use gateway_secrets::Scope;
+use gateway_secrets::query_value;
 use linkme::distributed_slice;
 use schemars::JsonSchema;
 use serde::Serialize;

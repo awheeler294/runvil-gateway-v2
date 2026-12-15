@@ -9,8 +9,8 @@ use super::test_home::Home;
 use super::test_home::TOKEN;
 use super::test_home::base;
 use super::with_own_key;
-use crate::settings::store::HF_TOKEN;
-use crate::settings::store::OWN_KEY;
+use gateway_secrets::HF_TOKEN;
+use gateway_secrets::OWN_KEY;
 use serde_json::json;
 /// A home with a saved key before (the Gateway's own, when `own`), and an
 /// edit staged that changes `max_loaded_models` when `value` and the
@@ -189,7 +189,7 @@ fn s2_15_the_gateways_own_key_is_taken_from_the_store_as_it_is() {
     let now = home.store.raw().unwrap();
     let merged = with_own_key(&older, &now);
     // The own key keeps its place in the staged store.
-    let settings = |keys: &[crate::settings::store::Raw]| {
+    let settings = |keys: &[gateway_secrets::RawSecret]| {
         keys.iter()
             .map(|raw| raw.setting().to_owned())
             .collect::<Vec<_>>()

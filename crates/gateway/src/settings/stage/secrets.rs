@@ -36,12 +36,12 @@ use crate::settings::problem::Place;
 use crate::settings::problem::Problem;
 use crate::settings::problem::Problems;
 use crate::settings::stage::document::names_a_variable;
-use crate::settings::store::HF_TOKEN;
-use crate::settings::store::OWN_KEY;
-use crate::settings::store::Raw;
 use crate::settings::view::STARS;
 use crate::settings::view::json;
 use crate::settings::view::label;
+use gateway_secrets::HF_TOKEN;
+use gateway_secrets::OWN_KEY;
+use gateway_secrets::RawSecret as Raw;
 use serde_json::Map;
 use serde_json::Value;
 use std::fmt;
@@ -639,7 +639,7 @@ pub(crate) fn sent_keys(sent: &Map<String, Value>) -> Vec<String> {
 
 use crate::settings::stage::Refusal;
 
-use crate::settings::store::Store;
+use gateway_secrets::SecretStore as Store;
 /// How the new keys of a staging write are held.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Keys {
@@ -656,7 +656,7 @@ pub(super) enum Keys {
 pub(super) fn keys_to_stage(
     store: &Store,
     keys: &[Key],
-    applied: &Result<Vec<Raw>, String>,
+    applied: &Result<Vec<Raw>, gateway_secrets::SecretsError>,
     how: Keys,
 ) -> Result<Option<Vec<Raw>>, Refusal> {
     let unchanged = match applied {
@@ -694,7 +694,7 @@ pub(super) fn keys_to_stage(
         })
         .collect::<Result<Vec<_>, _>>()
         .map(Some)
-        .map_err(Refusal::NotWritten)
+        .map_err(|e| Refusal::NotWritten(e.to_string()))
 }
 
 #[cfg(test)]

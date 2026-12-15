@@ -18,7 +18,8 @@ use super::openapi::{Document, document};
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType, json};
 use crate::http::registry::operation::{Answer, Content, Marks, Operation, Tag, schema};
-use crate::http::registry::{Access, ROUTES, Route, Scope, now};
+use crate::http::registry::{Access, ROUTES, Route, now};
+use gateway_secrets::Scope;
 
 #[distributed_slice(ROUTES)]
 #[expect(

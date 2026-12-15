@@ -23,7 +23,8 @@ use super::Gate;
 use super::error::json;
 use super::health::LetIn;
 use super::registry::operation::{Answer, Content, Marks, Operation, Tag, schema};
-use super::registry::{Access, ROUTES, Route, Scope, now};
+use super::registry::{Access, ROUTES, Route, now};
+use gateway_secrets::Scope;
 
 /// The most bytes `/health`'s body may have: well under the 64 KiB
 /// Workshop's discovery probe reads (C-2.2).

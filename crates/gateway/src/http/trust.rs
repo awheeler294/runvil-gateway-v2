@@ -11,6 +11,7 @@
 
 use axum::http::header::ORIGIN;
 use axum::http::{HeaderMap, HeaderValue};
+use gateway_secrets::{FetchSite, classify_fetch_site};
 
 use super::error::ApiError;
 use super::sites::AllowList;
@@ -18,32 +19,14 @@ use super::sites::AllowList;
 /// The browser's fetch metadata header.
 const SEC_FETCH_SITE: &str = "sec-fetch-site";
 
-/// What a request's `Sec-Fetch-Site` header says.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum FetchSite {
-    /// There is none: not a browser, or an old one.
-    Absent,
-    /// Every one is `same-origin` or `none` (letter case ignored).
-    SameOriginOrNone,
-    /// Another value, such as `same-site` or `cross-site`.
-    Other,
-}
-
 /// What `headers` say in `Sec-Fetch-Site`.
 pub(crate) fn fetch_site(headers: &HeaderMap) -> FetchSite {
-    let mut values = headers.get_all(SEC_FETCH_SITE).iter().peekable();
-    if values.peek().is_none() {
-        return FetchSite::Absent;
-    }
-    let acceptable = values.all(|value| {
-        let value = value.as_bytes().trim_ascii();
-        value.eq_ignore_ascii_case(b"same-origin") || value.eq_ignore_ascii_case(b"none")
-    });
-    if acceptable {
-        FetchSite::SameOriginOrNone
-    } else {
-        FetchSite::Other
-    }
+    classify_fetch_site(
+        headers
+            .get_all(SEC_FETCH_SITE)
+            .iter()
+            .map(HeaderValue::as_bytes),
+    )
 }
 
 /// Whether a request from this computer that presents no key and no

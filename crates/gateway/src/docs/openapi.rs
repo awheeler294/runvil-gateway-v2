@@ -3,13 +3,13 @@
 //! every computer; its keys come in a fixed order and it is written with
 //! two-space indents, so the committed copy can be compared byte for byte.
 
-use crate::auth::COOKIE_NAME;
 use crate::http::error::envelope_schema;
 use crate::http::registry::Access;
 use crate::http::registry::Route;
 use crate::http::registry::operation::Content;
 use crate::http::registry::operation::Operation;
 use crate::http::registry::operation::Parameter;
+use gateway_secrets::COOKIE_NAME;
 use schemars::SchemaGenerator;
 use schemars::generate::SchemaSettings;
 use serde_json::Map;

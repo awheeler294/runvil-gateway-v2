@@ -30,7 +30,7 @@ fn s2_25_s2_2_after_an_apply_the_token_is_the_file_s_then_hf_token_then_the_save
 
     use super::own_hf_token;
     use crate::llama::scratch::Scratch;
-    use crate::settings::store::{HF_TOKEN, Store};
+    use gateway_secrets::{HF_TOKEN, SecretStore as Store};
 
     let scratch = Scratch::new("effects-own-hf-token");
     std::fs::create_dir_all(scratch.join("state")).unwrap();
@@ -66,7 +66,7 @@ fn s2_25_s2_2_after_an_apply_the_token_is_the_file_s_then_hf_token_then_the_save
         Some("hf_saved_after_apply")
     );
     let mut nothing = crate::settings::parse(path, "config-version = 0\n").unwrap();
-    nothing.saved = crate::settings::store::Saved::default();
+    nothing.saved = gateway_secrets::Saved::default();
     assert_eq!(own_hf_token(&nothing, &unset), None);
     drop(scratch);
 }

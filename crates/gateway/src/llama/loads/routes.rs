@@ -5,7 +5,6 @@
 //! named by its location as its location code, and no paths in a load's
 //! error (S-3.9, S-3.10).
 
-use crate::auth::query_value;
 use crate::chat::online::not_local;
 use crate::hf::TOKEN_PARAMETER;
 use crate::hf::Whose;
@@ -16,7 +15,6 @@ use crate::http::registry::Access;
 use crate::http::registry::Credential;
 use crate::http::registry::ROUTES;
 use crate::http::registry::Route;
-use crate::http::registry::Scope;
 use crate::http::registry::operation::Answer;
 use crate::http::registry::operation::Content;
 use crate::http::registry::operation::Marks;
@@ -40,6 +38,8 @@ use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::response::Response;
 use futures_util::future::BoxFuture;
+use gateway_secrets::Scope;
+use gateway_secrets::query_value;
 use linkme::distributed_slice;
 use schemars::JsonSchema;
 use serde::Serialize;

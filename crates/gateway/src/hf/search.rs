@@ -2,9 +2,9 @@
 //! within its set, turned into Hugging Face's own query; any other field
 //! is ignored. Every problem is found before anything is sent.
 
-use crate::auth::decode;
 use crate::download::hub::encode_part;
 use crate::http::error::ApiError;
+use gateway_secrets::form_decode as decode;
 /// The pipeline tags a search may name (S-17.13).
 const PIPELINE_TAGS: &[&str] = &[
     "text-generation",

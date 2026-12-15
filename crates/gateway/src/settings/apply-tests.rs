@@ -9,8 +9,8 @@ use super::test_home::Home;
 use super::test_home::TOKEN;
 use super::test_home::base;
 use crate::settings::live::Edits;
-use crate::settings::store::HF_TOKEN;
 use gateway_platform::Summary;
+use gateway_secrets::HF_TOKEN;
 use serde_json::json;
 use std::fs;
 use std::sync::Arc;
@@ -255,7 +255,7 @@ fn s2_9_an_unreadable_staged_file_is_pending_config_error_and_nothing_is_deleted
 fn s2_9_a_previous_left_by_an_earlier_apply_is_dealt_with_before_writing() {
     let home = Home::new("left-previous", BASE);
     home.store.save(HF_TOKEN, "hf_old_saved_token").unwrap();
-    let old = home.store.raw();
+    let old = home.store.raw().unwrap();
     let mut config = base(2);
     config["hf"] = json!({"token": TOKEN});
     home.stage(&config);
@@ -279,7 +279,7 @@ fn s2_9_a_previous_left_by_an_earlier_apply_is_dealt_with_before_writing() {
         Err(Refusal::NotWritten(_))
     ));
     // The old keys are back, never lost.
-    assert_eq!(home.store.raw(), old);
+    assert_eq!(home.store.raw().unwrap(), old);
     assert_eq!(home.text(), BASE);
     assert!(home.next().exists() && home.store.next_file().exists());
     assert!(!home.store.previous_file().exists());

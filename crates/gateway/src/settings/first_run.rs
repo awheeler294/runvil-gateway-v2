@@ -173,10 +173,10 @@ pub(crate) fn first_run_text(key: &str, speech: Speech) -> String {
 }
 
 use crate::settings::ApiKey;
-use crate::settings::store::OWN_KEY;
-use crate::settings::store::Saved;
-use crate::settings::store::Status;
-use crate::settings::store::Store;
+use gateway_secrets::OWN_KEY;
+use gateway_secrets::Saved;
+use gateway_secrets::SecretStore as Store;
+use gateway_secrets::Status;
 /// Where the Gateway's own key came from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Made {
@@ -242,7 +242,7 @@ pub(crate) fn resolve(store: &Store, saved: &Saved) -> Result<(ApiKey, Made), Se
     };
     let key = unsaved_key()?;
     let made = match (store.save(OWN_KEY, key.as_str()), unreadable) {
-        (Err(why), _) => Made::ThisRunOnly(why),
+        (Err(why), _) => Made::ThisRunOnly(why.to_string()),
         (Ok(()), Some(why)) => Made::Remade(why),
         (Ok(()), None) => Made::New,
     };

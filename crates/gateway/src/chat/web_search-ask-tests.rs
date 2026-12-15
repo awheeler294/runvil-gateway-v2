@@ -1,7 +1,6 @@
 use super::ANSWER_LIMIT;
 use super::CONNECT_LIMIT;
 use super::PROVIDER_MOST;
-use super::Prepared;
 use super::SEARCH_LIMIT;
 use super::Search;
 use super::ask;
@@ -10,6 +9,7 @@ use super::request;
 use crate::settings::Provider;
 use crate::settings::WebSearch;
 use axum::http::StatusCode;
+use gateway_providers::PreparedSearch as Prepared;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::time::Duration;

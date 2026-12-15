@@ -1,21 +1,24 @@
 //! S-3.21: only the owner, with the sign-in cookie, stages an edit that
 //! turns the public address on; a key stages it off, or keeps it as it is.
 
-use crate::http::key::KeyId;
 use crate::http::key::KeyName;
 use crate::http::registry::Credential;
-use crate::http::registry::Scope;
 use crate::settings::apply::test_home::BASE;
 use crate::settings::apply::test_home::Home;
 use crate::settings::apply::test_home::base;
 use crate::settings::stage::Refusal;
 use crate::settings::stage::review::By;
 use crate::settings::stage::review::Kind;
+use gateway_secrets::KeyId;
+use gateway_secrets::Scope;
 use serde_json::json;
 /// The caller a named key with `scope` is.
 fn named(scope: Scope) -> By {
     let mut extensions = axum::http::Extensions::new();
-    extensions.insert(Credential::NamedKey(KeyId(*b"0123456789abcdef"), scope));
+    extensions.insert(Credential::NamedKey(
+        KeyId::parse("0123456789abcdef").unwrap(),
+        scope,
+    ));
     extensions.insert(KeyName("agent".to_owned()));
     By::of(&extensions)
 }

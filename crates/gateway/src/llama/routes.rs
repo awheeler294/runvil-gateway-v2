@@ -6,7 +6,6 @@
 //! cookie (S-3.6). It never fails because of the model server: when its
 //! help cannot be read, the answer says so with `probe_ok`.
 
-use crate::auth::decode;
 use crate::http::Gate;
 use crate::http::error::ApiError;
 use crate::http::error::json;
@@ -14,7 +13,6 @@ use crate::http::registry::Access;
 use crate::http::registry::REFUSED_PATHS;
 use crate::http::registry::ROUTES;
 use crate::http::registry::Route;
-use crate::http::registry::Scope;
 use crate::http::registry::now;
 use crate::http::registry::operation::Answer;
 use crate::http::registry::operation::Content;
@@ -32,6 +30,8 @@ use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::response::Response;
 use futures_util::future::BoxFuture;
+use gateway_secrets::Scope;
+use gateway_secrets::form_decode as decode;
 use linkme::distributed_slice;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -211,9 +211,9 @@ fn llama_options(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Respon
     })
 }
 
-use crate::auth::query_value;
 use crate::http::error::json as answer;
 use crate::llama::loads::idle::name_problem;
+use gateway_secrets::query_value;
 /// S-15.40's answer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(rename = "EmbeddingModelState")]

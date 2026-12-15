@@ -297,8 +297,8 @@ fn e1_19_a_named_key_made_or_revoked_is_an_entry_naming_the_key() {
     // Read once: the file as it is now is what the log knows.
     assert!(!log.notice(&home.settings_file, &|| "rev-0".to_owned()));
     let mut extensions = axum::http::Extensions::new();
-    let id = crate::http::key::KeyId(*b"0123456789abcdef");
-    let scope = crate::http::registry::Scope::Admin;
+    let id = gateway_secrets::KeyId::parse("0123456789abcdef").unwrap();
+    let scope = gateway_secrets::Scope::Admin;
     extensions.insert(crate::http::registry::Credential::NamedKey(id, scope));
     extensions.insert(crate::http::key::KeyName("helper".to_owned()));
     for action in [Action::ApiKeyCreate, Action::ApiKeyRevoke] {

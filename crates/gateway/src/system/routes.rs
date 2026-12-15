@@ -8,7 +8,6 @@ use crate::http::registry::Access;
 use crate::http::registry::Credential;
 use crate::http::registry::ROUTES;
 use crate::http::registry::Route;
-use crate::http::registry::Scope;
 use crate::http::registry::operation::Answer;
 use crate::http::registry::operation::Content;
 use crate::http::registry::operation::Marks;
@@ -20,6 +19,7 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use futures_util::future::BoxFuture;
 use gateway_platform::Report;
+use gateway_secrets::Scope;
 use linkme::distributed_slice;
 use std::sync::Arc;
 #[distributed_slice(ROUTES)]

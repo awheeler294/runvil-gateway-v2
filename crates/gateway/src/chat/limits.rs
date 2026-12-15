@@ -15,10 +15,10 @@
 //! first word only the first-word limit runs, so a long prompt is never cut
 //! by the stall limit. The Gateway's own comments never touch either clock.
 
-use crate::chat::sse::data;
 use crate::http::error::ApiError;
 use crate::http::error::ErrorType;
 use axum::http::StatusCode;
+use gateway_providers::sse_data as data;
 use serde_json::Value;
 use std::time::Duration;
 use tokio::time::Instant;
@@ -209,11 +209,13 @@ fn kind(data: &str) -> Kind {
     let says_something = |part: &Value| {
         part.get("finish_reason")
             .is_some_and(|reason| !reason.is_null())
-            || ["content", "reasoning_content", "text"].iter().any(|key| {
-                part.get(key)
-                    .and_then(Value::as_str)
-                    .is_some_and(|text| !text.is_empty())
-            })
+            || ["content", "reasoning_content", "reasoning", "text"]
+                .iter()
+                .any(|key| {
+                    part.get(key)
+                        .and_then(Value::as_str)
+                        .is_some_and(|text| !text.is_empty())
+                })
             || part
                 .get("tool_calls")
                 .and_then(Value::as_array)

@@ -1,10 +1,11 @@
 use super::Settings;
 use super::parse;
 use super::parse_with;
-use super::store::Store;
 use super::unsaved_key;
 use super::*;
 use crate::llama::scratch::Scratch;
+use gateway_providers::is_search_freshness as is_freshness;
+use gateway_secrets::SecretStore as Store;
 use std::path::Path;
 const KEY: &str = "config-version = 0\n[server]\napi_key = \"own-key-0001\"\n";
 

@@ -332,7 +332,7 @@ async fn d620_five_wrong_keys_lock_the_address_before_its_key_is_looked_at() {
 
 #[tokio::test]
 async fn d620_a_valid_key_resets_the_count_and_a_scope_refusal_is_not_a_failure() {
-    use crate::auth::named_keys::{KeyScope, NamedKeys};
+    use gateway_secrets::{KeyScope, NamedKeys};
     let scratch = crate::llama::scratch::Scratch::new("d620_scope_refusal_not_a_failure");
     let keys = NamedKeys::load(scratch.join("api-keys.toml"));
     let reader = keys.create("reader", KeyScope::Read, None).unwrap();

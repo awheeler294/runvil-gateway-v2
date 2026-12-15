@@ -1,8 +1,8 @@
 //! S-16.26, S-2.12, S-2.14: a connection's key as `status` and `hint`.
 
 use super::of;
-use crate::settings::store::Saved;
 use crate::settings::view::Status;
+use gateway_secrets::Saved;
 #[test]
 fn s16_26_s2_12_s2_14_a_key_shows_only_as_its_status_and_hint() {
     let table: toml::Table = toml::from_str(

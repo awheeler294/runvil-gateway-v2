@@ -7,8 +7,10 @@
 //! only a route that takes one ([`Route::takes_dry_run`]); the revert,
 //! which takes none, stays `stage`.
 
+use gateway_secrets::Scope;
+
 use super::error::ApiError;
-use super::registry::{Credential, Route, Scope};
+use super::registry::{Credential, Route};
 
 /// Whether `credential` may call `route` with the query `query`.
 ///
@@ -57,9 +59,9 @@ fn dry_run(query: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{Credential, Route, Scope, check};
-    use crate::http::key::KeyId;
     use crate::http::registry::operation::{FOR_TESTS, Operation, Parameter, schema};
     use crate::http::registry::{Access, now};
+    use gateway_secrets::KeyId;
 
     /// A route that takes `?dry_run=` (E-1.4), as the staging writes do.
     const DRY_RUN: Operation = Operation {
@@ -93,7 +95,7 @@ mod tests {
     }
 
     fn named(scope: Scope) -> Credential {
-        Credential::NamedKey(KeyId(*b"0123456789abcdef"), scope)
+        Credential::NamedKey(KeyId::parse("0123456789abcdef").unwrap(), scope)
     }
 
     #[test]

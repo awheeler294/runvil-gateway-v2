@@ -8,8 +8,6 @@
 use crate::settings::profiles;
 use crate::settings::profiles::Saved as SavedProfile;
 use crate::settings::stage::files;
-use crate::settings::store::Raw;
-use crate::settings::store::Store;
 use crate::settings::view::STARS;
 use crate::settings::view::Staging;
 use crate::settings::view::Values;
@@ -17,6 +15,8 @@ use crate::settings::view::View;
 use crate::settings::view::add_saved_as;
 use crate::settings::view::entries::Entry;
 use crate::settings::view::object_as;
+use gateway_secrets::RawSecret as Raw;
+use gateway_secrets::SecretStore as Store;
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Map;
@@ -384,8 +384,8 @@ pub(crate) fn dirty(settings_file: &Path, store: &Store) -> Result<Dirty, String
 use self as rows;
 use crate::http::key::KeyName;
 use crate::http::registry::Credential;
-use crate::http::registry::Scope;
 use crate::settings::profiles::toml_string;
+use gateway_secrets::Scope;
 /// Who staged a change (E-1.15), as the change log's `by` (E-1.19).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(rename = "StagedBy")]

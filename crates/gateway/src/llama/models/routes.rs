@@ -3,7 +3,6 @@
 //! (S-9.6), and llama-server's router list, `GET /models`, also with a
 //! trailing `/` (S-4.13, S-3.2).
 
-use crate::auth::decode;
 use crate::http::Gate;
 use crate::http::error::ApiError;
 use crate::http::error::ErrorType;
@@ -12,7 +11,6 @@ use crate::http::registry::Access;
 use crate::http::registry::Params;
 use crate::http::registry::ROUTES;
 use crate::http::registry::Route;
-use crate::http::registry::Scope;
 use crate::http::registry::operation::Answer;
 use crate::http::registry::operation::Content;
 use crate::http::registry::operation::Marks;
@@ -29,6 +27,8 @@ use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::response::Response;
 use futures_util::future::BoxFuture;
+use gateway_secrets::Scope;
+use gateway_secrets::form_decode as decode;
 use linkme::distributed_slice;
 use std::sync::Arc;
 /// The words for one model's path (E-2.2).

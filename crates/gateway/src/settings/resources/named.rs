@@ -563,7 +563,7 @@ fn name_in_path(request: &Request) -> Result<String, ApiError> {
 ///
 /// 400 `malformed_request` when it is not UTF-8 once decoded.
 fn decoded(raw: &str) -> Result<String, ApiError> {
-    crate::auth::decode(&raw.replace('+', "%2B"))
+    gateway_secrets::form_decode(&raw.replace('+', "%2B"))
         .ok_or_else(|| ApiError::malformed("the name in the path is not valid text").structured())
 }
 

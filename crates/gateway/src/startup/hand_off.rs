@@ -8,9 +8,9 @@
 //! `test-opened-commands.txt` there; the safeguard has checked that folder
 //! is inside the test's temporary folder, and the tests read them there.
 
-use crate::auth::settings_url;
 use crate::startup::cli::Launch;
 use crate::startup::places::Places;
+use gateway_secrets::settings_url;
 use std::io;
 use std::io::Write as _;
 /// What a launch does with the Settings URL.

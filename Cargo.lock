@@ -817,7 +817,6 @@ dependencies = [
 name = "gateway"
 version = "0.4.0-dev"
 dependencies = [
- "aws-lc-rs",
  "axum",
  "base64 0.23.1",
  "clap",
@@ -825,10 +824,12 @@ dependencies = [
  "dotenvy",
  "futures-util",
  "gateway-platform",
+ "gateway-providers",
+ "gateway-secrets",
+ "gateway-speech",
  "hmac",
  "hyper",
  "hyper-util",
- "libloading",
  "linkme",
  "minijinja",
  "rand 0.10.4",
@@ -909,6 +910,52 @@ dependencies = [
  "tracing-subscriber",
  "windows-sys 0.61.2",
  "zip",
+]
+
+[[package]]
+name = "gateway-providers"
+version = "0.4.0-dev"
+dependencies = [
+ "schemars",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "url",
+]
+
+[[package]]
+name = "gateway-secrets"
+version = "0.4.0-dev"
+dependencies = [
+ "aws-lc-rs",
+ "gateway-platform",
+ "hmac",
+ "rand 0.10.4",
+ "schemars",
+ "serde",
+ "serde_json",
+ "sha2",
+ "subtle",
+ "thiserror",
+ "time",
+ "toml",
+ "toml_edit",
+ "tracing",
+]
+
+[[package]]
+name = "gateway-speech"
+version = "0.4.0-dev"
+dependencies = [
+ "base64 0.23.1",
+ "gateway-platform",
+ "libloading",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

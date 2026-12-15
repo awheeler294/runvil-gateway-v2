@@ -18,7 +18,6 @@
 //! pairs, within 30 seconds, and its status, `Content-Type` and body pass
 //! on unchanged.
 
-use crate::auth::decode;
 use crate::chat as choose;
 use crate::chat::Ask;
 use crate::chat::Chosen;
@@ -39,6 +38,7 @@ use axum::http::StatusCode;
 use axum::http::header::CONTENT_TYPE;
 use axum::response::Response;
 use gateway_platform::causes;
+use gateway_secrets::form_decode as decode;
 use serde_json::Map;
 use serde_json::Value;
 use std::time::Duration;

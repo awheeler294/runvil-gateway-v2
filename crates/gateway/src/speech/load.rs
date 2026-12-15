@@ -14,8 +14,8 @@
 //! the downloads at their next chunk (their `.part` files stay, so the next
 //! start resumes them) and ends the engine within its limit.
 //!
-//! In a test build started with the stand-in switch
-//! ([`super::stand_in`]), the stand-in pins are checked and the stand-in
+//! In a test build started with the stand-in switch (`gateway_speech`), the
+//! stand-in pins are checked and the stand-in
 //! engine runs instead of the downloaded library.
 
 use crate::download::hub::Hub;
@@ -28,16 +28,12 @@ use crate::settings::Role;
 use crate::settings::SpeechModel;
 use crate::settings::Stt;
 use crate::speech::Speech;
-use crate::speech::backend::WhisperConfig;
-use crate::speech::backend::WhisperModelFactory;
-use crate::speech::engine::EnginePolicy;
 use crate::speech::files;
 use crate::speech::files as choice;
 use crate::speech::files::Build;
 use crate::speech::files::VOICE_ACTIVITY_SHA256;
-use crate::speech::runtime::Silero;
-use crate::speech::runtime::SpeechRuntime;
 use gateway_platform::Task;
+use gateway_speech::{Runtime, RuntimeConfig, StartedRuntime};
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -205,7 +201,7 @@ impl Speech {
     /// Publishes the started `runtime` and makes speech ready, unless a
     /// stop has come: then, or when the stop came meanwhile and found
     /// nothing to end, the runtime is ended here (S-1.24).
-    fn publish(&self, runtime: SpeechRuntime) {
+    fn publish(&self, runtime: StartedRuntime) {
         let gpu = runtime.gpu();
         if self.runtime.publish(runtime) && !self.stopping() {
             self.finished(gpu);
@@ -217,7 +213,7 @@ impl Speech {
     }
 
     /// Every step; `None` when the stop cancelled them.
-    fn steps(&self, setup: &Setup, progress: &Task) -> Result<Option<SpeechRuntime>, Failure> {
+    fn steps(&self, setup: &Setup, progress: &Task) -> Result<Option<StartedRuntime>, Failure> {
         let opening = |reason: String| (Step::Opening, reason);
         std::fs::create_dir_all(&setup.whisper_dir)
             .map_err(|error| opening(format!("saving {}: {error}", setup.whisper_dir.display())))?;
@@ -229,12 +225,17 @@ impl Speech {
         let tools = gateway_platform::HardwareTools::from_env(|name| std::env::var_os(name));
         let build =
             choice::chosen(setup.stt.backend, &tools).map_err(|reason| (Step::Runtime, reason))?;
-        let stand_in = crate::speech::stand_in::pins();
-        let pins = stand_in
-            .as_ref()
-            .map_or((build.sha256, VOICE_ACTIVITY_SHA256), |pins| {
-                (pins.runtime.as_str(), pins.voice_activity.as_str())
-            });
+        #[cfg(debug_assertions)]
+        let stand_in = gateway_speech::test_support::stand_in_pins();
+        #[cfg(not(debug_assertions))]
+        let stand_in: Option<(String, String)> = None;
+        let pins = match &stand_in {
+            #[cfg(debug_assertions)]
+            Some(pins) => (pins.runtime.as_str(), pins.voice_activity.as_str()),
+            #[cfg(not(debug_assertions))]
+            Some((r, v)) => (r.as_str(), v.as_str()),
+            None => (build.sha256, VOICE_ACTIVITY_SHA256),
+        };
         let fetched = downloads.block_on(async {
             tokio::select! {
                 got = self.files(&hub, setup, (build, pins), progress) => Some(got),
@@ -330,30 +331,22 @@ fn engine(
     files: &Files,
     stand_in: bool,
     progress: &Task,
-) -> Result<SpeechRuntime, String> {
+) -> Result<StartedRuntime, String> {
     if let Some(started) = stand_in_engine(setup, build, files, stand_in) {
         return started;
     }
-    let (window, interval) = (setup.stt.window_seconds, setup.stt.interval_ms);
-    // A voice, not the task: the load's end ends the entry even while a
-    // decoder is still loading, which then says nothing.
-    let shared = progress.voice();
-    let config = WhisperConfig::new(
+    let config = RuntimeConfig::new(
         files.library.clone(),
+        files.voice_activity.clone(),
         files.interim.clone(),
         files.final_model.clone(),
-        window,
-        Some(shared),
-    );
-    let factory = WhisperModelFactory::new(config).map_err(|error| error.to_string())?;
-    let gpu = factory.library().gpu_available().unwrap_or(false);
-    let detector = Silero::new(
-        files.voice_activity.clone(),
-        Arc::new(factory.library().clone()),
-    );
-    let policy = EnginePolicy::new(window, interval, gpu).map_err(|error| error.to_string())?;
-    let guidance = setup.stt.vocabulary.clone();
-    SpeechRuntime::build(factory, policy, guidance, detector).map_err(|error| error.to_string())
+        setup.stt.window_seconds,
+        setup.stt.interval_ms,
+        setup.stt.vocabulary.clone(),
+    )
+    .map_err(|error| gateway_platform::causes(&error))?
+    .with_progress_voice(progress.voice());
+    Runtime::start(config).map_err(|error| gateway_platform::causes(&error))
 }
 
 /// The stand-in engine (debug builds only), when `stand_in`: its `gpu` is
@@ -364,21 +357,23 @@ fn stand_in_engine(
     build: &Build,
     files: &Files,
     stand_in: bool,
-) -> Option<Result<SpeechRuntime, String>> {
-    use crate::speech::stand_in::{Loudness, StandInFactory};
+) -> Option<Result<StartedRuntime, String>> {
     if !stand_in {
         return None;
     }
     let gpu = build.name.ends_with("-cuda") || build.name.ends_with("-metal");
-    let started = EnginePolicy::new(setup.stt.window_seconds, setup.stt.interval_ms, gpu)
-        .map_err(|error| error.to_string())
-        .and_then(|policy| {
-            let factory = StandInFactory::new(files.interim.clone(), files.final_model.clone());
-            let silero = Silero::new(files.voice_activity.clone(), Arc::new(Loudness));
-            SpeechRuntime::build(factory, policy, setup.stt.vocabulary.clone(), silero)
-                .map_err(|error| error.to_string())
-        });
-    Some(started)
+    Some(
+        gateway_speech::test_support::start_stand_in(
+            files.voice_activity.clone(),
+            files.interim.clone(),
+            files.final_model.clone(),
+            setup.stt.window_seconds,
+            setup.stt.interval_ms,
+            gpu,
+            setup.stt.vocabulary.clone(),
+        )
+        .map_err(|error| gateway_platform::causes(&error)),
+    )
 }
 
 /// Release builds have no stand-in.
@@ -388,7 +383,7 @@ fn stand_in_engine(
     _: &Build,
     _: &Files,
     _: bool,
-) -> Option<Result<SpeechRuntime, String>> {
+) -> Option<Result<StartedRuntime, String>> {
     None
 }
 

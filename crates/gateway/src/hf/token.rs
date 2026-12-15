@@ -20,12 +20,11 @@
 
 use crate::http::error::ApiError;
 use crate::settings::stage::DryRunAnswer;
-use crate::settings::store;
-use crate::settings::store::HF_TOKEN;
 use crate::settings::view::Staging;
 use crate::settings::view::Status;
 use crate::settings::view::View;
 use crate::settings::view::entries::Source;
+use gateway_secrets::HF_TOKEN;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde::Serialize;
@@ -133,8 +132,8 @@ pub(in crate::hf) fn answer(view: &View, staging: &Staging) -> Result<TokenAnswe
         .get(HF_TOKEN)
         .ok_or_else(|| "the settings have no entry for hf.token".to_owned())?;
     let stored = match staging.store.read().status(HF_TOKEN) {
-        Some(store::Status::Set(_)) => Status::Set,
-        Some(store::Status::Reenter(_)) => Status::Reenter,
+        Some(gateway_secrets::Status::Set(_)) => Status::Set,
+        Some(gateway_secrets::Status::Reenter(_)) => Status::Reenter,
         None => Status::Missing,
     };
     Ok(TokenAnswer {

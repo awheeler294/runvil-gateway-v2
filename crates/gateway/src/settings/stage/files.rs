@@ -10,9 +10,9 @@
 //! (S-2.10). A staged edit is used only whole ([`staged_edit`]).
 
 use crate::settings::stage::review::Who;
-use crate::settings::store::Raw;
-use crate::settings::store::Store;
 use gateway_platform::{PlatformError, atomic_replace_private, sha256_hex};
+use gateway_secrets::RawSecret as Raw;
+use gateway_secrets::SecretStore as Store;
 use std::ffi::OsString;
 use std::fs;
 use std::io;
@@ -107,13 +107,17 @@ pub(crate) fn write_stopping(
     let earlier = bytes(&next_store).map_err(|error| cannot(&next_store, error))?;
     let earlier_base = bytes(&base).map_err(|error| cannot(&base, error))?;
     let stored = match keys {
-        Some(keys) => store.write_next(keys, &pairing(text)),
+        Some(keys) => store
+            .write_next(keys, &pairing(text))
+            .map_err(gateway_secrets::SecretsError::into_io),
         None => remove(&next_store),
     };
     stored.map_err(|error| cannot(&next_store, error))?;
     let put_back = || {
         let back = match &earlier {
-            Some(bytes) => store.restore_next(bytes),
+            Some(bytes) => store
+                .restore_next(bytes)
+                .map_err(gateway_secrets::SecretsError::into_io),
             None => remove(&next_store),
         };
         if let Err(back) = back {
@@ -255,7 +259,7 @@ pub(crate) fn staged_edit(
     }
     let keys = match written {
         None => None,
-        Some(_) => match store.raw_next()? {
+        Some(_) => match store.raw_next().map_err(|e| e.to_string())? {
             Some((keys, _)) => Some(keys),
             None => return Err(INCOMPLETE.to_owned()),
         },

@@ -8,7 +8,6 @@ use crate::http::error::bare;
 use crate::http::registry::Access;
 use crate::http::registry::ROUTES;
 use crate::http::registry::Route;
-use crate::http::registry::Scope;
 use crate::http::registry::operation::Answer;
 use crate::http::registry::operation::Content;
 use crate::http::registry::operation::Marks;
@@ -26,6 +25,7 @@ use axum::http::header::LOCATION;
 use axum::http::header::SET_COOKIE;
 use axum::response::Response;
 use futures_util::future::BoxFuture;
+use gateway_secrets::Scope;
 use linkme::distributed_slice;
 use std::sync::Arc;
 use subtle::ConstantTimeEq as _;
@@ -79,7 +79,7 @@ fn auth(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
 /// The answer to `GET /auth` (see [`auth`]).
 fn answer(gate: &Gate, request: &Request) -> Response {
     let key = gate.key.as_str();
-    let presented = crate::auth::query_value(request.uri().query().unwrap_or_default(), "key");
+    let presented = gateway_secrets::query_value(request.uri().query().unwrap_or_default(), "key");
     match presented {
         None => ApiError::missing_key().into_response(),
         Some(presented) if !bool::from(presented.as_bytes().ct_eq(key.as_bytes())) => {
@@ -106,8 +106,7 @@ fn signed_in(cookie: HeaderValue) -> Response {
     response
 }
 
-use crate::auth::identity::challenge;
-use crate::auth::identity::proof;
+use gateway_secrets::{parse_challenge as challenge, prove_identity as proof};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -182,9 +181,9 @@ struct IdentityAnswer {
 fn identity(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let (parts, body) = request.into_parts();
-        let asked = read_json(&parts, body)
-            .await
-            .and_then(|bytes| challenge(&bytes));
+        let asked = read_json(&parts, body).await.and_then(|bytes| {
+            challenge(&bytes).map_err(|error| ApiError::malformed(error.to_string()))
+        });
         let challenge = match asked {
             Ok(challenge) => challenge,
             Err(error) => return error.into_response(),
@@ -201,11 +200,7 @@ fn identity(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     })
 }
 
-use crate::auth::named_keys::Created;
-use crate::auth::named_keys::KeyScope;
-use crate::auth::named_keys::Revoked;
-use crate::auth::named_keys::Row;
-use crate::auth::named_keys::WriteError;
+use gateway_secrets::{Created, KeyScope, Revoked, Row, SecretsError};
 use serde_json::Map;
 use serde_json::Value;
 use time::OffsetDateTime;
@@ -510,13 +505,13 @@ fn not_found(id: &str) -> ApiError {
 }
 
 /// 500 `config_write_error`: the file was not written, nothing changed.
-fn write_failed(failed: &WriteError) -> Response {
-    tracing::error!("the named API keys were not changed: {}", failed.0);
+fn write_failed(failed: &SecretsError) -> Response {
+    tracing::error!("the named API keys were not changed: {failed}");
     ApiError::new(
         StatusCode::INTERNAL_SERVER_ERROR,
         ErrorType::Server,
         "config_write_error",
-        format!("the named API keys were not changed: {}", failed.0),
+        format!("the named API keys were not changed: {failed}"),
     )
     .into_response()
 }
@@ -637,3 +632,7 @@ fn refused(problems: Vec<ErrorItem>) -> ApiError {
 #[cfg(test)]
 #[path = "routes-routes-tests.rs"]
 mod routes_tests;
+
+#[cfg(test)]
+#[path = "identity-tests.rs"]
+mod identity_tests;

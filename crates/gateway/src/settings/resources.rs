@@ -38,10 +38,10 @@ use crate::http::error::ApiError;
 use crate::settings::stage as dry_run;
 use crate::settings::stage::Asked;
 use crate::settings::stage::review;
-use crate::settings::store::Store;
 use crate::settings::view as config;
 use crate::settings::view::entries::SETTINGS;
 use axum::http::request::Parts;
+use gateway_secrets::SecretStore as Store;
 use serde_json::Map;
 use serde_json::Value;
 use serde_json::json;
@@ -287,7 +287,7 @@ pub(crate) fn body_of(config: &Map<String, Value>) -> Vec<u8> {
 /// `true` or `false`; the revision's refusals (E-1.2).
 pub(crate) fn asked(parts: &Parts) -> Result<Asked, ApiError> {
     let query = parts.uri.query().unwrap_or_default();
-    if crate::auth::query_value(query, "import").is_some() {
+    if gateway_secrets::query_value(query, "import").is_some() {
         return Err(ApiError::malformed(
             "import is taken only by PUT /admin/config",
         ));

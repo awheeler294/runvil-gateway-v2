@@ -133,13 +133,9 @@ fn ready_gate(test: &str) -> (crate::llama::scratch::Scratch, Arc<Gate>) {
     let (script, vad) = (scratch.join("fast.json"), scratch.join("vad.bin"));
     std::fs::write(&script, br#"{"words": ["ask"]}"#).unwrap();
     std::fs::write(&vad, b"stand-in").unwrap();
-    let runtime = super::super::runtime::SpeechRuntime::build(
-        super::super::stand_in::StandInFactory::new(script, None),
-        super::super::engine::EnginePolicy::new(15, 500, false).unwrap(),
-        Vec::new(),
-        super::super::runtime::Silero::new(vad, Arc::new(super::super::stand_in::Loudness)),
-    )
-    .unwrap();
+    let runtime =
+        gateway_speech::test_support::start_stand_in(vad, script, None, 15, 500, false, Vec::new())
+            .unwrap();
     let speech = Speech::new(vec!["fast".to_owned()]);
     assert!(speech.runtime.publish(runtime));
     speech.finished(false);

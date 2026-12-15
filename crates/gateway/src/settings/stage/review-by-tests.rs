@@ -11,7 +11,7 @@ use crate::settings::apply::test_home::Home;
 use crate::settings::apply::test_home::base;
 use crate::settings::stage::files;
 use crate::settings::stage::review;
-use crate::settings::store::Store;
+use gateway_secrets::SecretStore as Store;
 use serde_json::json;
 use std::fs;
 fn page() -> By {
@@ -208,9 +208,9 @@ fn e1_15_restaging_over_an_older_record_credits_only_what_the_caller_changed() {
 
 /// The extensions of a request a named key with `scope`, named `name`,
 /// let in.
-fn named(scope: crate::http::registry::Scope, name: &str) -> axum::http::Extensions {
+fn named(scope: gateway_secrets::Scope, name: &str) -> axum::http::Extensions {
     let mut extensions = axum::http::Extensions::new();
-    let id = crate::http::key::KeyId(*b"0123456789abcdef");
+    let id = gateway_secrets::KeyId::parse("0123456789abcdef").unwrap();
     extensions.insert(crate::http::registry::Credential::NamedKey(id, scope));
     extensions.insert(crate::http::key::KeyName(name.to_owned()));
     extensions
@@ -218,7 +218,8 @@ fn named(scope: crate::http::registry::Scope, name: &str) -> axum::http::Extensi
 
 #[test]
 fn e1_15_e1_19_a_named_key_is_named_and_kept_in_the_record() {
-    use crate::http::registry::{Credential, Scope};
+    use crate::http::registry::Credential;
+    use gateway_secrets::Scope;
     let agent = By::of(&named(Scope::Stage, "agent \"one\""));
     assert_eq!(agent.kind, Kind::NamedKey);
     assert_eq!(agent.name.as_deref(), Some("agent \"one\""));

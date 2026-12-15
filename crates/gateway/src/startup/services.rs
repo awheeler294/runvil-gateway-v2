@@ -303,17 +303,16 @@ pub(super) fn speed(
 pub(super) fn session(
     key: &settings::ApiKey,
     secrets: &Secrets,
-) -> Result<crate::auth::Session, StartError> {
-    let session = crate::auth::Session::new().map_err(StartError::Session)?;
+) -> Result<gateway_secrets::Session, StartError> {
+    let session =
+        gateway_secrets::Session::new().map_err(|e| StartError::Session(e.to_string()))?;
     secrets.hide(&session.value(key.as_str()));
     Ok(session)
 }
 
 /// The named API keys (S-3.16), read from their file in the state folder.
-pub(super) fn named_keys(places: &Places) -> Arc<crate::auth::named_keys::NamedKeys> {
-    Arc::new(crate::auth::named_keys::NamedKeys::load(
-        places.api_keys_file(),
-    ))
+pub(super) fn named_keys(places: &Places) -> Arc<gateway_secrets::NamedKeys> {
+    Arc::new(gateway_secrets::NamedKeys::load(places.api_keys_file()))
 }
 
 /// The public address (S-3.21), off, keeping `cloudflared` in
@@ -420,11 +419,11 @@ pub(super) fn hf_area(
 
 /// The Gateway's own Hugging Face token (S-2.2, S-18.13): `[hf] token`
 /// from the settings file, else `HF_TOKEN` when set and not blank, else the
-/// token saved from the Settings page ([`crate::settings::store::hf_token`]).
+/// token saved from the Settings page ([`gateway_secrets::hf_token`]).
 /// It is hidden from the log.
 fn hf_token(settings: &settings::Settings, secrets: &Secrets) -> Option<String> {
     let variable = std::env::var("HF_TOKEN").ok();
-    let token = crate::settings::store::hf_token(
+    let token = gateway_secrets::hf_token(
         settings.hf_token.as_deref(),
         variable.as_deref(),
         &settings.saved,

@@ -6,7 +6,6 @@
 //! `GET /admin/model-chat-template?model=` (S-9.19), for any computer with
 //! either. Only the sign-in cookie sees paths (S-3.9).
 
-use crate::auth::query_value;
 use crate::hf::TOKEN_PARAMETER;
 use crate::http::Gate;
 use crate::http::error::ApiError;
@@ -16,7 +15,6 @@ use crate::http::registry::Access;
 use crate::http::registry::Credential;
 use crate::http::registry::ROUTES;
 use crate::http::registry::Route;
-use crate::http::registry::Scope;
 use crate::http::registry::operation::Answer;
 use crate::http::registry::operation::Content;
 use crate::http::registry::operation::Marks;
@@ -30,6 +28,8 @@ use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::response::Response;
 use futures_util::future::BoxFuture;
+use gateway_secrets::Scope;
+use gateway_secrets::query_value;
 use linkme::distributed_slice;
 use schemars::JsonSchema;
 use serde::Serialize;

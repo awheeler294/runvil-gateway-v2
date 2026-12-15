@@ -173,6 +173,18 @@ fn atomic_write_call_counts_as_a_writer() {
         "own_glob_write_atomic",
         "use gateway_platform::*;\nfn f() { write_atomic(p, b, opts); }\n",
     );
+    assert_extra_is_a_writer(
+        "own_secret_store_save",
+        "use gateway_secrets::SecretStore;\nfn f(secrets: &SecretStore) { secrets.save(\"k\", \"v\"); }\n",
+    );
+    assert_extra_is_a_writer(
+        "own_staging_store_seal",
+        "fn f(staging: &Staging) { staging.store.seal(\"k\", \"v\"); }\n",
+    );
+    assert_extra_is_a_writer(
+        "own_secret_store_write_entries",
+        "fn f(s: &S) { s.write_entries(&[]); }\n",
+    );
 }
 
 #[test]

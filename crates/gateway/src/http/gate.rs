@@ -15,10 +15,10 @@ pub(crate) struct Gate {
     /// The bearer key.
     pub(crate) key: ApiKey,
     /// The named keys (S-3.16), checked after the Gateway's own key.
-    pub(crate) named_keys: Arc<crate::auth::named_keys::NamedKeys>,
+    pub(crate) named_keys: Arc<gateway_secrets::NamedKeys>,
     /// This run's sign-in secret, which makes and checks the sign-in
     /// cookie (S-3.3).
-    pub(crate) session: crate::auth::Session,
+    pub(crate) session: gateway_secrets::Session,
     /// Whether the `Host` check applies: only while listening on a loopback
     /// address (C-1.5).
     pub(crate) check_host: bool,

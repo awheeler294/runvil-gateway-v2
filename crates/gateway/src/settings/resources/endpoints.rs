@@ -621,8 +621,8 @@ pub(crate) fn detail(doc: &Map<String, Value>, id: &str, key: (Status, Option<St
 use crate::settings::resources::secrets::Name;
 use crate::settings::resources::secrets::state_in;
 use crate::settings::resources::secrets::will_be;
-use crate::settings::store::Saved;
-use crate::settings::store::Store;
+use gateway_secrets::Saved;
+use gateway_secrets::SecretStore as Store;
 use std::path::Path;
 use toml::Table;
 /// The key of the connection `id` in the settings file `table`, with the

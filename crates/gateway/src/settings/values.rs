@@ -127,7 +127,7 @@ pub(super) const COUNT: Check = Check::new(
 /// `[tools.web_search] default_freshness` (S-23.8).
 pub(super) fn freshness(value: &Value) -> Option<String> {
     let text = value.as_str().unwrap_or("?");
-    (!(text.is_empty() || crate::settings::is_freshness(text))).then(|| {
+    (!(text.is_empty() || gateway_providers::is_search_freshness(text))).then(|| {
         format!("tools.web_search.default_freshness \"{text}\" is not one of pd, pw, pm, py or a date range")
     })
 }

@@ -46,7 +46,6 @@ pub(crate) mod online;
 mod rerank;
 mod responses;
 mod routes;
-mod sse;
 mod stream;
 mod thinking;
 mod upstream;

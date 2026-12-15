@@ -12,7 +12,8 @@ use linkme::distributed_slice;
 
 use crate::http::Gate;
 use crate::http::registry::operation::{Answer, Content, Marks, Operation, Parameter, Tag, piece};
-use crate::http::registry::{Access, Params, ROUTES, Route, Scope, now};
+use crate::http::registry::{Access, Params, ROUTES, Route, now};
+use gateway_secrets::Scope;
 
 /// The words for the page's files' path (E-2.2).
 const REST_PATH: &[Parameter] = &[piece(
