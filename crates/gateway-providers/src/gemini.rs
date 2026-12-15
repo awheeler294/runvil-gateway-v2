@@ -1,8 +1,8 @@
-//! An OpenAI-style chat translated to Google's Gemini format and back
-//! (S-16.18 to S-16.20, S-16.22): the request ([`request`], [`address`]),
+//! An OpenAI-style chat translated to Google's Gemini format and back:
+//! the request ([`request`], [`address`]),
 //! the plain reply ([`reply`]) and the stream ([`GeminiStream`]).
 //!
-//! The request (S-16.18): `system` and `developer` turns are joined into
+//! The request: `system` and `developer` turns are joined into
 //! `systemInstruction`; assistant turns become `model` entries with their
 //! text and their tool calls as `functionCall` parts; `tool` turns become
 //! `functionResponse` parts in a user entry, named by the earlier call;
@@ -22,17 +22,17 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use url::Url;
 
-/// The schema keys Gemini refuses, removed at every depth (S-16.18).
+/// The schema keys Gemini refuses, removed at every depth.
 const REFUSED_KEYS: [&str; 5] = ["$schema", "additionalProperties", "$id", "$defs", "strict"];
 
-/// The address for the model `upstream` at `base_url` (S-16.18), streamed when
+/// The address for the model `upstream` at `base_url`, streamed when
 /// `stream`. What an address can't carry in its path is percent-encoded, `/`
-/// kept, so the name never changes the query (decision G1).
+/// kept, so the name never changes the query.
 ///
 /// # Errors
 /// Returns [`ProviderError::GeminiPathOutsideEndpoint`] when the name would
 /// lead outside `<base_url>/models/`: a dot segment, its dots plain or written
-/// `%2e` and its separator `/`, `\` or `%5c` (the conductor's ruling), or an
+/// `%2e` and its separator `/`, `\` or `%5c`, or an
 /// address whose path, once read, leaves it.
 pub fn address(base_url: &str, upstream: &str, stream: bool) -> Result<String, ProviderError> {
     let read = upstream
@@ -73,7 +73,7 @@ pub fn address(base_url: &str, upstream: &str, stream: bool) -> Result<String, P
     }
 }
 
-/// The request's body for Gemini (S-16.18).
+/// The request's body for Gemini.
 #[must_use]
 pub fn request(chat: &Map<String, Value>) -> Map<String, Value> {
     let (system, contents) = contents(chat.get("messages"));
@@ -114,8 +114,7 @@ pub fn request(chat: &Map<String, Value>) -> Map<String, Value> {
         .flatten()
         .filter_map(declaration)
         .collect();
-    // With no function tools, neither `tools` nor `toolConfig` is sent
-    // (the conductor's ruling).
+    // With no function tools, neither `tools` nor `toolConfig` is sent.
     if declarations.is_empty() {
         return body;
     }
@@ -132,7 +131,7 @@ pub fn request(chat: &Map<String, Value>) -> Map<String, Value> {
     body
 }
 
-/// The system text and the contents, skipped and merged (S-16.18).
+/// The system text and the contents, skipped and merged.
 fn contents(turns: Option<&Value>) -> (Option<String>, Vec<Value>) {
     let mut system: Vec<String> = Vec::new();
     let mut out: Vec<(&'static str, Vec<Value>)> = Vec::new();
@@ -238,8 +237,7 @@ fn declaration(tool: &Value) -> Option<Value> {
     Some(out)
 }
 
-/// `schema` without the keys Gemini refuses, at every depth and inside lists
-/// (S-16.18).
+/// `schema` without the keys Gemini refuses, at every depth and inside lists.
 fn cleaned(schema: &Value) -> Value {
     match schema {
         Value::Object(map) => Value::Object(
@@ -270,7 +268,7 @@ fn tool_config(choice: &Value) -> Option<Value> {
     }
 }
 
-/// One reply's or event's parts, read (S-16.19).
+/// One reply's or event's parts, read.
 #[derive(Debug, Default)]
 struct Parts {
     text: String,
@@ -361,7 +359,7 @@ pub(crate) fn reply(answer: &Value, model: &str, created: u64) -> Value {
     })
 }
 
-/// The `finish_reason` for Gemini's `finishReason` (S-16.19).
+/// The `finish_reason` for Gemini's `finishReason`.
 pub(crate) fn finish_reason(reason: Option<&str>) -> &'static str {
     match reason {
         Some("MAX_TOKENS") => "length",

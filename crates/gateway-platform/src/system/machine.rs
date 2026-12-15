@@ -1,4 +1,4 @@
-//! The computer's own readings for `GET /admin/system` (S-12.10): its
+//! The computer's own readings for `GET /admin/system`: its
 //! processor, its memory and its drives, asked of Windows through
 //! `windows-sys`. Other systems answer what the standard library knows
 //! and `None` for the rest.
@@ -33,7 +33,7 @@ pub(crate) struct Ram {
 /// way cannot be read or no drive holds it.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub(crate) struct Disk {
-    /// The located folder; empty for key holders (S-3.9).
+    /// The located folder; empty for key holders.
     pub(crate) path: Option<String>,
     /// The drive's size, in GB with 2 decimals.
     pub(crate) total_gb: Option<f64>,
@@ -52,7 +52,7 @@ impl Disk {
         percent_used: None,
     };
 
-    /// The reading as a key holder sees it: the path is `""` (S-3.9).
+    /// The reading as a key holder sees it: the path is `""`.
     pub(crate) fn without_path(mut self) -> Self {
         if self.path.is_some() {
             self.path = Some(String::new());

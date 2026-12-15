@@ -125,7 +125,7 @@ impl Home {
         })
     }
 
-    /// Stages `config` for `caller` (E-1.15).
+    /// Stages `config` for `caller`.
     pub(crate) fn stage_by(
         &self,
         config: &Value,
@@ -151,7 +151,7 @@ impl Home {
         })
     }
 
-    /// The review now (S-2.8).
+    /// The review now.
     pub(crate) fn review(&self) -> Pending {
         self.with_review(|review| review::pending(review).unwrap())
     }
@@ -178,7 +178,7 @@ impl Home {
     }
 
     /// Applies with `hook`, `cancelled` and the time limit `deadline`.
-    pub(crate) fn apply_as(
+    pub(in crate::settings) fn apply_as(
         &self,
         hook: &dyn Fn(Point) -> Flow,
         cancelled: &dyn Fn() -> bool,
@@ -206,11 +206,14 @@ impl Home {
         .map(|outcome| outcome.applied)
     }
 
-    pub(crate) fn apply_with(&self, hook: &dyn Fn(Point) -> Flow) -> Result<Applied, Refusal> {
+    pub(in crate::settings) fn apply_with(
+        &self,
+        hook: &dyn Fn(Point) -> Flow,
+    ) -> Result<Applied, Refusal> {
         self.apply_as(hook, &|| false, None)
     }
 
-    pub(crate) fn apply(&self) -> Result<Applied, Refusal> {
+    pub(in crate::settings) fn apply(&self) -> Result<Applied, Refusal> {
         self.apply_with(&write::go)
     }
 

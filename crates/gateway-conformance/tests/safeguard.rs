@@ -196,7 +196,7 @@ mod tests {
         )
         .unwrap();
         // A relative `[local] model_storage_dir` is read from the settings
-        // file's folder (OVERNIGHT-DECISIONS.md 84); enough `..` lead to the
+        // file's folder; enough `..` lead to the
         // drive's root, outside the temporary folder: refused from the text.
         let settings = settings_path(&home);
         fs::create_dir_all(settings.parent().unwrap()).unwrap();

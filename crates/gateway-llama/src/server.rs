@@ -42,7 +42,7 @@ pub const CANCELLED: &str = "the load was cancelled";
 
 pub(crate) const NO_PORT: &str = "no free port that wasn't just handed out";
 
-/// Stall and overall timeouts for `llama-server` readiness (`S-1.11`).
+/// Stall and overall timeouts for `llama-server` readiness.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
     /// `[timeouts] load_stall_seconds`.
@@ -77,7 +77,7 @@ impl fmt::Debug for StartPermit {
 /// startup and fallback from `gateway`'s multi-model state table (`Models`).
 pub trait LaunchObserver: Send + Sync {
     /// Acquires a spawn permit, returning `None` if the Gateway has begun
-    /// shutting down (`S-1.24`).
+    /// shutting down.
     fn begin_spawn(&self) -> Option<StartPermit>;
 
     /// Registers the newly spawned `server` handle for `name` before dropping
@@ -93,7 +93,7 @@ pub trait LaunchObserver: Send + Sync {
     /// Reports the latest resident working-set byte count for `name`.
     fn on_loaded_bytes(&self, name: &str, bytes: u64);
 
-    /// Previously remembered CPU fallback reason for `name`, if any (`S-13.39`).
+    /// Previously remembered CPU fallback reason for `name`, if any.
     fn kept_fallback(&self, name: &str) -> Option<FallbackReason> {
         let _ = name;
         None
@@ -284,12 +284,12 @@ impl Server {
     }
 
     /// Removes the inline `chat_template` file written for this server, if this
-    /// start is still its owner (`S-11.18`).
+    /// start is still its owner.
     pub fn remove_template(&self) {
         self.template.remove();
     }
 
-    /// Returns up to the last `n` masked log lines, oldest first (`S-1.17`).
+    /// Returns up to the last `n` masked log lines, oldest first.
     #[must_use]
     pub fn last_output(&self, n: usize) -> Vec<String> {
         self.output.last(n)
@@ -317,7 +317,7 @@ impl Server {
         child.try_wait().ok().flatten()
     }
 
-    /// Resident working-set size in bytes, when readable (`S-1.11`).
+    /// Resident working-set size in bytes, when readable.
     #[must_use]
     pub fn resident(&self) -> Option<u64> {
         let child = self.child.lock().unwrap_or_else(PoisonError::into_inner);
@@ -331,7 +331,7 @@ impl Server {
     }
 
     /// Terminates the process, waits up to 5 seconds for exit, and cleans up
-    /// its template file, children record, and CPU fallback copy (`S-1.20`).
+    /// its template file, children record, and CPU fallback copy.
     /// Concurrent callers wait up to 6 seconds for the active stop to complete.
     pub fn stop(&self) {
         if !self.stopping.begin(SECOND_STOP_WAIT) {
@@ -400,7 +400,7 @@ impl Drop for Server {
 }
 
 /// Spawns `llama-server` for `launch` and waits until `GET /health` succeeds,
-/// stopping the process on any failure (`S-1.7`, `S-1.10`, `S-1.11`).
+/// stopping the process on any failure.
 ///
 /// # Errors
 /// Returns [`LlamaError::Stopping`], [`LlamaError::Cancelled`], or
@@ -599,7 +599,7 @@ pub(crate) fn arguments(name: &str, file: &Path, port: u16, options: &[OsString]
 }
 
 /// Public `--alias` name passed to `llama-server` and forwarded in upstream
-/// requests (`S-4.2`, `S-9.9`).
+/// requests.
 #[must_use]
 pub fn server_name(name: &str) -> String {
     public_model_name(name)
@@ -617,7 +617,7 @@ fn first_part(name: &str) -> Option<(&str, &str, &str)> {
 }
 
 /// Total expected model bytes for `file` (summing all `<prefix>-<NNNNN>-of-<total>.gguf`
-/// shards when `file` is part `00001`) plus optional `projector` (`S-10.22`).
+/// shards when `file` is part `00001`) plus optional `projector`.
 #[must_use]
 pub fn model_bytes_total(file: &Path, projector: Option<&Path>) -> u64 {
     let size = |path: &Path| std::fs::metadata(path).map_or(0, |meta| meta.len());
@@ -824,7 +824,7 @@ pub(crate) fn path_for(folder: &Path, name: &str) -> PathBuf {
 
 /// Process-wide owner registry for inline chat-template files: a slow stop of
 /// an older server deletes the file only if no newer start of the same model
-/// has taken ownership since (`S-11.19`).
+/// has taken ownership since.
 static OWNERS: LazyLock<Mutex<HashMap<PathBuf, u64>>> = LazyLock::new(Mutex::default);
 static STARTS: AtomicU64 = AtomicU64::new(1);
 
@@ -928,7 +928,7 @@ fn write_if_changed(path: &Path, text: &str) -> io::Result<()> {
 }
 
 /// Loopback port allocator enforcing a 60-second cooldown before reusing a
-/// recently assigned port (`S-1.8`, `S-1.9`). All fields are private.
+/// recently assigned port. All fields are private.
 #[derive(Debug, Default)]
 pub struct Ports(Mutex<Vec<(u16, Instant)>>);
 

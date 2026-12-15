@@ -1,5 +1,5 @@
 //! Live transcription coordination, download provisioning, and WebSocket route
-//! wiring (feature 32; SPEC section 23, COMPATIBILITY C-9), backed by
+//! wiring, backed by
 //! [`gateway_speech`].
 
 mod files;
@@ -17,23 +17,23 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub(crate) struct Speech {
     /// The speech models the profile chosen at start names, in its order.
     models: Vec<String>,
-    /// Whether the speech load has finished (S-23.5).
+    /// Whether the speech load has finished.
     ready: AtomicBool,
     /// Whether the speech runtime in use runs on a graphics card.
     gpu: AtomicBool,
     /// Whether the speech load is running.
     loading: AtomicBool,
-    /// Asked when the Gateway stops (S-1.24).
+    /// Asked when the Gateway stops.
     stopping: crate::startup::stop::Stop,
     /// What the speech load needs; none when not set up.
     setup: Option<self::load::Setup>,
     /// The runtime the speech load publishes.
     runtime: Runtime,
-    /// The open live sessions' places (S-23.7).
+    /// The open live sessions' places.
     sessions: SessionRegistry,
 }
 
-/// `speech` in `/admin/status`, in the existing Gateway's shape (S-23.6).
+/// `speech` in `/admin/status`, in the existing Gateway's shape.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(rename = "SpeechStatus")]
 pub(crate) struct Report {
@@ -70,7 +70,7 @@ impl Speech {
         }
     }
 
-    /// `speech` in `/admin/status` now (S-23.6).
+    /// `speech` in `/admin/status` now.
     pub(crate) fn report(&self) -> Report {
         Report {
             configured: !self.models.is_empty(),
@@ -79,7 +79,7 @@ impl Speech {
         }
     }
 
-    /// Whether the speech load has finished (S-23.5).
+    /// Whether the speech load has finished.
     pub(crate) fn ready(&self) -> bool {
         self.ready.load(Ordering::Acquire)
     }
@@ -89,7 +89,7 @@ impl Speech {
         self.loading.load(Ordering::Acquire)
     }
 
-    /// The speech models `GET /v1/models` lists now (S-9.1, S-9.3): the
+    /// The speech models `GET /v1/models` lists now: the
     /// profile's, once the speech load has finished; none before.
     pub(crate) fn listed(&self) -> Vec<String> {
         if self.ready() {
@@ -112,7 +112,7 @@ impl Speech {
         self.ready().then(|| self.runtime.active()).flatten()
     }
 
-    /// The stop's first step for speech (S-1.24): no new session, and the open
+    /// The stop's first step for speech: no new session, and the open
     /// ones end at once, since an upgraded connection is not one the connection
     /// drain waits for. [`Self::stop`] then waits for them.
     pub(crate) fn end_sessions(&self) {

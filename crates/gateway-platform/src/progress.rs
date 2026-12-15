@@ -1,10 +1,10 @@
-//! The progress summary (C-7.4): whether the Gateway is busy, and a line of
-//! text saying with what. `GET /admin/status` shows it as `progress` (C-7.2)
+//! The progress summary: whether the Gateway is busy, and a line of
+//! text saying with what. `GET /admin/status` shows it as `progress`
 //! and `GET /admin/progress` streams it.
 //!
 //! Things that run (loads, downloads, applies, the speech load, a llama.cpp
 //! install) each hold a [`Task`]; the summary is the text of the task that
-//! began last, and idle (`busy` false, `text` "") when none runs (S-10.23).
+//! began last, and idle (`busy` false, `text` "") when none runs.
 //!
 //! The stream sends the summary at once, then one event each time it
 //! changes, and a `: heartbeat` comment after each quiet spell of
@@ -20,13 +20,13 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use tokio::sync::watch;
 
-/// The quiet spell after which the stream sends a heartbeat comment (C-7.4).
+/// The quiet spell after which the stream sends a heartbeat comment.
 pub const HEARTBEAT: Duration = Duration::from_secs(15);
 
-/// The comment block that keeps a quiet stream open (C-7.4).
+/// The comment block that keeps a quiet stream open.
 const HEARTBEAT_BLOCK: &str = ": heartbeat\n\n";
 
-/// The summary: exactly the contract's two fields (C-7.4).
+/// The summary: exactly the contract's two fields.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(rename = "ProgressSummary")]
 pub struct Summary {
@@ -52,8 +52,8 @@ struct Running {
 }
 
 impl Running {
-    /// The summary these show: the text of the one that started last
-    /// (S-10.23), idle when none runs.
+    /// The summary these show: the text of the one that started last,
+    /// idle when none runs.
     fn summary(&self) -> Summary {
         self.entries
             .last()
@@ -67,7 +67,7 @@ impl Running {
 /// The Gateway's one progress summary; clones share it. Things that run
 /// (a load, a download, an apply, the speech load) each hold a [`Task`]
 /// from [`Progress::begin`]; the summary is the text of the task that began
-/// last, and when the last ends it is idle (S-10.23). A task ends only its
+/// last, and when the last ends it is idle. A task ends only its
 /// own entry, and ends it when dropped, so nothing can leave the summary
 /// busy.
 #[derive(Debug, Clone)]
@@ -159,7 +159,7 @@ impl Progress {
     }
 
     /// Starts something that runs, showing `text` until a task that begins
-    /// later takes the place (S-10.23).
+    /// later takes the place.
     pub fn begin(&self, text: impl Into<String>) -> Task {
         let text = text.into();
         let mut id = 0;

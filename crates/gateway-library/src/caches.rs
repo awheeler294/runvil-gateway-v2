@@ -1,5 +1,5 @@
-//! Cache sizes, `GET /admin/caches` (S-19.36), and one Hugging Face cache
-//! in detail, `GET /admin/caches/{key}` (S-19.37): the rows of S-19.33 and
+//! Cache sizes, `GET /admin/caches`, and one Hugging Face cache
+//! in detail, `GET /admin/caches/{key}`: the rows of S-19.33 and
 //! S-19.34 (`rows`, pip's and npm's answers from `ask`, S-19.48), each
 //! folder judged first (`plan`) and walked read only (`measure`,
 //! S-19.35); the answers are made in `answer`, the routes in `routes`.
@@ -7,7 +7,7 @@
 //! Sizes are kept a minute per row and set of places, then measured again
 //! when asked; `refresh` measures every row again. A row whose last
 //! measuring took over 2 seconds is answered with its last size and
-//! measured again in the background, with `refreshing` true (S-19.49). One
+//! measured again in the background, with `refreshing` true. One
 //! measuring runs per row at a time ([`Shared`]); a request waits at most
 //! the library's wait, and a row not measured by then is answered with its
 //! last size (0 before its first) and `refreshing` true while its
@@ -34,11 +34,10 @@ use std::sync::MutexGuard;
 use std::sync::PoisonError;
 use std::time::Duration;
 use std::time::Instant;
-/// How long sizes are kept (S-19.35).
+/// How long sizes are kept.
 pub(crate) const KEEP: Duration = Duration::from_secs(60);
 
-/// A row whose last measuring took longer is measured in the background
-/// (S-19.49).
+/// A row whose last measuring took longer is measured in the background.
 pub(crate) const SLOW: Duration = Duration::from_secs(2);
 
 /// The longest one row's walk goes on; past it, what was counted so far is
@@ -46,16 +45,16 @@ pub(crate) const SLOW: Duration = Duration::from_secs(2);
 pub(crate) const WALK_LIMIT: Duration = Duration::from_secs(120);
 
 /// How long before the request's end a breakdown's walk stops, so what was
-/// counted is answered in time (S-19.37).
+/// counted is answered in time.
 pub(crate) const ENTRIES_MARGIN: Duration = Duration::from_secs(1);
 
-/// The most earlier Hugging Face cache locations read (S-2.17).
+/// The most earlier Hugging Face cache locations read.
 const EARLIER: usize = 16;
 
 /// What reads the environment's variables.
 pub(crate) type Variables = Arc<dyn Fn(&str) -> Option<OsString> + Send + Sync>;
 
-/// Startup configuration for developer and Gateway cache discovery (`S-19.33`).
+/// Startup configuration for developer and Gateway cache discovery.
 /// Raw environment and `pip`/`npm` callback closures are private and configured
 /// through builder methods.
 #[derive(Clone)]
@@ -64,7 +63,7 @@ pub struct Setup {
     pub home: PathBuf,
     /// System temporary folder.
     pub temp: PathBuf,
-    /// Active Hugging Face cache folder (`S-2.17`).
+    /// Active Hugging Face cache folder.
     pub hf_cache: PathBuf,
     /// Whether `[hf] cache_dir` explicitly configured `hf_cache`.
     pub hf_setting: bool,
@@ -108,7 +107,7 @@ impl Setup {
         self
     }
 
-    /// Configures `pip cache dir` and `npm config get cache` probing (`S-19.48`).
+    /// Configures `pip cache dir` and `npm config get cache` probing.
     #[must_use]
     pub fn with_system_package_caches(
         mut self,
@@ -154,7 +153,7 @@ pub(crate) struct Measured {
     entries: u64,
     /// The bytes on the system's drive.
     system_disk: u64,
-    /// What a clear would free now (S-19.34), for the program's own caches.
+    /// What a clear would free now, for the program's own caches.
     clear_size: u64,
     /// The entries a clear would remove now, for the program's own caches.
     clear_entries: u64,
@@ -182,7 +181,7 @@ pub(crate) struct Caches {
     setup: Setup,
     kept: KeptRows,
     jobs: gateway_platform::Shared<&'static str, Measured>,
-    /// The breakdowns under way, one per row (S-19.37).
+    /// The breakdowns under way, one per row.
     breakdowns: gateway_platform::Shared<&'static str, (Vec<Entry>, bool)>,
     asked: Mutex<Option<(Instant, self::Asked)>>,
     /// Held while pip and npm are asked, so only one ask runs at a time.
@@ -217,7 +216,7 @@ impl Caches {
         }
     }
 
-    /// pip's and npm's answers (S-19.48): asked when `ask` and the last
+    /// pip's and npm's answers: asked when `ask` and the last
     /// answers are older than a minute or `refresh`, one ask at a time; a
     /// request finding an ask under way waits for it and shares its
     /// answers. Without `ask`, the last answers, if any.
@@ -244,7 +243,7 @@ impl Caches {
     }
 
     /// The Gateway's own folder of links to Ollama's files, which walks
-    /// never enter (R-56).
+    /// never enter.
     fn links(&self) -> PathBuf {
         crate::links::folder(&self.setup.own.runtime)
     }
@@ -252,7 +251,7 @@ impl Caches {
 
 /// The measuring of `roots` for the row `key`, kept in `kept` when done;
 /// for the program's own caches, `clearing` also counts what a clear would
-/// remove now (S-19.34).
+/// remove now.
 fn measuring<R: crate::RuntimeState>(
     kept: KeptRows,
     key: &'static str,
@@ -296,7 +295,7 @@ fn measuring<R: crate::RuntimeState>(
 }
 
 impl<R: crate::RuntimeState> Library<R> {
-    /// Configures developer and Gateway cache sizing/clearing (`S-19.33`).
+    /// Configures developer and Gateway cache sizing/clearing.
     #[must_use]
     pub fn with_caches(mut self, setup: Setup) -> Self {
         self.caches = Caches::new(setup);
@@ -500,10 +499,8 @@ impl<R: crate::RuntimeState> Library<R> {
 use self::measure::Owner;
 use schemars::JsonSchema;
 use serde::Serialize;
-/// One row of `GET /admin/caches` (S-19.36).
+/// One row of `GET /admin/caches`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
-// Written in place, not as a named shape, so the page's generated types
-// (`web/src/types/api.ts`) stay under 500 lines.
 #[schemars(inline)]
 pub struct CacheRow {
     /// The row's name.
@@ -535,7 +532,7 @@ pub struct CacheRow {
     blocked_reason: Option<String>,
 }
 
-/// `GET /admin/caches`'s answer (S-19.36).
+/// `GET /admin/caches`'s answer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(inline)]
 pub struct Sizes {
@@ -554,7 +551,7 @@ pub struct Sizes {
     refreshing: bool,
 }
 
-/// One entry of `GET /admin/caches/{key}` (S-19.37).
+/// One entry of `GET /admin/caches/{key}`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(inline)]
 pub struct Entry {
@@ -566,7 +563,7 @@ pub struct Entry {
     size_bytes: u64,
 }
 
-/// One result of `POST /admin/caches/clear` (S-19.38).
+/// One result of `POST /admin/caches/clear`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(inline)]
 pub struct ClearResult {
@@ -599,7 +596,7 @@ impl ClearResult {
     }
 }
 
-/// `POST /admin/caches/clear`'s answer (S-19.38).
+/// `POST /admin/caches/clear`'s answer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(inline)]
 pub struct Cleared {
@@ -626,7 +623,7 @@ impl Cleared {
     }
 }
 
-/// `planned`'s `blocked_reason` (S-19.36): a failed check, else the row's
+/// `planned`'s `blocked_reason`: a failed check, else the row's
 /// own reason; none for the program's own caches.
 pub(crate) fn blocked_reason(planned: &Planned) -> Option<String> {
     planned.blocked.clone().or_else(|| match planned.row.owner {
@@ -702,7 +699,7 @@ pub(crate) fn entry(name: String, path: &Path, size_bytes: u64) -> Entry {
 use crate::disk::followable_where;
 use std::ffi::OsStr;
 use std::process::Command;
-/// How long each program is given to answer (PLAN-22.md question 9).
+/// How long each program is given to answer.
 pub(crate) const LIMIT: Duration = Duration::from_secs(5);
 
 /// How long its output is waited for after it ends.
@@ -960,7 +957,7 @@ impl<R: crate::RuntimeState> Library<R> {
         }
     }
 
-    /// What clearing the row `plan` would remove now (S-19.34): bytes and
+    /// What clearing the row `plan` would remove now: bytes and
     /// entries; counting stops after [`WALK_LIMIT`].
     pub(crate) fn clear_sizes(&self, plan: &Planned) -> (u64, u64) {
         let known = self.known_now(false);
@@ -979,7 +976,7 @@ impl<R: crate::RuntimeState> Library<R> {
             })
     }
 
-    /// Clears the cache `key` (S-19.38), its row judged again now.
+    /// Clears the cache `key`, its row judged again now.
     fn clear_one(&self, key: &str, known: &mut Option<Vec<Known>>) -> Report {
         let (planned, _) = self.plan(false, false);
         let Some(plan) = planned.iter().find(|plan| plan.row.key == key) else {
@@ -1004,7 +1001,7 @@ impl<R: crate::RuntimeState> Library<R> {
         report
     }
 
-    /// Clears the caches `keys` (S-19.38), each once, in order: the results,
+    /// Clears the caches `keys`, each once, in order: the results,
     /// with what each freed.
     pub(crate) fn clear_now(&self, keys: &[String]) -> Vec<answer::ClearResult> {
         let mut known: Option<Vec<Known>> = None;
@@ -1174,7 +1171,7 @@ pub(crate) fn empty(
             }
             let path = entry.path();
             // Another app's private or link folder: never entered, never
-            // deleted (S-2.19, R-56).
+            // deleted.
             if PathPolicy::other_apps_folder(&path) {
                 staying.insert(compared(&dir));
                 continue;
@@ -1330,7 +1327,7 @@ pub(crate) fn earlier(history: &Path, judge: &Judge<'_>) -> Vec<PathBuf> {
         .collect()
 }
 
-/// The places of `rows` that the checks compare with (S-19.35).
+/// The places of `rows` that the checks compare with.
 pub(crate) fn guard(env: &Env<'_>, rows: &[Row], judge: &Judge<'_>) -> Guard {
     let named = |places: Vec<PathBuf>| -> Vec<Named> {
         places

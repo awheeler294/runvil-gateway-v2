@@ -1,6 +1,6 @@
 //! A new file only its owner may read (S-2.13: `secret.key`, and the saved
 //! keys' file and its temporary copies). On Linux and macOS it is made with
-//! mode 0600. On Windows (the owner's answer, OVERNIGHT-DECISIONS.md 358)
+//! mode 0600. On Windows
 //! it is made with its own access list from the start: one entry giving
 //! the account that runs the Gateway full access, nothing inherited from
 //! its folder, and no sharing while it is open, so another account never

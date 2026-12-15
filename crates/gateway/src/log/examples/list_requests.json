@@ -6,6 +6,7 @@
   "active_requests": 0,
   "queue": {"capacity": 1, "active": 0, "queued": 0, "free": 1},
   "enabled": true,
+  "outcomes": {"completed": 1, "error": 0, "cancelled": 0, "client_disconnected": 0},
   "entries": [
     {
       "id": "mon-0123456789abcdef0123456789abcdef",

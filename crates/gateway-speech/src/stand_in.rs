@@ -6,7 +6,7 @@
 //! the runtime (the speech load, [`super::load`]). A release build never reads the
 //! switch, and the scripted parts are not in it.
 
-/// The test-only switch (R-49).
+/// The test-only switch.
 #[cfg(any(test, debug_assertions))]
 const VARIABLE: &str = "RUNVIL_GATEWAY_TEST_SPEECH_STAND_IN";
 

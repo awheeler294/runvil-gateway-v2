@@ -9,8 +9,8 @@
 //! a website's own name is pointed at this computer (DNS rebinding).
 //!
 //! Tested inside only: an outside test would have to listen where other
-//! computers can reach it, which could make Windows ask about its firewall
-//! (OVERNIGHT-DECISIONS.md 146). On loopback, where the `Host` check refuses
+//! computers can reach it, which could make Windows ask about its firewall.
+//! On loopback, where the `Host` check refuses
 //! every other name, nothing changes; the outside tests check that.
 
 use super::Listener;
@@ -278,7 +278,7 @@ async fn s3_18_off_loopback_an_origin_matching_a_foreign_host_is_refused_on_ever
         }
     }
     // The route never ran: no stop was asked for.
-    assert!(!*served.gate.stop.watch().borrow());
+    assert!(!*served.state.stop.watch().borrow());
 }
 
 #[tokio::test]
@@ -309,8 +309,10 @@ async fn s3_18_off_loopback_this_computer_s_names_are_the_gateway_s_own_origin()
 #[tokio::test]
 async fn s2_28_s3_18_through_the_home_network_listener_only_this_computer_s_names_are_its_own_origin()
  {
+    let state = Arc::new(gate(true));
     let served = Served {
-        gate: Arc::new(gate(true)),
+        policy: Arc::clone(&state.policy),
+        state,
         table: real_table(),
         listener: Listener::HomeNetwork,
     };

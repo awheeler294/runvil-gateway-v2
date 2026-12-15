@@ -105,7 +105,7 @@ fn staying(feed: &Feed) -> Tray {
 
 #[tokio::test]
 async fn s1_28_c3_9_s1_24_after_serving_stops_the_stop_work_runs_and_the_error_stays_until_quit() {
-    // D-135, the owner's answer B (OVERNIGHT-DECISIONS.md 116).
+    // D-135, the owner's answer B.
     let folder = Scratch::new("s1_28_error_stays_until_quit");
     let stop = Stop::new();
     let feed = Feed::new(&Progress::new());

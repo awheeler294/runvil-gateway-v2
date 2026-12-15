@@ -3,15 +3,15 @@
 //!
 //! Every line is passed through these rules in order, each replacing what it
 //! finds with [`REDACTED`]: the Gateway's own key and other known secrets by
-//! their exact value, case kept (S-21.28); quoted name-value pairs
-//! (S-21.12); a quoted value after a plain secret name (S-21.29); the
+//! their exact value, case kept; quoted name-value pairs;
+//! a quoted value after a plain secret name; the
 //! password in an address, the value after `Bearer `, after a key option,
-//! and after a key name (S-21.11); then the well-known key shapes (S-21.13,
+//! and after a key name; then the well-known key shapes (S-21.13,
 //! S-21.26).
 //! Matching works on ASCII bytes only, so a line is only ever cut where a
 //! character starts.
 //!
-//! The owner's decision (PLAN.md, 2026-11-18, "Quoted secrets in the log"):
+//! The owner's decision:
 //! a quoted value is hidden up to its closing quote, also after an option
 //! or `Bearer`, with quotes written with a backslash, with spaces or tabs
 //! beside `=` or `:`, and with a value quoted differently from its name.
@@ -19,7 +19,7 @@
 /// What a hidden value is replaced by.
 pub const REDACTED: &str = "<redacted>";
 
-/// Names whose quoted value is hidden (S-21.12), each optionally starting
+/// Names whose quoted value is hidden, each optionally starting
 /// `x-`.
 const QUOTED_NAMES: &[&str] = &[
     "api_key",
@@ -35,7 +35,7 @@ const QUOTED_NAMES: &[&str] = &[
     "cookie",
 ];
 
-/// Options whose value is hidden (S-21.11).
+/// Options whose value is hidden.
 const OPTIONS: &[&str] = &[
     "--api-key",
     "--hf-token",
@@ -44,7 +44,7 @@ const OPTIONS: &[&str] = &[
     "--secret",
 ];
 
-/// Names whose `name=value` or `name: value` is hidden (S-21.11).
+/// Names whose `name=value` or `name: value` is hidden.
 const NAMES: &[&str] = &[
     "api_key",
     "access_token",
@@ -80,9 +80,9 @@ pub fn mask(line: &str, secrets: &[String]) -> String {
 }
 
 /// `text` with each of `secrets` hidden wherever its exact value appears,
-/// case kept (S-21.28), and the Gateway's named keys hidden by their shape,
-/// as it keeps no value of theirs (S-3.16); nothing else is changed. The
-/// request monitor hides keys this way only (decision 579).
+/// case kept, and the Gateway's named keys hidden by their shape,
+/// as it keeps no value of theirs; nothing else is changed. The
+/// request monitor hides keys this way only.
 #[must_use]
 pub fn hide_values(text: &str, secrets: &[String]) -> String {
     let mut text = text.to_owned();
@@ -137,7 +137,7 @@ fn starts_word(bytes: &[u8], at: usize) -> bool {
     at == 0 || !bytes[at - 1].is_ascii_alphanumeric()
 }
 
-/// Whether `byte` may be part of a key (S-21.13): a letter, digit, `_` or
+/// Whether `byte` may be part of a key: a letter, digit, `_` or
 /// `-`.
 fn is_key_char(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-'
@@ -183,7 +183,7 @@ fn quote_at(bytes: &[u8], at: usize) -> Option<Quote> {
     matches!(mark, b'"' | b'\'').then_some(Quote { mark, escaped })
 }
 
-/// The owner's decision (PLAN.md, 2026-11-18, "Quoted secrets in the log"):
+/// The owner's decision:
 /// a value starting at `start` with a quote mark (plain or with a backslash)
 /// is hidden up to its closing quote, or to the end of the line when there
 /// is none, keeping both quotes. Text glued after the closing quote
@@ -244,7 +244,7 @@ fn quoted_pair(bytes: &[u8], at: usize) -> Option<(usize, usize)> {
         _ => return None,
     };
     let open = skip_blanks(bytes, separator + 1);
-    // With `=`, a quoted name is treated like a plain one (S-21.11): text
+    // With `=`, a quoted name is treated like a plain one: text
     // glued after the closing quote is hidden, and so is an unquoted value
     // written with no spaces.
     if equals {
@@ -440,7 +440,7 @@ fn after_name(bytes: &[u8], at: usize) -> Option<(usize, usize)> {
     Some((start, end))
 }
 
-/// Key prefixes followed by at least 16 key characters (S-21.13, S-21.26),
+/// Key prefixes followed by at least 16 key characters,
 /// longest first where one starts another.
 const PREFIXES: &[&str] = &[
     "github_pat_",
@@ -457,7 +457,7 @@ const PREFIXES: &[&str] = &[
     NAMED_KEY,
 ];
 
-/// The Gateway's own named keys (S-3.16): `rvgw-` and 48 hexadecimal
+/// The Gateway's own named keys: `rvgw-` and 48 hexadecimal
 /// digits. The Gateway keeps only their hash, so it hides them by their
 /// shape (proposed decision 2 of PLAN-27.md).
 const NAMED_KEY: &str = "rvgw-";

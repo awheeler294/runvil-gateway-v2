@@ -1,4 +1,4 @@
-//! The request monitor (S-21.14 to S-21.24): while `[server]
+//! The request monitor: while `[server]
 //! request_monitor` is on (a change takes effect from the next request,
 //! S-2.21), every chat whose body is a JSON object is recorded as a row
 //! from its arrival until its reply has been sent, refused ones with their
@@ -10,7 +10,7 @@
 //! as its pieces pass (`watch`, `reply`), within fixed caps, and
 //! nothing that goes wrong in recording reaches the caller. Keys are hidden
 //! when a row is read (`row`, decision 579). `keep` says what is kept;
-//! `routes` reads and clears it (S-21.21 to S-21.23).
+//! `routes` reads and clears it.
 
 use gateway_platform::Secrets;
 use serde_json::Map;
@@ -24,23 +24,95 @@ use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering;
 use std::time::Instant;
 
+/// Distinct terminal outcome of a monitored or unmonitored model-round request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::log) enum EndOutcome {
+    /// Reply completed normally (`[DONE]`, `message_stop`, or full non-error body).
+    Completed,
+    /// Upstream or Gateway error response or stream error event.
+    Error,
+    /// Explicit cancellation (`error.code == "request_cancelled"`).
+    Cancelled,
+    /// Caller disconnected (dropped request or response stream before completion).
+    ClientDisconnected,
+}
+
+impl EndOutcome {
+    const fn row_status(self) -> Status {
+        match self {
+            Self::Completed => Status::Completed,
+            Self::Error => Status::Error,
+            Self::Cancelled | Self::ClientDisconnected => Status::Cancelled,
+        }
+    }
+}
+
+/// Snapshot of always-on atomic request outcome counters.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+pub(crate) struct OutcomeSnapshot {
+    /// Requests that completed normally.
+    pub(crate) completed: u64,
+    /// Requests that ended with an upstream or gateway error.
+    pub(crate) error: u64,
+    /// Requests explicitly cancelled (`request_cancelled`).
+    pub(crate) cancelled: u64,
+    /// Requests dropped because the caller disconnected before completion.
+    pub(crate) client_disconnected: u64,
+}
+
+#[derive(Debug, Default)]
+struct OutcomeCounters {
+    completed: AtomicU64,
+    error: AtomicU64,
+    cancelled: AtomicU64,
+    client_disconnected: AtomicU64,
+}
+
+impl OutcomeCounters {
+    fn record(&self, outcome: EndOutcome) {
+        let counter = match outcome {
+            EndOutcome::Completed => &self.completed,
+            EndOutcome::Error => &self.error,
+            EndOutcome::Cancelled => &self.cancelled,
+            EndOutcome::ClientDisconnected => &self.client_disconnected,
+        };
+        counter.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn snapshot(&self) -> OutcomeSnapshot {
+        OutcomeSnapshot {
+            completed: self.completed.load(Ordering::Relaxed),
+            error: self.error.load(Ordering::Relaxed),
+            cancelled: self.cancelled.load(Ordering::Relaxed),
+            client_disconnected: self.client_disconnected.load(Ordering::Relaxed),
+        }
+    }
+}
+
 /// The request monitor; one per Gateway.
 pub(crate) struct Monitor {
     /// `[server] request_monitor`.
     enabled: AtomicBool,
     /// The Gateway's key, the saved keys and the sign-in cookie, hidden
-    /// by value when a row is read (decision 579).
+    /// by value when a row is read.
     pub(crate) secrets: Secrets,
     rows: Mutex<Rows>,
     limits: Limits,
     /// What the recordings hold while gathering.
     budget: Budget,
+    /// Always-on atomic end-state counters (active even when `enabled` is `false`).
+    outcomes: OutcomeCounters,
 }
 
 impl fmt::Debug for Monitor {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let outcomes = self.outcomes();
         f.debug_struct("Monitor")
             .field("enabled", &self.enabled())
+            .field("completed", &outcomes.completed)
+            .field("error", &outcomes.error)
+            .field("cancelled", &outcomes.cancelled)
+            .field("client_disconnected", &outcomes.client_disconnected)
             .finish_non_exhaustive()
     }
 }
@@ -54,7 +126,13 @@ impl Monitor {
             rows: Mutex::new(Rows::default()),
             limits: Limits::SPEC,
             budget: Budget::default(),
+            outcomes: OutcomeCounters::default(),
         }
+    }
+
+    /// Snapshot of always-on atomic request end-state counters.
+    pub(in crate::log) fn outcomes(&self) -> OutcomeSnapshot {
+        self.outcomes.snapshot()
     }
 
     /// This monitor keeping to `limits` instead of the spec's.
@@ -75,9 +153,27 @@ impl Monitor {
         self.enabled.load(Ordering::Relaxed)
     }
 
-    /// Records new requests from now on when `on` (S-2.21).
+    /// Records new requests from now on when `on`.
     pub(crate) fn set_enabled(&self, on: bool) {
         self.enabled.store(on, Ordering::Relaxed);
+    }
+
+    /// Tracks a model-round request: full payload recording when `enabled`, or
+    /// lightweight always-on atomic outcome counters when disabled.
+    pub(crate) fn track(
+        self: &Arc<Self>,
+        route: &str,
+        body: &Map<String, Value>,
+        with_key: bool,
+        arrived: Instant,
+    ) -> Tracked {
+        match self.start(route, body, with_key, arrived) {
+            Some(recording) => Tracked::Full(recording),
+            None => Tracked::CountsOnly(OutcomeGuard {
+                monitor: Arc::clone(self),
+                open: true,
+            }),
+        }
     }
 
     /// Starts a row for the request `body` sent to `route`, arrived at
@@ -176,7 +272,7 @@ impl Monitor {
         ))
     }
 
-    /// Drops every finished row; running rows stay (S-21.23).
+    /// Drops every finished row; running rows stay.
     pub(crate) fn clear(&self) {
         self.rows().finished.clear();
     }
@@ -233,7 +329,7 @@ pub(crate) struct Limits {
     /// The most bytes of full prompts, all rows together.
     pub(crate) prompts: usize,
     /// The most bytes the running rows' recordings hold together while
-    /// gathering their replies (decision of the 17.5 review).
+    /// gathering their replies.
     pub(crate) gathering: usize,
 }
 
@@ -249,7 +345,7 @@ impl Limits {
 /// The bytes the running rows' recordings hold while gathering, all
 /// together, within [`Limits::gathering`].
 #[derive(Debug, Default)]
-pub(crate) struct Budget(AtomicUsize);
+pub(in crate::log) struct Budget(AtomicUsize);
 
 impl Budget {
     /// Takes `bytes` more when the total stays within `limit`.
@@ -279,11 +375,11 @@ impl Budget {
 
 /// The rows.
 #[derive(Debug, Default)]
-pub(crate) struct Rows {
+pub(in crate::log) struct Rows {
     /// The running rows, oldest started first.
-    pub(crate) running: Vec<Shared>,
+    pub(in crate::log) running: Vec<Shared>,
     /// The finished rows, newest finished first.
-    pub(crate) finished: VecDeque<Shared>,
+    pub(in crate::log) finished: VecDeque<Shared>,
 }
 
 impl Rows {
@@ -390,7 +486,7 @@ fn part(part: &Value) -> String {
 /// The longest event line read, in bytes; a longer one is skipped.
 pub(crate) const LINE_LIMIT: usize = 1024 * 1024;
 
-/// What the model server's `timings` gave (S-21.18).
+/// What the model server's `timings` gave.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub(crate) struct Timings {
     /// `prompt_n` plus `cache_n`.
@@ -405,7 +501,7 @@ pub(crate) struct Timings {
     pub(crate) predicted_ms: Option<f64>,
 }
 
-/// An error the reply carried (S-21.19).
+/// An error the reply carried.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Failure {
     /// Its message.
@@ -426,7 +522,7 @@ pub(crate) struct Gathered {
     /// The usage's prompt and completion tokens.
     pub(crate) usage: [Option<u64>; 2],
     /// The model server's timings.
-    pub(crate) timings: Timings,
+    pub(in crate::log) timings: Timings,
     /// The first choice's `finish_reason`, or Anthropic's `stop_reason`.
     pub(crate) stop_reason: Option<String>,
     /// The first error event.
@@ -608,9 +704,21 @@ impl Gathered {
     }
 }
 
+/// Whether an SSE JSON object marks the terminal event of a non-`[DONE]` stream.
+fn is_stream_end(value: &Value) -> bool {
+    matches!(
+        value.get("type").and_then(Value::as_str),
+        Some("message_stop" | "response.completed" | "response.incomplete" | "response.failed")
+    )
+}
+
 /// The error an event's `data` carries, if any.
 fn failure(data: &Value) -> Option<Failure> {
-    let error = data.get("error")?;
+    let error = data.get("error").or_else(|| {
+        (data.get("type").and_then(Value::as_str) == Some("response.failed"))
+            .then(|| data.get("response").and_then(|resp| resp.get("error")))
+            .flatten()
+    })?;
     let message = match error {
         Value::String(message) => message.clone(),
         Value::Object(fields) => fields
@@ -721,13 +829,13 @@ use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
 
 use gateway_platform::hide_secret_values as hide_values;
-/// The longest preview, in characters (S-21.15).
+/// The longest preview, in characters.
 pub(crate) const PREVIEW: usize = 360;
 
-/// The longest reply kept, in characters (S-21.17).
+/// The longest reply kept, in characters.
 pub(crate) const REPLY: usize = 12_000;
 
-/// The longest error kept, in characters (S-21.15).
+/// The longest error kept, in characters.
 pub(crate) const ERROR: usize = 1_000;
 
 /// The longest model name or stop reason shown, in characters.
@@ -737,7 +845,7 @@ pub(crate) const NAME: usize = 256;
 /// hidden whole before cutting.
 pub(crate) const SLACK: usize = 1_024;
 
-/// Where a row stands (S-21.19).
+/// Where a row stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Status {
@@ -762,7 +870,7 @@ pub(crate) struct Row {
     pub(crate) model: Option<String>,
     /// Whether it came with the key or the sign-in cookie.
     pub(crate) with_key: bool,
-    /// The local model chosen for it, for the queue (S-21.21); never shown.
+    /// The local model chosen for it, for the queue; never shown.
     pub(crate) local: Option<String>,
     /// Where it stands.
     pub(crate) status: Status,
@@ -776,22 +884,22 @@ pub(crate) struct Row {
     pub(crate) arrived: Instant,
     /// When it ended, for the duration.
     pub(crate) ended: Option<Instant>,
-    /// The full prompt text (S-21.16), until let go (S-21.20).
+    /// The full prompt text, until let go.
     pub(crate) prompt: Option<Arc<String>>,
     /// The prompt's first characters, enough for the preview with a key
     /// at its cut hidden whole.
     pub(crate) prompt_head: String,
     /// Whether [`Row::prompt_head`] is the whole prompt.
     pub(crate) prompt_whole: bool,
-    /// What its reply gave so far (S-21.17, S-21.18).
-    pub(crate) gathered: Gathered,
+    /// What its reply gave so far.
+    pub(in crate::log) gathered: Gathered,
     /// For a stream: milliseconds from arrival to the first text.
     pub(crate) first_token_ms: Option<u64>,
     /// The error's message, at most [`ERROR`] and [`SLACK`] characters.
     pub(crate) error: Option<String>,
 }
 
-/// A row as the routes show it (S-21.15).
+/// A row as the routes show it.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub(crate) struct Entry {
     /// `mon-` and 32 lower-case hexadecimal digits.
@@ -846,7 +954,7 @@ pub(crate) struct Entry {
     pub(crate) error: Option<String>,
 }
 
-/// One row in full (S-21.22).
+/// One row in full.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub(crate) struct Full {
     /// The row.
@@ -960,10 +1068,10 @@ use hyper::body::SizeHint;
 use std::task::Context;
 use std::task::Poll;
 
-/// The header naming a reply's row (S-21.24).
+/// The header naming a reply's row.
 pub(crate) const HEADER: &str = "x-runvil-monitor-id";
 
-/// The most of a whole reply read for the monitor (decision of 17.5);
+/// The most of a whole reply read for the monitor;
 /// a longer one passes on, its text not gathered.
 const WHOLE_LIMIT: usize = 4 * 1024 * 1024;
 
@@ -997,7 +1105,7 @@ impl Recording {
         lock(&self.row).id.clone()
     }
 
-    /// The request goes to the local model `name` (S-21.21's queue).
+    /// The request goes to the local model `name`.
     pub(crate) fn chose_local(&self, name: &str) {
         lock(&self.row).local = Some(name.to_owned());
     }
@@ -1063,30 +1171,242 @@ impl Recording {
         self.hold(reply.min(self.held));
     }
 
-    /// Ends the row with `status` and `error`, giving back what it held.
-    fn finish(&mut self, status: Status, error: Option<String>) {
+    /// Ends the row with `outcome` and `error`, giving back what it held.
+    fn finish(&mut self, outcome: EndOutcome, error: Option<String>) {
         self.monitor.budget.give(std::mem::take(&mut self.held));
         if self.open {
             self.open = false;
-            self.monitor.finish(&self.row, status, error);
+            self.monitor.outcomes.record(outcome);
+            self.monitor.finish(&self.row, outcome.row_status(), error);
         }
     }
 
     /// Ends the row as `failure` says, or completed.
     fn end(mut self, failure: Option<Failure>) {
         match failure {
-            None => self.finish(Status::Completed, None),
+            None => self.finish(EndOutcome::Completed, None),
             Some(failure) if failure.cancelled => {
-                self.finish(Status::Cancelled, Some(failure.message));
+                self.finish(EndOutcome::Cancelled, Some(failure.message));
             }
-            Some(failure) => self.finish(Status::Error, Some(failure.message)),
+            Some(failure) => self.finish(EndOutcome::Error, Some(failure.message)),
         }
     }
 }
 
 impl Drop for Recording {
     fn drop(&mut self) {
-        self.finish(Status::Cancelled, None);
+        self.finish(EndOutcome::ClientDisconnected, None);
+    }
+}
+
+/// Active request tracker: either a full [`Recording`] (`request_monitor = true`)
+/// or a zero-buffering [`OutcomeGuard`] (`request_monitor = false`).
+#[derive(Debug)]
+pub(crate) enum Tracked {
+    Full(Recording),
+    CountsOnly(OutcomeGuard),
+}
+
+impl Tracked {
+    pub(crate) const fn recording(&self) -> Option<&Recording> {
+        match self {
+            Self::Full(recording) => Some(recording),
+            Self::CountsOnly(_) => None,
+        }
+    }
+
+    pub(crate) fn reply(self, response: Response) -> Response {
+        match self {
+            Self::Full(recording) => recording.reply(response),
+            Self::CountsOnly(guard) => guard.reply(response),
+        }
+    }
+}
+
+/// Lightweight end-state guard used when full request monitoring is off.
+#[derive(Debug)]
+pub(crate) struct OutcomeGuard {
+    monitor: Arc<Monitor>,
+    open: bool,
+}
+
+impl OutcomeGuard {
+    fn finish(&mut self, outcome: EndOutcome) {
+        if self.open {
+            self.open = false;
+            self.monitor.outcomes.record(outcome);
+        }
+    }
+
+    fn reply(mut self, response: Response) -> Response {
+        let (parts, body) = response.into_parts();
+        let streamed = parts
+            .headers
+            .get(CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|value| value.starts_with("text/event-stream"));
+        let left = parts
+            .headers
+            .get(CONTENT_LENGTH)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.parse::<usize>().ok());
+        if !parts.status.is_success() {
+            let mut counted = CountedBody {
+                body,
+                left,
+                mode: CountMode::Failed(parts.status, Vec::new()),
+                guard: Some(self),
+            };
+            if counted.body.is_end_stream() || left == Some(0) {
+                counted.ended(false);
+            }
+            return Response::from_parts(parts, Body::new(counted));
+        }
+        if !streamed && (body.is_end_stream() || left == Some(0)) {
+            self.finish(EndOutcome::Completed);
+            return Response::from_parts(parts, body);
+        }
+        let mode = if streamed {
+            CountMode::Stream {
+                events: Events::default(),
+                failed: None,
+            }
+        } else {
+            CountMode::Whole
+        };
+        let mut counted = CountedBody {
+            body,
+            left,
+            mode,
+            guard: Some(self),
+        };
+        if counted.body.is_end_stream() || left == Some(0) {
+            counted.ended(false);
+        }
+        Response::from_parts(parts, Body::new(counted))
+    }
+}
+
+impl Drop for OutcomeGuard {
+    fn drop(&mut self) {
+        self.finish(EndOutcome::ClientDisconnected);
+    }
+}
+
+enum CountMode {
+    Whole,
+    Failed(StatusCode, Vec<u8>),
+    Stream {
+        events: Events,
+        failed: Option<bool>,
+    },
+}
+
+struct CountedBody {
+    body: Body,
+    left: Option<usize>,
+    mode: CountMode,
+    guard: Option<OutcomeGuard>,
+}
+
+impl CountedBody {
+    fn seen(&mut self, bytes: &[u8]) {
+        if self.guard.is_none() {
+            return;
+        }
+        match &mut self.mode {
+            CountMode::Whole => {}
+            CountMode::Failed(_, buffer) => {
+                let room = ERROR_LIMIT.saturating_sub(buffer.len());
+                buffer.extend_from_slice(&bytes[..bytes.len().min(room)]);
+            }
+            CountMode::Stream { events, failed } => {
+                let mut done = false;
+                events.push(bytes, &mut |data| {
+                    if data == "[DONE]" {
+                        done = true;
+                    } else if let Ok(value) = serde_json::from_str::<Value>(data) {
+                        done |= is_stream_end(&value);
+                        if let Some(err) = failure(&value) {
+                            failed.get_or_insert(err.cancelled);
+                        }
+                    }
+                });
+                if done {
+                    self.ended(false);
+                }
+            }
+        }
+    }
+
+    fn ended(&mut self, broke: bool) {
+        let Some(mut guard) = self.guard.take() else {
+            return;
+        };
+        let outcome = match &mut self.mode {
+            CountMode::Failed(status, buffer) => {
+                if error_body(status.as_u16(), buffer).cancelled {
+                    EndOutcome::Cancelled
+                } else {
+                    EndOutcome::Error
+                }
+            }
+            _ if broke => EndOutcome::Error,
+            CountMode::Whole => EndOutcome::Completed,
+            CountMode::Stream { events, failed } => {
+                events.end(&mut |data| {
+                    if let Ok(value) = serde_json::from_str::<Value>(data)
+                        && let Some(err) = failure(&value)
+                    {
+                        failed.get_or_insert(err.cancelled);
+                    }
+                });
+                match *failed {
+                    Some(true) => EndOutcome::Cancelled,
+                    Some(false) => EndOutcome::Error,
+                    None => EndOutcome::Completed,
+                }
+            }
+        };
+        guard.finish(outcome);
+    }
+}
+
+impl HttpBody for CountedBody {
+    type Data = Bytes;
+    type Error = axum::Error;
+
+    fn poll_frame(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Bytes>, axum::Error>>> {
+        let polled = Pin::new(&mut self.body).poll_frame(cx);
+        match &polled {
+            Poll::Ready(Some(Ok(frame))) => {
+                let Some(bytes) = frame.data_ref() else {
+                    return polled;
+                };
+                self.seen(bytes);
+                if let Some(left) = &mut self.left {
+                    *left = left.saturating_sub(bytes.len());
+                    if *left == 0 {
+                        self.ended(false);
+                    }
+                }
+            }
+            Poll::Ready(Some(Err(_))) => self.ended(true),
+            Poll::Ready(None) => self.ended(false),
+            Poll::Pending => {}
+        }
+        polled
+    }
+
+    fn is_end_stream(&self) -> bool {
+        self.body.is_end_stream()
+    }
+
+    fn size_hint(&self) -> SizeHint {
+        self.body.size_hint()
     }
 }
 
@@ -1153,7 +1473,7 @@ impl Watched {
                     if data == "[DONE]" {
                         done = true;
                     } else if let Ok(value) = serde_json::from_str::<Value>(data) {
-                        done |= value["type"] == "message_stop";
+                        done |= is_stream_end(&value);
                         row.gathered.event(&value);
                     }
                 });

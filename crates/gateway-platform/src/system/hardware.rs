@@ -1,10 +1,10 @@
 //! A look at this computer's graphics hardware before a llama.cpp build is
-//! chosen (S-13.5), once per run and then kept. Feature 13 reuses it.
+//! chosen, once per run and then kept. Feature 13 reuses it.
 //!
 //! - `nvidia-smi` (found as S-12.3 says, `nvidia`) gives each NVIDIA
 //!   card's generation and, when there is one, the driver's CUDA version.
 //! - On Windows, the names of the display adapters Windows reports
-//!   (`EnumDisplayDevicesW`, read-only; OVERNIGHT-DECISIONS.md 167); on
+//!   (`EnumDisplayDevicesW`, read-only); on
 //!   Linux, each `/sys/class/drm/*/device/vendor`. A name containing
 //!   `intel` means Intel; `amd` or `radeon` AMD (letter case ignored).
 //! - For AMD, `hipinfo` (on `PATH`, Windows) or `rocminfo` (on `PATH`, else
@@ -33,7 +33,7 @@ pub(crate) struct Limits {
     pub(crate) amd: Duration,
 }
 
-/// The time limits the look uses (OVERNIGHT-DECISIONS.md 177).
+/// The time limits the look uses.
 pub(crate) const LIMITS: Limits = Limits {
     nvidia: Duration::from_secs(10),
     adapters: Duration::from_secs(15),
@@ -43,7 +43,7 @@ pub(crate) const LIMITS: Limits = Limits {
 /// How long a tool's output is waited for after it ends.
 const OUTPUT_GRACE: Duration = Duration::from_secs(2);
 
-/// What the look found (S-13.5).
+/// What the look found.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Hardware {
     /// Each NVIDIA card's generation (`compute_cap`), such as `8.6`.
@@ -62,7 +62,7 @@ pub struct Hardware {
 /// read from the environment; all fields are private.
 #[derive(Debug, Clone, Default)]
 pub struct HardwareTools {
-    /// `nvidia-smi`'s places (S-12.3).
+    /// `nvidia-smi`'s places.
     pub(crate) nvidia: nvidia::Places,
     /// `PATH`, for `hipinfo` and `rocminfo`.
     pub(crate) path: Option<OsString>,
@@ -100,7 +100,7 @@ impl HardwareTools {
     }
 
     /// The look, made the first time it is asked for in this run and then
-    /// kept (S-13.5).
+    /// kept.
     #[must_use]
     pub fn probe_once(&self) -> Hardware {
         static KEPT: OnceLock<Hardware> = OnceLock::new();

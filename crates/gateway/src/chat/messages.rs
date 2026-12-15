@@ -1,21 +1,22 @@
-//! Anthropic Messages, `POST /v1/messages` (S-4.6), and their token count,
-//! `POST /v1/messages/count_tokens` (S-4.7).
+//! Anthropic Messages, `POST /v1/messages`, and their token count,
+//! `POST /v1/messages/count_tokens`.
 //!
 //! Before anything else, `system` turns inside `messages` are moved
 //! (`system`, S-5.7), for local and online models alike. The model is
-//! then chosen as a chat's is (S-4.1). An online model's request goes to
+//! then chosen as a chat's is. An online model's request goes to
 //! its `anthropic` connection in Anthropic's own format
 //! ([`super::online`], S-16.14). For a local model, S-5.4's checks come
 //! first (`checks`), before anything is loaded; a count's picture links
 //! become a 1×1 PNG ([`swap`], S-14.12; pictures on `/v1/messages` pass as
 //! they are until feature 19). The body is then passed to the model
 //! server's own route as S-4.2 says, the Gateway's fields removed and
-//! `thinking` as sent (S-6.13). A Messages stream ends well at
-//! `message_stop` (the conductor's ruling for 19.13); the count is never
+//! `thinking` as sent. A Messages stream ends well at
+//! `message_stop`; the count is never
 //! streamed and takes no request slot. Every answer that is not 2xx, and
 //! every error event, is in Anthropic's shape (`errors`, S-4.8).
 
 use crate::chat::Ask;
+use crate::chat::ChatServices;
 use crate::chat::Chosen;
 use crate::chat::chosen;
 use crate::chat::held;
@@ -26,7 +27,6 @@ use crate::chat::relayed;
 pub(in crate::chat) use crate::chat::routes::COUNT_PATH;
 pub(in crate::chat) use crate::chat::routes::PATH;
 use crate::chat::stream::Shape;
-use crate::http::Gate;
 use crate::http::error::ApiError;
 use crate::http::registry::Credential;
 use crate::library::names::Forms;
@@ -39,7 +39,7 @@ use serde_json::Value;
 /// caller came in by loopback trust alone, `forgiving` when it may use
 /// forgiving names; `recording` learns the local model chosen.
 pub(crate) async fn answer(
-    gate: &Gate,
+    gate: &impl ChatServices,
     (keyless, forgiving): (bool, bool),
     mut request: Map<String, Value>,
     recording: Option<&Recording>,
@@ -50,7 +50,7 @@ pub(crate) async fn answer(
         Chosen::Online(name) => {
             let started = tokio::time::Instant::now();
             let route = Route::Native(PATH);
-            return online::answer(&gate.chat, &name, request, keyless, started, route).await;
+            return online::answer(gate.relay(), &name, request, keyless, started, route).await;
         }
     };
     if let Some(recording) = recording {
@@ -58,16 +58,16 @@ pub(crate) async fn answer(
     }
     crate::chat::checks::kind(gate, &name)?;
     self::check(&request, false)?;
-    // In progress from the moment its model is chosen (S-10.10).
-    let in_progress = gate.models.request(&name);
+    // In progress from the moment its model is chosen.
+    let in_progress = gate.models().request(&name);
     let asked = Ask::Post(PATH, &request, Some(Shape::Messages));
     let response = relayed(gate, &name, asked).await?;
     Ok(held(response, in_progress))
 }
 
-/// Answers `POST /v1/messages/count_tokens` (S-4.7), its errors in
+/// Answers `POST /v1/messages/count_tokens`, its errors in
 /// Anthropic's shape.
-pub(crate) async fn count_tokens(gate: &Gate, request: Request) -> Response {
+pub(crate) async fn count_tokens(gate: &impl ChatServices, request: Request) -> Response {
     let credential = request.extensions().get::<Credential>().copied();
     let keyless = credential == Some(Credential::Nothing);
     let forgiving = crate::chat::llama_routes::with_key(credential);
@@ -79,14 +79,14 @@ pub(crate) async fn count_tokens(gate: &Gate, request: Request) -> Response {
             Chosen::Online(name) => {
                 let started = tokio::time::Instant::now();
                 let route = Route::Native(COUNT_PATH);
-                return online::answer(&gate.chat, &name, body, keyless, started, route).await;
+                return online::answer(gate.relay(), &name, body, keyless, started, route).await;
             }
         };
         crate::chat::checks::kind(gate, &name)?;
         self::check(&body, true)?;
         self::swapped(&mut body)?;
-        // In progress while it runs, with no request slot (S-4.2, S-10.10).
-        let in_progress = gate.models.request(&name);
+        // In progress while it runs, with no request slot.
+        let in_progress = gate.models().request(&name);
         let response = relayed(gate, &name, Ask::Post(COUNT_PATH, &body, None)).await?;
         Ok::<_, ApiError>(held(response, in_progress))
     };
@@ -258,7 +258,7 @@ fn refused<T>(message: &str) -> Result<T, ApiError> {
 
 use axum::body::Bytes;
 use serde_json::json;
-/// The Anthropic error type for `status` (S-4.8).
+/// The Anthropic error type for `status`.
 fn kind(status: u16) -> &'static str {
     match status {
         400 => "invalid_request_error",
@@ -302,7 +302,7 @@ pub(in crate::chat) fn response(error: ApiError) -> Response {
     error.into_response_with(body)
 }
 
-/// An early stream's one error event for `error` (S-8.2).
+/// An early stream's one error event for `error`.
 pub(in crate::chat) fn early_event(error: &ApiError) -> Bytes {
     let body = match passed(error) {
         Some((_, value)) => value,
@@ -313,7 +313,7 @@ pub(in crate::chat) fn early_event(error: &ApiError) -> Bytes {
 
 /// `event`, whose data is `data`, as sent on when it is an error event
 /// (its data an object with `error`): unchanged when already Anthropic's,
-/// else `event: error` with Anthropic's body (S-4.8, S-8.8); `None` for
+/// else `event: error` with Anthropic's body; `None` for
 /// any other event.
 pub(in crate::chat) fn stream_event(event: &[u8], data: &str) -> Option<Vec<u8>> {
     let value: Value = serde_json::from_str(data).ok()?;
@@ -340,7 +340,7 @@ pub(in crate::chat) fn stream_event(event: &[u8], data: &str) -> Option<Vec<u8>>
     Some(format!("event: error\ndata: {}\n\n", body_of(kind, &message)).into_bytes())
 }
 
-/// The Gateway's own error event with `message` (S-8.7): its type is
+/// The Gateway's own error event with `message`: its type is
 /// `server_error`, so Anthropic's `api_error`.
 pub(in crate::chat) fn own_event(message: &str) -> String {
     format!("event: error\ndata: {}\n\n", body_of("api_error", message))
@@ -349,10 +349,10 @@ pub(in crate::chat) fn own_event(message: &str) -> String {
 /// A 1×1 PNG, as base64.
 pub(crate) const PIXEL: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
-/// How many characters of a link are read for bare base64 (S-14.13).
+/// How many characters of a link are read for bare base64.
 const BARE_HEAD: usize = 64;
 
-/// The most characters of a link's scheme kept (S-14.13).
+/// The most characters of a link's scheme kept.
 const SCHEME_LIMIT: usize = 16;
 
 /// Swaps every `https` picture link of `request`'s `system` and messages
@@ -466,7 +466,7 @@ struct Walk {
     to_system: Vec<String>,
 }
 
-/// Moves the `system` turns of `request`'s `messages` (S-5.7); a request
+/// Moves the `system` turns of `request`'s `messages`; a request
 /// with none is left as it is.
 pub(in crate::chat) fn moved(request: &mut Map<String, Value>) {
     let Some(Value::Array(turns)) = request.get_mut("messages") else {
@@ -638,7 +638,7 @@ fn repeated_reminder(text: &str, kept: &[String]) -> bool {
             .any(|kept| kept.split("\n\n").any(|part| part.trim() == text))
 }
 
-/// A system turn's text (S-5.7): a string as it is, nothing for a missing
+/// A system turn's text: a string as it is, nothing for a missing
 /// or `null` content; a list's text blocks and its other items written
 /// out, empty parts left out, joined by blank lines; any other value
 /// written out.
@@ -724,7 +724,7 @@ fn quoted(text: &str) -> String {
 }
 
 /// Adds `texts` (only those holding something besides spaces) to
-/// `request`'s `system`, which keeps its place (S-5.7).
+/// `request`'s `system`, which keeps its place.
 fn add_to_system(request: &mut Map<String, Value>, texts: Vec<String>) {
     let texts: Vec<String> = texts
         .into_iter()

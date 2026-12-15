@@ -139,7 +139,7 @@ fn s1_15_only_a_provable_leftover_of_a_gateway_no_longer_running_is_stopped() {
     let record = Record::in_folder(scratch.path());
     record.add(&leftover(&ours, program.clone()));
     record.add(&Entry {
-        started: identity::started(&wrong_start) - 5,
+        started: child_started_secs(&wrong_start) - 5,
         ..leftover(&wrong_start, program.clone())
     });
     record.add(&Entry {
@@ -149,7 +149,7 @@ fn s1_15_only_a_provable_leftover_of_a_gateway_no_longer_running_is_stopped() {
     record.add(&leftover(&wrong_program, scratch.join("llama-server.exe")));
     let kept = Entry {
         gateway_pid: other_gateway.id(),
-        gateway_started: identity::started(&other_gateway),
+        gateway_started: child_started_secs(&other_gateway),
         ..leftover(&others_server, program)
     };
     record.add(&kept);

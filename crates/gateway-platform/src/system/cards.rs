@@ -1,6 +1,6 @@
 //! The graphics cards, as the MVP finds them: the model server program's
-//! build from the file names beside it (S-12.1), and its own device list,
-//! `llama-server --list-devices` (S-12.6), read as S-12.6 to S-12.8 say.
+//! build from the file names beside it, and its own device list,
+//! `llama-server --list-devices`, read as S-12.6 to S-12.8 say.
 //!
 //! The other tools of S-12.2 (`nvidia-smi`, `amd-smi`, llama.cpp's Vulkan
 //! library) are not asked in the MVP (PLAN-MVP2.md, "Library, loading and
@@ -13,22 +13,22 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
-/// How long the device list may take (S-12.2).
+/// How long the device list may take.
 pub(crate) const LIST_LIMIT: Duration = Duration::from_secs(30);
 
 /// How long its output is waited for after it ends.
 const OUTPUT_GRACE: Duration = Duration::from_secs(2);
 
-/// One graphics card (S-12.9).
+/// One graphics card.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Card {
     /// Its number: the digits in its device name.
     pub index: u32,
     /// Its device name, such as `Vulkan0`.
     pub device: String,
-    /// Its maker (S-12.8).
+    /// Its maker.
     pub vendor: &'static str,
-    /// Its graphics library (S-12.6).
+    /// Its graphics library.
     pub backend: &'static str,
     /// Its name.
     pub name: String,
@@ -40,17 +40,17 @@ pub struct Card {
     pub integrated: Option<bool>,
 }
 
-/// What a device list gave: the cards, or why it gave none (S-12.9).
+/// What a device list gave: the cards, or why it gave none.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Listed {
     /// The program answered; the cards it listed, possibly none.
     Cards(Vec<Card>),
-    /// The program failed: the reason, kept for `gpu_note` (S-12.10).
+    /// The program failed: the reason, kept for `gpu_note`.
     Failed(String),
 }
 
 /// The build of the model server program at `program`, from the file names
-/// in its folder (S-12.1): `cuda`, `rocm`, `vulkan`, `metal`, `sycl`, `cpu`
+/// in its folder: `cuda`, `rocm`, `vulkan`, `metal`, `sycl`, `cpu`
 /// or `unknown`.
 #[must_use]
 pub fn backend(program: &Path) -> &'static str {
@@ -68,7 +68,7 @@ pub fn backend(program: &Path) -> &'static str {
 }
 
 /// The build when no model server program is found: as for a folder that
-/// cannot be read (S-12.1).
+/// cannot be read.
 pub(crate) const fn backend_without_program() -> &'static str {
     if apple_silicon() { "metal" } else { "unknown" }
 }
@@ -109,7 +109,7 @@ pub(crate) fn backend_of<'a>(names: impl Iterator<Item = &'a str>, on_apple: boo
 }
 
 /// Runs `program --list-devices` with no window and no input, stopped
-/// after [`LIST_LIMIT`], and reads its answer (S-12.6).
+/// after [`LIST_LIMIT`], and reads its answer.
 pub(crate) fn list_devices(program: &Path) -> Listed {
     let mut command = Command::new(program);
     command.arg("--list-devices");
@@ -139,7 +139,7 @@ fn failed(how: &str, output: &str) -> String {
 
 /// The cards in a device list's output (standard output and error
 /// together): each trimmed line `<device>: <name> (<total> MiB, <free> MiB
-/// free)` (S-12.6, S-12.7, S-12.8). Other lines are ignored.
+/// free)`. Other lines are ignored.
 pub(crate) fn parse(output: &str) -> Vec<Card> {
     output
         .lines()
@@ -187,7 +187,7 @@ fn digits(device: &str) -> u32 {
     digits.parse().unwrap_or(0)
 }
 
-/// A device's graphics library, from the start of its name (S-12.6).
+/// A device's graphics library, from the start of its name.
 fn device_backend(device: &str) -> &'static str {
     if device.starts_with("CUDA") {
         "cuda"
@@ -204,7 +204,7 @@ fn device_backend(device: &str) -> &'static str {
     }
 }
 
-/// A card's maker, from its name (S-12.8).
+/// A card's maker, from its name.
 pub(crate) fn vendor(name: &str) -> &'static str {
     let name = name.to_lowercase();
     let any = |words: &[&str]| words.iter().any(|word| name.contains(word));

@@ -1,5 +1,5 @@
 //! `llama-server --help` flag probing, description extraction, and file-keyed
-//! caching (`S-11.13`, `S-11.14`).
+//! caching.
 
 use gateway_platform::run_with_limit;
 use std::collections::BTreeMap;

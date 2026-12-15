@@ -1,4 +1,4 @@
-//! Proving it's the real server (S-3.17): `POST /admin/identity` with a random
+//! Proving it's the real server: `POST /admin/identity` with a random
 //! challenge answers HMAC-SHA256 of the challenge keyed with the Gateway's key,
 //! so a desktop app that knows the key can check it talks to this Gateway
 //! before it sends the key.
@@ -15,8 +15,7 @@ const SHORTEST: usize = 16;
 /// The longest challenge, in characters.
 const LONGEST: usize = 512;
 
-/// Parses and validates the `challenge` string in the JSON request `bytes`
-/// (S-3.17).
+/// Parses and validates the `challenge` string in the JSON request `bytes`.
 ///
 /// # Errors
 /// Returns a `Challenge*` [`SecretsError`] variant when `bytes` is not a JSON

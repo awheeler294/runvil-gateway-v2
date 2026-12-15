@@ -1,4 +1,4 @@
-//! The `diagnostics` report (C-3.6, S-1.27): where the Gateway keeps its
+//! The `diagnostics` report: where the Gateway keeps its
 //! files, whether each is there, whether a Gateway runs now, and the
 //! version, as JSON for people, printed before anything else happens.
 //!
@@ -7,7 +7,7 @@
 //! asks whether files exist and, when `gateway.json` is there, whether the
 //! Gateway it names answers `/health`, so it never prints a key. A
 //! Gateway runs when its `gateway.json` is live, as a second launch judges
-//! it (C-3.5): the instance lock is not taken, since that could make a
+//! it: the instance lock is not taken, since that could make a
 //! Gateway starting at the same moment wait. With no home folder (the old
 //! bug runvil-gateway#2) every place under it is `null`, and the settings
 //! file is the one `--config`, `RUNVIL_GATEWAY_CONFIG` or a `gateway.toml`
@@ -22,16 +22,16 @@ use std::fmt;
 use std::io::Write as _;
 use std::path::Path;
 use std::path::PathBuf;
-/// The report, its fields in the spec's order (S-1.27).
+/// The report, its fields in the spec's order.
 #[derive(Debug, Serialize, PartialEq, Eq)]
-pub(crate) struct Report {
+pub(in crate::startup) struct Report {
     /// `<home>/.runvil`, or `None` with no home folder.
     state_dir: Option<String>,
     /// The settings file C-12.1 would use.
     config: Spot,
     /// `gateway.log` and its rotated copies.
     logs: Logs,
-    /// `gateway.json` (C-1.2).
+    /// `gateway.json`.
     connection_file: Spot,
     /// Whether a Gateway runs now.
     running: bool,
@@ -48,7 +48,7 @@ struct Spot {
     exists: bool,
 }
 
-/// The log files (C-12.5, S-21.1).
+/// The log files.
 #[derive(Debug, Serialize, PartialEq, Eq)]
 struct Logs {
     /// `gateway.log`.
@@ -58,15 +58,15 @@ struct Logs {
 }
 
 /// What the report is made from.
-pub(crate) struct Facts<'a> {
+pub(in crate::startup) struct Facts<'a> {
     /// The places, the settings file chosen; `None` with no home folder.
-    pub(crate) places: Option<&'a Places>,
+    pub(in crate::startup) places: Option<&'a Places>,
     /// With no home folder, the settings file found without it.
-    pub(crate) config_without_home: Option<PathBuf>,
+    pub(in crate::startup) config_without_home: Option<PathBuf>,
     /// Whether a path exists.
-    pub(crate) exists: &'a dyn Fn(&Path) -> bool,
+    pub(in crate::startup) exists: &'a dyn Fn(&Path) -> bool,
     /// Whether a Gateway runs, given its `gateway.json`.
-    pub(crate) running: &'a dyn Fn(&Path) -> bool,
+    pub(in crate::startup) running: &'a dyn Fn(&Path) -> bool,
 }
 
 impl fmt::Debug for Facts<'_> {
@@ -79,7 +79,7 @@ impl fmt::Debug for Facts<'_> {
 }
 
 /// The report `facts` give.
-pub(crate) fn report(facts: &Facts<'_>) -> Report {
+pub(in crate::startup) fn report(facts: &Facts<'_>) -> Report {
     let spot = |path: Option<&Path>| Spot {
         path: path.map(|path| path.display().to_string()),
         exists: path.is_some_and(|path| (facts.exists)(path)),
@@ -135,7 +135,7 @@ pub(crate) fn print(places: Option<&Places>, config_without_home: Option<PathBuf
 }
 
 /// Whether `path` is there. A path on another computer, a device or a
-/// drive letter with no device now is never looked at (S-2.18): not there.
+/// drive letter with no device now is never looked at: not there.
 fn there(path: &Path) -> bool {
     !PathPolicy::untouchable(path) && path.try_exists().unwrap_or(false)
 }

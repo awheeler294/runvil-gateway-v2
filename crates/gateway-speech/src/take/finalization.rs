@@ -1,5 +1,5 @@
 //! Final-decode pipeline that sequences closed segments into a take
-//! completion (S-23.7): with a final model, each closed stretch is
+//! completion: with a final model, each closed stretch is
 //! transcribed again in the background, and at commit the rest of the take
 //! is, before the whole text is completed. Ported from Vinnie's
 //! `stt/api/src/take/finalization.rs`.

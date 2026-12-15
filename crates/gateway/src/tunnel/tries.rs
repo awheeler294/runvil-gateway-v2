@@ -125,7 +125,7 @@ impl Entry {
 
 /// The table of wrong-key tries through the public address.
 #[derive(Debug, Default)]
-pub(crate) struct Tries {
+pub(in crate::tunnel) struct Tries {
     table: Mutex<HashMap<Caller, Entry>>,
 }
 

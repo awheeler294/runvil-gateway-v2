@@ -1,12 +1,11 @@
-//! Reading and checking the key (C-10.1, C-10.3, S-3.1, S-3.16).
+//! Reading and checking the key.
 //!
 //! The key is read from `Authorization: Bearer <key>` (the scheme in any
 //! letter case, the value trimmed), or, when no `Authorization` header has
 //! the `Bearer` scheme, from `x-api-key`. Any other `Authorization` scheme
 //! counts as presenting a credential. A presented key is compared in
-//! constant time with the Gateway's key, then with the named keys
-//! (S-3.16), which judge it by its SHA-256 hash.
-
+//! constant time with the Gateway's key, then with the named keys,
+//! which judge it by its SHA-256 hash.
 use axum::http::HeaderMap;
 use axum::http::header::AUTHORIZATION;
 use gateway_secrets::Named;
@@ -25,7 +24,7 @@ pub(crate) enum Refusal {
     /// A key was presented and it is neither the Gateway's nor a named
     /// one that still works (a revoked one included).
     Wrong,
-    /// A named key past its expiry (S-3.16).
+    /// A named key past its expiry.
     Expired,
 }
 

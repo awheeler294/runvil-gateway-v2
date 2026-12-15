@@ -1,6 +1,6 @@
-//! `POST /v1/completions`, old-style completions (S-4.4).
+//! `POST /v1/completions`, old-style completions.
 //!
-//! The model is chosen as a chat's is (S-4.1). An online model's request
+//! The model is chosen as a chat's is. An online model's request
 //! goes to its provider ([`super::online`], S-16.4 to S-16.6). For a local
 //! model, before it is loaded or anything is sent, the request is checked
 //! ([`check`]): `prompt`, the options the model server would ignore, and
@@ -10,6 +10,7 @@
 //! its usage unless the request asked for it ([`super::stream::Shape`]).
 
 use crate::chat::Ask;
+use crate::chat::ChatServices;
 use crate::chat::Chosen;
 use crate::chat::chosen;
 use crate::chat::held;
@@ -17,7 +18,6 @@ use crate::chat::online;
 use crate::chat::online::Route;
 use crate::chat::relayed;
 use crate::chat::stream::Shape;
-use crate::http::Gate;
 use crate::http::error::ApiError;
 use crate::http::error::ErrorType;
 use crate::library::names::Forms;
@@ -29,14 +29,14 @@ use serde_json::Value;
 /// The route's path.
 pub(crate) const PATH: &str = "/v1/completions";
 
-/// The reply length when the model's context is not known (S-4.4).
+/// The reply length when the model's context is not known.
 const DEFAULT_LENGTH: u64 = 32_768;
 
 /// The answer to an old-style completion `request`, `keyless` when the
 /// caller came in by loopback trust alone, `forgiving` when it may use
 /// forgiving names; `recording` learns the local model chosen.
 pub(crate) async fn answer(
-    gate: &Gate,
+    gate: &impl ChatServices,
     (keyless, forgiving): (bool, bool),
     request: Map<String, Value>,
     recording: Option<&Recording>,
@@ -45,9 +45,9 @@ pub(crate) async fn answer(
         Chosen::Local(name) => name,
         Chosen::Online(name) => {
             let started = tokio::time::Instant::now();
-            // Passed on as it comes (S-16.7).
+            // Passed on as it comes.
             let route = Route::Passed(PATH, Shape::Chat);
-            return online::answer(&gate.chat, &name, request, keyless, started, route).await;
+            return online::answer(gate.relay(), &name, request, keyless, started, route).await;
         }
     };
     if let Some(recording) = recording {
@@ -55,8 +55,8 @@ pub(crate) async fn answer(
     }
     crate::chat::checks::kind(gate, &name)?;
     check(&request)?;
-    // In progress from the moment its model is chosen (S-10.10).
-    let in_progress = gate.models.request(&name);
+    // In progress from the moment its model is chosen.
+    let in_progress = gate.models().request(&name);
     let response = relayed(gate, &name, Ask::Completions(&request)).await?;
     Ok(held(response, in_progress))
 }
@@ -130,7 +130,7 @@ fn same_number(a: &Value, b: &Value) -> bool {
 }
 
 /// The body sent for `request` to the model started as `started_as`,
-/// whose model server runs with `context` (S-4.2, S-4.4).
+/// whose model server runs with `context`.
 pub(crate) fn body(
     request: &Map<String, Value>,
     started_as: &str,
@@ -171,7 +171,7 @@ fn ignored(option: &str) -> ApiError {
     ApiError::new(
         StatusCode::BAD_REQUEST,
         ErrorType::InvalidRequest,
-        "unsupported_parameter",
+        crate::http::error::ErrorCode::UnsupportedParameter,
         format!("{option} is not supported for completions."),
     )
 }

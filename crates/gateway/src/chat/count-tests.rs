@@ -62,7 +62,11 @@ fn bodies(log: &Log, path: &str) -> Vec<Value> {
 }
 
 /// Counts `body` (with the key when `key`).
-async fn count(gate: &Arc<crate::http::Gate>, body: &Value, key: bool) -> axum::response::Response {
+async fn count(
+    gate: &Arc<crate::http::AppState>,
+    body: &Value,
+    key: bool,
+) -> axum::response::Response {
     call(gate, asked("POST", ROUTE, Some(&body.to_string()), key)).await
 }
 

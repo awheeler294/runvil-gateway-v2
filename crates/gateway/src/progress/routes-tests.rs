@@ -38,7 +38,7 @@ fn e2_2_the_status_example_names_a_version() {
 }
 
 /// `GET path` on `gate` with the key: the status code and the JSON body.
-async fn status_of(gate: &Arc<crate::http::Gate>, path: &str) -> (StatusCode, Value) {
+async fn status_of(gate: &Arc<crate::http::AppState>, path: &str) -> (StatusCode, Value) {
     let mut request = Request::get(path)
         .header("host", "127.0.0.1:8081")
         .header("authorization", "Bearer the-key")

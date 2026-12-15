@@ -1,4 +1,4 @@
-//! The saved keys (S-2.13, S-2.14): `gateway.secrets.toml` beside the
+//! The saved keys: `gateway.secrets.toml` beside the
 //! settings file, one entry per saved key, each encrypted under the key in
 //! `<home>/.runvil/secret.key` (`key_file`, `cipher`).
 //!
@@ -33,7 +33,7 @@ use std::path::{Path, PathBuf};
 /// The format version of the entries this Gateway writes and reads.
 pub(crate) const FORMAT_VERSION: i64 = 1;
 
-/// The setting under which the Gateway's own generated key is saved (S-2.15).
+/// The setting under which the Gateway's own generated key is saved.
 pub const OWN_KEY: &str = "server.api_key";
 
 /// The setting under which a Hugging Face token saved from the Settings page
@@ -54,7 +54,7 @@ pub(crate) const KEY_LEN: usize = 32;
 /// writing the two files) are never taken for this one's.
 const PAIRED: &str = "paired";
 
-/// `value`'s hint (S-2.12): for a value longer than 10 characters its first 3
+/// `value`'s hint: for a value longer than 10 characters its first 3
 /// characters, `…` and its last 4 (`sk-…6789`), otherwise `••••`; `None` when
 /// there is no value.
 #[must_use]
@@ -111,7 +111,7 @@ impl fmt::Debug for Secret {
 pub enum Status {
     /// It was read.
     Set(Secret),
-    /// It cannot be read and must be entered again (S-2.14); why.
+    /// It cannot be read and must be entered again; why.
     Reenter(String),
 }
 
@@ -194,8 +194,7 @@ impl Saved {
         store.chain(keys).collect()
     }
 
-    /// Hides every saved key that was read from every log line from now on
-    /// (S-3.15).
+    /// Hides every saved key that was read from every log line from now on.
     pub fn hide(&self, secrets: &Secrets) {
         for (_, status) in &self.keys {
             if let Status::Set(secret) = status {
@@ -221,7 +220,7 @@ fn label(setting: &str) -> String {
     }
 }
 
-/// The Hugging Face token in effect (S-2.2, S-18.13): `[hf] token` from the
+/// The Hugging Face token in effect: `[hf] token` from the
 /// settings file (`file`), else the `HF_TOKEN` variable (`variable`), else
 /// the token saved from the Settings page; each only when not blank, and
 /// without surrounding spaces.
@@ -301,7 +300,7 @@ impl SecretStore {
         }
     }
 
-    /// The saved key in `entry`, read with the key file `key` (S-2.14).
+    /// The saved key in `entry`, read with the key file `key`.
     fn open_entry(&self, entry: &Entry, key: &KeyFile) -> Status {
         let reenter = |why: &str| Status::Reenter(why.to_owned());
         if entry.version != Some(FORMAT_VERSION) {
@@ -376,7 +375,7 @@ impl SecretStore {
     }
 
     /// The key to save with: the key file's, or a new one in a new key file
-    /// when there is none (S-2.13, S-2.14).
+    /// when there is none.
     fn key_for_saving(&self) -> Result<Key, SecretsError> {
         let read = read_key_file(&self.key_file);
         if !matches!(read, KeyFile::Missing) {
@@ -449,7 +448,7 @@ impl SecretStore {
     }
 
     /// Every key of the staged store, read as [`SecretStore::read`] reads the
-    /// store (S-2.14): how the keys will read once the edit is applied.
+    /// store: how the keys will read once the edit is applied.
     #[must_use]
     pub fn read_next(&self) -> Saved {
         Self::new(self.next_file(), self.key_file.clone()).read()
@@ -478,7 +477,7 @@ impl SecretStore {
         read_store_file(&self.next_file())
     }
 
-    /// `value` as the key of `setting`, encrypted under a fresh nonce (S-2.13);
+    /// `value` as the key of `setting`, encrypted under a fresh nonce;
     /// the key file is made when there is none.
     ///
     /// # Errors
@@ -808,7 +807,7 @@ impl RawSecret {
         self.0.nonce.clone().unwrap_or_default()
     }
 
-    /// A stand-in for a key a dry run would save for `setting` (E-1.4): nothing
+    /// A stand-in for a key a dry run would save for `setting`: nothing
     /// is encrypted and no key file is made; its `mark` tells it apart from
     /// every saved key. Never written.
     #[must_use]

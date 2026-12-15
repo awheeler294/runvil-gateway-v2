@@ -1,9 +1,9 @@
-//! The `.env` file beside the settings file (S-2.3): values for `${NAME}`
+//! The `.env` file beside the settings file: values for `${NAME}`
 //! references, which the Gateway loads into its environment before reading
 //! the settings; variables already set win. The Gateway never writes it.
 //!
 //! The file is read with `dotenvy`, as REQUIREMENTS.md R-7 asks (the
-//! owner's answer, 2026-11-21; OVERNIGHT-DECISIONS.md 88 and 139):
+//! owner's answer, 2026-11-21):
 //! `NAME=value` lines (`export ` before them allowed; a name is letters,
 //! digits, `_` and `.`, not starting with a digit), blank and `#` lines
 //! skipped, a `# note` after a value dropped, `'...'` taken as written,
@@ -21,7 +21,7 @@ use std::io::Read;
 use std::path::Path;
 use std::path::PathBuf;
 /// The `.env` file's name.
-pub(crate) const FILE_NAME: &str = ".env";
+pub(in crate::settings) const FILE_NAME: &str = ".env";
 
 /// What `.env` holds.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -39,7 +39,7 @@ pub(crate) fn beside(settings_file: &Path) -> PathBuf {
 
 /// Reads the `.env` file at `path`; one that is not there holds nothing.
 /// A network or device path, a drive with no device now, or a file over
-/// 1 MiB is never read: it cannot be read (S-2.18).
+/// 1 MiB is never read: it cannot be read.
 pub(crate) fn read(path: &Path) -> DotEnv {
     match gateway_platform::PathPolicy::read_capped(path)
         .map_err(gateway_platform::PlatformError::into_io)
@@ -59,7 +59,7 @@ fn cannot_read(path: &Path, error: &dyn std::error::Error) -> String {
 }
 
 /// The variables in `text`, read from `path`.
-pub(crate) fn parse(path: &Path, text: &str) -> DotEnv {
+pub(in crate::settings) fn parse(path: &Path, text: &str) -> DotEnv {
     let mut read = DotEnv::default();
     // Notepad and other editors may begin the file with a byte-order mark;
     // dotenvy's iterator keeps it.
@@ -256,7 +256,7 @@ fn names_in(value: &Value, names: &RefCell<Vec<String>>) {
 /// Each value (not empty) the references in `tables`' texts are given by
 /// `var`, with the reference that gave it (`${NAME}`): what
 /// [`written_back`] puts back.
-pub(crate) fn used(
+pub(in crate::settings) fn used(
     tables: &[&Table],
     var: &dyn Fn(&str) -> Option<String>,
 ) -> Vec<(String, String)> {
@@ -281,7 +281,7 @@ pub(crate) fn used(
 /// `message` with each value of `used` written back as its reference, in
 /// one pass, the longest value first where several start at the same
 /// place; a `${...}` already in the message is kept as it is.
-pub(crate) fn written_back(message: &str, used: &[(String, String)]) -> String {
+pub(in crate::settings) fn written_back(message: &str, used: &[(String, String)]) -> String {
     let mut out = String::with_capacity(message.len());
     let mut rest = message;
     while let Some(next) = rest.chars().next() {

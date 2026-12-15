@@ -1,9 +1,9 @@
-//! Reviewing a staged edit (S-2.8): `GET /admin/config-pending` shows what
+//! Reviewing a staged edit: `GET /admin/config-pending` shows what
 //! applying would change, one row per changed setting or entry
 //! ([`rows`]), and `GET /admin/config-dirty` cheaply says whether anything
 //! is staged, checking nothing. Keys show only as `"***"` or null. Each
 //! row says who staged it (`by`, E-1.15), and the review says whether
-//! `gateway.toml` was edited by hand since the edit was staged (E-1.3).
+//! `gateway.toml` was edited by hand since the edit was staged.
 
 use crate::settings::profiles;
 use crate::settings::profiles::Saved as SavedProfile;
@@ -25,10 +25,10 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::path::Path;
 use toml::Table;
-/// `GET /admin/config-pending`'s answer, read now (S-2.8), with the
+/// `GET /admin/config-pending`'s answer, read now, with the
 /// running profile `running_profile`: the revision first, then the
 /// content, so a change in between leaves the revision stale and the next
-/// write is refused (E-1.2). `between` runs between the two reads (a test
+/// write is refused. `between` runs between the two reads (a test
 /// hook).
 pub(crate) fn pending_now(
     view: &View,
@@ -51,10 +51,10 @@ pub(crate) fn pending_now(
     Ok(pending)
 }
 
-/// `GET /admin/config-dirty`'s answer, read now (S-2.8): the revision
+/// `GET /admin/config-dirty`'s answer, read now: the revision
 /// first, then the content, as [`pending_now`]. `between` runs between
 /// the two reads (a test hook).
-pub(crate) fn dirty_now(
+pub(in crate::settings) fn dirty_now(
     view: &View,
     staging: &Staging,
     between: &dyn Fn(),
@@ -66,7 +66,7 @@ pub(crate) fn dirty_now(
     Ok(found)
 }
 
-/// `GET /admin/config-pending`'s answer (S-2.8).
+/// `GET /admin/config-pending`'s answer.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(rename = "PendingConfig")]
 #[expect(
@@ -87,14 +87,14 @@ pub(crate) struct Pending {
     /// The saved profile selection, whatever profile is running.
     pub(crate) profile: Profile,
     /// Whether `gateway.toml` was changed by hand since the edit was
-    /// staged, so the apply is refused until it is staged again or reverted
-    /// (E-1.3); false when nothing is staged.
+    /// staged, so the apply is refused until it is staged again or reverted;
+    /// false when nothing is staged.
     pub(crate) file_changed_since_staged: bool,
-    /// The settings' revision (E-1.1), also in `ETag`.
+    /// The settings' revision, also in `ETag`.
     pub(crate) revision: String,
 }
 
-/// The saved profile selection (C-12.2).
+/// The saved profile selection.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(rename = "PendingProfile")]
 pub(crate) struct Profile {
@@ -102,7 +102,7 @@ pub(crate) struct Profile {
     pub(crate) active_profile: Option<String>,
 }
 
-/// `GET /admin/config-dirty`'s answer (S-2.8).
+/// `GET /admin/config-dirty`'s answer.
 #[derive(Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(rename = "ConfigDirty")]
 #[expect(
@@ -116,7 +116,7 @@ pub(crate) struct Dirty {
     pub(crate) files: Vec<String>,
     /// The top-level sections the staged edit changes, sorted.
     pub(crate) sections: Vec<String>,
-    /// The settings' revision (E-1.1), also in `ETag`; it changes whenever
+    /// The settings' revision, also in `ETag`; it changes whenever
     /// the settings or the staged edit change.
     pub(crate) revision: String,
 }
@@ -163,8 +163,8 @@ pub(crate) fn marked(table: &Table, keys: &[Raw]) -> Map<String, Value> {
 
 /// The rows of the staged file `staged` with the keys `future` against
 /// what runs (`review`, with the saved keys `applied`), each credited as
-/// `who` says (E-1.15; null without it), and each row of a connection
-/// that will have no key once applied marked `needs_secret` (E-3.5).
+/// `who` says, and each row of a connection
+/// that will have no key once applied marked `needs_secret`.
 pub(crate) fn rows_of(
     review: &Review<'_>,
     applied: &[Raw],
@@ -187,7 +187,7 @@ pub(crate) fn rows_of(
 
 /// Whether the change at `segments` is about a connection (`endpoint.<id>`)
 /// still in the staged file `staged` with no key there and none in the
-/// keys `future`: its key will be `missing` once applied (E-1.15, E-3.5).
+/// keys `future`: its key will be `missing` once applied.
 fn needs_secret(staged: &Table, future: &[Raw], segments: &[String]) -> bool {
     let [section, id, ..] = segments else {
         return false;
@@ -213,7 +213,7 @@ fn needs_secret(staged: &Table, future: &[Raw], segments: &[String]) -> bool {
     !written && !future.iter().any(|raw| raw.setting() == saved)
 }
 
-/// The rows from what runs to the settings as they will be (E-1.6): the
+/// The rows from what runs to the settings as they will be: the
 /// staged edit, else `gateway.toml` as it is now, so a hand edit not yet
 /// in effect shows too; with the running profile `running_profile`. Why,
 /// when a file cannot be read.
@@ -280,7 +280,7 @@ pub(crate) fn staged_config(
     })))
 }
 
-/// The review of the staged edit (S-2.8); why, when a staged file cannot
+/// The review of the staged edit; why, when a staged file cannot
 /// be read (`pending_config_error`).
 pub(crate) fn pending(review: &Review<'_>) -> Result<Pending, String> {
     let active_profile = match profiles::read_saved(review.state_file) {
@@ -326,7 +326,7 @@ pub(crate) fn pending(review: &Review<'_>) -> Result<Pending, String> {
 }
 
 /// Whether `gateway.toml` (`settings_file`) differs from the one the staged
-/// file `text` was made from (E-1.3); a settings file that cannot be read
+/// file `text` was made from; a settings file that cannot be read
 /// counts as changed, as the apply cannot be made then either. Why, when
 /// the record cannot be read.
 fn changed_since(settings_file: &Path, text: &str) -> Result<bool, String> {
@@ -337,10 +337,10 @@ fn changed_since(settings_file: &Path, text: &str) -> Result<bool, String> {
 }
 
 /// Whether anything is staged, for `settings_file` and `store`, checking
-/// nothing (S-2.8); why, when a staged file cannot be read.
-pub(crate) fn dirty(settings_file: &Path, store: &Store) -> Result<Dirty, String> {
+/// nothing; why, when a staged file cannot be read.
+pub(in crate::settings) fn dirty(settings_file: &Path, store: &Store) -> Result<Dirty, String> {
     let staged = staged_table(settings_file)?;
-    // Dirty checks nothing (S-2.8): an edit a review would call incomplete
+    // Dirty checks nothing: an edit a review would call incomplete
     // is still staged, so the page can offer Revert.
     let staged_keys = match files::staged_edit(settings_file, store) {
         Ok(edit) => edit.and_then(|(_, keys)| keys),
@@ -386,7 +386,7 @@ use crate::http::key::KeyName;
 use crate::http::registry::Credential;
 use crate::settings::profiles::toml_string;
 use gateway_secrets::Scope;
-/// Who staged a change (E-1.15), as the change log's `by` (E-1.19).
+/// Who staged a change, as the change log's `by`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(rename = "StagedBy")]
 pub(crate) struct By {
@@ -396,19 +396,19 @@ pub(crate) struct By {
     /// A named key's name; null for the page and the Gateway's own key.
     pub(crate) name: Option<String>,
     /// How the change came: `admin_api`.
-    pub(crate) via: Via,
+    pub(in crate::settings) via: Via,
     /// A named key's id and scope; never answered.
     #[serde(skip)]
     #[schemars(skip)]
-    pub(crate) key: Option<KeyRef>,
+    pub(in crate::settings) key: Option<KeyRef>,
 }
 
 /// A named key, as who staged a change keeps it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct KeyRef {
-    /// Its id (S-3.16).
+    /// Its id.
     pub(crate) id: String,
-    /// Its scope (E-1.17).
+    /// Its scope.
     pub(crate) scope: Scope,
 }
 
@@ -421,7 +421,7 @@ pub(crate) enum Kind {
     Page,
     /// The Gateway's own key.
     GatewayKey,
-    /// A named key (S-3.16).
+    /// A named key.
     NamedKey,
 }
 
@@ -486,7 +486,7 @@ impl By {
         }
     }
 
-    /// Whether this caller may send key text (E-3.5): all but a named key
+    /// Whether this caller may send key text: all but a named key
     /// whose scope is below `admin`.
     pub(crate) fn may_send_keys(&self) -> bool {
         self.key
@@ -494,7 +494,7 @@ impl By {
             .is_none_or(|key| key.scope == Scope::Admin)
     }
 
-    /// Whether this caller may revert only its own changes (E-3.6): a
+    /// Whether this caller may revert only its own changes: a
     /// named key whose scope is below `admin`.
     pub(crate) fn reverts_only_its_own(&self) -> bool {
         !self.may_send_keys()
@@ -682,7 +682,7 @@ const ENTRIES: &[&str] = &[
     "profile",
 ];
 
-/// One change a staged edit makes (S-2.8).
+/// One change a staged edit makes.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 #[schemars(rename = "StagedChange")]
 pub(crate) struct Change {
@@ -700,16 +700,16 @@ pub(crate) struct Change {
     /// null.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(crate) secret: bool,
-    /// Who last staged this change (E-1.15); null for an edit staged
+    /// Who last staged this change; null for an edit staged
     /// before the Gateway kept it.
     pub(crate) staged_by: Option<By>,
-    /// Whether it takes effect only at the next start (E-1.15).
+    /// Whether it takes effect only at the next start.
     pub(crate) restart_required: bool,
     /// Whether it is about a connection that will have no key once
-    /// applied (E-1.15, E-3.5).
+    /// applied.
     pub(crate) needs_secret: bool,
     /// `path` piece by piece, an entry's label one piece even when it
-    /// holds a dot: what tells changes apart (E-1.15).
+    /// holds a dot: what tells changes apart.
     #[serde(skip)]
     #[schemars(skip)]
     pub(crate) segments: Vec<String>,
@@ -761,7 +761,7 @@ pub(crate) struct Context<'a> {
     pub(crate) running_profile: Option<&'a str>,
 }
 
-/// Whether `key` holds a key (S-2.12).
+/// Whether `key` holds a key.
 fn is_key(key: &str) -> bool {
     matches!(key, "api_key" | "token")
 }
@@ -776,7 +776,7 @@ fn key_shown(value: Option<&Value>) -> Value {
 }
 
 /// A table of keys (`headers`, `env`) as a row shows it: each value
-/// `"***"` or null, its names as written (OVERNIGHT-DECISIONS.md 397).
+/// `"***"` or null, its names as written.
 fn keys_shown(value: &Value) -> Value {
     match value {
         Value::Object(object) => Value::Object(
@@ -812,9 +812,9 @@ fn scrubbed(value: &Value) -> Value {
     }
 }
 
-/// The keys of a `[[local_model]]` entry that are not load settings
-/// (S-11.1): a change takes effect at apply, in the model list at once;
-/// so do the sampling defaults, `default_*` (S-2.26). `source` changes
+/// The keys of a `[[local_model]]` entry that are not load settings:
+/// a change takes effect at apply, in the model list at once;
+/// so do the sampling defaults, `default_*`. `source` changes
 /// the model file, so it takes effect at the next load (the conductor's
 /// decision, 13.6 review).
 const NOT_LOAD_SETTINGS: &[&str] = &[
@@ -835,7 +835,7 @@ fn is_load_setting(key: &str) -> bool {
 }
 
 /// When a change to the section setting `path` takes effect: its entry's
-/// words (S-2.6), or the next start for a setting this build does not yet
+/// words, or the next start for a setting this build does not yet
 /// take while running ([`crate::settings::live::NOT_YET_LIVE`]); speech
 /// settings at the next start, web search and the keys with no effect at
 /// apply, anything else at the next start.

@@ -1,9 +1,9 @@
-//! The library's order of every local model it knows (S-9.7), the aliases
-//! in effect (S-9.12), and the one matcher of a model name in a request
+//! The library's order of every local model it knows, the aliases
+//! in effect, and the one matcher of a model name in a request
 //! (S-9.10 steps 1 to 5, with S-9.11's forms), used by chat, the model
 //! list, the load, unload and load-progress routes and model details. It
 //! matches against names the Gateway already holds and reads nothing from
-//! disk (decision 505). Forgiving names (step 5, `super::forgiving`) are
+//! disk. Forgiving names (step 5, `super::forgiving`) are
 //! tried only when the caller gives the library's keys: chat with the key
 //! or the sign-in cookie, and the load routes.
 
@@ -17,19 +17,19 @@ use crate::hide::public_name;
 use gateway_hf::preferred_quant as preferred;
 use std::sync::Arc;
 use std::sync::PoisonError;
-/// Which forms of name a route takes beside exact and public names (`S-9.11`).
+/// Which forms of name a route takes beside exact and public names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Forms {
     /// Aliases: the model-round routes, `GET /v1/models/{id}` and model
     /// details.
     Aliases,
-    /// Location codes (`S-3.11`): the load, unload and load-progress routes.
+    /// Location codes: the load, unload and load-progress routes.
     Codes,
     /// Neither: `POST /tokenize`, `POST /detokenize` and `GET /props`.
     Plain,
 }
 
-/// What a model name in a request reaches (`S-9.10`).
+/// What a model name in a request reaches.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Reached {
     /// The local model of that name.
@@ -38,13 +38,13 @@ pub enum Reached {
     Online(String),
     /// An alias whose `model` matches nothing: that `model`.
     Dangling(String),
-    /// A forgiving name's quant that is not on the computer (`S-9.13`).
+    /// A forgiving name's quant that is not on the computer.
     QuantMissing(Missing),
-    /// Nothing (`S-9.15`).
+    /// Nothing.
     Nothing,
 }
 
-/// In-memory lookup context for resolving a requested model identifier (`S-9.10`).
+/// In-memory lookup context for resolving a requested model identifier.
 /// All fields are private; construct with [`Matcher::new`].
 pub struct Matcher<'a> {
     local: &'a [String],
@@ -75,7 +75,7 @@ impl<'a> Matcher<'a> {
         }
     }
 
-    /// Attaches forgiving-name keys (`S-9.13`) when enabled for the route/caller.
+    /// Attaches forgiving-name keys when enabled for the route/caller.
     #[must_use]
     pub const fn with_forgiving(mut self, forgiving: &'a [Keyed]) -> Self {
         self.forgiving = Some(forgiving);
@@ -100,7 +100,7 @@ impl std::fmt::Debug for Matcher<'_> {
 }
 
 impl Matcher<'_> {
-    /// Resolves `given` on a route accepting `forms` (`S-9.10`).
+    /// Resolves `given` on a route accepting `forms`.
     #[must_use]
     pub fn reach(&self, given: &str, forms: Forms) -> Reached {
         if let Some(reached) = self.exact(given) {
@@ -152,7 +152,7 @@ impl Matcher<'_> {
     /// Step 4: of the models named by their location whose public name is
     /// `given`, the loaded one, else the first; else, for a repo's plain
     /// name `org/repo`, the preferred quant of the models named
-    /// `org/repo:QUANT` (S-9.14, S-9.22), loaded or not.
+    /// `org/repo:QUANT`, loaded or not.
     fn public(&self, given: &str) -> Option<Reached> {
         let mut named = self
             .local
@@ -165,8 +165,8 @@ impl Matcher<'_> {
         Some(Reached::Local(chosen.clone()))
     }
 
-    /// The preferred quant of the repo `given` names by its plain name
-    /// (S-9.22), exact text.
+    /// The preferred quant of the repo `given` names by its plain name,
+    /// exact text.
     fn bare(&self, given: &str) -> Option<Reached> {
         let members: Vec<(&String, &str)> = self
             .local
@@ -182,7 +182,7 @@ impl Matcher<'_> {
     }
 }
 
-/// Safe model name reported in a 404 refusal (`S-9.10`, `S-9.15`).
+/// Safe model name reported in a 404 refusal.
 #[must_use]
 pub fn missing(given: &str, reached: &Reached) -> String {
     match reached {
@@ -192,7 +192,7 @@ pub fn missing(given: &str, reached: &Reached) -> String {
 }
 
 impl<R: RuntimeState> Library<R> {
-    /// Ordered local model names currently known in memory (`S-9.7`).
+    /// Ordered local model names currently known in memory.
     #[must_use]
     pub fn order(&self) -> Vec<String> {
         let mut names: Vec<String> = self
@@ -209,13 +209,13 @@ impl<R: RuntimeState> Library<R> {
         names
     }
 
-    /// Active `[[alias]]` entries (`S-9.12`).
+    /// Active `[[alias]]` entries.
     #[must_use]
     pub fn aliases(&self) -> Arc<Vec<Alias>> {
         Arc::clone(&self.aliases.read().unwrap_or_else(PoisonError::into_inner))
     }
 
-    /// Replaces the active `[[alias]]` entries (`S-2.26`).
+    /// Replaces the active `[[alias]]` entries.
     pub fn set_aliases(&self, aliases: Vec<Alias>) {
         *self.aliases.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(aliases);
     }
@@ -228,7 +228,7 @@ impl<R: RuntimeState> Library<R> {
 
     /// What `given` reaches among `known` (in the library's order) on a
     /// route taking `forms`, without online models; with `forgiving`, also
-    /// as a forgiving name among `known` (S-9.13).
+    /// as a forgiving name among `known`.
     pub(super) fn matched(
         &self,
         known: &[Known],
@@ -257,7 +257,7 @@ fn named_alias<'a>(aliases: &'a [Alias], given: &str) -> Option<&'a Alias> {
 }
 
 /// Extracts `(org/repo, quant)` from a Hugging Face model identifier
-/// `org/repo:QUANT` (`S-9.8`, `S-9.18`, `S-9.22`); never a location or an
+/// `org/repo:QUANT`; never a location or an
 /// Ollama tag (`ollama/...`).
 #[must_use]
 pub fn repo_of(name: &str) -> Option<(&str, &str)> {
@@ -291,7 +291,7 @@ use crate::file_title;
 use gateway_hf::file_label;
 use gateway_hf::looks_like_quant;
 use std::path::Path;
-/// Opaque forgiving-name key table entry (`S-9.13`, `S-9.14`); all fields are
+/// Opaque forgiving-name key table entry; all fields are
 /// private.
 #[derive(Debug, Clone)]
 pub struct Keyed {
@@ -302,7 +302,7 @@ pub struct Keyed {
     label: String,
 }
 
-/// Forgiving-name "quant missing" details (`S-9.13`).
+/// Forgiving-name "quant missing" details.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Missing {
     /// Base model stem before `:`.
@@ -314,7 +314,7 @@ pub struct Missing {
 }
 
 impl Missing {
-    /// Formats the `404` message (`S-9.13`).
+    /// Formats the `404` message.
     #[must_use]
     pub fn message(&self) -> String {
         format!(
@@ -473,7 +473,7 @@ fn find(keyed: &[Keyed], wanted: &str) -> Option<Vec<usize>> {
     })
 }
 
-/// The preferred member of `members` (S-9.14).
+/// The preferred member of `members`.
 fn preferred_of(keyed: &[Keyed], members: &[usize]) -> Forgiven {
     let labels: Vec<&str> = members.iter().map(|at| keyed[*at].label.as_str()).collect();
     preferred(&labels).map_or(Forgiven::Nothing, |at| {
@@ -481,10 +481,10 @@ fn preferred_of(keyed: &[Keyed], members: &[usize]) -> Forgiven {
     })
 }
 
-/// What `given` reaches as a forgiving name among `keyed` (S-9.13): the
+/// What `given` reaches as a forgiving name among `keyed`: the
 /// whole name; else, for a name with a `:`, the part before the last `:`
 /// with the quant after it, "quant missing" when that looks like a quant
-/// (S-9.14) and no member has it, else (a tag such as `:latest`) the
+/// and no member has it, else (a tag such as `:latest`) the
 /// preferred member.
 pub(crate) fn forgive(keyed: &[Keyed], given: &str) -> Forgiven {
     let given = given.trim();
@@ -522,7 +522,7 @@ pub(crate) fn forgive(keyed: &[Keyed], given: &str) -> Forgiven {
 
 impl<R: RuntimeState> Library<R> {
     /// Builds forgiving-name [`Keyed`] entries for all currently known local
-    /// models (`S-9.13`).
+    /// models.
     #[must_use]
     pub fn keyed(&self) -> Vec<Keyed> {
         let entries = self.local_models();

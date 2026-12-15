@@ -1,16 +1,16 @@
 //! What one job does, on a thread of its own with its own async runtime, as
 //! a load's download does ([`crate::download`], whose parts it reuses):
-//! the repo's file list is read (S-17.3), the version's files and the
-//! projector picked (S-17.16, S-18.19), the bytes still to fetch worked out
-//! from the copies in the models folder (S-17.18) and the unfinished
-//! `.part` files, and the free space checked (S-18.20). Then any mark of the
-//! version is removed (S-18.29) and the missing files fetched one after
-//! another, model files first and the projector last (S-18.3 to S-18.5),
+//! the repo's file list is read, the version's files and the
+//! projector picked, the bytes still to fetch worked out
+//! from the copies in the models folder and the unfinished
+//! `.part` files, and the free space checked. Then any mark of the
+//! version is removed and the missing files fetched one after
+//! another, model files first and the projector last,
 //! with resuming and checksums; a file another job is writing (two
 //! versions of a repo share its projector) is waited for, then used when
-//! it has come. Last, the record is written (S-18.6) and the job ends
-//! `done` with the model it became (S-18.18), and the library is brought
-//! up to date with the disk (S-19.2).
+//! it has come. Last, the record is written and the job ends
+//! `done` with the model it became, and the library is brought
+//! up to date with the disk.
 //!
 //! A cancel stops the fetching at once (the unfinished file stays, so the
 //! next download resumes it, S-18.4) and writes the version's mark; a
@@ -44,25 +44,24 @@ const GB: f64 = 1_000_000_000.0;
 /// How often a job looks again at a file another job is writing.
 const CLAIM_PAUSE: std::time::Duration = std::time::Duration::from_millis(200);
 
-/// What a job needs besides itself. Its `Debug` never shows the token
-/// (S-3.15).
+/// What a job needs besides itself. Its `Debug` never shows the token.
 #[derive(Clone)]
 pub(crate) struct Work {
     /// The models folder.
     pub(crate) models_dir: PathBuf,
     /// `[hf] base_url`.
     pub(crate) base_url: String,
-    /// The token the download uses (S-18.13), if any.
+    /// The token the download uses, if any.
     pub(crate) token: Option<String>,
     /// The advice ending a refusal of access: the header's for a caller's
-    /// own token (S-18.4).
+    /// own token.
     pub(crate) advice: Advice,
-    /// `mmproj` as sent (S-18.19).
+    /// `mmproj` as sent.
     pub(crate) mmproj: Option<bool>,
     /// The `[[local_model]]` entries, for the model a job becomes.
     pub(crate) local_models: Arc<Vec<LocalModel>>,
     /// The library, brought up to date with the disk when a job has
-    /// ended done (S-19.2); set by the manager for each job.
+    /// ended done; set by the manager for each job.
     pub(crate) library: Option<Arc<Library>>,
 }
 
@@ -79,8 +78,8 @@ impl fmt::Debug for Work {
 
 impl Work {
     /// Hugging Face for this download: a token it refuses is dropped for
-    /// the rest of the download (S-18.14), and a refusal of access ends
-    /// with the work's advice (S-18.4).
+    /// the rest of the download, and a refusal of access ends
+    /// with the work's advice.
     fn hub(&self) -> Result<Hub, String> {
         Ok(Hub::new(&self.base_url, self.token.as_deref())
             .map_err(|e| e.to_string())?
@@ -142,7 +141,7 @@ fn run(job: &Job, work: &Work, jobs: &Jobs) {
         Ok(runtime) => runtime.block_on(async {
             tokio::select! {
                 fetched = fetch_all(job, work, jobs, &picked) => fetched.map_err(|reason| {
-                    // A cancel noticed at a file's placing (S-18.17).
+                    // A cancel noticed at a file's placing.
                     if reason == CANCELLED {
                         Stopped::Cancelled
                     } else {
@@ -171,7 +170,7 @@ fn run(job: &Job, work: &Work, jobs: &Jobs) {
         remove_download_mark(&repo_dir, source.quant());
     }
     job.finished();
-    // The new model joins the library at once (S-19.2), after the job
+    // The new model joins the library at once, after the job
     // counts as ended, so a stop never waits for the disk.
     if finished_done
         && !cancelled
@@ -181,7 +180,7 @@ fn run(job: &Job, work: &Work, jobs: &Jobs) {
     }
 }
 
-/// The model a finished job became (S-18.18): the `[[local_model]]` entry
+/// The model a finished job became: the `[[local_model]]` entry
 /// whose `source` is exactly the job's, else the version found on disk,
 /// named `org/repo:QUANT` as its record spells it.
 fn model_name(job: &Job, work: &Work) -> String {
@@ -206,7 +205,7 @@ fn model_name(job: &Job, work: &Work) -> String {
     )
 }
 
-/// The projector the download brings (S-18.19): none with `mmproj`
+/// The projector the download brings: none with `mmproj`
 /// `false`; else the repo's, when it has one; with `true` a repo without
 /// one fails the job.
 pub(crate) fn chosen_projector(
@@ -223,7 +222,7 @@ pub(crate) fn chosen_projector(
     }
 }
 
-/// The free-space refusal (S-18.20) when `free` bytes are fewer than the
+/// The free-space refusal when `free` bytes are fewer than the
 /// `need` bytes still to fetch of `repo` into `folder`.
 pub(crate) fn space_refusal(repo: &str, need: u64, folder: &Path, free: u64) -> Option<String> {
     #[expect(
@@ -243,7 +242,7 @@ pub(crate) fn space_refusal(repo: &str, need: u64, folder: &Path, free: u64) -> 
 
 /// The length of `target`'s `.part` file of a `size`-byte file, which the
 /// fetch picks up from; 0 for one longer than `size`, which the fetch
-/// deletes and starts over (S-18.4).
+/// deletes and starts over.
 pub(crate) fn part_length(target: &Path, size: u64) -> u64 {
     fs::metadata(part_path(target)).map_or(0, |meta| if meta.len() > size { 0 } else { meta.len() })
 }
@@ -269,7 +268,7 @@ async fn fetch_all(
     let copies = Copies::read(&repo_dir);
     let files: Vec<&RepoFile> = version.iter().chain(projector.as_ref()).collect();
     // What each file has on the computer: all of it with a counted copy,
-    // else its unfinished file, which will resume (S-18.4).
+    // else its unfinished file, which will resume.
     let mut have: Vec<Option<u64>> = files
         .iter()
         .map(|file| {
@@ -296,7 +295,7 @@ async fn fetch_all(
         }
     }
     remove_download_mark(&repo_dir, source.quant());
-    // The commit point (S-18.17) is the placing of the last file fetched:
+    // The commit point is the placing of the last file fetched:
     // checked, it is placed only if no cancel came first, and from then on
     // a cancel is too late. With nothing to fetch, it is the record.
     let last = have.iter().rposition(Option::is_some);

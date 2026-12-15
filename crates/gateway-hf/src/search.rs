@@ -167,7 +167,7 @@ pub fn version_list(owner: &str, name: &str) -> Result<(), HfError> {
     }
 }
 
-/// One row of the version list (S-17.17), in its order.
+/// One row of the version list, in its order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[expect(
     clippy::struct_excessive_bools,
@@ -189,7 +189,7 @@ pub(crate) struct Row {
     missing_helper_bytes: u64,
 }
 
-/// The version list (S-17.17).
+/// The version list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(rename = "ModelVersions")]
 pub struct VersionList {

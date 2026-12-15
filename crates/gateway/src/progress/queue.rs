@@ -1,4 +1,4 @@
-//! The command queue (S-18.36, C-7.2, C-8.5): the jobs from the download
+//! The command queue: the jobs from the download
 //! routes, a running apply and the start-up speech load, each holding a
 //! [`Slot`] from [`Queue::add`] for as long as it runs. Jobs run side by
 //! side, so the queue is a list, not a line: `active` is the running
@@ -19,9 +19,9 @@ use std::time::UNIX_EPOCH;
 /// What a command is, which says how it is cancelled.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
-    /// Download job `id` (S-18.17).
+    /// Download job `id`.
     Download(u64),
-    /// An apply (S-2.9).
+    /// An apply.
     Apply,
     /// The start-up speech load, which cannot be cancelled (decision on
     /// SPEC-QUESTIONS.md row 89).
@@ -75,7 +75,7 @@ pub(crate) struct Found {
     /// What it is.
     pub(crate) kind: Kind,
     /// Its cancel decision.
-    pub(crate) flag: Arc<Flag>,
+    pub(in crate::progress) flag: Arc<Flag>,
 }
 
 /// `queue` in `GET /admin/status`: names and times in seconds since 1970.

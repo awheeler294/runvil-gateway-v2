@@ -1,10 +1,10 @@
-//! The speech load (S-23.5, C-2.3, S-1.2): once the Gateway is answering,
+//! The speech load: once the Gateway is answering,
 //! when the profile chosen at start names speech models, a job of its own
 //! gets the speech files ([`super::files`], S-23.4) and starts the speech
 //! engine, beside the start-up local models. It runs once per start and is
 //! never retried: a failure is logged at error level naming its step, and
 //! speech stays unavailable until the next start. While it runs, the
-//! progress summary is busy with it (C-7.4).
+//! progress summary is busy with it.
 //!
 //! The job runs on a thread of its own, its downloads on a runtime of that
 //! thread (as a load's downloads do), so the Gateway's one runtime thread
@@ -56,7 +56,7 @@ pub(crate) struct Setup {
     pub(crate) token: OwnToken,
 }
 
-/// A step of the speech load, as its failure names it (S-23.5).
+/// A step of the speech load, as its failure names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Step {
     /// Making the speech folder and the download's means.
@@ -83,7 +83,7 @@ impl fmt::Display for Step {
 /// A failed step and its reason.
 type Failure = (Step, String);
 
-/// The log line of a failed step (S-23.5).
+/// The log line of a failed step.
 fn failure_line(step: &Step, reason: &str) -> String {
     format!("speech failed to load while {step}: {reason}")
 }
@@ -131,7 +131,7 @@ struct Files {
 }
 
 impl Speech {
-    /// Starts the speech load once serving (S-23.5), when the profile
+    /// Starts the speech load once serving, when the profile
     /// chosen at start names speech models; `progress` is the summary it
     /// is busy in. Called once per start.
     pub(crate) fn start(self: &Arc<Self>, progress: &Progress) {
@@ -150,7 +150,7 @@ impl Speech {
         }
     }
 
-    /// The stop's part for speech (S-1.24): the load's downloads are
+    /// The stop's part for speech: the load's downloads are
     /// cancelled, then the published runtime ends its sessions and workers,
     /// waited for up to `limit`.
     pub(crate) async fn stop(self: &Arc<Self>, limit: Duration) {
@@ -180,11 +180,10 @@ impl Speech {
 
     /// The job: the files, the engine, publication; its end logged.
     fn load(&self, setup: &Setup, progress: &Progress) {
-        // The load's text, ended with it (S-10.23); the first step's text
+        // The load's text, ended with it; the first step's text
         // is its first.
         let task = progress.begin(format!("Getting {RUNTIME}"));
-        // In the command queue too, though it cannot be cancelled there
-        // (S-18.36).
+        // In the command queue too, though it cannot be cancelled there.
         let queued = progress
             .queue()
             .add(format!("Getting {RUNTIME}"), Kind::SpeechLoad, true);
@@ -200,7 +199,7 @@ impl Speech {
 
     /// Publishes the started `runtime` and makes speech ready, unless a
     /// stop has come: then, or when the stop came meanwhile and found
-    /// nothing to end, the runtime is ended here (S-1.24).
+    /// nothing to end, the runtime is ended here.
     fn publish(&self, runtime: StartedRuntime) {
         let gpu = runtime.gpu();
         if self.runtime.publish(runtime) && !self.stopping() {
@@ -255,8 +254,8 @@ impl Speech {
         Ok(Some(engine))
     }
 
-    /// The runtime, the voice-activity model and each speech model in turn
-    /// (S-23.4), with their pins `(runtime, voice_activity)`.
+    /// The runtime, the voice-activity model and each speech model in turn,
+    /// with their pins `(runtime, voice_activity)`.
     async fn files(
         &self,
         hub: &Hub,

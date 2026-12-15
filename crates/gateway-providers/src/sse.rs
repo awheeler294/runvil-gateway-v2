@@ -1,4 +1,4 @@
-//! Reading and writing Server-Sent Events streams (C-4.2, S-8.9, S-16.23):
+//! Reading and writing Server-Sent Events streams:
 //! bounded raw event framing ([`SseSplitter`]) and UTF-8-safe structured event
 //! reading ([`SseReader`]).
 //!
@@ -205,7 +205,7 @@ pub fn data(event: &[u8]) -> Option<String> {
     (!found.is_empty()).then(|| found.join("\n"))
 }
 
-/// One structured event read from a provider's SSE stream (S-16.23).
+/// One structured event read from a provider's SSE stream.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SseEvent {
     /// Its `event:` name, if non-empty.
@@ -215,11 +215,11 @@ pub struct SseEvent {
 }
 
 /// Reads an SSE byte stream into structured [`SseEvent`] values, carrying
-/// incomplete trailing UTF-8 codepoint bytes across chunk boundaries (S-8.9)
+/// incomplete trailing UTF-8 codepoint bytes across chunk boundaries
 /// and enforcing a maximum buffered event size.
 #[derive(Debug)]
 pub(crate) struct SseReader {
-    /// The last bytes of a UTF-8 character not yet whole (S-8.9).
+    /// The last bytes of a UTF-8 character not yet whole.
     held: Vec<u8>,
     /// The line read so far.
     line: String,
@@ -348,7 +348,7 @@ impl SseReader {
 }
 
 /// The text of `bytes`, bad bytes as `U+FFFD`; the last bytes of a character
-/// not yet whole stay in `bytes` (S-8.9).
+/// not yet whole stay in `bytes`.
 fn decode(bytes: &mut Vec<u8>) -> String {
     let mut text = String::new();
     let mut rest: &[u8] = bytes;

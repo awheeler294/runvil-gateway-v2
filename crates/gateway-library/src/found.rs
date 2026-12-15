@@ -1,6 +1,6 @@
-//! The versions the Gateway downloaded into its models folder (S-19.7):
+//! The versions the Gateway downloaded into its models folder:
 //! each download record `<models>/<org>/<repo>/.runvil-<QUANT>.json`
-//! (S-18.6) whose files all have a copy there is a model named
+//! whose files all have a copy there is a model named
 //! `<org>/<repo>:<QUANT>`, with the projector the record lists. A version
 //! with a download mark (`.runvil-<QUANT>.cancelled`, any letter case,
 //! S-18.29) is not listed.
@@ -49,7 +49,7 @@ pub struct Version {
     pub projector: Option<PathBuf>,
     /// Sum of model and projector file sizes in bytes.
     pub size: u64,
-    /// Whether any file copy comes from the Hugging Face cache (`S-17.18`).
+    /// Whether any file copy comes from the Hugging Face cache.
     pub in_cache: bool,
 }
 
@@ -72,7 +72,7 @@ impl Version {
 }
 
 /// The first [`ENTRIES`] names of a folder's entries, in name order; macOS
-/// metadata files left out (S-19.45).
+/// metadata files left out.
 fn entries(folder: &Path) -> Vec<String> {
     let Ok(read) = fs::read_dir(folder) else {
         return Vec::new();
@@ -290,10 +290,10 @@ pub fn version(
     })
 }
 
-/// The versions of `org/repo` in `repo_dir` that no record names (S-19.7):
+/// The versions of `org/repo` in `repo_dir` that no record names:
 /// its GGUF files no record lists (`listed`), labelled into versions by
 /// S-17.16's rules, each whose files are all there and whose label is not
-/// a recorded quant (`recorded`) nor marked (S-18.29), with S-17.16's
+/// a recorded quant (`recorded`) nor marked, with S-17.16's
 /// projector among the folder's projectors.
 fn unrecorded(
     repo_dir: &Path,

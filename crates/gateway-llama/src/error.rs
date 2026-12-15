@@ -41,7 +41,7 @@ pub enum LlamaError {
     /// allowlist validation (`400 invalid_chat_template`).
     #[error("{message}")]
     InvalidChatTemplate {
-        /// `Line <n>: ...` or model-prefixed template failure message.
+        /// `Line <n>:...` or model-prefixed template failure message.
         message: String,
     },
     /// Model load was cut short because the Gateway is shutting down.

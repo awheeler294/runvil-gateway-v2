@@ -1,36 +1,7 @@
-//! `POST /v1/chat/completions` for the local models (C-4.1 to C-4.5,
-//! S-4.2, S-4.3), and the other model-round routes that share its relay:
-//! old-style completions ([`mod@completions`], S-4.4), Responses
-//! ([`responses`], S-4.9) and Anthropic Messages ([`messages`], S-4.6 to
-//! S-4.8).
-//!
-//! The body must be a JSON object (S-4.2); its key order is kept (S-5.16).
-//! The model is chosen by its exact name, an alias, a model file's public
-//! name or, with the key or the cookie, a forgiving name ([`choose`], S-9.10,
-//! S-9.13), or, with no `model`, as S-4.1 says; a model the
-//! library found on disk and never loaded is `model_not_loaded`. A known model that is not
-//! ready is answered at once, before any stream starts (S-10.3): 503 `model_provisioning` while it downloads
-//! (S-18.34) and, for a start-up model, while llama.cpp is installed
-//! automatically (S-13.41), `model_loading` while it starts, `model_not_loaded`
-//! otherwise, each with `Retry-After: 5` (C-11.3). A ready model's server
-//! gets the body S-5.13 builds, with thinking switched for its chat
-//! template (S-6.13, S-6.15), and its reply is passed on
-//! ([`upstream`], [`stream`]) within the first-word and stall limits
-//! ([`limits`], S-8.5, S-8.6).
-//!
-//! A model whose model server died is loaded again first, and the request
-//! then goes to the new model server (S-1.17); with `[local]
-//! load_on_request` a model that is not ready is loaded for the request
-//! the same way ([`mod@on_request`], S-10.2). A request that could not
-//! connect at all is sent once more, after that same check (S-1.13).
-//!
-//! A chat to a local model is checked first ([`checks`], S-5.1: the model's
-//! kind, S-5.3, S-5.8 to S-5.12). Not built yet (LATER.md): the clean-up of
-//! section 5 (S-5.13 on), waiting for
-//! a request slot and its time limit (S-8.12, S-8.14), the early stream's
-//! `: queued`, `: admitted` and request id (S-8.2), prompt progress
-//! (S-8.3). A chat naming an online model, or an alias of one, goes to its
-//! provider instead ([`online`]).
+//! Inference relay for `POST /v1/chat/completions`, `POST /v1/completions`,
+//! `POST /v1/responses`, and `POST /v1/messages`, dispatching local models to
+//! `llama-server` (with on-request load/restart and SSE timeout enforcement)
+//! and online models to [`online`] behind the narrow [`ChatServices`] trait.
 
 mod body;
 mod checks;
@@ -55,7 +26,6 @@ pub(crate) use self::limits::Limits;
 use self::on_request::Held;
 use self::on_request::Sent;
 use self::stream::Shape;
-use crate::http::Gate;
 use crate::http::body::read_json;
 use crate::http::error::ApiError;
 use crate::http::error::ErrorType;
@@ -77,11 +47,44 @@ use futures_util::StreamExt as _;
 use serde_json::Map;
 use serde_json::Value;
 use std::fmt::Write as _;
+use std::sync::Arc;
 use std::time::Duration;
+
+/// Narrow capability trait decoupling `chat` from `AppState` and unrelated areas
+/// (`HttpPolicy`, `tunnel`, `settings`, `speech`, `hf`, `downloads`, `sheets`, `logs`).
+pub(crate) trait ChatServices: Send + Sync {
+    fn relay(&self) -> &Relay;
+    fn models(&self) -> &Models;
+    fn loads(&self) -> &Arc<crate::llama::loads::Loads>;
+    fn library(&self) -> &Arc<crate::library::Library>;
+    fn monitor(&self) -> &Arc<crate::log::monitor::Monitor>;
+    fn system(&self) -> &Arc<gateway_platform::System>;
+}
+
+impl<T: ChatServices> ChatServices for Arc<T> {
+    fn relay(&self) -> &Relay {
+        (**self).relay()
+    }
+    fn models(&self) -> &Models {
+        (**self).models()
+    }
+    fn loads(&self) -> &Arc<crate::llama::loads::Loads> {
+        (**self).loads()
+    }
+    fn library(&self) -> &Arc<crate::library::Library> {
+        (**self).library()
+    }
+    fn monitor(&self) -> &Arc<crate::log::monitor::Monitor> {
+        (**self).monitor()
+    }
+    fn system(&self) -> &Arc<gateway_platform::System> {
+        (**self).system()
+    }
+}
 /// How long connecting to a model server may take.
 const CONNECT_LIMIT: Duration = Duration::from_secs(5);
 
-/// How long an unused connection to a model server is kept (S-1.13).
+/// How long an unused connection to a model server is kept.
 const IDLE_LIMIT: Duration = Duration::from_secs(2);
 
 /// What the chat route needs; one per Gateway.
@@ -89,8 +92,8 @@ const IDLE_LIMIT: Duration = Duration::from_secs(2);
 pub(crate) struct Relay {
     /// The client for model servers: no proxy, no redirects.
     client: reqwest::Client,
-    /// The keep-alive interval and the reply limits (S-8.1, S-8.5, S-8.6),
-    /// replaced at apply and read at each request (S-2.9).
+    /// The keep-alive interval and the reply limits,
+    /// replaced at apply and read at each request.
     limits: std::sync::RwLock<Limits>,
     /// The connections and online models, and the client for providers
     /// (section 16).
@@ -136,11 +139,11 @@ impl Relay {
 }
 
 /// Answers `POST /v1/chat/completions` ([`monitored`]).
-async fn completions(gate: &Gate, request: Request) -> Response {
+async fn completions(gate: &impl ChatServices, request: Request) -> Response {
     monitored(gate, request, Round::Chat).await
 }
 
-/// A model-round route the request monitor records (S-21.14).
+/// A model-round route the request monitor records.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Round {
     /// `POST /v1/chat/completions`.
@@ -149,15 +152,15 @@ enum Round {
     Completions,
     /// `POST /v1/responses`.
     Responses,
-    /// `POST /v1/messages`, its errors in Anthropic's shape (S-4.8).
+    /// `POST /v1/messages`, its errors in Anthropic's shape.
     Messages,
 }
 
 /// Answers a request on the model-round route `round`. A body that is a
 /// JSON object is recorded in the request monitor while it is on, refused
-/// or not, and its reply carries the row's id (S-21.14, S-21.24);
+/// or not, and its reply carries the row's id;
 /// recording never changes the answer.
-async fn monitored(gate: &Gate, request: Request, round: Round) -> Response {
+async fn monitored(gate: &impl ChatServices, request: Request, round: Round) -> Response {
     let arrived = std::time::Instant::now();
     let credential = request.extensions().get::<Credential>().copied();
     let route = request.uri().path().to_owned();
@@ -173,33 +176,29 @@ async fn monitored(gate: &Gate, request: Request, round: Round) -> Response {
         credential,
         Some(Credential::Key | Credential::NamedKey(..) | Credential::Cookie)
     );
-    let recording = gate.monitor.start(&route, &body, with_key, arrived);
+    let tracked = gate.monitor().track(&route, &body, with_key, arrived);
     let keyless = credential == Some(Credential::Nothing);
+    let recording = tracked.recording();
     let answered = match round {
-        Round::Chat => answer(gate, credential, body, recording.as_ref()).await,
+        Round::Chat => answer(gate, credential, body, recording).await,
         Round::Completions => {
-            self::completions::answer(gate, (keyless, with_key), body, recording.as_ref()).await
+            self::completions::answer(gate, (keyless, with_key), body, recording).await
         }
         Round::Responses => {
-            self::responses::answer(gate, (keyless, with_key), body, recording.as_ref()).await
+            self::responses::answer(gate, (keyless, with_key), body, recording).await
         }
-        Round::Messages => {
-            self::messages::answer(gate, (keyless, with_key), body, recording.as_ref()).await
-        }
+        Round::Messages => self::messages::answer(gate, (keyless, with_key), body, recording).await,
     };
     let response = answered.unwrap_or_else(refusal);
-    match recording {
-        Some(recording) => recording.reply(response),
-        None => response,
-    }
+    tracked.reply(response)
 }
 
-/// The request's body, which must be a JSON object (S-4.2).
+/// The request's body, which must be a JSON object.
 async fn read_object(request: Request) -> Result<Map<String, Value>, ApiError> {
     object_of(&read_body(request).await?)
 }
 
-/// `bytes` as the JSON object a body must be (S-4.2).
+/// `bytes` as the JSON object a body must be.
 fn object_of(bytes: &[u8]) -> Result<Map<String, Value>, ApiError> {
     let request: Value = serde_json::from_slice(bytes)
         .map_err(|error| ApiError::malformed(format!("request body is not valid JSON: {error}")))?;
@@ -212,25 +211,25 @@ fn object_of(bytes: &[u8]) -> Result<Map<String, Value>, ApiError> {
 /// The answer to `request`, let in by `credential`, or the failure before
 /// any reply started; `recording` learns the local model chosen.
 async fn answer(
-    gate: &Gate,
+    gate: &impl ChatServices,
     credential: Option<Credential>,
     mut request: Map<String, Value>,
     recording: Option<&crate::log::monitor::Recording>,
 ) -> Result<Response, ApiError> {
     let keyless = credential == Some(Credential::Nothing);
-    // Forgiving names only with the key or the cookie (S-9.11, S-3.2).
+    // Forgiving names only with the key or the cookie.
     let forgiving = matches!(
         credential,
         Some(Credential::Key | Credential::NamedKey(..) | Credential::Cookie)
     );
-    // `n` comes right after the body, before the model (S-5.2).
+    // `n` comes right after the body, before the model.
     self::online::count(&mut request)?;
     let name = match chosen(gate, &request, forgiving, Forms::Aliases)? {
         Chosen::Local(name) => name,
         Chosen::Online(name) => {
             let started = tokio::time::Instant::now();
             return self::online::answer(
-                &gate.chat,
+                gate.relay(),
                 &name,
                 request,
                 keyless,
@@ -244,15 +243,15 @@ async fn answer(
         recording.chose_local(&name);
     }
     // S-5.1 steps 4 and 5, before anything is loaded or switched, and the
-    // model's kind (C-11.3).
+    // model's kind.
     self::checks::kind(gate, &name)?;
     self::checks::before_switch(&request)?;
     self::checks::before_load(&request)?;
     self::checks::tools_refused(gate, &name, &request).await?;
-    // In progress from the moment its model is chosen (S-10.10).
-    let in_progress = gate.models.request(&name);
-    // Several answers are asked one after another (S-5.27); the model
-    // counts one request in progress throughout (S-5.30).
+    // In progress from the moment its model is chosen.
+    let in_progress = gate.models().request(&name);
+    // Several answers are asked one after another; the model
+    // counts one request in progress throughout.
     let response = if self::wanted(&request) > 1 {
         self::several_answer(gate, &name, &request).await?
     } else {
@@ -294,8 +293,8 @@ impl Ask<'_> {
 /// model as a caller sees it. A request that certainly never left is sent
 /// once more, to a model server started again if this one died (S-1.13,
 /// S-1.17).
-async fn relayed(gate: &Gate, name: &str, ask: Ask<'_>) -> Result<Response, ApiError> {
-    // The first-word clock starts here (S-8.5).
+async fn relayed(gate: &impl ChatServices, name: &str, ask: Ask<'_>) -> Result<Response, ApiError> {
+    // The first-word clock starts here.
     let started = tokio::time::Instant::now();
     let sent = send(gate, name, ask, started).await;
     match sent {
@@ -305,42 +304,45 @@ async fn relayed(gate: &Gate, name: &str, ask: Ask<'_>) -> Result<Response, ApiE
     .map_err(|error| named_as(error, name))
 }
 
-/// The model `request` names (S-4.1, `choose::choose`), matched against
+/// The model `request` names, matched against
 /// the local models the library and the states know, the online models, the
 /// aliases in effect and, with `forgiving` (the key or the cookie), the
-/// library's keys for forgiving names (S-9.11), all read from memory
-/// (decision 505).
+/// library's keys for forgiving names, all read from memory.
 fn chosen(
-    gate: &Gate,
+    gate: &impl ChatServices,
     request: &Map<String, Value>,
     forgiving: bool,
     forms: Forms,
 ) -> Result<Chosen, ApiError> {
     with_known(gate, forgiving, |known| {
-        self::choose(&gate.models, known, request, forms)
+        self::choose(gate.models(), known, request, forms)
     })
 }
 
-/// `then` given what a name is matched against (S-9.10): the local models
+/// `then` given what a name is matched against: the local models
 /// in the library's order, the online models, the aliases and, with
 /// `forgiving`, the library's keys for forgiving names.
-fn with_known<T>(gate: &Gate, forgiving: bool, then: impl FnOnce(self::Known<'_>) -> T) -> T {
-    let local = gate.models.known_in(&gate.library.order());
+fn with_known<T>(
+    gate: &impl ChatServices,
+    forgiving: bool,
+    then: impl FnOnce(self::Known<'_>) -> T,
+) -> T {
+    let local = gate.models().known_in(&gate.library().order());
     let online: Vec<String> = gate
-        .chat
+        .relay()
         .providers
         .get()
         .models
         .iter()
         .map(|model| model.name.clone())
         .collect();
-    let aliases = gate.library.aliases();
-    let keyed = forgiving.then(|| gate.library.keyed());
+    let aliases = gate.library().aliases();
+    let keyed = forgiving.then(|| gate.library().keyed());
     then((&local, &online, &aliases, keyed.as_deref()))
 }
 
-/// `error` about the model `name` as a caller sees it (S-3.9, S-3.10): a
-/// model named by its file's location is named by its public name (S-9.9),
+/// `error` about the model `name` as a caller sees it: a
+/// model named by its file's location is named by its public name,
 /// and no path is shown; other errors are kept as they are.
 fn named_as(error: ApiError, name: &str) -> ApiError {
     if !is_location(name) {
@@ -354,31 +356,31 @@ fn named_as(error: ApiError, name: &str) -> ApiError {
 const CONNECT_FAILED: &str = "upstream_connect";
 
 /// Sends `ask` to the model server of `name`, started again first if it
-/// died (S-1.17), its first-word clock started at `started` (S-8.5).
+/// died, its first-word clock started at `started`.
 async fn send(
-    gate: &Gate,
+    gate: &impl ChatServices,
     name: &str,
     ask: Ask<'_>,
     started: tokio::time::Instant,
 ) -> Result<Response, ApiError> {
     if self::on_request::needs(gate, name) {
-        // A request that streams waits inside its early stream (S-8.2),
-        // unless its load downloads (S-8.2's exception, S-18).
+        // A request that streams waits inside its early stream,
+        // unless its load downloads.
         if let Some(held) = Held::of(ask)
-            && !gate.loads.would_download(name).await
+            && !gate.loads().would_download(name).await
         {
             return self::on_request::send_early(gate, name, held, started).await;
         }
-        let clock = self::limits::Clock::start(gate.chat.limits(), started);
-        self::on_request::wait(&gate.loads, &clock, name).await?;
+        let clock = self::limits::Clock::start(gate.relay().limits(), started);
+        self::on_request::wait(gate.loads(), &clock, name).await?;
     }
-    self::on_request::installing(&gate.loads, &gate.models, name)?;
-    let (upstream, own_parallel) = ready(&gate.models, name)?;
+    self::on_request::installing(gate.loads(), gate.models(), name)?;
+    let (upstream, own_parallel) = ready(gate.models(), name)?;
     // Its errors, mid-stream ones included, name it by its public name.
     let shown = public_name(name);
-    let words = self::on_request::words_of(&gate.library, name, ask, &upstream).await;
+    let words = self::on_request::words_of(gate.library(), name, ask, &upstream).await;
     match self::on_request::sent(
-        &gate.models,
+        gate.models(),
         name,
         ask,
         (&upstream, own_parallel),
@@ -386,14 +388,23 @@ async fn send(
     ) {
         Sent::Post(path, body) => {
             let shape = ask.shape();
-            self::upstream::send(&gate.chat, &shown, &upstream, (path, &body, shape), started).await
+            self::upstream::send(
+                gate.relay(),
+                &shown,
+                &upstream,
+                (path, &body, shape),
+                started,
+            )
+            .await
         }
-        Sent::Get(path) => self::upstream::get(&gate.chat, &shown, &upstream, path, started).await,
+        Sent::Get(path) => {
+            self::upstream::get(gate.relay(), &shown, &upstream, path, started).await
+        }
     }
 }
 
 /// `response`, still counted in progress until its body's last byte has
-/// been sent or dropped (S-10.10).
+/// been sent or dropped.
 fn held(response: Response, in_progress: InProgress) -> Response {
     let (parts, body) = response.into_parts();
     let body = body.into_data_stream().map(move |chunk| {
@@ -410,10 +421,11 @@ async fn read_body(request: Request) -> Result<Vec<u8>, ApiError> {
 }
 
 /// How to reach `name`'s model server, with its entry's own
-/// `parallel_tool_calls` (S-5.13), or the 503 for a model that is not
-/// ready (S-10.3, S-18.34, C-11.3).
+/// `parallel_tool_calls`, or the 503 for a model that is not
+/// ready.
 fn ready(models: &Models, name: &str) -> Result<(Upstream, Option<bool>), ApiError> {
-    let unavailable = |code: &'static str, message: String| {
+    use crate::http::error::ErrorCode;
+    let unavailable = |code: ErrorCode, message: String| {
         ApiError::new(
             StatusCode::SERVICE_UNAVAILABLE,
             ErrorType::Server,
@@ -424,7 +436,7 @@ fn ready(models: &Models, name: &str) -> Result<(Upstream, Option<bool>), ApiErr
     };
     let not_loaded = || {
         unavailable(
-            "model_not_loaded",
+            ErrorCode::ModelNotLoaded,
             format!(
                 "The model `{name}` is not loaded, and loading the model a request names is turned off ([local] load_on_request). Load it first with POST /admin/load-model, or turn load_on_request on."
             ),
@@ -439,7 +451,7 @@ fn ready(models: &Models, name: &str) -> Result<(Upstream, Option<bool>), ApiErr
             .map(|upstream| (upstream, found.parallel_tool_calls))
             .ok_or_else(not_loaded),
         State::Loading => Err(unavailable(
-            "model_loading",
+            ErrorCode::ModelLoading,
             format!("model is loading: {name}"),
         )),
         State::Downloading => {
@@ -447,11 +459,11 @@ fn ready(models: &Models, name: &str) -> Result<(Upstream, Option<bool>), ApiErr
             if let Some((done, total)) = found.download.filter(|(_, total)| *total > 0) {
                 let _ = write!(message, " ({}% done)", percent(done, total));
             }
-            Err(unavailable("model_provisioning", message))
+            Err(unavailable(ErrorCode::ModelProvisioning, message))
         }
-        // A start-up model waiting for its turn is still starting (S-1.2, C-11.3).
+        // A start-up model waiting for its turn is still starting.
         State::Unloaded if found.waiting => Err(unavailable(
-            "model_loading",
+            ErrorCode::ModelLoading,
             format!("model is loading: {name}"),
         )),
         State::Unloaded | State::Failed => Err(not_loaded()),
@@ -466,7 +478,7 @@ use crate::settings::Alias;
 /// The model a request chooses.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Chosen {
-    /// A local model, by its own name, which is what goes on (S-9.10).
+    /// A local model, by its own name, which is what goes on.
     Local(String),
     /// An online model, by its name (section 16).
     Online(String),
@@ -475,11 +487,11 @@ pub(crate) enum Chosen {
 /// What a name is matched against: every local model's name in the
 /// library's order (the states' other models after them), the online
 /// models' names, the aliases in effect, and the library's keys for
-/// forgiving names when the caller may use them (S-9.11).
+/// forgiving names when the caller may use them.
 pub(crate) type Known<'a> = (&'a [String], &'a [String], &'a [Alias], Option<&'a [Keyed]>);
 
-/// The model `request` names among `known` (S-4.1, S-9.10) on a route
-/// taking `forms` (S-9.11), the states `models` saying which are loaded
+/// The model `request` names among `known` on a route
+/// taking `forms`, the states `models` saying which are loaded
 /// and running; the log says which model another name matched.
 pub(crate) fn choose(
     models: &Models,
@@ -515,7 +527,7 @@ pub(crate) fn choose(
 }
 
 /// The model the name `name` reaches among `known` on a route taking
-/// `forms` (S-9.10, S-9.11), or the 404 when it reaches none.
+/// `forms`, or the 404 when it reaches none.
 pub(crate) fn reached(
     models: &Models,
     (local, online, aliases, forgiving): Known<'_>,
@@ -538,7 +550,7 @@ pub(crate) fn reached(
             return Err(ApiError::new(
                 StatusCode::NOT_FOUND,
                 ErrorType::InvalidRequest,
-                "model_not_found",
+                crate::http::error::ErrorCode::ModelNotFound,
                 quant.message(),
             ));
         }
@@ -546,7 +558,7 @@ pub(crate) fn reached(
             return Err(ApiError::new(
                 StatusCode::NOT_FOUND,
                 ErrorType::InvalidRequest,
-                "model_not_found",
+                crate::http::error::ErrorCode::ModelNotFound,
                 format!("The model `{}` does not exist.", missing(name, &reached)),
             ));
         }
@@ -646,7 +658,7 @@ pub(crate) fn boolean(value: &Value) -> Result<bool, &'static str> {
 use axum::http::HeaderValue;
 use axum::http::header::CONTENT_LENGTH;
 use axum::http::header::CONTENT_TYPE;
-/// The seed value that means "random" (S-5.15).
+/// The seed value that means "random".
 const RANDOM: i128 = 4_294_967_295;
 
 /// The most a plain answer may be, as the reply of one model server.
@@ -659,7 +671,7 @@ pub(crate) fn wanted(request: &Map<String, Value>) -> u64 {
 }
 
 /// The `seed` of answer `index` (counting from 0) when the request's own is
-/// `seed` (S-5.28): the first as sent, a random one always the same, else
+/// `seed`: the first as sent, a random one always the same, else
 /// the 32-bit value plus `index`, modulo 4294967295.
 pub(crate) fn seed_of(seed: &Value, index: u64) -> Value {
     let Some(whole) = self::body::whole(seed) else {
@@ -673,7 +685,7 @@ pub(crate) fn seed_of(seed: &Value, index: u64) -> Value {
     Value::from(u64::try_from(next).unwrap_or(0))
 }
 
-/// The reply made of `answers` (S-5.29), or `None` when one has no choice.
+/// The reply made of `answers`, or `None` when one has no choice.
 pub(crate) fn combine(answers: &[Value]) -> Option<Value> {
     let mut reply = answers.first()?.clone();
     let mut choices = Vec::new();
@@ -717,10 +729,10 @@ pub(crate) fn combine(answers: &[Value]) -> Option<Value> {
     Some(reply)
 }
 
-/// The answers to `request`, `wanted` of them, as one reply (S-5.27). An
-/// error reply to any answer is the whole reply (S-5.30).
+/// The answers to `request`, `wanted` of them, as one reply. An
+/// error reply to any answer is the whole reply.
 pub(crate) async fn several_answer(
-    gate: &Gate,
+    gate: &impl ChatServices,
     name: &str,
     request: &Map<String, Value>,
 ) -> Result<Response, ApiError> {

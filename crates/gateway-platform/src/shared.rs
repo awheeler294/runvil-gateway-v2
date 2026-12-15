@@ -1,5 +1,5 @@
 //! Disk work run on its own, at most one at a time per key, and waited for
-//! only so long (OVERNIGHT-DECISIONS.md, decision 13): a caller that stops
+//! only so long: a caller that stops
 //! waiting leaves the work running, and the next caller for the same key
 //! waits for that work instead of starting another, so a hung disk never
 //! piles up reads. Work that panics is a failure, never an answer.

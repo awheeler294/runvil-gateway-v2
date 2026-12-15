@@ -74,7 +74,7 @@ fn s2_19_dot_dot_is_worked_out_before_judging() {
 fn s2_19_a_resolved_path_leading_into_one_is_refused() {
     // Where a path leads once the disk has resolved it (links followed) is
     // judged by the same check. The resolved text is passed in: no such
-    // folder is ever made (PLAN-22.md question 3).
+    // folder is ever made.
     assert!(is_private(Path::new("/home/someone/.unsloth/studio")));
     #[cfg(windows)]
     {

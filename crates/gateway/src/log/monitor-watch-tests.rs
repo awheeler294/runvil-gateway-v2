@@ -423,3 +423,110 @@ async fn s21_19_an_empty_body_ends_its_row_at_once() {
         Some("The reply's status was 502.")
     );
 }
+
+#[tokio::test]
+async fn outcome_counters_separate_client_disconnected_from_cancelled_even_when_off() {
+    use super::OutcomeSnapshot;
+    let error = |code: &str, message: &str| json!({"error": {"message": message, "type": "x", "code": code}});
+
+    for enabled in [true, false] {
+        let monitor = Arc::new(Monitor::new(enabled, Secrets::default()));
+
+        // 1. Completed stream.
+        let tracked = monitor.track(CHAT, &chat(), true, Instant::now());
+        drain(tracked.reply(stream_response(
+            vec![
+                event(&json!({"choices": [{"delta": {"content": "ok"}}]})),
+                "data: [DONE]\n\n".to_owned(),
+            ],
+            Duration::ZERO,
+        )))
+        .await;
+
+        // 2. Explicit request_cancelled error.
+        let tracked = monitor.track(CHAT, &chat(), true, Instant::now());
+        drain(tracked.reply(json_response(
+            StatusCode::from_u16(499).unwrap(),
+            &error("request_cancelled", "Request cancelled"),
+        )))
+        .await;
+
+        // 3. Upstream error.
+        let tracked = monitor.track(CHAT, &chat(), true, Instant::now());
+        drain(tracked.reply(json_response(
+            StatusCode::BAD_GATEWAY,
+            &error("upstream_transport", "It broke."),
+        )))
+        .await;
+
+        // 4. Client disconnected mid-stream.
+        let tracked = monitor.track(CHAT, &chat(), true, Instant::now());
+        let mut body = tracked
+            .reply(stream_response(
+                vec![event(&json!({"choices": [{"delta": {"content": "a"}}]})); 3],
+                Duration::ZERO,
+            ))
+            .into_body()
+            .into_data_stream();
+        body.next().await.unwrap().unwrap();
+        drop(body);
+
+        // 5. Client disconnected before response headers.
+        let tracked = monitor.track(CHAT, &chat(), true, Instant::now());
+        drop(tracked);
+
+        // 6. Responses stream ending on response.completed then dropped before TCP EOF.
+        let tracked = monitor.track("/v1/responses", &chat(), true, Instant::now());
+        let mut body = tracked
+            .reply(stream_response(
+                vec![
+                    event(
+                        &json!({"type": "response.completed", "response": {"status": "completed"}}),
+                    ),
+                    event(&json!({"type": "keepalive"})),
+                ],
+                Duration::ZERO,
+            ))
+            .into_body()
+            .into_data_stream();
+        body.next().await.unwrap().unwrap();
+        drop(body);
+
+        // 7. Responses stream ending on response.failed.
+        let tracked = monitor.track("/v1/responses", &chat(), true, Instant::now());
+        drain(tracked.reply(stream_response(
+            vec![event(&json!({
+                "type": "response.failed",
+                "response": {"status": "failed", "error": {"code": "upstream_transport", "message": "boom"}}
+            }))],
+            Duration::ZERO,
+        )))
+        .await;
+
+        // 8. Stream with request_cancelled followed by trailing upstream_transport keeps Cancelled.
+        let tracked = monitor.track(CHAT, &chat(), true, Instant::now());
+        drain(tracked.reply(stream_response(
+            vec![
+                event(&error("request_cancelled", "cancelled")),
+                event(&error("upstream_transport", "trailing")),
+                "data: [DONE]\n\n".to_owned(),
+            ],
+            Duration::ZERO,
+        )))
+        .await;
+
+        assert_eq!(
+            monitor.outcomes(),
+            OutcomeSnapshot {
+                completed: 2,
+                error: 2,
+                cancelled: 2,
+                client_disconnected: 2,
+            },
+            "enabled={enabled}"
+        );
+        if !enabled {
+            assert!(monitor.entries().is_empty());
+        }
+    }
+}

@@ -1,9 +1,9 @@
-//! The routes the settings area signs up: `GET /admin/profiles` (C-7.1)
-//! and `POST /admin/switch-profile` (C-7.3, S-10.26), answered from the
+//! The routes the settings area signs up: `GET /admin/profiles`
+//! and `POST /admin/switch-profile`, answered from the
 //! profiles the settings file defines and the saved selection
 //! ([`super::profiles`]).
 
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::body::read_json;
 use crate::http::error::ApiError;
 use crate::http::error::ErrorType;
@@ -109,15 +109,15 @@ static SWITCH: Route = Route {
     },
 };
 
-/// `GET /admin/profiles`'s body (C-7.1).
+/// `GET /admin/profiles`'s body.
 #[derive(Serialize, JsonSchema)]
 pub(crate) struct Profiles<'a> {
     /// Every profile's name, in the settings file's order.
     profiles: &'a [String],
 }
 
-/// `GET /admin/profiles`: every profile, in order (C-7.1).
-fn profiles(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/profiles`: every profile, in order.
+fn profiles(gate: Arc<AppState>, _: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let body = Profiles {
             profiles: &gate.profiles.names(),
@@ -140,7 +140,7 @@ fn profiles(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
 /// How long `GET /admin/profiles` waits for the revision.
 const REVISION_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 
-/// `POST /admin/switch-profile`'s body (C-7.3), for the OpenAPI document
+/// `POST /admin/switch-profile`'s body, for the OpenAPI document
 /// only: the route reads the body itself, so its refusals keep the
 /// contract's code.
 #[derive(Deserialize, JsonSchema)]
@@ -158,9 +158,9 @@ pub(crate) struct SwitchRequest {
     pub(crate) name: Option<String>,
 }
 
-/// `POST /admin/switch-profile`'s answer (C-7.3).
+/// `POST /admin/switch-profile`'s answer.
 #[derive(Serialize, JsonSchema)]
-pub(crate) struct SwitchAnswer {
+pub(in crate::settings) struct SwitchAnswer {
     /// The selection now saved, or null for no profile.
     profile: Option<String>,
     /// Whether it differs from the running profile, so a restart is needed
@@ -168,12 +168,12 @@ pub(crate) struct SwitchAnswer {
     restart_required: bool,
 }
 
-/// A 400 `switch_failed` with `message` (C-7.3).
+/// A 400 `switch_failed` with `message`.
 fn switch_failed(message: String) -> ApiError {
     ApiError::new(
         StatusCode::BAD_REQUEST,
         ErrorType::InvalidRequest,
-        "switch_failed",
+        crate::http::error::ErrorCode::SwitchFailed,
         message,
     )
 }
@@ -197,8 +197,8 @@ async fn wanted(request: Request) -> Result<Option<String>, ApiError> {
     }
 }
 
-/// `POST /admin/switch-profile` (C-7.3, S-10.26).
-fn switch(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `POST /admin/switch-profile`.
+fn switch(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let switched = async {
             let name = wanted(request).await?;
@@ -214,7 +214,7 @@ fn switch(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
                 Err(SwitchError::Undefined(message)) => Err(ApiError::new(
                     StatusCode::NOT_FOUND,
                     ErrorType::InvalidRequest,
-                    "profile_not_found",
+                    crate::http::error::ErrorCode::ProfileNotFound,
                     message,
                 )),
                 Err(SwitchError::Write(reason)) => Err(write_error(&reason)),
@@ -244,14 +244,14 @@ fn switch(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     })
 }
 
-/// 500 `config_write_error`: the selection could not be saved (C-11.2).
+/// 500 `config_write_error`: the selection could not be saved.
 /// The reason, with the file's path, goes to the log only.
 fn write_error(reason: &str) -> ApiError {
     tracing::error!("{reason}");
     ApiError::new(
         StatusCode::INTERNAL_SERVER_ERROR,
         ErrorType::Server,
-        "config_write_error",
+        crate::http::error::ErrorCode::ConfigWriteError,
         "the profile selection could not be saved; the Gateway's log says why",
     )
 }
@@ -281,7 +281,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 use std::time::Instant;
 /// How long an apply may take, waiting for another edit included: its
-/// checks parse every chat template the edit changes (S-11.20).
+/// checks parse every chat template the edit changes.
 pub(crate) const APPLY_WAIT: Duration = Duration::from_secs(60);
 
 /// How long before the request gives up an apply must have begun writing,
@@ -333,16 +333,16 @@ static APPLY: Route = Route {
     },
 };
 
-/// `POST /admin/config-apply`'s answer (S-2.9).
+/// `POST /admin/config-apply`'s answer.
 #[derive(Serialize, JsonSchema)]
-pub(crate) struct ApplyAnswer {
+pub(in crate::settings) struct ApplyAnswer {
     /// False when nothing was staged (then nothing happened).
     applied: bool,
     /// Whether any change took effect at once.
     reloaded: bool,
     /// Whether a change takes effect only at the next start.
     restart_required: bool,
-    /// The settings' revision after this apply (E-1.1).
+    /// The settings' revision after this apply.
     revision: String,
 }
 
@@ -359,14 +359,14 @@ impl ApplyAnswer {
 }
 
 /// The apply's check just before writing: a revert since `ticket` cancels
-/// it; else the queue's one decision is taken (S-18.36), so a queue cancel
+/// it; else the queue's one decision is taken, so a queue cancel
 /// answers true only if it came first. Whether the apply is cancelled.
 fn last_check(queued: &Slot, edits: &Edits, ticket: u64) -> bool {
     edits.cancelled_since(ticket) || !queued.commit()
 }
 
-/// `POST /admin/config-apply` (S-2.9).
-fn post_apply(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `POST /admin/config-apply`.
+fn post_apply(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let view = Arc::clone(&gate.view);
         let Some(staging) = view.staging().cloned() else {
@@ -374,7 +374,7 @@ fn post_apply(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
         };
         let parts = request.into_parts().0;
         let caller = By::of(&parts.extensions);
-        // Only what the applier reviewed is applied (E-1.2, E-1.16).
+        // Only what the applier reviewed is applied.
         let asked = match revision::asked(&parts, true) {
             Ok(asked) => asked,
             Err(error) => return error.structured().into_response(),
@@ -382,8 +382,8 @@ fn post_apply(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
         let settings_file = view.settings_file().to_path_buf();
         let progress = gate.progress.clone();
         let edits = view.edits().clone();
-        // A revert or a queue cancel from here on cancels this apply (S-2.9),
-        // which waits in the command queue for its turn (S-18.36).
+        // A revert or a queue cancel from here on cancels this apply,
+        // which waits in the command queue for its turn.
         let ticket = edits.ticket();
         let queued = (progress.queue()).add(APPLYING, crate::progress::Kind::Apply, false);
         let deadline = write_deadline(Instant::now());
@@ -437,7 +437,7 @@ fn post_apply(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
             let outcome = outcome.map_err(Ok)?;
             // Step 4, under the lock, so the next edit sees it in effect; the
             // removed entries' unloads start here, so a request that stops
-            // waiting cannot drop them (S-10.27).
+            // waiting cannot drop them.
             let effects = outcome
                 .settings
                 .map_or_else(effects::Effects::default, |settings| {
@@ -453,7 +453,7 @@ fn post_apply(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
                 drop(runtime.spawn(async move { loads.unload_replaced_helper(&name).await }));
             }
             // A new scan folder's models are found at once, a removed
-            // one's dropped once they answer nothing (S-19.15, S-19.2).
+            // one's dropped once they answer nothing.
             if effects.scan_changed {
                 let library = Arc::clone(&services.library);
                 drop(runtime.spawn(library.follow_scan_change()));
@@ -480,33 +480,34 @@ fn post_apply(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
         }
     })
 }
-/// The answer for `refusal` (S-2.9): in each case nothing was written and
-/// the edit stays staged. A 4xx lists its problems (E-1.5).
+/// The answer for `refusal`: in each case nothing was written and
+/// the edit stays staged. A 4xx lists its problems.
 fn refused(refusal: Refusal) -> Response {
+    use crate::http::error::ErrorCode;
     match refusal {
         Refusal::Rejected(refused) => ApiError::new(
             StatusCode::UNPROCESSABLE_ENTITY,
             ErrorType::InvalidRequest,
-            "config_write_rejected",
+            ErrorCode::ConfigWriteRejected,
             refused.message,
         )
         .with_errors(refused.errors)
         .into_response(),
         Refusal::Unreadable(reason) => server_error(
-            "config_read_error",
+            ErrorCode::ConfigReadError,
             &format!("the settings file cannot be read for applying: {reason}"),
             "the settings file cannot be read; the Gateway's log says why",
         ),
         Refusal::Pending(reason) => crate::settings::stage::routes::pending_error(&reason),
         Refusal::NotWritten(reason) => server_error(
-            "config_write_error",
+            ErrorCode::ConfigWriteError,
             &reason,
             format!("the settings were not changed: {reason}"),
         ),
         Refusal::Changed(message) => ApiError::new(
             StatusCode::CONFLICT,
             ErrorType::InvalidRequest,
-            "config_file_changed",
+            ErrorCode::ConfigFileChanged,
             message,
         )
         .structured()
@@ -514,26 +515,26 @@ fn refused(refusal: Refusal) -> Response {
         Refusal::Cancelled => ApiError::new(
             StatusCode::SERVICE_UNAVAILABLE,
             ErrorType::Server,
-            "apply_cancelled",
+            ErrorCode::ApplyCancelled,
             "the apply was cancelled before anything was written; the edit is still staged",
         )
         .into_response(),
         Refusal::Late => late("applying the settings edit", &Late::TimedOut),
         Refusal::SignInRequired => ApiError::tunnel_owner_only().structured().into_response(),
         Refusal::ReloadFailed(reason) => {
-            server_error("apply_reload_failed", &reason, reason.clone())
+            server_error(ErrorCode::ApplyReloadFailed, &reason, reason.clone())
         }
     }
 }
 
-/// Step 2 for the public address (S-3.21): when the staged settings
+/// Step 2 for the public address: when the staged settings
 /// `staged` have it on and it is not running (`running` being the
 /// settings in effect), an edit that turns it on needs the sign-in cookie
 /// (`owner`), and it is started now, so a failure writes nothing;
 /// `started` then says so. A key leaves one that failed as it is: only the
 /// owner starts it again.
 fn tunnel_first(
-    gate: &Arc<Gate>,
+    gate: &Arc<AppState>,
     runtime: &tokio::runtime::Handle,
     (staged, running): (&crate::settings::Settings, &crate::settings::Settings),
     owner: bool,
@@ -549,9 +550,12 @@ fn tunnel_first(
             Err(Refusal::SignInRequired)
         };
     }
-    runtime.block_on(gate.tunnel.start(gate)).map_err(|why| {
-        Refusal::ReloadFailed(format!("the public address could not start: {why}"))
-    })?;
+    let factory = gate.public_router_factory();
+    runtime
+        .block_on(gate.tunnel.start(&factory))
+        .map_err(|why| {
+            Refusal::ReloadFailed(format!("the public address could not start: {why}"))
+        })?;
     started.store(true, Ordering::SeqCst);
     Ok(())
 }
@@ -564,7 +568,7 @@ use crate::settings::view::View;
 /// How long reading the log may take, waiting for an edit included.
 const LOG_WAIT: Duration = Duration::from_secs(10);
 
-/// `?limit=` (E-1.19), for the OpenAPI document.
+/// `?limit=`, for the OpenAPI document.
 const LIMIT: Parameter = Parameter {
     name: "limit",
     description: "How many entries to answer, newest first: 1 to 1000 (default 100).",
@@ -606,15 +610,15 @@ static CONFIG_LOG: Route = Route {
     },
 };
 
-/// `GET /admin/config-log`'s answer (E-1.19).
+/// `GET /admin/config-log`'s answer.
 #[derive(Serialize, JsonSchema)]
-pub(crate) struct LogAnswer {
+pub(in crate::settings) struct LogAnswer {
     /// The entries, newest first.
     #[schemars(with = "Vec<LogEntry>")]
     entries: Vec<Value>,
 }
 
-/// One entry of the change log (E-1.19), for the OpenAPI document only:
+/// One entry of the change log, for the OpenAPI document only:
 /// the route answers the entries as the file holds them.
 #[derive(JsonSchema)]
 #[schemars(rename = "ConfigLogEntry")]
@@ -629,9 +633,9 @@ struct LogEntry {
     action: Action,
     /// Who did it.
     by: Author,
-    /// The settings' revision after it (E-1.1).
+    /// The settings' revision after it.
     revision: String,
-    /// The rows of the change set (E-1.15); empty for a hand edit and the
+    /// The rows of the change set; empty for a hand edit and the
     /// key actions.
     changes: Vec<Change>,
     /// For a named key made or revoked: its id.
@@ -642,8 +646,8 @@ struct LogEntry {
     scope: Option<String>,
 }
 
-/// `GET /admin/config-log` (E-1.19).
-fn get_log(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/config-log`.
+fn get_log(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let limit = match limit(request.uri().query().unwrap_or_default()) {
             Ok(limit) => limit,
@@ -657,7 +661,7 @@ fn get_log(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
                 ApiError::new(
                     StatusCode::INTERNAL_SERVER_ERROR,
                     ErrorType::Server,
-                    "config_log_error",
+                    crate::http::error::ErrorCode::ConfigLogError,
                     "the change log cannot be read; the Gateway's log says why",
                 )
                 .into_response()
@@ -697,7 +701,7 @@ use crate::settings::view as env;
 use crate::settings::view::entries::Entry;
 use std::collections::BTreeMap;
 /// How long the disk work of a read may take before 500
-/// `blocking_task_failed` (decision 13).
+/// `blocking_task_failed`.
 const VIEW_DISK_WAIT: Duration = Duration::from_secs(10);
 
 #[distributed_slice(ROUTES)]
@@ -770,7 +774,7 @@ static CONFIG: Route = Route {
     },
 };
 
-/// `GET /admin/config`'s body (S-2.6).
+/// `GET /admin/config`'s body.
 #[derive(Serialize, JsonSchema)]
 pub(crate) struct ConfigAnswer {
     /// The settings file as it is on disk now; secrets as `"***"`.
@@ -778,13 +782,13 @@ pub(crate) struct ConfigAnswer {
     config: serde_json::Map<String, serde_json::Value>,
     /// Every setting's entry, by `<section>.<key>`.
     settings: BTreeMap<String, Entry>,
-    /// The settings' revision (E-1.1), also in `ETag`.
+    /// The settings' revision, also in `ETag`.
     pub(crate) revision: String,
 }
 
 /// `GET /admin/config`'s answer, read now from `view`: the revision
 /// first, then the content, so a change in between leaves the revision
-/// stale and the next write is refused (E-1.2), never undoing it.
+/// stale and the next write is refused, never undoing it.
 /// `between` runs between the two reads (a test hook).
 pub(crate) fn config_answer(
     view: &View,
@@ -793,7 +797,7 @@ pub(crate) fn config_answer(
     let revision = view.revision();
     between();
     // The saved keys as they are on disk now, so a key an apply saved or
-    // removed shows as it is (S-2.6).
+    // removed shows as it is.
     let saved = view
         .staging()
         .and_then(|staging| staging.store.raw().ok())
@@ -811,10 +815,10 @@ pub(crate) fn config_answer(
     .map_err(|reason| (view.settings_file().to_path_buf(), reason))
 }
 
-/// `GET /admin/config` (S-2.6), with the scan folders' report under
-/// `local.scan_dirs` (S-19.18): models named by their location codes unless
-/// the caller came with the sign-in cookie (S-3.9).
-fn get_config(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/config`, with the scan folders' report under
+/// `local.scan_dirs`: models named by their location codes unless
+/// the caller came with the sign-in cookie.
+fn get_config(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
     let paths = parts.extensions.get::<Credential>() == Some(&Credential::Cookie);
     Box::pin(async move {
@@ -850,7 +854,7 @@ fn get_config(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
                     entry.tunnel = Some(gate.tunnel.report());
                 }
                 if let Some(entry) = answer.settings.get_mut("local.scan_dirs") {
-                    // Answered in time whatever the drives do (S-19.41).
+                    // Answered in time whatever the drives do.
                     entry.folders = Some(Arc::clone(&gate.library).scan_folders(paths).await);
                 }
                 crate::settings::revision::with_etag(
@@ -870,7 +874,7 @@ fn get_config(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
                 ApiError::new(
                     StatusCode::INTERNAL_SERVER_ERROR,
                     ErrorType::Server,
-                    "config_read_error",
+                    crate::http::error::ErrorCode::ConfigReadError,
                     "the settings file cannot be read; the Gateway's log says why",
                 )
                 .into_response()
@@ -879,16 +883,16 @@ fn get_config(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
     })
 }
 
-/// `GET /admin/env`'s body (S-2.3).
+/// `GET /admin/env`'s body.
 #[derive(Serialize, JsonSchema)]
-pub(crate) struct EnvAnswer {
+pub(in crate::settings) struct EnvAnswer {
     /// The variables in `.env`, in its order, then those only the settings
     /// file names.
     variables: Vec<env::Variable>,
 }
 
-/// `GET /admin/env` (S-2.3).
-fn list_env(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/env`.
+fn list_env(gate: Arc<AppState>, _: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let settings_file = gate.view.settings_file().to_path_buf();
         let work = tokio::task::spawn_blocking(move || {
@@ -918,14 +922,14 @@ fn list_env(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
             ),
             Err(problems) => {
                 // The problems name the file and the line, never a value;
-                // the answer names neither (S-3.9).
+                // the answer names neither.
                 for problem in &problems {
                     tracing::error!("{problem}");
                 }
                 ApiError::new(
                     StatusCode::INTERNAL_SERVER_ERROR,
                     ErrorType::Server,
-                    "env_file_error",
+                    crate::http::error::ErrorCode::EnvFileError,
                     "the .env file beside the settings file cannot be read; the Gateway's log says why",
                 )
                 .into_response()

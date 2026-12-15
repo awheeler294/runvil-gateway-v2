@@ -1,15 +1,15 @@
-//! The staging routes (part 26d): `PUT /admin/config` stages an edit
-//! (S-2.7), `GET /admin/config-pending` and `GET /admin/config-dirty`
-//! review it (S-2.8), `POST /admin/config-revert` deletes it (S-2.10).
-//! `PUT /admin/config?dry_run=true` makes every check and stages nothing
-//! (E-1.4); each staged change is credited to its caller (E-1.15).
-//! This computer only, with the key or the sign-in cookie (C-10.4); the
-//! cross-site check covers them (S-3.18), and the body is read as every
+//! The staging routes (part 26d): `PUT /admin/config` stages an edit,
+//! `GET /admin/config-pending` and `GET /admin/config-dirty`
+//! review it, `POST /admin/config-revert` deletes it.
+//! `PUT /admin/config?dry_run=true` makes every check and stages nothing;
+//! each staged change is credited to its caller.
+//! This computer only, with the key or the sign-in cookie; the
+//! cross-site check covers them, and the body is read as every
 //! route reads one (415, 413, 408). Staging, the review and the revert run
-//! one at a time, each within its time limit (decision 13); the dirty
+//! one at a time, each within its time limit; the dirty
 //! check reads only and may be polled.
 
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::body::read_json;
 use crate::http::registry::Access;
 use crate::http::registry::ROUTES;
@@ -186,7 +186,7 @@ static REVERT: Route = Route {
     },
 };
 
-/// `PUT /admin/config`'s body (S-2.7), for the OpenAPI document only: the
+/// `PUT /admin/config`'s body, for the OpenAPI document only: the
 /// route reads the body itself, so its refusals keep the spec's codes.
 #[derive(Deserialize, JsonSchema)]
 #[expect(
@@ -203,20 +203,20 @@ pub(crate) struct StageRequest {
     pub(crate) force: Option<bool>,
 }
 
-/// `PUT /admin/config`'s answer (S-2.7).
+/// `PUT /admin/config`'s answer.
 #[derive(Serialize, JsonSchema)]
-pub(crate) struct StageAnswer {
+pub(in crate::settings) struct StageAnswer {
     /// Each staged file written.
     staged: Vec<String>,
-    /// The settings' revision after this write (E-1.1).
+    /// The settings' revision after this write.
     revision: String,
-    /// For an import, what it left out or kept (E-1.21).
+    /// For an import, what it left out or kept.
     #[serde(flatten, skip_serializing_if = "Option::is_none")]
     imported: Option<crate::settings::stage::Imported>,
 }
 
 /// `PUT /admin/config`'s answers, for the OpenAPI document only: the
-/// staged files, or a dry run's changes (E-1.4).
+/// staged files, or a dry run's changes.
 #[derive(Serialize, JsonSchema)]
 #[serde(untagged)]
 #[schemars(rename = "StageResult")]
@@ -224,20 +224,20 @@ pub(crate) struct StageAnswer {
     dead_code,
     reason = "only described in the OpenAPI document; the route answers each kind itself"
 )]
-pub(crate) enum StageResult {
+pub(in crate::settings) enum StageResult {
     /// The edit is staged.
     Staged(StageAnswer),
     /// A dry run: nothing is staged.
     DryRun(DryRunAnswer),
 }
 
-/// `PUT /admin/config` (S-2.7).
-fn put_config(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `PUT /admin/config`.
+fn put_config(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let (parts, body) = request.into_parts();
         let caller = By::of(&parts.extensions);
-        // A write names the revision it was made from (E-1.2); a dry run
-        // needs none, so this is read before the body (E-1.4).
+        // A write names the revision it was made from; a dry run
+        // needs none, so this is read before the body.
         let asked = match dry_run::asked(&parts) {
             Ok(asked) => asked,
             Err(error) => return error.structured().into_response(),
@@ -282,8 +282,8 @@ fn put_config(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
     })
 }
 
-/// `GET /admin/config-pending` (S-2.8).
-fn get_pending(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/config-pending`.
+fn get_pending(gate: Arc<AppState>, _: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let view = Arc::clone(&gate.view);
         let Some(staging) = view.staging().cloned() else {
@@ -308,9 +308,9 @@ fn get_pending(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
     })
 }
 
-/// `GET /admin/config-dirty` (S-2.8): reads only, without waiting for an
+/// `GET /admin/config-dirty`: reads only, without waiting for an
 /// edit running.
-fn get_dirty(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+fn get_dirty(gate: Arc<AppState>, _: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let view = Arc::clone(&gate.view);
         let Some(staging) = view.staging().cloned() else {
@@ -360,7 +360,7 @@ pub(crate) fn ok(value: &impl Serialize) -> Response {
 
 /// A 500 with `code`, for the log `reason` and the answer `message`.
 pub(crate) fn server_error(
-    code: &'static str,
+    code: crate::http::error::ErrorCode,
     reason: &str,
     message: impl Into<String>,
 ) -> Response {
@@ -382,20 +382,24 @@ pub(crate) fn late(what: &str, late: &Late) -> Response {
         Late::Stopped(why) => format!("the disk work stopped: {why}"),
     };
     let message = format!("{what} failed: {reason}");
-    server_error("blocking_task_failed", &message, message.clone())
+    server_error(
+        crate::http::error::ErrorCode::BlockingTaskFailed,
+        &message,
+        message.clone(),
+    )
 }
 
 /// 500 for the edit routes when the Gateway was set up without staging
 /// (only in tests of other routes).
 pub(crate) fn not_set_up() -> Response {
     server_error(
-        "config_write_error",
+        crate::http::error::ErrorCode::ConfigWriteError,
         "the settings routes were set up without the staged files",
         "settings cannot be staged in this run",
     )
 }
 
-/// 500 `pending_config_error` (S-2.8): an incomplete staged edit says so
+/// 500 `pending_config_error`: an incomplete staged edit says so
 /// (revert and stage again); a file that cannot be read is named only in
 /// the log.
 pub(crate) fn pending_error(reason: &str) -> Response {
@@ -404,7 +408,11 @@ pub(crate) fn pending_error(reason: &str) -> Response {
     } else {
         "a staged settings file cannot be read; the Gateway's log says why"
     };
-    server_error("pending_config_error", reason, shown)
+    server_error(
+        crate::http::error::ErrorCode::PendingConfigError,
+        reason,
+        shown,
+    )
 }
 
 use crate::llama::loads::idle::Names;
@@ -430,7 +438,7 @@ fn unverified(message: String) -> ApiError {
     ApiError::new(
         StatusCode::UNPROCESSABLE_ENTITY,
         ErrorType::InvalidRequest,
-        "embedding_model_unverified",
+        crate::http::error::ErrorCode::EmbeddingModelUnverified,
         message,
     )
 }
@@ -438,8 +446,8 @@ fn unverified(message: String) -> ApiError {
 /// Verifies the embedding model the staging request `body` chooses, as
 /// S-15.39's step 2 says; `Ok` when it chooses none, the default, the
 /// choice already staged or in the file, or carries `force`. A body or a
-/// name staging will refuse itself (S-2.7, step 1) passes here.
-pub(crate) async fn verify(gate: &Gate, body: &[u8]) -> Result<(), ApiError> {
+/// name staging will refuse itself passes here.
+pub(crate) async fn verify(gate: &AppState, body: &[u8]) -> Result<(), ApiError> {
     let Ok(sent) = serde_json::from_slice::<Value>(body) else {
         return Ok(());
     };
@@ -470,7 +478,7 @@ pub(crate) async fn verify(gate: &Gate, body: &[u8]) -> Result<(), ApiError> {
 
 /// The tag check (when the name's repo does not say GGUF) and the files'
 /// check.
-async fn check(gate: &Gate, name: &str, names: &Names) -> Result<(), ApiError> {
+async fn check(gate: &AppState, name: &str, names: &Names) -> Result<(), ApiError> {
     let repo = name.split(':').next().unwrap_or(name);
     if names.gguf_repo != repo
         && let Some((org, repo)) = repo.split_once('/')
@@ -494,17 +502,17 @@ fn not_verified(name: &str) -> String {
 use crate::settings::change_log::Action;
 use crate::settings::stage::review::Change;
 use std::time::Instant;
-/// `POST /admin/config-revert`'s answer (S-2.10).
+/// `POST /admin/config-revert`'s answer.
 #[derive(Serialize, JsonSchema)]
-pub(crate) struct RevertAnswer {
+pub(in crate::settings) struct RevertAnswer {
     /// Each staged file deleted; empty when nothing was staged.
     reverted: Vec<String>,
-    /// The settings' revision after this revert (E-1.1).
+    /// The settings' revision after this revert.
     revision: String,
 }
 
-/// `POST /admin/config-revert` (S-2.10).
-pub(crate) fn post_revert(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `POST /admin/config-revert`.
+pub(crate) fn post_revert(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let view = Arc::clone(&gate.view);
         let Some(staging) = view.staging().cloned() else {
@@ -512,7 +520,7 @@ pub(crate) fn post_revert(gate: Arc<Gate>, request: Request) -> BoxFuture<'stati
         };
         let parts = request.into_parts().0;
         let caller = By::of(&parts.extensions);
-        // A revert needs no revision, but one sent is checked (E-1.2).
+        // A revert needs no revision, but one sent is checked.
         let asked = match revision::asked(&parts, false) {
             Ok(asked) => asked,
             Err(error) => return error.structured().into_response(),
@@ -526,8 +534,8 @@ pub(crate) fn post_revert(gate: Arc<Gate>, request: Request) -> BoxFuture<'stati
             return answer;
         }
         let settings_file = view.settings_file().to_path_buf();
-        // A revert during an apply cancels the apply first (S-2.9), but a
-        // key that reverts only its own changes cancels nothing (E-3.6).
+        // A revert during an apply cancels the apply first, but a
+        // key that reverts only its own changes cancels nothing.
         let own_only = caller.reverts_only_its_own();
         if !own_only {
             view.edits().cancel_applies();
@@ -542,7 +550,7 @@ pub(crate) fn post_revert(gate: Arc<Gate>, request: Request) -> BoxFuture<'stati
                     "it did not start in time; nothing was deleted".to_owned()
                 ));
             }
-            // What the revert drops (E-1.19).
+            // What the revert drops.
             let pending =
                 review::pending_now(&checked, &staging, running_profile.as_deref(), &|| {});
             let dropped = match pending {
@@ -571,13 +579,17 @@ pub(crate) fn post_revert(gate: Arc<Gate>, request: Request) -> BoxFuture<'stati
                 })
             }
             Ok(Err(Err(error))) => error.structured().into_response(),
-            Ok(Err(Ok(reason))) => server_error("config_write_error", &reason, reason.clone()),
+            Ok(Err(Ok(reason))) => server_error(
+                crate::http::error::ErrorCode::ConfigWriteError,
+                &reason,
+                reason.clone(),
+            ),
             Err(why) => late("reverting the staged edit", &why),
         }
     })
 }
 
-/// The refusal's answer when `asked` is not the revision now (E-1.2),
+/// The refusal's answer when `asked` is not the revision now,
 /// read without the edit lock, or when it cannot be read in time; `None`
 /// when it is current.
 async fn stale_now(view: &Arc<crate::settings::view::View>, asked: &[String]) -> Option<Response> {
@@ -602,7 +614,7 @@ async fn stale_now(view: &Arc<crate::settings::view::View>, asked: &[String]) ->
 /// Whether any of `changes` was staged by someone other than `caller`
 /// (by a named key's id; a change credited to no one counts as someone
 /// else's), so `caller`, a key that reverts only its own changes, may not
-/// revert (E-3.6).
+/// revert.
 fn staged_by_others(changes: &[Change], caller: &By) -> bool {
     changes.iter().any(|change| {
         !change
@@ -612,12 +624,12 @@ fn staged_by_others(changes: &[Change], caller: &By) -> bool {
     })
 }
 
-/// 409 `config_staged_by_others` (E-3.6): nothing is reverted.
+/// 409 `config_staged_by_others`: nothing is reverted.
 fn others_refusal() -> ApiError {
     ApiError::new(
         StatusCode::CONFLICT,
         ErrorType::InvalidRequest,
-        "config_staged_by_others",
+        crate::http::error::ErrorCode::ConfigStagedByOthers,
         "Some staged changes were made by someone else: ask the owner to review or revert them.",
     )
 }
@@ -636,15 +648,15 @@ use crate::settings::stage::stage_as;
 use crate::settings::view::Staging;
 use crate::settings::view::View;
 /// How long staging may take, waiting for another edit included: its
-/// checks parse every chat template it changes (S-11.20).
+/// checks parse every chat template it changes.
 pub(crate) const STAGE_WAIT: Duration = Duration::from_secs(60);
 
 /// What a staging write did.
 pub(crate) enum Outcome {
     /// The staged files written, and for an import what it left out or
-    /// kept (E-1.21).
+    /// kept.
     Staged(Vec<PathBuf>, Option<Imported>),
-    /// A dry run's rows (E-1.4).
+    /// A dry run's rows.
     DryRun(DryRun),
 }
 
@@ -654,7 +666,7 @@ pub(crate) enum Outcome {
 pub(crate) struct Done<T> {
     /// What it did.
     pub(crate) outcome: Outcome,
-    /// The settings' revision after it (E-1.1).
+    /// The settings' revision after it.
     pub(crate) revision: String,
     /// What `after` made once the write staged; `None` for a dry run.
     pub(crate) after: Option<T>,
@@ -663,9 +675,9 @@ pub(crate) struct Done<T> {
 /// Why a staging write gave no [`Done`].
 #[derive(Debug)]
 pub(crate) enum Failed {
-    /// Staging refused it (S-2.7).
+    /// Staging refused it.
     Refused(Refusal),
-    /// A refusal before staging: the revision (E-1.2), or the body made.
+    /// A refusal before staging: the revision, or the body made.
     Api(ApiError),
     /// The work gave no answer in time.
     Late(Late),
@@ -676,7 +688,7 @@ pub(crate) enum Failed {
 impl Failed {
     /// This refusal with each problem's pointer under `from` moved to the
     /// body as the route took it (`from` taken off); a problem elsewhere
-    /// is about the request as a whole (`""`; decision 414).
+    /// is about the request as a whole (`""`).
     #[must_use]
     pub(crate) fn repointed(self, from: &str) -> Self {
         self.repointed_by(&|pointer| match pointer.strip_prefix(from) {
@@ -686,7 +698,7 @@ impl Failed {
     }
 
     /// This refusal with each problem's pointer replaced by what `moved`
-    /// makes of it (E-1.5).
+    /// makes of it.
     #[must_use]
     pub(crate) fn repointed_by(mut self, moved: &dyn Fn(&str) -> String) -> Self {
         if let Self::Refused(Refusal::Rejected(refused) | Refusal::SetByEnvironment(refused)) =
@@ -704,7 +716,7 @@ impl Failed {
         self
     }
 
-    /// The answer for this failure; a 4xx lists its problems (E-1.5).
+    /// The answer for this failure; a 4xx lists its problems.
     pub(crate) fn into_response(self) -> Response {
         match self {
             Self::Refused(refusal) => refused(refusal),
@@ -715,9 +727,10 @@ impl Failed {
     }
 }
 
-/// The answer for `refusal` (S-2.7); a 4xx lists its problems (E-1.5).
+/// The answer for `refusal`; a 4xx lists its problems.
 fn refused(refusal: Refusal) -> Response {
-    let unprocessable = |code: &'static str, refused: Refused| {
+    use crate::http::error::ErrorCode;
+    let unprocessable = |code: ErrorCode, refused: Refused| {
         ApiError::new(
             StatusCode::UNPROCESSABLE_ENTITY,
             ErrorType::InvalidRequest,
@@ -729,10 +742,10 @@ fn refused(refusal: Refusal) -> Response {
     };
     match refusal {
         Refusal::Malformed(message) => ApiError::malformed(message).structured().into_response(),
-        Refusal::Rejected(refused) => unprocessable("config_write_rejected", refused),
-        Refusal::SetByEnvironment(refused) => unprocessable("set_by_environment", refused),
+        Refusal::Rejected(refused) => unprocessable(ErrorCode::ConfigWriteRejected, refused),
+        Refusal::SetByEnvironment(refused) => unprocessable(ErrorCode::SetByEnvironment, refused),
         Refusal::Unreadable(reason) => server_error(
-            "config_read_error",
+            ErrorCode::ConfigReadError,
             &format!("the settings file cannot be read for staging: {reason}"),
             "the settings file cannot be read; the Gateway's log says why",
         ),
@@ -750,7 +763,7 @@ fn refused(refusal: Refusal) -> Response {
                 .into_response()
         }
         Refusal::NotWritten(reason) => server_error(
-            "config_write_error",
+            ErrorCode::ConfigWriteError,
             &reason,
             format!("the staged edit could not be saved: {reason}"),
         ),
@@ -763,20 +776,21 @@ fn refused(refusal: Refusal) -> Response {
 /// edit, checks the revision, makes the body with `make` from the
 /// settings as they are then (a document as `PUT /admin/config` takes),
 /// and stages it, or checks it only for a dry run. A write that staged is
-/// logged (E-1.19), then `after` runs, still under the lock, with the
+/// logged, then `after` runs, still under the lock, with the
 /// profile running.
-pub(crate) async fn staging_write<T, M, A>(
-    gate: &Arc<Gate>,
+pub(crate) async fn staging_write<S, T, M, A>(
+    gate: &Arc<S>,
     (asked, caller): (Asked, By),
     make: M,
     after: A,
 ) -> Result<Done<T>, Failed>
 where
+    S: crate::settings::resources::ResourceState,
     T: Send + 'static,
     M: FnOnce(&View, &Staging) -> Result<Vec<u8>, ApiError> + Send + 'static,
     A: FnOnce(&View, &Staging, Option<&str>) -> T + Send + 'static,
 {
-    let view = Arc::clone(&gate.view);
+    let view = Arc::clone(gate.view());
     let Some(staging) = view.staging().cloned() else {
         return Err(Failed::NotSetUp);
     };
@@ -785,7 +799,7 @@ where
     // timed out stages nothing).
     let deadline = Instant::now() + STAGE_WAIT;
     let checked = Arc::clone(&view);
-    let running_profile = gate.profiles.running().map(str::to_owned);
+    let running_profile = gate.profiles().running().map(str::to_owned);
     let Asked {
         dry_run: trying,
         import,
@@ -835,7 +849,7 @@ where
                 stage_as(&place, &body, &caller).map(|files| Outcome::Staged(files, None))
             };
             let outcome = staged.map_err(Failed::Refused)?;
-            // The change set as it now stands (E-1.19).
+            // The change set as it now stands.
             let rows = review::pending_now(&checked, &staging, running_profile.as_deref(), &|| {});
             let rows = rows.map_or_default(|pending| pending.changes);
             checked.log_change(Action::Stage, &caller, &rows);

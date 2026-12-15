@@ -1,5 +1,5 @@
-//! Axum WebSocket transport bridge for one live transcription session
-//! (C-9.1 to C-9.3), driving [`gateway_speech::RealtimeSession`] via its
+//! Axum WebSocket transport bridge for one live transcription session,
+//! driving [`gateway_speech::RealtimeSession`] via its
 //! `Notify` completion signal without fixed-interval polling.
 
 use axum::extract::ws::{CloseFrame, Message, WebSocket};

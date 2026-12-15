@@ -1,4 +1,4 @@
-//! The binding on the real speech runtime (PLAN-32.md, milestone 20.13):
+//! The binding on the real speech runtime:
 //! the processor build of whisper.cpp b4938 opens, its log goes into the
 //! Gateway's, its system line names no graphics card, and its own defaults
 //! read back through the pinned layout.

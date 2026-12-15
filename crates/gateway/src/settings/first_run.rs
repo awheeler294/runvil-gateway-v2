@@ -1,4 +1,4 @@
-//! The first-run files (C-12.1): `gateway.toml` with a fresh key, and the
+//! The first-run files: `gateway.toml` with a fresh key, and the
 //! profile selection beside it, each written so it is never seen half
 //! written and never replaces a file that is there
 //! ([`gateway_platform::atomic_create_new`], S-2.33).
@@ -37,14 +37,14 @@ pub(super) fn create_first_run(
     })
 }
 
-/// The first-run saved profile selection (C-12.1, C-12.2): the profile
+/// The first-run saved profile selection: the profile
 /// [`PROFILE`].
 pub(crate) fn first_run_state_text() -> String {
     format!("active_profile = \"{PROFILE}\"\n")
 }
 
 /// A fresh key: 64 lower-case hexadecimal characters from 32 random bytes
-/// of the operating system's random source (S-2.15).
+/// of the operating system's random source.
 pub(crate) fn new_key() -> Result<String, SettingsError> {
     let mut bytes = [0u8; 32];
     rand::rngs::SysRng
@@ -53,7 +53,7 @@ pub(crate) fn new_key() -> Result<String, SettingsError> {
     Ok(hex_encode(&bytes))
 }
 
-/// Whether the first-run file holds the recommended speech models (C-3.11):
+/// Whether the first-run file holds the recommended speech models:
 /// the installer's "Speech to Text" choice, read only when the file is
 /// written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,25 +71,25 @@ pub(crate) enum Speech {
 /// OVERNIGHT-DECISIONS.md 120). `false` would be the spec's literal reading
 /// (S-23.3: "profile `default` names nothing"). The local model's entry is
 /// written either way.
-pub(crate) const DECLINED_SPEECH_KEEPS_LOCAL_MODEL: bool = true;
+pub(in crate::settings) const DECLINED_SPEECH_KEEPS_LOCAL_MODEL: bool = true;
 
-/// One recommended speech model (S-23.3).
+/// One recommended speech model.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct SpeechModel {
+pub(in crate::settings) struct SpeechModel {
     /// Its name.
-    pub(crate) name: &'static str,
+    pub(in crate::settings) name: &'static str,
     /// `interim` or `final`.
-    pub(crate) role: &'static str,
+    pub(in crate::settings) role: &'static str,
     /// Where its file comes from.
-    pub(crate) source: &'static str,
+    pub(in crate::settings) source: &'static str,
     /// The file's SHA-256 pin.
-    pub(crate) sha256: &'static str,
+    pub(in crate::settings) sha256: &'static str,
     /// The existing format's memory estimate, as written (no effect).
-    pub(crate) vram_gb: &'static str,
+    pub(in crate::settings) vram_gb: &'static str,
 }
 
 /// The recommended speech models, S-23.3's exact entries and pins.
-pub(crate) const RECOMMENDED_SPEECH_MODELS: [SpeechModel; 2] = [
+pub(in crate::settings) const RECOMMENDED_SPEECH_MODELS: [SpeechModel; 2] = [
     SpeechModel {
         name: "whisper-base-en",
         role: "interim",
@@ -110,7 +110,7 @@ pub(crate) const RECOMMENDED_SPEECH_MODELS: [SpeechModel; 2] = [
 /// model and the speech models; with speech declined, none, or only the
 /// local model when `keep_local_when_declined` (the owner's answer,
 /// [`DECLINED_SPEECH_KEEPS_LOCAL_MODEL`]).
-pub(crate) fn default_profile_models(
+pub(in crate::settings) fn default_profile_models(
     speech: Speech,
     keep_local_when_declined: bool,
 ) -> Vec<&'static str> {
@@ -179,7 +179,7 @@ use gateway_secrets::SecretStore as Store;
 use gateway_secrets::Status;
 /// Where the Gateway's own key came from.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Made {
+pub(in crate::settings) enum Made {
     /// It was saved before and read now.
     Saved,
     /// It was made and saved now.
@@ -193,7 +193,7 @@ pub(crate) enum Made {
 impl Made {
     /// The log line for a key that came from here, with the store `file`;
     /// whether it is a warning.
-    pub(crate) fn line(&self, file: &Path) -> (String, bool) {
+    pub(in crate::settings) fn line(&self, file: &Path) -> (String, bool) {
         let file = file.display();
         match self {
             Self::Saved => (
@@ -231,7 +231,10 @@ pub(crate) fn unsaved_key() -> Result<ApiKey, SettingsError> {
 
 /// The Gateway's own key from `store`, whose keys read at start are
 /// `saved`, and where it came from.
-pub(crate) fn resolve(store: &Store, saved: &Saved) -> Result<(ApiKey, Made), SettingsError> {
+pub(in crate::settings) fn resolve(
+    store: &Store,
+    saved: &Saved,
+) -> Result<(ApiKey, Made), SettingsError> {
     let unreadable = match saved.status(OWN_KEY) {
         Some(Status::Set(secret)) if usable(secret.as_str()) => {
             return Ok((ApiKey(secret.as_str().to_owned()), Made::Saved));

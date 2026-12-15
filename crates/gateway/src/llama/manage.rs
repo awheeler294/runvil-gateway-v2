@@ -1,5 +1,5 @@
 //! The program's own llama.cpp while the Gateway runs (section 13): where
-//! the program in use came from (S-13.22), the llama.cpp job (`job`,
+//! the program in use came from, the llama.cpp job (`job`,
 //! S-13.26), the latest release kept for a day (`cache`, S-13.23),
 //! GitHub's rate-limit hold ([`Hold`], S-13.9), the update check
 //! (`update_check`, `GET /admin/llama/update`, S-13.24), the build list
@@ -11,7 +11,7 @@
 //! S-13.30); their routes are in `routes`. Named `manage`, since `llama::job` is the
 //! Windows job object.
 
-pub(crate) mod install_route;
+pub(in crate::llama) mod install_route;
 pub(crate) mod notes;
 mod routes;
 pub(crate) mod switch;
@@ -40,8 +40,11 @@ use std::sync::Arc;
 use std::sync::PoisonError;
 use std::time::Duration;
 use std::time::SystemTime;
-/// A 409 with `code` and `message` (S-13.25, S-13.42).
-pub(crate) fn conflict(code: &'static str, message: impl Into<String>) -> ApiError {
+/// A 409 with `code` and `message`.
+pub(crate) fn conflict(
+    code: crate::http::error::ErrorCode,
+    message: impl Into<String>,
+) -> ApiError {
     ApiError::new(
         StatusCode::CONFLICT,
         ErrorType::InvalidRequest,
@@ -50,8 +53,8 @@ pub(crate) fn conflict(code: &'static str, message: impl Into<String>) -> ApiErr
     )
 }
 
-/// The reason the Gateway cannot update the program from `source`
-/// (S-13.22); `None` for its own install.
+/// The reason the Gateway cannot update the program from `source`;
+/// `None` for its own install.
 pub(crate) fn unsupported_reason(source: Option<Source>) -> Option<&'static str> {
     match source {
         Some(Source::Own) => None,
@@ -67,12 +70,12 @@ pub(crate) fn unsupported_reason(source: Option<Source>) -> Option<&'static str>
     }
 }
 
-/// The source's name (S-13.22): `none` when nothing was found.
+/// The source's name: `none` when nothing was found.
 pub(crate) fn source_name(source: Option<Source>) -> &'static str {
     source.map_or("none", Source::name)
 }
 
-/// The update check's overall limit (OVERNIGHT-DECISIONS.md 186).
+/// The update check's overall limit.
 pub(crate) const UPDATE_LIMIT: Duration = Duration::from_secs(30);
 
 /// The program's own llama.cpp, while the Gateway runs; one per Gateway.
@@ -81,23 +84,23 @@ pub(crate) struct Manage {
     /// The llama.cpp job.
     pub(crate) job: self::Job,
     /// Where the program in use came from; `None` until found, or when
-    /// nothing was. Shared with the processor fallback (S-13.35).
+    /// nothing was. Shared with the processor fallback.
     source: SharedSource,
     /// The install folder and its working folders.
     folders: Folders,
     /// GitHub's address and token, and the graphics tools.
     environment: Environment,
-    /// The latest release, kept (S-13.23).
+    /// The latest release, kept.
     latest: self::Latest,
-    /// GitHub's rate-limit hold (S-13.9), shared with the automatic
+    /// GitHub's rate-limit hold, shared with the automatic
     /// install's lookups.
     pub(crate) hold: self::Hold,
     /// The update check's overall limit: [`UPDATE_LIMIT`], shorter in tests.
     update_limit: Duration,
-    /// The release notes' reads, kept (S-13.28).
+    /// The release notes' reads, kept.
     notes: self::notes::Kept,
     /// `[local] llama_server_path`, for looking for the program again
-    /// after an install (S-13.1).
+    /// after an install.
     setting: Option<PathBuf>,
     /// Whether start-up has repaired, stopped leftovers and looked for the
     /// program, and taken the job for any automatic install: until then
@@ -164,19 +167,19 @@ impl Manage {
         self
     }
 
-    /// The look for the program (S-13.1) found it at `source`, or nothing.
+    /// The look for the program found it at `source`, or nothing.
     pub(crate) fn found(&self, source: Option<Source>) {
         *self.source.lock().unwrap_or_else(PoisonError::into_inner) = source;
     }
 
     /// Start-up has looked for the program and, when it installs llama.cpp
-    /// automatically, taken the job (OVERNIGHT-DECISIONS.md 191).
+    /// automatically, taken the job.
     pub(crate) fn look_ended(&self) {
         self.looked.send_replace(true);
     }
 
-    /// Waits, within the overall limit, for start-up's look to end
-    /// (OVERNIGHT-DECISIONS.md 191); whether it has.
+    /// Waits, within the overall limit, for start-up's look to end;
+    /// whether it has.
     pub(crate) async fn wait_for_look(&self) -> bool {
         let mut looked = self.looked.subscribe();
         matches!(
@@ -185,8 +188,8 @@ impl Manage {
         )
     }
 
-    /// Looks for the program again after an install, update or switch
-    /// (S-13.1), noting where it came from and handing it to `found`.
+    /// Looks for the program again after an install, update or switch,
+    /// noting where it came from and handing it to `found`.
     pub(crate) fn look_again(&self, found: impl FnOnce(Result<PathBuf, String>)) {
         let setting = self.setting.as_deref();
         let look = crate::llama::look(&self.folders, setting, &self.environment);
@@ -195,7 +198,7 @@ impl Manage {
     }
 
     /// Where the program in use came from, as the processor fallback reads
-    /// it (S-13.35).
+    /// it.
     pub(crate) fn shared_source(&self) -> SharedSource {
         Arc::clone(&self.source)
     }
@@ -205,9 +208,8 @@ impl Manage {
         *self.source.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The update check (S-13.24); `force` asks GitHub again (S-13.23).
-    /// The lookup and the size stop after the overall limit
-    /// (OVERNIGHT-DECISIONS.md 186).
+    /// The update check; `force` asks GitHub again.
+    /// The lookup and the size stop after the overall limit.
     pub(crate) async fn update_check(&self, force: bool) -> Check {
         let source = self.source();
         let reason = unsupported_reason(source);
@@ -251,7 +253,7 @@ impl Manage {
         })
         .await;
         // Past the overall limit, as when GitHub cannot be reached, kept as
-        // a failure (OVERNIGHT-DECISIONS.md 186).
+        // a failure.
         let (latest, size) =
             looked.unwrap_or_else(|_| (self.latest.keep(Err(self.too_late())), None));
         match latest {
@@ -269,7 +271,7 @@ impl Manage {
     }
 
     /// Why the latest release is not known once the overall limit has
-    /// passed: as when GitHub cannot be reached (OVERNIGHT-DECISIONS.md 186).
+    /// passed: as when GitHub cannot be reached.
     fn too_late(&self) -> String {
         format!(
             "cannot reach GitHub (no answer within {} s)",
@@ -277,7 +279,7 @@ impl Manage {
         )
     }
 
-    /// The latest release, from GitHub, noting any rate limit (S-13.9).
+    /// The latest release, from GitHub, noting any rate limit.
     async fn ask_latest(&self) -> Result<Release, String> {
         let github = GitHub::new(
             self.environment.github_api.as_deref(),
@@ -340,7 +342,7 @@ pub(crate) fn flag(object: &Map<String, Value>, name: &str) -> Result<bool, ApiE
     }
 }
 
-/// `backend`, checked as a backend someone may ask for (S-13.6); `None`
+/// `backend`, checked as a backend someone may ask for; `None`
 /// when left out. A value that is not a string is refused first, so its
 /// words do not say "unknown backend".
 pub(crate) fn backend(object: &Map<String, Value>) -> Result<Option<String>, ApiError> {
@@ -356,7 +358,7 @@ pub(crate) fn backend(object: &Map<String, Value>) -> Result<Option<String>, Api
 use crate::llama::find::AUTO;
 use schemars::JsonSchema;
 use serde::Serialize;
-/// `GET /admin/llama/backend`'s answer (S-13.31).
+/// `GET /admin/llama/backend`'s answer.
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 #[schemars(rename = "LlamaBuilds")]
 pub(crate) struct Builds {
@@ -384,10 +386,10 @@ pub(crate) struct Builds {
     /// One option per backend: `cpu`, `cuda`, `rocm`, `vulkan`, `metal`;
     /// empty when the latest release cannot be read, or when the settings
     /// or the environment name the program.
-    pub(crate) options: Vec<BuildOption>,
+    pub(in crate::llama) options: Vec<BuildOption>,
     /// Why the latest release could not be looked up.
     pub(crate) error: Option<String>,
-    /// The llama.cpp job (S-13.26).
+    /// The llama.cpp job.
     pub(crate) job: View,
 }
 
@@ -409,8 +411,8 @@ pub(crate) struct BuildOption {
     pub(crate) download_size_bytes: Option<u64>,
 }
 
-/// One option per backend for `release` on this computer (S-13.31, S-13.7).
-pub(crate) fn options(
+/// One option per backend for `release` on this computer.
+pub(in crate::llama) fn options(
     release: &Release,
     hardware: &Hardware,
     platform: Platform,
@@ -460,7 +462,7 @@ pub(crate) fn applied(record: Option<&Record>, automatic_build: Option<&str>) ->
 }
 
 impl Manage {
-    /// The build list (S-13.31).
+    /// The build list.
     pub(crate) async fn builds(&self) -> Builds {
         let source = self.source();
         let reason = unsupported_reason(source);
@@ -469,8 +471,7 @@ impl Manage {
         } else {
             None
         };
-        // Options for an install of the Gateway's own, now or to come
-        // (OVERNIGHT-DECISIONS.md 192).
+        // Options for an install of the Gateway's own, now or to come.
         let listed = matches!(source, Some(Source::Own | Source::Path) | None);
         let tools = self.environment.tools.clone();
         let mut looked_at = None;
@@ -489,8 +490,7 @@ impl Manage {
         })
         .await;
         // Past the overall limit: as when GitHub cannot be reached, kept as
-        // a failure only when the lookup was what ran late
-        // (OVERNIGHT-DECISIONS.md 186, 193).
+        // a failure only when the lookup was what ran late.
         let (hardware, latest) = looked.unwrap_or_else(|_| match looked_at {
             Some(hardware) => (hardware, Some(self.latest.keep(Err(self.too_late())))),
             None => (Hardware::default(), Some(Err(self.too_late()))),
@@ -547,7 +547,7 @@ pub(crate) type Answer = Result<Release, String>;
 
 /// The kept answer.
 #[derive(Debug, Default)]
-pub(crate) struct Latest {
+pub(in crate::llama) struct Latest {
     /// The answer and when it came.
     kept: Mutex<Option<(Instant, Answer)>>,
     /// Held while GitHub is asked: one request at a time.
@@ -578,12 +578,12 @@ impl Latest {
         answer
     }
 
-    /// Drops the kept answer: after an install, update or switch (S-13.23).
+    /// Drops the kept answer: after an install, update or switch.
     pub(crate) fn forget(&self) {
         *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = None;
     }
 
-    /// The latest release: kept, or from `ask` (S-13.23, S-13.9).
+    /// The latest release: kept, or from `ask`.
     pub(crate) async fn get<F>(&self, force: bool, hold: &Hold, ask: impl FnOnce() -> F) -> Answer
     where
         F: Future<Output = Answer>,
@@ -644,13 +644,13 @@ pub(crate) enum JobState {
 pub(crate) enum Operation {
     /// An install (automatic or from the install route).
     Install,
-    /// An update (S-13.25).
+    /// An update.
     Update,
-    /// A switch (S-13.32).
+    /// A switch.
     Switch,
 }
 
-/// The job as the routes show it (S-13.26).
+/// The job as the routes show it.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, JsonSchema)]
 #[schemars(rename = "LlamaJob")]
 pub(crate) struct View {
@@ -678,11 +678,11 @@ pub(crate) struct View {
     pub(crate) started_at: Option<String>,
     /// When it ended, UTC.
     pub(crate) finished_at: Option<String>,
-    /// Whether it is the automatic first install (S-13.41); not shown.
+    /// Whether it is the automatic first install; not shown.
     #[serde(skip)]
     pub(crate) automatic: bool,
     /// Whether new loads of local models are refused while it runs: an
-    /// update or switch stopping models and installing (S-13.27); not
+    /// update or switch stopping models and installing; not
     /// shown.
     #[serde(skip)]
     pub(crate) refusing_loads: bool,
@@ -706,7 +706,7 @@ pub(crate) struct Start<'a> {
 }
 
 /// The job's message and error when the request that started an update
-/// or switch ended before the change began (S-13.34).
+/// or switch ended before the change began.
 pub(crate) const DROPPED: &str = "The request that started this llama.cpp change ended before the change began; nothing was installed.";
 
 /// The one llama.cpp job; clones share it.
@@ -735,7 +735,7 @@ impl Job {
         self.0.subscribe()
     }
 
-    /// Whether the automatic first install is running (S-13.41).
+    /// Whether the automatic first install is running.
     pub(crate) fn automatic_install_running(&self) -> bool {
         let view = self.0.borrow();
         view.automatic && view.state == JobState::Running
@@ -763,8 +763,7 @@ impl Job {
         })
     }
 
-    /// New loads of local models are refused until the running job ends
-    /// (S-13.27).
+    /// New loads of local models are refused until the running job ends.
     pub(crate) fn refuse_loads(&self) {
         self.0.send_if_modified(|view| {
             if view.state != JobState::Running {
@@ -775,14 +774,14 @@ impl Job {
         });
     }
 
-    /// Whether new loads of local models are refused now (S-13.27).
+    /// Whether new loads of local models are refused now.
     pub(crate) fn loads_refused(&self) -> bool {
         let view = self.0.borrow();
         view.refusing_loads && view.state == JobState::Running
     }
 
     /// The running job says `message`, and, when given, that `from_tag` is
-    /// the release installed before it (S-13.32's steps).
+    /// the release installed before it.
     pub(crate) fn say(&self, message: &str, from_tag: Option<&str>) {
         self.0.send_if_modified(|view| {
             if view.state != JobState::Running {
@@ -796,7 +795,7 @@ impl Job {
         });
     }
 
-    /// A switch's refusal `message` ends the running job (S-13.32): as
+    /// A switch's refusal `message` ends the running job: as
     /// `success` with progress 1 when `selected` (the build asked for is
     /// already the one in use), otherwise as `error`; either way `message`
     /// and `error` both hold the refusal's message, as the spec says.
@@ -814,7 +813,7 @@ impl Job {
     }
 
     /// The running job failed with `error` before any model was stopped,
-    /// saying `message`: nothing needs loading again (S-13.33).
+    /// saying `message`: nothing needs loading again.
     pub(crate) fn fail_before_stopping(&self, message: &str, error: &str) {
         self.end(|view| {
             view.state = JobState::Error;
@@ -826,8 +825,8 @@ impl Job {
 
     /// Ends the running job with [`DROPPED`] when what this gives is
     /// dropped before it is disarmed: the request that started the change
-    /// went away (S-13.34).
-    pub(crate) fn end_if_dropped(&self) -> Armed {
+    /// went away.
+    pub(in crate::llama) fn end_if_dropped(&self) -> Armed {
         let number = self.0.borrow().number;
         Armed(Some((self.clone(), number)))
     }
@@ -885,7 +884,7 @@ impl Job {
     }
 }
 
-/// Ends the job with [`DROPPED`] when dropped, unless disarmed (S-13.34).
+/// Ends the job with [`DROPPED`] when dropped, unless disarmed.
 #[derive(Debug)]
 #[must_use = "dropping it at once ends the job"]
 pub(crate) struct Armed(Option<(Job, u64)>);
@@ -911,7 +910,7 @@ impl Drop for Armed {
 }
 
 use crate::llama::github::is_build_tag;
-/// `GET /admin/llama/update`'s answer (S-13.24).
+/// `GET /admin/llama/update`'s answer.
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 #[schemars(rename = "LlamaUpdate")]
 pub(crate) struct Check {
@@ -945,7 +944,7 @@ pub(crate) struct Check {
     pub(crate) update_size_bytes: Option<u64>,
     /// Why the latest release could not be looked up.
     pub(crate) error: Option<String>,
-    /// The llama.cpp job (S-13.26).
+    /// The llama.cpp job.
     pub(crate) job: View,
 }
 
@@ -962,7 +961,7 @@ fn number(tag: &str) -> Option<u64> {
     digits.parse().ok()
 }
 
-/// Whether `latest` is an update over `installed` (S-13.24): never when
+/// Whether `latest` is an update over `installed`: never when
 /// either is empty or both are the same; by build number when both have
 /// one (never a downgrade), and with the same number only when `latest`
 /// is not the plain `b<number>`; always when either has none.

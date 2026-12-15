@@ -75,8 +75,6 @@ fn s19_6_every_link_on_the_way_is_judged_before_it_is_followed() {
 #[test]
 #[cfg(windows)]
 fn s2_18_a_link_to_another_computer_s_drive_is_never_followed() {
-    use std::sync::Arc;
-
     use gateway_platform::test_support::FakeDrives;
     let scratch = Scratch::new("links-mapped-drive");
     let far = scratch.join("far");
@@ -96,8 +94,6 @@ fn s2_18_a_link_to_another_computer_s_drive_is_never_followed() {
 #[test]
 #[cfg(windows)]
 fn s2_18_a_letter_with_no_device_is_never_followed() {
-    use std::sync::Arc;
-
     use gateway_platform::test_support::FakeDrives;
     // A remembered network drive that is not connected now can have no
     // device: touching its letter would make Windows reconnect it.

@@ -44,7 +44,7 @@ pub use self::log::{KEPT_LOGS, Level, Secrets, Sink, plain_lines, set_by_environ
 pub use self::net::{
     DEFAULT_GITHUB_API, GitHubAsset, MAX_REDIRECTS, download_github_asset, follow_redirect,
     form_decode, github_redirect_policy, github_token_allowed, is_loopback_url, outside_client,
-    same_place, trusted_github_file_url, user_agent,
+    percent_decode, same_place, trusted_github_file_url, user_agent,
 };
 pub use self::owner_only::create_owner_only;
 pub use self::path_safety::{
@@ -53,7 +53,7 @@ pub use self::path_safety::{
     is_location_name, long_path_name, mark_handle_deleted, open_reparse_entry, public_model_name,
 };
 pub use self::process::{
-    RunningProcess, Tree, browser_command, child_resident_bytes, child_started_secs, empty_dir,
+    RunningProcess, Tree, browser_command, child_resident_bytes, child_started_secs,
     is_pid_running, open_url_detached, own_process_identity, retried_io, run_stdout_with_limit,
     run_with_limit, same_env_var, spawn_tied, spawn_tree, start_detached, start_detached_with,
     windows_explorer_path,

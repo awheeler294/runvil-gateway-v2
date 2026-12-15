@@ -7,8 +7,8 @@
 //! The path is worked out from its text (empty or `~` is the home folder,
 //! `~/...` inside it, a relative path from the working folder, `.` and `..`
 //! from the text) and checked in S-19.22's order. Steps 1 and 2 read text
-//! only, so another computer or a device is never contacted (S-2.18) and
-//! another app's private folder never touched (S-2.19). Before any file
+//! only, so another computer or a device is never contacted and
+//! another app's private folder never touched. Before any file
 //! call the path's drive must be one of this computer's own, judged from
 //! Windows' table of drives without touching any (`drives`): a mapped
 //! network drive is refused as step 1 refuses another computer (before
@@ -19,7 +19,7 @@
 //! followed: one to another computer's drive gets step 1's refusal, one
 //! that may not be followed otherwise is refused as a private folder (as
 //! `POST /admin/reveal` does); another app's link folder and the Gateway's
-//! own Ollama link folder are refused like a private folder (R-56).
+//! own Ollama link folder are refused like a private folder.
 //! Nothing is written: folders are only listed.
 //!
 //! The disk work runs on its own thread and is waited for at most the
@@ -82,7 +82,7 @@ impl Setup {
     }
 }
 
-/// `GET /admin/folders`'s answer (`S-19.23`).
+/// `GET /admin/folders`'s answer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(inline)]
 pub struct Listing {
@@ -103,7 +103,7 @@ pub struct Listing {
     pub model_files_here: Vec<String>,
 }
 
-/// Why a folder is not listed (`S-19.22`).
+/// Why a folder is not listed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refusal {
     /// Another computer or a device (step 1).
@@ -152,8 +152,8 @@ fn worked_out(asked: &str, home: &Path) -> PathBuf {
     PathPolicy::folded(&absolute)
 }
 
-/// The folder `asked` names, checked in S-19.22's order and listed
-/// (S-19.23), hidden entries only with `show_hidden`; the system's
+/// The folder `asked` names, checked in S-19.22's order and listed,
+/// hidden entries only with `show_hidden`; the system's
 /// variables read through `var`.
 pub(crate) fn browse(
     setup: &Setup,
@@ -182,8 +182,8 @@ pub(crate) fn browse(
         return Err(private());
     }
     let places = self::places(setup, var);
-    // A removable or CD drive is looked at only inside an allowed place
-    // (decision 298): outside, step 5's refusal comes without looking.
+    // A removable or CD drive is looked at only inside an allowed place:
+    // outside, step 5's refusal comes without looking.
     if drives.is_removable(&path) && !self::inside(&path, &places.allowed) {
         return Err(Refusal::NotAllowed);
     }
@@ -305,7 +305,7 @@ impl<R: crate::RuntimeState> Library<R> {
         }
     }
 
-    /// Lists subfolders of `asked` inside allowed places (`S-19.21` to `S-19.23`).
+    /// Lists subfolders of `asked` inside allowed places.
     ///
     /// # Errors
     /// Returns [`crate::LibraryError::Browse`] when disallowed, missing, unreadable, or timed out.
@@ -474,7 +474,7 @@ const FILES_LOOKED: usize = 200;
 /// The entries of a folder `has_models` looks at.
 const PEEK: usize = 64;
 
-/// One subfolder (`S-19.23`).
+/// One subfolder.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(inline)]
 pub struct Entry {
@@ -507,7 +507,7 @@ pub(crate) struct Listed {
     pub(crate) model_files_here: Vec<String>,
 }
 
-/// Whether `name` is a macOS metadata file's (S-19.45).
+/// Whether `name` is a macOS metadata file's.
 pub(crate) fn is_metadata(name: &str) -> bool {
     name.starts_with("._")
 }

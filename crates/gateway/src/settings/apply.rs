@@ -1,36 +1,8 @@
-//! Applying a staged edit (feature 26, part 26e): `POST /admin/config-apply`
-//! (S-2.9, `apply/routes.rs`) writes the staged edit into `gateway.toml`
-//! and the saved keys into `gateway.secrets.toml`. In order:
-//!
-//! 0. A `gateway.secrets.toml.previous` left by an earlier apply is dealt
-//!    with first, as the next start would (`recover`); while it is still
-//!    there, nothing is written (it may be the only copy of the old keys).
-//! 1. The staged files are read (one that cannot be read is 500
-//!    `pending_config_error`, and kept). A settings file edited by hand
-//!    since the edit was staged (its digest, recorded at staging, differs)
-//!    is 409 `config_file_changed` (E-1.3, decision 390): hand edits are
-//!    the owner's own, and an apply never undoes one. The staged file is
-//!    checked once more as a whole, against the disk as it is now
-//!    ([`stage::recheck`]): every check a load makes, the 1 MiB limit
-//!    (OVERNIGHT-DECISIONS.md 366) and no `"***"` written as a key
-//!    (decision 377). With keys staged, the store must be readable and the
-//!    key file not damaged (S-2.13).
-//! 2. Changes that can fail are tried first, through [`Running::first`]:
-//!    turning the public address on needs the sign-in cookie, then it
-//!    starts (S-3.21); a failure writes nothing. (The home-network
-//!    listener is part 26f.)
-//! 3. Just before writing, nothing is written when a revert cancelled the
-//!    apply or the request stopped waiting. The files are written as
-//!    `write`(mod@write) says; an apply cut short by a stop is finished or undone at
-//!    the next start (`recover`).
-//!
-//! The saved keys are then read again and hidden from the log (S-2.13,
-//! S-3.15). While it runs, the progress summary is busy with `applying
-//! settings` (C-7.4, S-10.23). Step 4, the changes taking effect, is
-//! `effects` (part 26f): `reloaded` and `restart_required` follow the
-//! same rows the review shows (S-2.8). Staging, reverting and
-//! applying run one at a time (`super::lock`): an edit staged while an
-//! apply runs waits, and becomes the next staged edit.
+//! Atomic two-file commit and live reload for `POST /admin/config-apply`:
+//! recovers any interrupted `.previous` secret backup, detects concurrent hand
+//! edits via digest comparison, pre-starts fallible resources (public tunnel),
+//! writes `gateway.toml` + `secrets.enc`, and applies live changes through
+//! [`ApplyTargets`].
 
 #[cfg(test)]
 pub(crate) mod test_home;
@@ -51,7 +23,7 @@ use std::time::Instant;
 /// E-1.3's message when `gateway.toml` was edited by hand since staging.
 pub(crate) const FILE_CHANGED: &str = "gateway.toml was changed by hand after these changes were staged: stage them again or revert them.";
 
-/// The progress text while an apply runs (C-7.4).
+/// The progress text while an apply runs.
 pub(crate) const APPLYING: &str = "applying settings";
 
 /// What an apply needs besides the staged files.
@@ -74,7 +46,7 @@ pub(crate) struct Job<'a> {
 pub(crate) struct Running<'a> {
     /// The settings in effect.
     pub(crate) settings: &'a Settings,
-    /// Each setting's entry, with its value in effect (S-2.6).
+    /// Each setting's entry, with its value in effect.
     pub(crate) entries: &'a BTreeMap<String, Entry>,
     /// `gateway.state.toml`, the saved profile selection.
     pub(crate) state_file: &'a Path,
@@ -91,7 +63,7 @@ pub(crate) struct Running<'a> {
 #[derive(Debug)]
 pub(crate) struct Outcome {
     /// The answer.
-    pub(crate) applied: Applied,
+    pub(in crate::settings) applied: Applied,
     /// The settings applied.
     pub(crate) settings: Option<Settings>,
     /// The rows applied, as the review showed them (for the change log,
@@ -99,7 +71,7 @@ pub(crate) struct Outcome {
     pub(crate) changes: Vec<review::Change>,
 }
 
-/// `POST /admin/config-apply`'s outcome (S-2.9).
+/// `POST /admin/config-apply`'s outcome.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[expect(
     clippy::struct_field_names,
@@ -118,8 +90,7 @@ pub(crate) struct Applied {
 /// staged edit stays.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Refusal {
-    /// 422 `config_write_rejected`, with the message and the list
-    /// (E-1.5).
+    /// 422 `config_write_rejected`, with the message and the list.
     Rejected(crate::settings::problem::Refused),
     /// 500 `config_read_error`: the settings file cannot be read; why.
     Unreadable(String),
@@ -128,14 +99,14 @@ pub(crate) enum Refusal {
     /// 500 `config_write_error`: why the files were not written.
     NotWritten(String),
     /// 409 `config_file_changed`: the settings file was edited by hand
-    /// since the edit was staged (E-1.3); with the message.
+    /// since the edit was staged; with the message.
     Changed(String),
     /// 503 `apply_cancelled`: a revert came first.
     Cancelled,
     /// The request's time limit passed before anything was written.
     Late,
     /// 403 `sign_in_required`: the edit turns the public address on and
-    /// the caller has no sign-in cookie (S-3.21).
+    /// the caller has no sign-in cookie.
     SignInRequired,
     /// 500 `apply_reload_failed`: a change could not take effect (step
     /// 2); why.
@@ -144,7 +115,7 @@ pub(crate) enum Refusal {
 
 /// Applies the staged edit as the module says, asking `hook` before each
 /// write (`write::go` outside tests).
-pub(crate) fn apply(
+pub(in crate::settings) fn apply(
     job: &Job<'_>,
     hook: &dyn Fn(self::Point) -> self::Flow,
 ) -> Result<Outcome, Refusal> {
@@ -179,11 +150,10 @@ pub(crate) fn apply(
             changes: Vec::new(),
         });
     };
-    // Its text ends with the apply, however it ends (S-10.23).
+    // Its text ends with the apply, however it ends.
     let _busy = job.progress.begin(APPLYING);
     let (disk_text, disk) = config::read_text(path).map_err(Refusal::Unreadable)?;
-    // A hand edit since staging is the owner's own: an apply never undoes it
-    // (the conductor's decision, 13.5 review).
+    // A hand edit since staging is the owner's own: an apply never undoes it.
     if !files::staged_from(path, &text, &disk_text).map_err(Refusal::Pending)? {
         return Err(Refusal::Changed(FILE_CHANGED.to_owned()));
     }
@@ -225,14 +195,14 @@ pub(crate) fn apply(
         self::Failed::NotWritten(why) => Refusal::NotWritten(why),
         self::Failed::Stopped => Refusal::NotWritten("the apply was stopped".to_owned()),
     })?;
-    // The saved keys are read again (S-2.13) and hidden from the log.
+    // The saved keys are read again and hidden from the log.
     let saved = place.store.read();
     saved.hide(job.secrets);
     for warning in saved.warnings() {
         tracing::warn!("{warning}");
     }
     // Each connection, and the web search, with no key in the file uses
-    // its saved one (S-2.2).
+    // its saved one.
     settings.fill_saved(saved);
     let (reloaded, restart_required) = match &changes {
         Some(changes) => self::answer(changes),
@@ -249,7 +219,7 @@ pub(crate) fn apply(
     })
 }
 
-/// The rows of the staged edit against what runs (S-2.8), for step 4's
+/// The rows of the staged edit against what runs, for step 4's
 /// answer; `None` when what runs is not known (tests of the files).
 pub(crate) fn rows(job: &Job<'_>) -> Result<Option<Vec<review::Change>>, Refusal> {
     let Some(running) = &job.running else {
@@ -267,14 +237,12 @@ pub(crate) fn rows(job: &Job<'_>) -> Result<Option<Vec<review::Change>>, Refusal
     .map_err(Refusal::Pending)
 }
 
-use crate::http::Gate;
 use crate::llama::loads::idle::Names;
 use crate::settings::live::Live;
 use crate::settings::live::waits_for_start;
 use crate::settings::stage::review::Change;
-use std::sync::atomic::Ordering;
 use std::time::Duration;
-/// `reloaded` and `restart_required` for the applied `changes` (S-2.9):
+/// `reloaded` and `restart_required` for the applied `changes`:
 /// any change taken into the settings in effect (at once, or from the
 /// next request, load or download: OVERNIGHT-DECISIONS.md, 13.6), and any
 /// that waits for the next start.
@@ -306,15 +274,87 @@ pub(crate) struct Effects {
     /// [`crate::library::Library::follow_scan_change`].
     pub(crate) scan_changed: bool,
     /// The embedding helper this apply took off the model list, for
-    /// [`crate::llama::loads::Loads::unload_replaced_helper`] (S-15.37).
+    /// [`crate::llama::loads::Loads::unload_replaced_helper`].
     pub(crate) helper: Option<String>,
 }
 
-/// Takes `applied` into effect in `gate`'s services, `live` holding the
-/// settings in effect; a new Hugging Face token is added to `secrets`, so
-/// the log never shows it.
+/// Narrow capability trait exposing only the live services updated by
+/// [`take_effect`], decoupling settings application from `AppState`.
+pub(crate) trait ApplyTargets {
+    fn set_own_hf_token(&self, token: Option<String>);
+    fn set_online_providers(&self, online: crate::settings::online::Online);
+    fn set_web_search(&self, web_search: Option<crate::settings::WebSearch>);
+    fn library(&self) -> &crate::library::Library;
+    fn models(&self) -> &crate::llama::models::Models;
+    fn loads(&self) -> &crate::llama::loads::Loads;
+    fn set_chat_limits(&self, limits: crate::chat::Limits);
+    fn set_request_limit(&self, bytes: usize);
+    fn set_cors_origins(&self, origins: &[String]);
+    fn stop_public_tunnel(&self);
+    fn profiles(&self) -> &crate::settings::profiles::Selection;
+    fn set_log_level(&self, level: tracing::level_filters::LevelFilter);
+    fn set_request_monitor(&self, enabled: bool);
+    fn set_speed_interval(&self, seconds: u64);
+    fn set_cloud_models_url(&self, url: Option<String>);
+    fn view(&self) -> &crate::settings::view::View;
+}
+
+impl<T: ApplyTargets> ApplyTargets for std::sync::Arc<T> {
+    fn set_own_hf_token(&self, token: Option<String>) {
+        (**self).set_own_hf_token(token);
+    }
+    fn set_online_providers(&self, online: crate::settings::online::Online) {
+        (**self).set_online_providers(online);
+    }
+    fn set_web_search(&self, web_search: Option<crate::settings::WebSearch>) {
+        (**self).set_web_search(web_search);
+    }
+    fn library(&self) -> &crate::library::Library {
+        (**self).library()
+    }
+    fn models(&self) -> &crate::llama::models::Models {
+        (**self).models()
+    }
+    fn loads(&self) -> &crate::llama::loads::Loads {
+        (**self).loads()
+    }
+    fn set_chat_limits(&self, limits: crate::chat::Limits) {
+        (**self).set_chat_limits(limits);
+    }
+    fn set_request_limit(&self, bytes: usize) {
+        (**self).set_request_limit(bytes);
+    }
+    fn set_cors_origins(&self, origins: &[String]) {
+        (**self).set_cors_origins(origins);
+    }
+    fn stop_public_tunnel(&self) {
+        (**self).stop_public_tunnel();
+    }
+    fn profiles(&self) -> &crate::settings::profiles::Selection {
+        (**self).profiles()
+    }
+    fn set_log_level(&self, level: tracing::level_filters::LevelFilter) {
+        (**self).set_log_level(level);
+    }
+    fn set_request_monitor(&self, enabled: bool) {
+        (**self).set_request_monitor(enabled);
+    }
+    fn set_speed_interval(&self, seconds: u64) {
+        (**self).set_speed_interval(seconds);
+    }
+    fn set_cloud_models_url(&self, url: Option<String>) {
+        (**self).set_cloud_models_url(url);
+    }
+    fn view(&self) -> &crate::settings::view::View {
+        (**self).view()
+    }
+}
+
+/// Takes `applied` into effect in `targets`, `live` holding the settings in
+/// effect; a new Hugging Face token is added to `secrets`, so the log never
+/// shows it.
 pub(crate) fn take_effect(
-    gate: &Gate,
+    targets: &impl ApplyTargets,
     live: &Live,
     applied: Settings,
     secrets: &Secrets,
@@ -324,18 +364,19 @@ pub(crate) fn take_effect(
     if let Some(token) = &token {
         secrets.hide(token);
     }
-    gate.hf.own_token().set(token);
+    targets.set_own_hf_token(token);
     for key in after.provider_keys() {
         secrets.hide(key);
     }
-    gate.chat.providers.set(after.online.clone());
-    gate.chat.search.set(after.web_search.clone());
-    gate.library.set_local_models(after.local_models.clone());
-    // Aliases take effect at apply (S-2.26, S-9.12).
-    gate.library.set_aliases(after.aliases.clone());
+    targets.set_online_providers(after.online.clone());
+    targets.set_web_search(after.web_search.clone());
+    targets
+        .library()
+        .set_local_models(after.local_models.clone());
+    targets.library().set_aliases(after.aliases.clone());
     for model in &after.local_models {
-        gate.models.know(&model.name);
-        gate.models.refresh_listing(&model.name, model);
+        targets.models().know(&model.name);
+        targets.models().refresh_listing(&model.name, model);
     }
     let removed: Vec<String> = before
         .local_models
@@ -343,47 +384,44 @@ pub(crate) fn take_effect(
         .map(|model| model.name.clone())
         .filter(|name| !after.local_models.iter().any(|model| model.name == *name))
         .collect();
-    // No new request finds a removed entry's model (S-10.27).
     for name in &removed {
-        gate.models.removing(name);
+        targets.models().removing(name);
     }
-    gate.loads.set_load_limits(
+    targets.loads().set_load_limits(
         Duration::from_secs(after.load_stall_seconds),
         Duration::from_secs(after.load_max_seconds),
     );
-    gate.loads.set_hold(after.hold);
-    gate.loads.set_loading(after.loading);
-    // A helper that no longer matches the embedding model or its device
-    // is taken off the list, and unloaded by the apply route (S-15.37).
-    gate.loads
+    targets.loads().set_hold(after.hold);
+    targets.loads().set_loading(after.loading);
+    targets
+        .loads()
         .set_embedding_model(after.embedding_model.clone());
-    let helper = gate.loads.apply_embedding(
+    let helper = targets.loads().apply_embedding(
         Names::of(before.embedding_model.as_deref()) != Names::of(after.embedding_model.as_deref())
             || before.loading.embedding_device != after.loading.embedding_device,
         &after.local_models,
     );
-    gate.chat.set_limits(crate::chat::Limits::from_seconds(
+    targets.set_chat_limits(crate::chat::Limits::from_seconds(
         after.keepalive_seconds,
         after.first_token_seconds,
         after.stream_stall_seconds,
     ));
-    gate.request_limit
-        .store(after.request_limit, Ordering::Relaxed);
-    gate.allowed_sites.set(&after.cors_origins);
-    // Turned off, the public address stops (S-3.21); turned on, it
-    // started in step 2.
+    targets.set_request_limit(after.request_limit);
+    targets.set_cors_origins(&after.cors_origins);
     if !after.public_tunnel {
-        gate.tunnel.stop();
+        targets.stop_public_tunnel();
     }
-    gate.profiles.set_defined(&after.profiles);
-    gate.log_level.set(after.log_level);
-    gate.monitor.set_enabled(after.request_monitor);
-    gate.speed.set(after.stats_interval_seconds);
-    gate.sheets.set_file_address(after.cloud_models_url.clone());
+    targets.profiles().set_defined(&after.profiles);
+    targets.set_log_level(after.log_level);
+    targets.set_request_monitor(after.request_monitor);
+    targets.set_speed_interval(after.stats_interval_seconds);
+    targets.set_cloud_models_url(after.cloud_models_url.clone());
     let scan_changed = (before.folders.scan_dirs != after.folders.scan_dirs
         || before.folders.scan_subfolders != after.folders.scan_subfolders)
-        && set_scan_dirs(gate, &after);
-    gate.view.applied(&after, &gate.library.scan_dirs());
+        && set_scan_dirs(targets, &after);
+    targets
+        .view()
+        .applied(&after, &targets.library().scan_dirs());
     Effects {
         removed,
         scan_changed,
@@ -394,20 +432,21 @@ pub(crate) fn take_effect(
 /// Gives the library the `[local] scan_dirs` folders of `after`, placed
 /// as at start-up (`~` the home folder, a relative folder read from the
 /// settings file's folder); whether its scan folders changed.
-fn set_scan_dirs(gate: &Gate, after: &Settings) -> bool {
-    let Some(staging) = gate.view.staging() else {
+fn set_scan_dirs(targets: &impl ApplyTargets, after: &Settings) -> bool {
+    let Some(staging) = targets.view().staging() else {
         // Unreachable: an apply runs only with staging set up.
         tracing::warn!("the scan folders were not changed: staging is not set up");
         return false;
     };
-    let base = gate
-        .view
+    let base = targets
+        .view()
         .settings_file()
         .parent()
         .unwrap_or_else(|| std::path::Path::new(""));
     let placed = after.folders.placed(&staging.places.home, base).scan_dirs;
     let folders = &after.folders;
-    gate.library
+    targets
+        .library()
         .set_file_scan_dirs(crate::library::disk::scan::in_file(
             &folders.scan_dirs,
             &folders.scan_subfolders,
@@ -583,7 +622,7 @@ pub(crate) enum Flow {
 }
 
 /// The hook of a real apply: always go on.
-pub(crate) fn go(_: Point) -> Flow {
+pub(in crate::settings) fn go(_: Point) -> Flow {
     Flow::Go
 }
 
@@ -634,7 +673,7 @@ fn remove(path: &Path) -> io::Result<()> {
 
 /// `staged` with its Gateway's own key replaced by the one in `current`
 /// (none when `current` has none): the own key is never staged, and may
-/// have been made anew since (S-2.15).
+/// have been made anew since.
 fn with_own_key(staged: &[Raw], current: &[Raw]) -> Vec<Raw> {
     let own = current.iter().rev().find(|raw| raw.setting() == OWN_KEY);
     let place = staged.iter().position(|raw| raw.setting() == OWN_KEY);
@@ -651,7 +690,10 @@ fn with_own_key(staged: &[Raw], current: &[Raw]) -> Vec<Raw> {
 
 /// Writes `staged` as the module says, asking `hook` before each
 /// operation.
-pub(crate) fn write(staged: &Staged<'_>, hook: &dyn Fn(Point) -> Flow) -> Result<(), Failed> {
+pub(in crate::settings) fn write(
+    staged: &Staged<'_>,
+    hook: &dyn Fn(Point) -> Flow,
+) -> Result<(), Failed> {
     let store = staged.store;
     let previous = store.previous_file();
     let cannot = |path: &Path, error: io::Error| {

@@ -1,6 +1,5 @@
-//! `llama-server` binary discovery (`S-13.1`), backend selection (`S-13.6`),
-//! asset picking (`S-13.7`), and validated `runvil-llama.json` install records
-//! (`S-13.2`).
+//! `llama-server` binary discovery, backend selection,
+//! asset picking, and validated `runvil-llama.json` install records.
 
 use crate::error::LlamaError;
 use crate::github::Release;
@@ -213,7 +212,7 @@ fn from_variable(named: &Path) -> Found {
 }
 
 /// Host operating system and CPU architecture pair used when matching official
-/// `llama.cpp` release asset names (`S-13.7`).
+/// `llama.cpp` release asset names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Platform {
     /// Target OS (`"windows"`, `"linux"`, `"macos"`, etc.).
@@ -338,13 +337,13 @@ pub(crate) fn automatic(hardware: &Hardware, platform: Platform) -> Choice {
     }
 }
 
-/// Automatic backend selection for `hardware` on `platform` (`S-13.6`).
+/// Automatic backend selection for `hardware` on `platform`.
 #[must_use]
 pub fn automatic_backend(hardware: &Hardware, platform: Platform) -> Backend {
     automatic(hardware, platform).backend
 }
 
-/// Backend of the asset that `"auto"` resolves to in `release` (`S-13.7`), if any.
+/// Backend of the asset that `"auto"` resolves to in `release`, if any.
 #[must_use]
 pub fn automatic_release_backend(
     release: &Release,
@@ -574,7 +573,7 @@ impl TryFrom<RawRecord> for Record {
     }
 }
 
-/// Validated `runvil-llama.json` installation metadata (`S-13.2`), enforcing a
+/// Validated `runvil-llama.json` installation metadata, enforcing a
 /// typed [`Backend`] allowlist and a safe relative `binary` path (`..`, drive,
 /// and root prefixes cannot be constructed or read).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

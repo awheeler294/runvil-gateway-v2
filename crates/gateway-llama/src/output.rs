@@ -1,5 +1,5 @@
 //! Secret-masked stdout/stderr capture and CLI argument-refusal extraction for
-//! `llama-server` child processes (`S-1.12`, `S-11.17`).
+//! `llama-server` child processes.
 
 use gateway_platform::{Secrets, mask};
 use std::collections::VecDeque;

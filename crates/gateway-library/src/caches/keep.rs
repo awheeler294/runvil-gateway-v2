@@ -1,4 +1,4 @@
-//! What Clear keeps in a folder it empties (S-19.38, S-19.26, S-19.34):
+//! What Clear keeps in a folder it empties:
 //! worked out before anything is deleted, then asked of every entry on the
 //! way and again where each is opened for deleting (`remove/erase.rs`).
 //!
@@ -6,21 +6,21 @@
 //!   downloading, loading or loaded; the whole repo folder of such a model
 //!   from Hugging Face and of a download job under way (its versions share a
 //!   projector, and unfinished files cannot be told apart); the whole
-//!   `.runvil-links` folder of such a model given by a pinned link (S-18.37);
+//!   `.runvil-links` folder of such a model given by a pinned link;
 //!   an Ollama tag's
-//!   link folder while its model starts or runs (S-19.12); a processor-only
-//!   copy (S-13.38) while the process its owner file names runs, as S-1.16
+//!   link folder while its model starts or runs; a processor-only
+//!   copy while the process its owner file names runs, as S-1.16
 //!   judges it, or, without an owner file, while any model starts.
 //! - **Kept quietly**: the places Remove from disk never deletes from
 //!   (`remove/kept.rs`: the Hugging Face caches, LM Studio's, Ollama's and
 //!   Hermes' folders, scan folders), remembered download folders
 //!   (`download-folders.toml`, S-18.24), the files a `[[local_model]]` entry
-//!   names by its path (decision 224), the program's other folders (S-2.16),
-//!   the settings file and its companions (S-2.1), and everything directly in
+//!   names by its path, the program's other folders,
+//!   the settings file and its companions, and everything directly in
 //!   the state folder `<home>/.runvil` (S-19.34: the settings, `secret.key`,
 //!   the remembered lists are never cleared).
 //! - **Folder kept, contents cleared**: `runtime/llama-slots` while a model
-//!   server starts or runs, since it was told to save there (S-11.11).
+//!   server starts or runs, since it was told to save there.
 //!
 //! A folder that is, or lies inside, one of those places (another app's
 //! models folder, the Hugging Face cache, a scan or remembered download
@@ -51,7 +51,7 @@ use gateway_platform::{cpu_copy_owner as owner, is_cpu_copy_name as is_copy_name
 use std::collections::HashSet;
 use std::path::Path;
 use std::path::PathBuf;
-/// The most remembered download folders read (S-18.24).
+/// The most remembered download folders read.
 const REMEMBERED: usize = 64;
 
 /// Why an entry is kept.
@@ -159,8 +159,7 @@ impl Keeper {
 
     /// Why the resolved `folder`, written `written`, is refused whole, if it
     /// is: what to keep is not known (a list of kept places cannot be
-    /// read), or it is, or lies inside, a place Clear never empties
-    /// (S-19.26).
+    /// read), or it is, or lies inside, a place Clear never empties.
     pub(crate) fn refusal(&self, folder: &Path, written: &Path) -> Option<String> {
         let shown = written.display();
         if let Some(why) = &self.unreadable {
@@ -232,7 +231,7 @@ fn listed(
 }
 
 /// LM Studio's settings files of `sources` that are there but cannot be
-/// read as a JSON object (S-19.10): why, for the first.
+/// read as a JSON object: why, for the first.
 fn unreadable_settings(sources: &Sources, may_touch: &dyn Fn(&Path) -> bool) -> Option<String> {
     sources.apps.lm_studio_settings.iter().find_map(|file| {
         let there = std::fs::symlink_metadata(file).is_ok();
@@ -259,7 +258,7 @@ fn active<R: RuntimeState>(runtime: &R, name: &str) -> bool {
     runtime.model_status(name, None).state.is_active()
 }
 
-/// The places in use (S-19.38): resolved where they exist, and as written.
+/// The places in use: resolved where they exist, and as written.
 fn in_use<R: RuntimeState>(inputs: &Inputs<'_, R>) -> (Vec<PathBuf>, Vec<PathBuf>) {
     let Inputs {
         own,
@@ -342,7 +341,7 @@ fn described(owner: Owner) -> String {
 
 /// The settings file `settings` by where it really is (its long name,
 /// through `real`), and its folder with the start its companions' names
-/// share (S-2.1).
+/// share.
 fn settings_of(
     settings: &Path,
     real: &dyn Fn(&Path) -> Option<PathBuf>,
@@ -403,7 +402,7 @@ pub(crate) fn keeper<R: RuntimeState>(inputs: &Inputs<'_, R>) -> Keeper {
         sources.apps.links = crate::links::folder(&own.runtime);
     }
     // The lists of places the Gateway keeps itself: remembered download
-    // folders (S-18.24) and earlier Hugging Face cache locations (S-2.17).
+    // folders and earlier Hugging Face cache locations.
     // One that is there but cannot be read stops Clear (`unreadable`).
     let remembered = listed(
         &own.state.join("download-folders.toml"),

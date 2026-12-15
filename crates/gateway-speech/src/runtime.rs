@@ -1,9 +1,9 @@
-//! The one speech runtime a start publishes (S-23.5): the speech workers,
+//! The one speech runtime a start publishes: the speech workers,
 //! the `[stt] vocabulary`, the voice-activity model, and admission. A
 //! session borrows it through a [`Lease`]; the stop ends the sessions, waits
-//! for them and their passes, then retires the workers (S-1.24). Ported,
+//! for them and their passes, then retires the workers. Ported,
 //! trimmed, from Vinnie's `stt/api/src/generation*.rs` (spec R-95): the
-//! speech load (milestone 20.6) builds and publishes it once; the model
+//! speech load builds and publishes it once; the model
 //! names and status stay with [`crate::Speech`].
 
 use std::fmt;

@@ -1,4 +1,4 @@
-//! Debug-build test safeguard (`R-41`), delegating to [`gateway_platform`].
+//! Debug-build test safeguard, delegating to [`gateway_platform`].
 
 use crate::startup::places::Place;
 #[cfg(test)]
@@ -8,7 +8,7 @@ pub(crate) use gateway_platform::test_support::{
 };
 pub(crate) use gateway_platform::{SafeguardRefusal as Refusal, SafeguardSystem as System};
 
-/// Checks every [`Place`] at once (`R-41.3`).
+/// Checks every [`Place`] at once.
 pub(crate) fn check(places: &[Place], system: &System) -> Result<(), Refusal> {
     let mapped: Vec<gateway_platform::SafeguardPlace> = places
         .iter()

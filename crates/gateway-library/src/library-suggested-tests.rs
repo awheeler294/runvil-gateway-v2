@@ -93,7 +93,7 @@ fn s19_20_s2_18_s2_19_refused_places_are_never_suggested() {
     touch(&keys, "x.gguf");
     let apps = OtherApps {
         lm_studio: vec![system.clone(), keys],
-        // Named as text only, never made (PLAN-22.md question 3).
+        // Named as text only, never made.
         ollama: vec![
             PathBuf::from(r"\\server\models"),
             scratch.join(".unsloth").join("models"),

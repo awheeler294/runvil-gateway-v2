@@ -1,8 +1,8 @@
 //! The route the sign-in area signs up: `GET /auth?key=<key>` (C-8.3,
-//! S-3.3), for callers on this computer only (C-10.4). It reads the key
+//! S-3.3), for callers on this computer only. It reads the key
 //! from its query, never from the headers.
 
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::error::ApiError;
 use crate::http::error::bare;
 use crate::http::registry::Access;
@@ -66,19 +66,19 @@ static AUTH: Route = Route {
     },
 };
 
-/// Where a signed-in browser is sent: the page (S-3.3).
+/// Where a signed-in browser is sent: the page.
 const PAGE: &str = "/config/";
 
 /// `GET /auth?key=<key>`: with the Gateway's key, `302 Found` to the page
 /// with `Cache-Control: no-store` and the sign-in cookie; with a missing or
-/// wrong key, 401 `unauthorized` and no cookie (S-3.3).
-fn auth(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// wrong key, 401 `unauthorized` and no cookie.
+fn auth(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move { answer(&gate, &request) })
 }
 
 /// The answer to `GET /auth` (see [`auth`]).
-fn answer(gate: &Gate, request: &Request) -> Response {
-    let key = gate.key.as_str();
+fn answer(gate: &AppState, request: &Request) -> Response {
+    let key = gate.key();
     let presented = gateway_secrets::query_value(request.uri().query().unwrap_or_default(), "key");
     match presented {
         None => ApiError::missing_key().into_response(),
@@ -87,7 +87,7 @@ fn answer(gate: &Gate, request: &Request) -> Response {
         }
         // The cookie is ASCII letters, digits and `;= `, always a valid
         // header value; were it not, nothing is set.
-        Some(_) => match HeaderValue::from_str(&gate.session.set_cookie(key)) {
+        Some(_) => match HeaderValue::from_str(&gate.session().set_cookie(key)) {
             Ok(cookie) => signed_in(cookie),
             Err(_) => bare(StatusCode::INTERNAL_SERVER_ERROR),
         },
@@ -178,7 +178,7 @@ struct IdentityAnswer {
 }
 
 /// `POST /admin/identity`.
-fn identity(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn identity(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let (parts, body) = request.into_parts();
         let asked = read_json(&parts, body).await.and_then(|bytes| {
@@ -189,7 +189,7 @@ fn identity(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
             Err(error) => return error.into_response(),
         };
         let answer = IdentityAnswer {
-            proof: proof(gate.key.as_str(), &challenge),
+            proof: proof(gate.key(), &challenge),
             pid: std::process::id(),
             version: env!("CARGO_PKG_VERSION"),
         };
@@ -339,7 +339,7 @@ static KEYS_REVOKE: Route = Route {
 struct CreateRequest {
     /// The key's name: 1 to 64 characters, not blank; names may repeat.
     name: String,
-    /// What it may do: `read`, `stage` or `admin` (E-1.18); `admin`
+    /// What it may do: `read`, `stage` or `admin`; `admin`
     /// when left out or null.
     scope: Option<KeyScope>,
     /// When it stops working: an RFC 3339 time in the future, or null for
@@ -360,7 +360,7 @@ struct CreateAnswer {
     key: String,
     /// Its first 3 characters, `…` and its last 4.
     hint: String,
-    /// What it may do (E-1.18).
+    /// What it may do.
     scope: KeyScope,
     /// When it was made (RFC 3339).
     created_at: String,
@@ -385,7 +385,7 @@ struct RevokeAnswer {
 }
 
 /// `POST /admin/api-keys`.
-fn create(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn create(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let (parts, body) = request.into_parts();
         let bytes = match read_json(&parts, body).await {
@@ -396,7 +396,7 @@ fn create(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
             Ok(asked) => asked,
             Err(error) => return error.into_response(),
         };
-        match gate.named_keys.create(&name, scope, expires_at) {
+        match gate.named_keys().create(&name, scope, expires_at) {
             Ok(created) => {
                 tracing::info!("made the named API key {}", created.row.id);
                 let row = &created.row;
@@ -436,10 +436,10 @@ fn created_answer(created: Created) -> Response {
 }
 
 /// `GET /admin/api-keys`.
-fn list(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+fn list(gate: Arc<AppState>, _: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let answer = ListAnswer {
-            keys: gate.named_keys.rows(),
+            keys: gate.named_keys().rows(),
         };
         json(
             StatusCode::OK,
@@ -449,7 +449,7 @@ fn list(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
 }
 
 /// `DELETE /admin/api-keys/{id}`.
-fn revoke(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn revoke(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let id = request
             .extensions()
@@ -457,7 +457,7 @@ fn revoke(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
             .and_then(|params| params.get("id"))
             .unwrap_or_default()
             .to_owned();
-        match gate.named_keys.revoke(&id) {
+        match gate.named_keys().revoke(&id) {
             Ok(Revoked::Done(name, scope)) => {
                 tracing::info!("revoked the named API key {id}");
                 logged(
@@ -478,9 +478,9 @@ fn revoke(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
 }
 
 /// Logs `action` on the key `(id, name, scope)` by the caller of a
-/// request with `extensions` (E-1.19).
+/// request with `extensions`.
 fn logged(
-    gate: &Gate,
+    gate: &AppState,
     action: Action,
     extensions: &axum::http::Extensions,
     (id, name, scope): (&str, &str, KeyScope),
@@ -498,7 +498,7 @@ fn not_found(id: &str) -> ApiError {
     ApiError::new(
         StatusCode::NOT_FOUND,
         ErrorType::InvalidRequest,
-        "api_key_not_found",
+        crate::http::error::ErrorCode::ApiKeyNotFound,
         format!("there is no named API key with the id {id:?}: list_api_keys gives the ids"),
     )
     .structured()
@@ -510,7 +510,7 @@ fn write_failed(failed: &SecretsError) -> Response {
     ApiError::new(
         StatusCode::INTERNAL_SERVER_ERROR,
         ErrorType::Server,
-        "config_write_error",
+        crate::http::error::ErrorCode::ConfigWriteError,
         format!("the named API keys were not changed: {failed}"),
     )
     .into_response()
@@ -521,10 +521,10 @@ fn write_failed(failed: &SecretsError) -> Response {
 ///
 /// # Errors
 ///
-/// 400 `malformed_request` listing every problem (E-1.5): not a JSON
+/// 400 `malformed_request` listing every problem: not a JSON
 /// object, a field other than `name`, `scope` and `expires_at`, a name
 /// that is missing, not text, blank or over 64 characters, a scope that is
-/// not `read`, `stage`, `admin` or null (E-1.17), an `expires_at` that is
+/// not `read`, `stage`, `admin` or null, an `expires_at` that is
 /// not text or null, cannot be read as RFC 3339 or is already past.
 pub(crate) fn asked(
     bytes: &[u8],
@@ -573,7 +573,7 @@ fn name_of(object: &Map<String, Value>, problems: &mut Vec<ErrorItem>) -> String
     String::new()
 }
 
-/// The body's scope (E-1.17): `admin` when left out or null, or its
+/// The body's scope: `admin` when left out or null, or its
 /// problem added to `problems`.
 fn scope_of(object: &Map<String, Value>, problems: &mut Vec<ErrorItem>) -> KeyScope {
     if let Some(found) = object.get("scope") {

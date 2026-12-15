@@ -1,4 +1,4 @@
-//! Serving stopped on an error (S-1.28; S-1.1's errors; D-133, D-135).
+//! Serving stopped on an error.
 //!
 //! When the listener cannot be bound at start-up (S-1.1 step 5) or stops
 //! later, a Gateway showing a tray stays in it: the status line reads
@@ -10,10 +10,10 @@
 //! Gateway without a tray (`--no-tray`, `--print-url`) logs the reason and
 //! exits at once, non-zero.
 //!
-//! While it stays it holds nothing a fresh Gateway needs (D-135): the
+//! While it stays it holds nothing a fresh Gateway needs: the
 //! stop's work stops its model servers and downloads, then [`let_go`]
-//! removes its `gateway.json` (C-1.2) and lets go of the instance lock
-//! (C-3.3), so Workshop's relaunch (C-3.8) or the owner starting it again
+//! removes its `gateway.json` and lets go of the instance lock,
+//! so Workshop's relaunch or the owner starting it again
 //! brings up a fresh Gateway. Before letting go of the lock it waits for a
 //! llama.cpp install, update or switch still running to end, for at most
 //! [`LLAMA_JOB_WAIT`], so a fresh Gateway's start-up repair never works on
@@ -23,7 +23,7 @@
 //! soon as another process holds it, it leaves the tray and exits by
 //! itself, non-zero, so at most one Gateway icon shows. Quit, Ctrl+C or the
 //! console closing end the stay at any point, the wait for the llama.cpp
-//! job included. The stay itself has no time limit (D-135); every wait in
+//! job included. The stay itself has no time limit; every wait in
 //! it has one.
 
 use crate::llama::manage::Job;
@@ -43,9 +43,9 @@ use std::io;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
-/// The tray's reason line for `error` (S-1.28): one short plain line,
+/// The tray's reason line for `error`: one short plain line,
 /// naming no file path or key; the log has the full reason.
-pub(crate) fn reason(error: &StartError) -> String {
+pub(in crate::startup) fn reason(error: &StartError) -> String {
     match error {
         StartError::Bind { address, source } => match source.kind() {
             io::ErrorKind::AddrInUse => format!("Port {} is in use", address.port()),
@@ -64,10 +64,10 @@ pub(crate) fn reason(error: &StartError) -> String {
 
 /// How the stay in the tray ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Ended {
+pub(in crate::startup) enum Ended {
     /// Quit, Ctrl+C or the console closing.
     Asked,
-    /// Another Gateway took the instance lock (D-135).
+    /// Another Gateway took the instance lock.
     AnotherGateway,
     /// The icon's thread ended: it could not be shown, so no Quit can come.
     IconGone,
@@ -78,7 +78,7 @@ pub(crate) enum Ended {
 /// 10 minutes, half the longest wait the spec gives a request (the
 /// 20-minute first word, S-8.5). A job that has not ended by then is left
 /// running and the lock goes anyway, so the stay never waits on it longer.
-pub(crate) const LLAMA_JOB_WAIT: Duration = Duration::from_mins(10);
+pub(in crate::startup) const LLAMA_JOB_WAIT: Duration = Duration::from_mins(10);
 
 /// Serving stopped on `error` with `tray` shown: logs the full reason,
 /// shows the status line and the reason line (and greys Settings), runs
@@ -88,7 +88,7 @@ pub(crate) const LLAMA_JOB_WAIT: Duration = Duration::from_mins(10);
 /// instance lock ([`taken_elsewhere`]). `asked` also ends the wait for
 /// `let_go`. No time limit ends the stay, but an icon whose thread has
 /// ended (it could not be shown, so no Quit can come) ends it at once.
-pub(crate) async fn hold(
+pub(in crate::startup) async fn hold(
     tray: &Tray,
     error: &StartError,
     (work, let_go): (impl Future<Output = ()>, impl Future<Output = ()>),
@@ -135,12 +135,16 @@ async fn icon_gone(tray: &Tray) {
     }
 }
 
-/// Lets go of what a fresh Gateway needs (D-135): this process's
+/// Lets go of what a fresh Gateway needs: this process's
 /// `gateway.json` is removed (another process's is left alone, C-1.3),
 /// then, once `job`, the llama.cpp job, is not running
 /// ([`llama_job_ended`], at most [`LLAMA_JOB_WAIT`]), the instance lock
 /// in `lock` is let go.
-pub(crate) async fn let_go(places: &Places, lock: &mut Option<InstanceGuard>, job: Option<&Job>) {
+pub(in crate::startup) async fn let_go(
+    places: &Places,
+    lock: &mut Option<InstanceGuard>,
+    job: Option<&Job>,
+) {
     crate::startup::finish(places);
     if let Some(job) = job {
         llama_job_ended(job, LLAMA_JOB_WAIT).await;
@@ -153,7 +157,7 @@ pub(crate) async fn let_go(places: &Places, lock: &mut Option<InstanceGuard>, jo
 
 /// Ends once `job` is not running, or after `limit` (logged), whichever
 /// comes first; at once when it is not running.
-pub(crate) async fn llama_job_ended(job: &Job, limit: Duration) {
+pub(in crate::startup) async fn llama_job_ended(job: &Job, limit: Duration) {
     let mut changes = job.changes();
     let operation = {
         let view = changes.borrow_and_update();
@@ -180,12 +184,12 @@ pub(crate) async fn llama_job_ended(job: &Job, limit: Duration) {
     }
 }
 
-/// Ends once another process holds the instance lock at `path` (C-3.3):
+/// Ends once another process holds the instance lock at `path`:
 /// looks every `every`, taking the lock when it is free and letting go of
 /// it again at once, so a launch that finds it held for that moment waits
-/// and takes it (C-3.5). A lock that cannot be looked at is logged once and
+/// and takes it. A lock that cannot be looked at is logged once and
 /// looked at again.
-pub(crate) async fn taken_elsewhere(path: &Path, every: Duration) {
+pub(in crate::startup) async fn taken_elsewhere(path: &Path, every: Duration) {
     let mut warned = false;
     loop {
         match gateway_platform::take_instance_lock(path) {

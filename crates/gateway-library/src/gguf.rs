@@ -1,6 +1,6 @@
-//! Reading a model file's GGUF header (S-9.16): the keys S-9.16's rules
+//! Reading a model file's GGUF header: the keys S-9.16's rules
 //! use, and whether a tensor is named `cls.*`; and, on its own, the
-//! built-in chat template (S-9.19).
+//! built-in chat template.
 //!
 //! A model file is outside input, so the reader never trusts it: it reads
 //! at most [`READ_LIMIT`] bytes, checks every count and length against what
@@ -34,7 +34,7 @@ const ARCHITECTURE_KEY_LIMIT: usize = 256;
 /// The longest text value kept; longer ones are skipped.
 const STRING_LIMIT: u64 = 4 * 1024;
 
-/// The longest built-in chat template answered (S-9.19): 512 KiB.
+/// The longest built-in chat template answered: 512 KiB.
 pub(crate) const TEMPLATE_LIMIT: u64 = 512 * 1024;
 
 /// How deep arrays may nest.
@@ -61,7 +61,7 @@ const STRING: u32 = 8;
 const ARRAY: u32 = 9;
 
 /// Parsed GGUF metadata fields used across model inspection, context sizing,
-/// and slot-save fingerprinting (`S-9.16`).
+/// and slot-save fingerprinting.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Header {
@@ -82,13 +82,13 @@ pub struct Header {
     pub leading_dense_block_count: Option<u64>,
     /// `<arch>.expert_count`.
     pub expert_count: Option<u64>,
-    /// `<arch>.embedding_length` (S-10.21).
+    /// `<arch>.embedding_length`.
     pub embedding_length: Option<u64>,
-    /// `<arch>.attention.head_count` (S-10.21).
+    /// `<arch>.attention.head_count`.
     pub head_count: Option<u64>,
-    /// `<arch>.attention.head_count_kv` (S-10.21).
+    /// `<arch>.attention.head_count_kv`.
     pub head_count_kv: Option<u64>,
-    /// `<arch>.attention.sliding_window` (S-10.18).
+    /// `<arch>.attention.sliding_window`.
     pub sliding_window: Option<u64>,
     /// Whether a tensor is named `cls.*`; `None` when the tensor names were
     /// not all read.
@@ -263,13 +263,13 @@ fn start<R: Read>(source: R) -> Option<(Limited<R>, u64, u64)> {
     Some((reader, tensor_count, key_count))
 }
 
-/// The built-in chat template, `tokenizer.chat_template` (S-9.19), of the
+/// The built-in chat template, `tokenizer.chat_template`, of the
 /// file at `path`; `None` as [`template`] says.
 pub(crate) fn read_template(path: &Path) -> Option<String> {
     template(open(path)?)
 }
 
-/// The built-in chat template read from `source` (S-9.19); `None` when
+/// The built-in chat template read from `source`; `None` when
 /// it is not GGUF, has none, or the template is not text or is over
 /// [`TEMPLATE_LIMIT`]. The other keys are skipped as [`parse`] skips them.
 pub(crate) fn template(source: impl Read) -> Option<String> {
@@ -401,7 +401,7 @@ const SPECIALS: [(&str, &[&str]); 7] = [
 ];
 
 /// Delimiter-shaped vocabulary tokens, special tokens, and optional template
-/// extracted from a GGUF file (`S-5.23`).
+/// extracted from a GGUF file.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Source {
     /// Delimiter-shaped vocabulary tokens, in order (up to 20,000).
@@ -415,7 +415,7 @@ pub struct Source {
 
 /// Whether the whole of `token` is `<` + 1 to 60 characters with no spaces
 /// or angle brackets + `>`, or `[` + 1 to 40 characters with no spaces or
-/// square brackets + `]` (S-5.23).
+/// square brackets + `]`.
 pub(crate) fn delimiter_shaped(token: &str) -> bool {
     let shaped = |open: char, close: char, most: usize| {
         let Some(inner) = token

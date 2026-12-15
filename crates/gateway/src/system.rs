@@ -7,7 +7,7 @@ mod routes;
 use crate::startup::places::Places;
 use std::path::PathBuf;
 
-/// The program's own folders whose drives are measured (S-12.10), in
+/// The program's own folders whose drives are measured, in
 /// order: the models folder, the llama.cpp folder and the download folder
 /// beside it, the runtime folder and the logs folder.
 pub(crate) fn folders(places: &Places) -> Vec<PathBuf> {

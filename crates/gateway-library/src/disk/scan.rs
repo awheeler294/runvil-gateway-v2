@@ -1,14 +1,13 @@
-//! Scan folders (S-19.15, S-19.17), only ever read: nothing in them is
+//! Scan folders, only ever read: nothing in them is
 //! created, written, renamed or deleted.
 //!
 //! The folders are `[local] scan_dirs` (each with its `subfolders`
-//! switch), then the `--scan-dir` folders of this run (S-1.5), which get
+//! switch), then the `--scan-dir` folders of this run, which get
 //! S-19.16's steps on disk first ([`checked_on_disk`]). A folder whose
 //! text names another computer or a device, or that is, or leads into,
 //! another app's private folder, is skipped before any file call; every
 //! link on the way is judged by its target's text first ([`followable`]).
-//! The folders that exist are kept once each, by the path the disk gives
-//! (S-19.1).
+//! The folders that exist are kept once each, by the path the disk gives.
 //!
 //! In each folder, in S-19.17's order, each file found once, at most
 //! [`MODELS`] models: (1) Hugging Face caches inside it (the folder itself
@@ -19,8 +18,8 @@
 //! skipping the models folder; (4) LM Studio's layout one and two folders
 //! down ([`lmstudio`]), also with `subfolders` off; (5) an Ollama layout
 //! ([`ollama`]). Each model is named by its first file's full path, except
-//! an Ollama tag (`ollama/<repo>:<tag>`); all are `added_by` `scan_folder`
-//! (S-19.14). The walk never enters another app's private folder or link
+//! an Ollama tag (`ollama/<repo>:<tag>`); all are `added_by` `scan_folder`.
+//! The walk never enters another app's private folder or link
 //! folder, nor the Gateway's own folder of links to Ollama's files
 //! ([`PathPolicy::never_walked`]), and never follows a folder link.
 
@@ -43,23 +42,23 @@ use std::ffi::OsString;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
-/// The most models listed from one scan folder (S-19.9, S-19.17).
+/// The most models listed from one scan folder.
 pub(crate) const MODELS: usize = 200;
 
-/// The most entries the GGUF walk looks at in one scan folder (S-19.17).
+/// The most entries the GGUF walk looks at in one scan folder.
 pub(crate) const ENTRIES: usize = 2_000;
 
 /// How many folders below a scan folder the GGUF walk goes, as a safety
 /// net (the 2,000 entries usually end it first).
 const DEPTH: usize = 64;
 
-/// What the library calls a scan folder's model (S-19.14).
+/// What the library calls a scan folder's model.
 const ADDED_BY: &str = "scan_folder";
 
 /// Setting label used in `--scan-dir` refusal messages.
 pub const COMMAND_LINE: &str = "--scan-dir";
 
-/// Origin of a scan folder (`S-1.5`, `S-19.18`).
+/// Origin of a scan folder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 #[schemars(rename = "ScanFolderSource")]
@@ -70,14 +69,14 @@ pub enum FolderSource {
     CommandLine,
 }
 
-/// Configured or CLI scan folder (`S-19.15`).
+/// Configured or CLI scan folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScanDir {
     /// Resolved folder path.
     pub path: PathBuf,
     /// Whether subfolders are walked recursively.
     pub subfolders: bool,
-    /// Trimmed path spelling as written (`S-19.18`).
+    /// Trimmed path spelling as written.
     pub written: String,
     /// Origin (`file` or `command_line`).
     pub source: FolderSource,
@@ -150,7 +149,7 @@ pub(super) fn found(dirs: &[ScanDir], models_dir: &Path, links: &Path) -> Vec<Fo
 }
 
 /// One look at the scan folder `dir`: the folder as the disk gives it and
-/// its models (S-19.17), or nothing when it is not looked in (another
+/// its models, or nothing when it is not looked in (another
 /// computer or a device, the Gateway's own link folder, not a folder now).
 pub(super) fn look(
     dir: &ScanDir,
@@ -203,7 +202,7 @@ impl Taken {
     }
 
     /// Adds `known` whatever files it shares: two Ollama tags sharing one
-    /// file are two models (S-19.1).
+    /// file are two models.
     fn push(&mut self, known: Known, repo: Option<String>, snapshot: Option<PathBuf>) {
         self.found.push(Found {
             known,
@@ -394,7 +393,7 @@ impl InEffect {
     }
 }
 
-/// Builds [`ScanDir`] entries for `[local] scan_dirs` (`S-19.15`).
+/// Builds [`ScanDir`] entries for `[local] scan_dirs`.
 #[must_use]
 pub fn in_file(texts: &[String], switches: &[bool], placed: &[PathBuf]) -> Vec<ScanDir> {
     texts
@@ -411,7 +410,7 @@ pub fn in_file(texts: &[String], switches: &[bool], placed: &[PathBuf]) -> Vec<S
 }
 
 impl<R: crate::RuntimeState> Library<R> {
-    /// Updates `[local] scan_dirs` at apply (`S-19.15`), preserving CLI
+    /// Updates `[local] scan_dirs` at apply, preserving CLI
     /// `--scan-dir` entries; returns `true` if the list changed.
     pub fn set_file_scan_dirs(&self, file: Vec<ScanDir>) -> bool {
         self.scan.set_file(file)
@@ -426,7 +425,7 @@ impl<R: crate::RuntimeState> Library<R> {
     }
 
     /// Updates discovered disk models after scan-folder changes, re-running on
-    /// `changes` while any missing model lingers (`S-19.2`) until `should_stop`
+    /// `changes` while any missing model lingers until `should_stop`
     /// returns `true`.
     pub async fn follow_scan_change(
         self: Arc<Self>,
@@ -461,7 +460,7 @@ use std::sync::Mutex;
 use std::sync::MutexGuard;
 use std::time::Duration;
 use std::time::Instant;
-/// How long the library waits for one scan folder's look (decision 531).
+/// How long the library waits for one scan folder's look.
 pub(crate) const FOLDER_WAIT: Duration = Duration::from_secs(5);
 
 /// What one look at a scan folder gives: the folder as the disk gives it
@@ -704,7 +703,7 @@ impl<R: crate::RuntimeState> crate::Library<R> {
 use std::collections::hash_map::Entry;
 pub(crate) const WALK_WAIT: Duration = Duration::from_secs(10);
 
-/// One scan folder in the status report (`S-19.18`).
+/// One scan folder in the status report.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 #[schemars(rename = "ScanFolder")]
 pub struct Folder {
@@ -804,7 +803,7 @@ enum Look {
 }
 
 impl<R: crate::RuntimeState> Library<R> {
-    /// Generates the scan folders report (`S-19.18`).
+    /// Generates the scan folders report.
     pub async fn scan_folders(self: Arc<Self>, paths: bool) -> Vec<Folder> {
         self.scan_folders_with(paths, WALK_WAIT, Arc::new(status))
             .await
@@ -903,7 +902,7 @@ pub(crate) const OPENS: usize = 64;
 /// How many levels below the scan folder are opened.
 const LEVELS: usize = 2;
 
-/// Scan folder inspection status (`S-19.18`).
+/// Scan folder inspection status.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 #[schemars(rename = "ScanFolderStatus")]
@@ -918,7 +917,7 @@ pub enum Status {
     Unreadable,
     /// A refusal inside the folder, with models found in it.
     Partial,
-    /// Not looked at in time (S-19.41): the walk ran past the report's time
+    /// Not looked at in time: the walk ran past the report's time
     /// limit, or a walk of the folder from an earlier report still runs.
     Slow,
 }
@@ -929,7 +928,7 @@ const MISSING_CODES: [i32; 11] = [2, 3, 15, 20, 21, 53, 55, 67, 161, 206, 267];
 /// The Windows system errors S-19.18 reads as `permission_denied`.
 const DENIED_CODES: [i32; 3] = [5, 65, 1314];
 
-/// The status a failure to open a folder gives (S-19.18).
+/// The status a failure to open a folder gives.
 pub(crate) fn refusal(error: &io::Error) -> Status {
     let code = error.raw_os_error();
     if cfg!(windows) && code.is_some_and(|code| MISSING_CODES.contains(&code)) {

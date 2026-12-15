@@ -408,8 +408,6 @@ fn a_failing_test_keeps_its_own_panic_message() {
 #[cfg(windows)]
 #[test]
 fn r41_3_s2_18_a_place_on_another_computer_s_drive_is_never_looked_at() {
-    use std::sync::Arc;
-
     use gateway_platform::test_support::FakeDrives;
     // The real home written in its 8.3 form would be looked at on disk to
     // name it; put on another computer's drive by the stand-in table, it is

@@ -301,7 +301,7 @@ fn s13_7_automatic_steps_down_to_vulkan_then_cpu() {
     // A backend that was asked for never steps down.
     assert!(pick(&cpu_only, asked("vulkan"), &hardware, WINDOWS).is_err());
     // An automatic choice only ever steps down: a processor choice never
-    // falls to Vulkan (OVERNIGHT-DECISIONS.md 179).
+    // falls to Vulkan.
     let vulkan_only = release_with(&["win-vulkan-x64"]);
     assert_eq!(
         picked(&vulkan_only, automatic("cpu"), &hardware, WINDOWS),

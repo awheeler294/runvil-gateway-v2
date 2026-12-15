@@ -1,4 +1,4 @@
-//! The checks that look at several keys or entries at once (S-2.4, S-2.5):
+//! The checks that look at several keys or entries at once:
 //! names used twice, profiles, connections and the models naming them,
 //! aliases, speech models in profiles, and a few rules inside one entry
 //! (with the `sha256` pins', `super::pins`).
@@ -140,7 +140,7 @@ fn profiles(document: &Table, kept: &Kept, problems: &mut Problems) {
     }
 }
 
-/// What is wrong with the profile name `name`, if anything (S-2.5).
+/// What is wrong with the profile name `name`, if anything.
 fn profile_name_problem(name: &str) -> Option<String> {
     if name.is_empty() {
         Some("a [[profile]] has an empty name".to_owned())
@@ -206,7 +206,7 @@ fn aliases(document: &Table, kept: &Kept, problems: &mut Problems) {
         );
     }
     // Letter case is ignored for plain letters only, as the alias routes
-    // match names (E-1.11): the Kelvin sign is not "k".
+    // match names: the Kelvin sign is not "k".
     let models: Vec<String> = names(document, "local_model")
         .into_iter()
         .chain(names(document, "model"))
@@ -255,7 +255,7 @@ fn aliases(document: &Table, kept: &Kept, problems: &mut Problems) {
 }
 
 /// Whether `name` is 1 to 64 ASCII letters, digits, `.`, `_` and `-`,
-/// starting with a letter or digit (S-9.12).
+/// starting with a letter or digit.
 fn alias_name_ok(name: &str) -> bool {
     (1..=64).contains(&name.len())
         && name.starts_with(|c: char| c.is_ascii_alphanumeric())
@@ -265,8 +265,8 @@ fn alias_name_ok(name: &str) -> bool {
 }
 
 /// Rules inside one `[[local_model]]` entry: `max_output` not above
-/// `context` (S-9.2), the projector `"auto"` (S-14.34), and helper-model
-/// decoding only for chat models (S-15.30).
+/// `context`, the projector `"auto"`, and helper-model
+/// decoding only for chat models.
 fn local_models(document: &Table, kept: &Kept, problems: &mut Problems) {
     for (index, model) in entries(document, "local_model") {
         let name = text(model, "name").unwrap_or_default();
@@ -300,7 +300,7 @@ fn local_models(document: &Table, kept: &Kept, problems: &mut Problems) {
     }
 }
 
-/// Whether `source` is written `org/repo:QUANT` (S-18.2).
+/// Whether `source` is written `org/repo:QUANT`.
 fn is_repo_source(source: &str) -> bool {
     source.split_once(':').is_some_and(|(repo, quant)| {
         !quant.is_empty()

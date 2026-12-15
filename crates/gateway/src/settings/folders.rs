@@ -1,23 +1,23 @@
-//! The settings that place the program's folders (S-2.16, S-2.23), the
-//! Hugging Face cache (S-2.17, S-2.25) and the scan folders (S-19.15):
+//! The settings that place the program's folders, the
+//! Hugging Face cache and the scan folders:
 //! `[local] cache_dir`, `[local] model_storage_dir`, `[hf] cache_dir` and
 //! `[local] scan_dirs`.
 //!
 //! Each is read as written; blank counts as left out. A leading `~` is the
-//! home folder (S-2.17, S-2.18). A network or device path is refused from
-//! the text alone (S-2.18), and so is a path inside another app's private
-//! folder (S-2.19), judged after `.` and `..` are worked out. A relative
+//! home folder. A network or device path is refused from
+//! the text alone, and so is a path inside another app's private
+//! folder, judged after `.` and `..` are worked out. A relative
 //! `[local]` folder is read from the settings file's folder; a relative
-//! `[hf] cache_dir` is refused, as S-2.17 says (OVERNIGHT-DECISIONS.md 84).
+//! `[hf] cache_dir` is refused, as S-2.17 says.
 //! A scan folder is checked by [`PathPolicy::check_scan_dir_text`]; a relative
-//! one is read from the settings file's folder too (OVERNIGHT-DECISIONS.md 229).
+//! one is read from the settings file's folder too.
 
 use crate::settings::problem::{Place, Problems};
 use crate::startup::places::Placed;
 use gateway_platform::PathPolicy;
 use std::path::{Path, PathBuf};
 
-/// The one folder setting that must be an absolute path (S-2.17).
+/// The one folder setting that must be an absolute path.
 const HF_CACHE: &str = "hf.cache_dir";
 
 /// The setting's name in messages.

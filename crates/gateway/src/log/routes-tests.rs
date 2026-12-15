@@ -2,7 +2,7 @@
 //! (S-21.2, S-3.18), `lines` and unknown sources (S-21.6, S-21.9), the
 //! time limits, and the export's answer and one-at-a-time rule (S-21.10).
 
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::tests::call;
 use crate::http::tests::gate;
 use crate::llama::scratch::Scratch;
@@ -41,7 +41,7 @@ impl TestLimits {
 
 /// A gate whose logs are in `dir`, with the Gateway's key hidden by value,
 /// within `limits`.
-fn gate_with(dir: &Path, limits: TestLimits) -> Arc<Gate> {
+fn gate_with(dir: &Path, limits: TestLimits) -> Arc<AppState> {
     let secrets = Secrets::default();
     secrets.hide("the-key");
     let delay = limits.delay;
@@ -56,18 +56,18 @@ fn gate_with(dir: &Path, limits: TestLimits) -> Arc<Gate> {
         }),
     )
     .with_timeouts(limits.read, limits.export);
-    Arc::new(Gate {
+    Arc::new(AppState {
         logs: Arc::new(logs),
         ..gate(true)
     })
 }
 
 /// The sign-in cookie and the page's own `Sec-Fetch-Site`.
-fn cookie(gate: &Gate) -> [(String, String); 2] {
+fn cookie(gate: &AppState) -> [(String, String); 2] {
     [
         (
             "cookie".to_owned(),
-            format!("runvil-gateway-session={}", gate.session.value("the-key")),
+            format!("runvil-gateway-session={}", gate.session().value("the-key")),
         ),
         ("sec-fetch-site".to_owned(), "same-origin".to_owned()),
     ]
@@ -190,7 +190,7 @@ async fn s21_2_no_credential_401() {
 async fn s21_2_loopback_trust_never_admits() {
     let scratch = Scratch::new("s21_2_loopback_trust");
     let gate = gate_with(&logs_dir(&scratch), TestLimits::SPEC);
-    assert!(gate.trust_loopback);
+    assert!(gate.policy.trust_loopback);
     for path in PATHS {
         for headers in [
             vec![],

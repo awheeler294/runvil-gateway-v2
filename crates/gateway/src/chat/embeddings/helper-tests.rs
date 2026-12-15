@@ -9,7 +9,7 @@ use crate::chat::fake_server::asked;
 use crate::chat::fake_server::json_reply;
 use crate::chat::fake_server::model_server;
 use crate::chat::fake_server::text;
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::tests::call;
 use crate::http::tests::gate;
 use crate::llama::models::Fields;
@@ -24,7 +24,7 @@ use std::sync::Arc;
 const DEFAULT: &str = "unsloth/bge-small-en-v1.5";
 
 /// A gate whose models, library and loads share their states.
-fn shared() -> Arc<Gate> {
+fn shared() -> Arc<AppState> {
     let gate = gate(true);
     // No model server program exists in a unit test: a load fails at once.
     gate.loads
@@ -44,7 +44,7 @@ fn vectors() -> Answer {
 }
 
 /// `name` is ready on `port`, of `kind`.
-fn ready(gate: &Gate, name: &str, port: u16, kind: ModelKind) {
+fn ready(gate: &AppState, name: &str, port: u16, kind: ModelKind) {
     let listing = Listing {
         context: Some(512),
         thinking: Thinking::Never,
@@ -65,13 +65,13 @@ fn ready(gate: &Gate, name: &str, port: u16, kind: ModelKind) {
 }
 
 /// The helper added and running on `port`.
-fn running_helper(gate: &Gate, port: u16) -> String {
+fn running_helper(gate: &AppState, port: u16) -> String {
     let name = gate.loads.add_helper(0);
     ready(gate, &name, port, ModelKind::Embedding);
     name
 }
 
-async fn ask(gate: &Arc<Gate>, body: &Value) -> (u16, Value) {
+async fn ask(gate: &Arc<AppState>, body: &Value) -> (u16, Value) {
     let request = asked("POST", "/v1/embeddings", Some(&body.to_string()), true);
     let answer = call(gate, request).await;
     let status = answer.status().as_u16();

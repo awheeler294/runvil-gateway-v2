@@ -1,18 +1,18 @@
-//! A model's own control words (S-5.23): text in a conversation that copies
+//! A model's own control words: text in a conversation that copies
 //! them could start a new turn in the prompt, so each running model gets
 //! two lists, "full" and "turn boundary", built once on its first chat from
 //! its vocabulary, its chat template and its special tokens. A model with
-//! no words gets the fallback lists (S-5.26). [`Cell`] holds a model's
-//! lists beside its template; chats disarm with them (S-5.24, S-5.25).
+//! no words gets the fallback lists. [`Cell`] holds a model's
+//! lists beside its template; chats disarm with them.
 
 use crate::library::gguf::Source;
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::OnceLock;
-/// Mistral's labels, which are never control words (S-5.23).
+/// Mistral's labels, which are never control words.
 const LABELS: [&str; 3] = ["[ARGS]", "[CALL_ID]", "[TOOL_CONTENT]"];
 
-/// The roles a template that builds `<|` + role + `|>` adds (S-5.23).
+/// The roles a template that builds `<|` + role + `|>` adds.
 const ROLES: [&str; 8] = [
     "system",
     "user",
@@ -27,7 +27,7 @@ const ROLES: [&str; 8] = [
 /// The most words kept for one model.
 const WORD_LIMIT: usize = 30_000;
 
-/// A model's two lists (S-5.23).
+/// A model's two lists.
 #[derive(Debug)]
 pub(crate) struct Words {
     /// Every word.
@@ -38,7 +38,7 @@ pub(crate) struct Words {
 }
 
 impl Words {
-    /// The fallback lists (S-5.26).
+    /// The fallback lists.
     pub(crate) fn fallback() -> Self {
         Self {
             full: self::full(),
@@ -258,7 +258,7 @@ pub(crate) struct Matcher {
 
 impl Matcher {
     /// The matcher of `words`; with `either_closing`, a `<|...|>` word also
-    /// matches with `>` for its closing `|>` (S-5.26).
+    /// matches with `>` for its closing `|>`.
     pub(crate) fn of(words: &[&str], either_closing: bool) -> Self {
         let mut matcher = Self::default();
         for word in words {
@@ -292,7 +292,7 @@ impl Matcher {
     }
 
     /// `text` with one plain space after the first character of each word
-    /// found in it (S-5.24).
+    /// found in it.
     pub(crate) fn disarm(&self, text: &str) -> String {
         let mut out = String::with_capacity(text.len());
         let (mut at, mut copied) = (0, 0);
@@ -488,7 +488,7 @@ pub(crate) fn read(template: &str) -> Found {
     found
 }
 
-/// `template` without its `{# ... #}` comments.
+/// `template` without its `{#... #}` comments.
 fn without_comments(template: &str) -> String {
     let mut out = String::with_capacity(template.len());
     let mut rest = template;
@@ -622,7 +622,7 @@ fn plain(rest: &str) -> Option<usize> {
     (name > 0 && inner[name..].starts_with('>')).then_some(1 + name + 1)
 }
 
-/// `<name attr="value" ...>`.
+/// `<name attr="value"...>`.
 fn attributes(rest: &str) -> Option<usize> {
     let word = |text: &str| -> usize {
         text.chars()

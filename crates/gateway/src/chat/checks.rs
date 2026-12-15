@@ -5,21 +5,21 @@
 //!
 //! [`before_switch`] is S-5.3's checks and then S-5.8's, [`before_load`]
 //! S-5.9, S-5.10 and S-5.11 in that order, `template::refused` S-5.12,
-//! and [`kind`] the model's kind (C-11.3, S-16.5) for every route that
+//! and [`kind`] the model's kind for every route that
 //! needs a chat model. The whole numbers and booleans of S-5.3 are read as
 //! S-5.6 says (`super::read`).
 
 pub(super) use self::refused as tools_refused;
+use crate::chat::ChatServices;
 use crate::chat::boolean;
 use crate::chat::online::unknown_parts;
 use crate::chat::online::unsupported;
-use crate::http::Gate;
 use crate::http::error::ApiError;
 use crate::library::hide::public_name;
 use crate::llama::models::ModelKind;
 use serde_json::Map;
 use serde_json::Value;
-/// The roles a message may have (S-5.3).
+/// The roles a message may have.
 const ROLES: [&str; 5] = ["system", "user", "assistant", "tool", "developer"];
 
 /// A 400 `malformed_request` about `param` with `message`.
@@ -37,9 +37,9 @@ fn given<'a>(request: &'a Map<String, Value>, key: &str) -> Option<&'a Value> {
 }
 
 /// The refusal of a local model that is not a chat model, for a route
-/// that needs one (C-11.3, S-16.5's words); a model whose kind is not
+/// that needs one; a model whose kind is not
 /// known yet passes.
-pub(super) fn kind(gate: &Gate, name: &str) -> Result<(), ApiError> {
+pub(super) fn kind(gate: &impl ChatServices, name: &str) -> Result<(), ApiError> {
     match crate::chat::embeddings::kind_of(gate, name) {
         Some(found) if found != ModelKind::Chat => Err(crate::chat::embeddings::kind_mismatch(
             &public_name(name),
@@ -50,7 +50,7 @@ pub(super) fn kind(gate: &Gate, name: &str) -> Result<(), ApiError> {
     }
 }
 
-/// S-5.3's checks, in order, then unknown content parts (S-5.8).
+/// S-5.3's checks, in order, then unknown content parts.
 pub(super) fn before_switch(request: &Map<String, Value>) -> Result<(), ApiError> {
     let messages = match request.get("messages") {
         None => {
@@ -194,14 +194,14 @@ fn positive(value: &Value) -> Option<bool> {
 }
 
 /// Whether `request` offers tools: a non-empty `tools` list with
-/// `tool_choice` missing, `null` or anything but `"none"` (S-5.1).
+/// `tool_choice` missing, `null` or anything but `"none"`.
 fn offers_tools(request: &Map<String, Value>) -> bool {
     matches!(request.get("tools"), Some(Value::Array(tools)) if !tools.is_empty())
         && given(request, "tool_choice") != Some(&Value::String("none".to_owned()))
 }
 
 /// Whether a message holds tool history: the role `tool`, or an
-/// `assistant` message with a non-empty `tool_calls` (S-5.1).
+/// `assistant` message with a non-empty `tool_calls`.
 fn tool_history(request: &Map<String, Value>) -> bool {
     let Some(Value::Array(messages)) = request.get("messages") else {
         return false;
@@ -217,7 +217,7 @@ fn tool_history(request: &Map<String, Value>) -> bool {
     )
 }
 
-/// Whether `request` is a tool-or-format request (S-5.1): it offers tools,
+/// Whether `request` is a tool-or-format request: it offers tools,
 /// holds tool history, or asks for a JSON reply.
 pub(super) fn tool_or_format(request: &Map<String, Value>) -> bool {
     let json_reply = matches!(
@@ -235,7 +235,7 @@ use crate::settings::LocalModel;
 use crate::settings::TemplateFile;
 use std::sync::Arc;
 use std::time::Duration;
-/// The largest template file read, in bytes (S-9.19's header limit).
+/// The largest template file read, in bytes.
 const LARGEST: u64 = 512 * 1024;
 
 /// How long reading a template file may take.
@@ -244,7 +244,7 @@ const READ_LIMIT: Duration = Duration::from_secs(5);
 /// The refusal of `request` for `name` when it offers tools or holds tool
 /// history and the model's template cannot use them.
 pub(in crate::chat) async fn refused(
-    gate: &Gate,
+    gate: &impl ChatServices,
     name: &str,
     request: &Map<String, Value>,
 ) -> Result<(), ApiError> {
@@ -261,12 +261,12 @@ pub(in crate::chat) async fn refused(
 }
 
 /// Whether the template of `name` can use tools; `None` when unknown.
-async fn usable(gate: &Gate, name: &str) -> Option<bool> {
-    if let Some(upstream) = gate.models.find(name).and_then(|found| found.upstream) {
+async fn usable(gate: &impl ChatServices, name: &str) -> Option<bool> {
+    if let Some(upstream) = gate.models().find(name).and_then(|found| found.upstream) {
         return upstream.template.map(|template| template.takes_tools);
     }
     let entry = gate
-        .library
+        .library()
         .local_models()
         .iter()
         .find(|entry| entry.name == name)
@@ -279,7 +279,7 @@ async fn usable(gate: &Gate, name: &str) -> Option<bool> {
             Given::Nothing => {}
         }
     }
-    let header = Arc::clone(&gate.library).chat_template(name).await;
+    let header = Arc::clone(gate.library()).chat_template(name).await;
     header.ok().flatten().map(|text| takes_tools(&text))
 }
 
@@ -296,7 +296,7 @@ enum Given {
     Nothing,
 }
 
-/// The template `entry`'s load settings give (S-11.18, S-11.19).
+/// The template `entry`'s load settings give.
 fn template_given(entry: &LocalModel) -> Given {
     let last = entry
         .extra_args

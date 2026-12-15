@@ -138,7 +138,7 @@ fn s19_17_the_walk_never_enters_protected_or_link_folders() {
         .collect();
     assert_eq!(walked, [text(&kept)]);
     // A scan folder inside another app's private folder is never read: it
-    // is only named, never made (PLAN-22.md question 3).
+    // is only named, never made.
     let private = scratch.join(".unsloth").join("models");
     assert!(names(&[dir(&private, true)], &models).is_empty());
     // The same folder twice is listed once.
@@ -317,7 +317,7 @@ fn s19_16_s2_18_a_link_into_a_private_folder_or_another_computer_is_refused() {
             .starts_with("A network or device path")
     );
     // A link whose stored target leads into another app's private folder:
-    // judged from its text; the target is never made (PLAN-22.md question 3).
+    // judged from its text; the target is never made.
     let link = scratch.join("link");
     let target = scratch.join(".unsloth").join("models");
     #[cfg(windows)]
@@ -394,7 +394,7 @@ fn s1_5_s2_18_a_scan_dir_on_a_letter_with_no_device_does_not_exist() {
     let _stand_in = fake.install();
     let none = |_: &str| None;
     assert_eq!(
-        checked_on_disk(&text, Path::new(&text), none),
+        checked_on_disk(&text, Path::new(&text), none).map_err(|error| error.to_string()),
         Err("Path does not exist".to_owned())
     );
 }

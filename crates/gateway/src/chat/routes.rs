@@ -1,9 +1,9 @@
 //! The routes the chat area signs up: `POST /v1/chat/completions`, its
-//! token count, and the model server's own routes (S-4.5, S-4.10 to S-4.12).
+//! token count, and the model server's own routes.
 //! Old-style completions and Responses sign up in `completions/routes.rs`
 //! and `responses/routes.rs`.
 
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::registry::Access;
 use crate::http::registry::ROUTES;
 use crate::http::registry::Route;
@@ -73,7 +73,7 @@ static COMPLETIONS: Route = Route {
 
 /// `POST /v1/chat/completions`: reads the body and relays it to a model
 /// server ([`super::completions()`]).
-fn completions(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn completions(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move { crate::chat::completions(&gate, request).await })
 }
 
@@ -360,12 +360,12 @@ static SLOTS_SLASH: Route = Route {
 };
 
 /// `POST /v1/chat/completions/count_tokens` ([`super::count`]).
-fn count_tokens(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn count_tokens(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move { crate::chat::count::count_tokens(&gate, request).await })
 }
 
 /// `POST /tokenize` ([`super::llama_routes`]).
-fn tokenize(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn tokenize(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         crate::chat::llama_routes::tokenizer(&gate, request, crate::chat::llama_routes::TOKENIZE)
             .await
@@ -373,24 +373,24 @@ fn tokenize(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
 }
 
 /// `POST /detokenize` ([`super::llama_routes`]).
-fn detokenize(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn detokenize(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(
         async move { crate::chat::llama_routes::tokenizer(&gate, request, "/detokenize").await },
     )
 }
 
 /// `GET /props` ([`super::llama_props`]).
-fn props(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn props(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move { crate::chat::llama_props::props(&gate, request).await })
 }
 
 /// `GET /metrics` ([`super::llama_routes`]).
-fn metrics(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn metrics(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move { crate::chat::llama_routes::statistics(&gate, request, "/metrics").await })
 }
 
 /// `GET /slots` ([`super::llama_routes`]).
-fn slots(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn slots(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move { crate::chat::llama_routes::statistics(&gate, request, "/slots").await })
 }
 
@@ -442,7 +442,7 @@ static OLD_COMPLETIONS: Route = Route {
 };
 
 /// `POST /v1/completions` ([`super::answer`], through the request monitor).
-fn old_completions(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn old_completions(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         crate::chat::monitored(&gate, request, crate::chat::Round::Completions).await
     })
@@ -457,7 +457,7 @@ static EMBEDDINGS: Route = Route {
     method: "POST",
     pattern: "/v1/embeddings",
     access: Access::KeyOrCookie,
-    // A model request: a read key may make it (E-1.18).
+    // A model request: a read key may make it.
     scope: Scope::Read,
     handler: embeddings,
     lists_problems: false,
@@ -487,7 +487,7 @@ static EMBEDDINGS: Route = Route {
 };
 
 /// `POST /v1/embeddings` (`super::handle`).
-fn embeddings(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn embeddings(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move { crate::chat::embeddings::handle(&gate, request).await })
 }
 
@@ -581,14 +581,14 @@ static MESSAGES_COUNT_TOKENS: Route = Route {
 };
 
 /// `POST /v1/messages` ([`super::answer`], through the request monitor).
-fn messages(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn messages(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(
         async move { crate::chat::monitored(&gate, request, crate::chat::Round::Messages).await },
     )
 }
 
 /// `POST /v1/messages/count_tokens` (`super::count_tokens`).
-fn messages_count_tokens(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn messages_count_tokens(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move { crate::chat::messages::count_tokens(&gate, request).await })
 }
 
@@ -601,7 +601,7 @@ static RERANK: Route = Route {
     method: "POST",
     pattern: "/v1/rerank",
     access: Access::KeyOrCookie,
-    // A model request: a read key may make it (E-1.18).
+    // A model request: a read key may make it.
     scope: Scope::Read,
     handler: rerank,
     lists_problems: false,
@@ -631,7 +631,7 @@ static RERANK: Route = Route {
 };
 
 /// `POST /v1/rerank` (`super::handle`).
-fn rerank(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn rerank(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move { crate::chat::rerank::handle(&gate, request).await })
 }
 
@@ -683,7 +683,7 @@ static RESPONSES: Route = Route {
 };
 
 /// `POST /v1/responses` ([`super::answer`], through the request monitor).
-fn responses(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn responses(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(
         async move { crate::chat::monitored(&gate, request, crate::chat::Round::Responses).await },
     )
@@ -731,7 +731,7 @@ static WEB_SEARCH: Route = Route {
     },
 };
 
-/// A search (C-6.1), for the OpenAPI document only: the route checks the
+/// A search, for the OpenAPI document only: the route checks the
 /// body itself (`super::request`), so its refusals keep the spec's words.
 #[derive(Deserialize, JsonSchema)]
 #[expect(
@@ -740,28 +740,28 @@ static WEB_SEARCH: Route = Route {
 )]
 #[serde(deny_unknown_fields)]
 #[schemars(rename = "WebSearchRequest", description = "A web search (C-6.1).")]
-pub(crate) struct SearchRequest {
+pub(in crate::chat) struct SearchRequest {
     /// What to search for: 1 to 512 characters once trimmed.
-    pub(crate) query: String,
+    pub(in crate::chat) query: String,
     /// How many results; left out, the configured default; held to 1 to
     /// the configured most.
-    pub(crate) count: Option<f64>,
+    pub(in crate::chat) count: Option<f64>,
     /// How recent: `pd`, `pw`, `pm`, `py` or `YYYY-MM-DDtoYYYY-MM-DD`.
-    pub(crate) freshness: Option<String>,
+    pub(in crate::chat) freshness: Option<String>,
     /// A country, two letters.
-    pub(crate) country: Option<String>,
+    pub(in crate::chat) country: Option<String>,
     /// A language, two or three letters.
-    pub(crate) search_lang: Option<String>,
+    pub(in crate::chat) search_lang: Option<String>,
     /// `off`, `moderate` or `strict`.
-    pub(crate) safesearch: Option<String>,
+    pub(in crate::chat) safesearch: Option<String>,
     /// Only results from these domains or their subdomains.
-    pub(crate) include_domains: Option<Vec<String>>,
+    pub(in crate::chat) include_domains: Option<Vec<String>>,
     /// No results from these domains or their subdomains.
-    pub(crate) exclude_domains: Option<Vec<String>>,
+    pub(in crate::chat) exclude_domains: Option<Vec<String>>,
 }
 
 /// `POST /v1/tools/web_search` (`super::route::search`).
-fn web_search(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn web_search(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move { crate::chat::web_search::search(&gate.chat.search, request).await })
 }
 

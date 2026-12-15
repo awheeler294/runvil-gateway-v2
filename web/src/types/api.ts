@@ -2,7 +2,7 @@
 // The Gateway's answers and request bodies (E-2.1), as TypeScript types;
 // each operation's answer and body are in operations.ts, exported from here too.
 
-/** One alias (E-1.11). */
+/** One alias. */
 export interface Alias {
   revision: string;
   alias: NamedEntry;
@@ -12,19 +12,19 @@ export interface Alias {
 /** A removal's answers, for the OpenAPI document only. */
 export type AliasRemoveResult = AliasRemovedStaged | DryRunAnswer;
 
-/** What a removal removed (E-1.6). */
+/** What a removal removed. */
 export interface AliasRemoved {
   alias: string;
 }
 
-/** A removal's answer (E-1.6). */
+/** A removal's answer. */
 export interface AliasRemovedStaged {
   staged: string[];
   revision: string;
   removed: AliasRemoved;
 }
 
-/** A write's answer (E-1.6). */
+/** A write's answer. */
 export interface AliasStaged {
   staged: string[];
   revision: string;
@@ -37,7 +37,7 @@ export type AliasValues = Record<string, unknown>;
 /** A write's answers, for the OpenAPI document only. */
 export type AliasWriteResult = AliasStaged | DryRunAnswer;
 
-/** The list (E-1.11). */
+/** The list. */
 export interface Aliases {
   revision: string;
   aliases: NamedEntry[];
@@ -74,13 +74,13 @@ export interface ApiKeyRevoked {
   revoked: string;
 }
 
-/** A named key's scope (E-1.17): what it may do (E-1.18). */
+/** A named key's scope: what it may do. */
 export type ApiKeyScope = "read" | "stage" | "admin";
 
-/** When a change takes effect (S-2.6). */
+/** When a change takes effect. */
 export type Applies = "apply" | "next_request" | "next_load" | "next_download" | "next_start";
 
-/** `POST /admin/config-apply`'s answer (S-2.9). */
+/** `POST /admin/config-apply`'s answer. */
 export interface ApplyAnswer {
   applied: boolean;
   reloaded: boolean;
@@ -88,13 +88,13 @@ export interface ApplyAnswer {
   revision: string;
 }
 
-/** `DELETE /admin/downloads/{id}`'s body (S-18.17). */
+/** `DELETE /admin/downloads/{id}`'s body. */
 export interface CancelledDownload {
   cancelled: boolean;
   id: number;
 }
 
-/** One graphics card (S-12.9). */
+/** One graphics card. */
 export interface Card {
   index: number;
   device: string;
@@ -106,7 +106,7 @@ export interface Card {
   integrated: boolean | null;
 }
 
-/** The check's answer (S-11.22). */
+/** The check's answer. */
 export interface ChatTemplateCheck {
   valid: boolean;
   error: string | null;
@@ -117,19 +117,19 @@ export interface CheckRequest {
   template?: string | null;
 }
 
-/** `DELETE /admin/requests`'s answer (S-21.23). */
+/** `DELETE /admin/requests`'s answer. */
 export interface Cleared {
   cleared: boolean;
 }
 
-/** `GET /admin/config`'s body (S-2.6). */
+/** `GET /admin/config`'s body. */
 export interface ConfigAnswer {
   config: Record<string, unknown>;
   settings: Record<string, SettingEntry>;
   revision: string;
 }
 
-/** `GET /admin/config-dirty`'s answer (S-2.8). */
+/** `GET /admin/config-dirty`'s answer. */
 export interface ConfigDirty {
   dirty: boolean;
   files: string[];
@@ -150,7 +150,7 @@ export interface ConfigLogBy {
 /** Who made a change, by kind. */
 export type ConfigLogByKind = "page" | "gateway_key" | "named_key" | "file";
 
-/** One entry of the change log (E-1.19), for the OpenAPI document only: the route answers the entries as the file holds them. */
+/** One entry of the change log, for the OpenAPI document only: the route answers the entries as the file holds them. */
 export interface ConfigLogEntry {
   at: string;
   action: ConfigLogAction;
@@ -176,7 +176,7 @@ export interface Disk {
   percent_used: number | null;
 }
 
-/** One row of `GET /admin/downloads` (S-18.16), in its order. */
+/** One row of `GET /admin/downloads`, in its order. */
 export interface Download {
   id: number | null;
   source: string;
@@ -191,7 +191,7 @@ export interface Download {
   started_by: string;
 }
 
-/** `GET /admin/downloads`'s body (S-18.16). */
+/** `GET /admin/downloads`'s body. */
 export interface DownloadList {
   downloads: Download[];
 }
@@ -203,7 +203,7 @@ export interface DownloadRequest {
   target_dir?: string | null;
 }
 
-/** The answer to a dry run (E-1.4). */
+/** The answer to a dry run. */
 export interface DryRunAnswer {
   dry_run: boolean;
   revision: string;
@@ -235,7 +235,7 @@ export interface EmbeddingModelState {
   device: string;
 }
 
-/** One connection (S-16.26), its key only as `status` and `hint`. */
+/** One connection, its key only as `status` and `hint`. */
 export interface Endpoint {
   id: string;
   protocol: string;
@@ -245,7 +245,7 @@ export interface Endpoint {
   models: EndpointModel[];
 }
 
-/** `POST /admin/endpoints/{id}`'s body (S-16.27), for the OpenAPI document only: the route reads the body itself. */
+/** `POST /admin/endpoints/{id}`'s body, for the OpenAPI document only: the route reads the body itself. */
 export interface EndpointConnect {
   api_key?: string | null;
   base_url?: string | null;
@@ -269,7 +269,7 @@ export interface EndpointDetail {
 /** A disconnect's answers, for the OpenAPI document only. */
 export type EndpointDisconnectResult = EndpointRemoved | DryRunAnswer;
 
-/** One connection as it will be once applied, with how it differs from what runs (E-1.6). */
+/** One connection as it will be once applied, with how it differs from what runs. */
 export interface EndpointItem {
   id: string;
   protocol: string;
@@ -281,7 +281,7 @@ export interface EndpointItem {
   pending: EntryPending | null;
 }
 
-/** `GET /admin/endpoints`' answer (S-16.26, E-1.1). */
+/** `GET /admin/endpoints`' answer. */
 export interface EndpointList {
   revision: string;
   supported: Record<string, string>;
@@ -294,14 +294,14 @@ export interface EndpointModel {
   upstream: string;
 }
 
-/** `GET /admin/endpoints/{id}`'s answer (E-1.10). */
+/** `GET /admin/endpoints/{id}`'s answer. */
 export interface EndpointOne {
   revision: string;
   endpoint: EndpointItem;
   running: EndpointDetail | null;
 }
 
-/** `PATCH /admin/endpoints/{id}`'s body (E-1.10), for the OpenAPI document only: the route reads the body itself. */
+/** `PATCH /admin/endpoints/{id}`'s body, for the OpenAPI document only: the route reads the body itself. */
 export interface EndpointPatch {
   api_key?: string;
   base_url?: string | null;
@@ -314,14 +314,14 @@ export interface EndpointPatch {
 /** A patch's answers, for the OpenAPI document only. */
 export type EndpointPatchResult = EndpointPatched | DryRunAnswer;
 
-/** A patch's answer (E-1.6). */
+/** A patch's answer. */
 export interface EndpointPatched {
   staged: string[];
   revision: string;
   endpoint: EndpointItem;
 }
 
-/** A disconnect's answer (S-16.28). */
+/** A disconnect's answer. */
 export interface EndpointRemoved {
   staged: string[];
   revision: string;
@@ -343,14 +343,14 @@ export interface EndpointRow {
   provisioning: boolean;
 }
 
-/** A connect's answer (S-16.27). */
+/** A connect's answer. */
 export interface EndpointStaged {
   staged: string[];
   revision: string;
   endpoint: Endpoint;
 }
 
-/** A row as the routes show it (S-21.15). */
+/** A row as the routes show it. */
 export interface Entry {
   id: string;
   route: string;
@@ -378,43 +378,46 @@ export interface Entry {
   error: string | null;
 }
 
-/** How an entry differs from what runs (E-1.6). */
+/** How an entry differs from what runs. */
 export type EntryPending = "added" | "changed" | "removed";
 
-/** `GET /admin/env`'s body (S-2.3). */
+/** `GET /admin/env`'s body. */
 export interface EnvAnswer {
   variables: Variable[];
 }
+
+/** Typed error code in the Gateway's JSON error envelope (`error.code`). */
+export type ErrorCode = "alias_exists" | "alias_not_found" | "api_key_not_found" | "api_key_scope_refused" | "apply_cancelled" | "apply_reload_failed" | "blocking_task_failed" | "chat_template_too_large" | "cloud_models_body_too_large" | "cloud_models_loading" | "cloud_models_schema_version" | "cloud_models_unavailable" | "config_file_changed" | "config_log_error" | "config_read_error" | "config_revision_required" | "config_revision_stale" | "config_staged_by_others" | "config_write_error" | "config_write_rejected" | "download_in_progress" | "download_not_found" | "embedding_model_unverified" | "empty_prompt" | "endpoint_not_found" | "env_file_error" | "first_token_timeout" | "folder_not_browsable" | "folder_not_found" | "folder_read_error" | "gateway_stopping" | "hf_address_changed" | "hf_token_rejected" | "internal_error" | "invalid_chat_template" | "invalid_folder" | "invalid_load_settings" | "kind_mismatch" | "llama_already_installed" | "llama_folder_not_empty" | "llama_update_running" | "llama_update_unsupported" | "load_cancelled" | "local_model_exists" | "local_model_not_found" | "log_export_failed" | "log_export_running" | "log_source_not_found" | "malformed_request" | "method_not_allowed" | "model_access_denied" | "model_busy" | "model_entry_exists" | "model_entry_not_found" | "model_file_missing" | "model_load_failed" | "model_load_in_progress" | "model_loading" | "model_lookup_failed" | "model_not_found" | "model_not_loaded" | "model_not_local" | "model_provisioning" | "model_remove_error" | "model_unreadable" | "not_found" | "not_gguf" | "not_on_disk" | "not_removable" | "not_revealable" | "origin_not_allowed" | "pending_config_error" | "profile_exists" | "profile_not_found" | "remove_in_progress" | "request_not_found" | "request_timeout" | "request_too_large" | "reveal_error" | "reveal_path_not_found" | "route_not_found" | "route_unsupported" | "secret_not_found" | "set_by_environment" | "settings_section_not_found" | "sign_in_required" | "stream_stall_timeout" | "stt_model_exists" | "stt_model_not_found" | "switch_failed" | "token_count_failed" | "too_many_wrong_keys" | "unauthorized" | "unsupported_content" | "unsupported_media_type" | "unsupported_parameter" | "upstream_client_error" | "upstream_connect" | "upstream_error" | "upstream_protocol" | "upstream_rate_limited" | "upstream_transport" | "upstream_unavailable";
 
 /** The envelope's inner object, in the contract's order. */
 export interface ErrorDetail {
   message: string;
   type: ErrorType;
-  code: string;
+  code: ErrorCode;
   errors?: ErrorProblem[] | null;
   param?: string | null;
   revision?: string | null;
 }
 
-/** The error envelope every refusal and failure is answered with (C-11.1). */
+/** The error envelope every refusal and failure is answered with. */
 export interface ErrorEnvelope {
   error: ErrorDetail;
 }
 
-/** One problem of an admin route's refusal (E-1.5). */
+/** One problem of an admin route's refusal. */
 export interface ErrorProblem {
   pointer: string;
   message: string;
   hint: string | null;
 }
 
-/** The error types of the envelope (C-11.1). */
+/** The error types of the envelope. */
 export type ErrorType = "authentication_error" | "invalid_request_error" | "rate_limit_error" | "server_error";
 
-/** A log's family (S-21.5). */
+/** A log's family. */
 export type Family = "llama-server" | "gateway";
 
-/** One row in full (S-21.22). */
+/** One row in full. */
 export interface Full {
   id: string;
   route: string;
@@ -444,7 +447,7 @@ export interface Full {
   prompt: string | null;
 }
 
-/** `GET /health`'s body (C-2.1, S-4.15). */
+/** `GET /health`'s body. */
 export interface Health {
   status: string;
   models: HealthModel[];
@@ -452,13 +455,13 @@ export interface Health {
   version?: string | null;
 }
 
-/** One model of `/health` (S-4.15). */
+/** One model of `/health`. */
 export interface HealthModel {
   id: string;
   state: string;
 }
 
-/** `GET /admin/hf/token`'s answer (S-17.8). */
+/** `GET /admin/hf/token`'s answer. */
 export interface HfToken {
   revision: string;
   status: SecretStatus;
@@ -467,16 +470,16 @@ export interface HfToken {
   stored: SecretStatus;
 }
 
-/** `POST /admin/hf/token/validate`'s answer (S-17.9). */
+/** `POST /admin/hf/token/validate`'s answer. */
 export interface HfTokenCheck {
   status: HfTokenCheckStatus;
   retry_after_seconds: number | null;
 }
 
-/** What the check says (S-17.9). */
+/** What the check says. */
 export type HfTokenCheckStatus = "missing" | "valid" | "invalid" | "rate_limited" | "unavailable";
 
-/** `PUT /admin/hf/token`'s body (S-17.8), for the OpenAPI document only: the route reads the body itself. */
+/** `PUT /admin/hf/token`'s body, for the OpenAPI document only: the route reads the body itself. */
 export interface HfTokenRequest {
   token: string;
 }
@@ -484,7 +487,7 @@ export interface HfTokenRequest {
 /** A write's answers, for the OpenAPI document only. */
 export type HfTokenResult = HfTokenStaged | DryRunAnswer;
 
-/** A write's answer (S-2.7): the staged files and the revision after it. */
+/** A write's answer: the staged files and the revision after it. */
 export interface HfTokenStaged {
   staged: string[];
   revision: string;
@@ -513,7 +516,7 @@ export interface LibraryList {
   models: LibraryModel[];
 }
 
-/** One row of `GET /admin/library` (S-9.7), in its order. */
+/** One row of `GET /admin/library`. */
 export interface LibraryModel {
   name: string;
   title: string;
@@ -533,14 +536,14 @@ export interface LibraryModel {
   memory_warning: string | null;
 }
 
-/** `GET /admin/logs/sources`'s answer (S-21.5). */
+/** `GET /admin/logs/sources`'s answer. */
 export interface Listed {
   sources: Source2[];
   default_source_id: string | null;
   log_dir: string;
 }
 
-/** `GET /admin/requests`'s answer (S-21.21). */
+/** `GET /admin/requests`'s answer. */
 export interface Listed2 {
   status: string;
   server_time: number;
@@ -549,6 +552,7 @@ export interface Listed2 {
   active_requests: number;
   queue: Queue | null;
   enabled: boolean;
+  outcomes: OutcomeSnapshot;
   entries: Entry[];
 }
 
@@ -562,7 +566,7 @@ export interface LlamaBuildOption {
   download_size_bytes: number | null;
 }
 
-/** `GET /admin/llama/backend`'s answer (S-13.31). */
+/** `GET /admin/llama/backend`'s answer. */
 export interface LlamaBuilds {
   supported: boolean;
   reason: string | null;
@@ -577,20 +581,20 @@ export interface LlamaBuilds {
   job: LlamaJob;
 }
 
-/** `POST /admin/llama/install`'s body (S-13.42), for the OpenAPI document only: [`parse`] reads the body itself, so its refusals keep the spec's words. The body may be empty. */
+/** Request body for `POST /admin/llama/install`. The body may be empty. */
 export interface LlamaInstallRequest {
   backend?: string | null;
   confirm_large?: boolean | null;
   replace?: boolean | null;
 }
 
-/** `POST /admin/llama/install`'s answer (S-13.42). */
+/** `POST /admin/llama/install`'s answer. */
 export interface LlamaInstallStarted {
   started: boolean;
   job: LlamaJob;
 }
 
-/** The job as the routes show it (S-13.26). */
+/** The job as the routes show it. */
 export interface LlamaJob {
   state: JobState;
   operation: Operation | null;
@@ -606,7 +610,7 @@ export interface LlamaJob {
   finished_at: string | null;
 }
 
-/** The answer of `GET /admin/llama/options` (S-11.14). */
+/** The answer of `GET /admin/llama/options`. */
 export interface LlamaOptions {
   flags: Record<string, string>;
   managed: string[];
@@ -618,19 +622,19 @@ export interface LlamaOptions {
   probe_ok: boolean;
 }
 
-/** One change (S-13.29). */
+/** One change. */
 export interface LlamaReleaseChange {
   summary: string;
   links: LlamaReleaseNoteLink[];
 }
 
-/** One link in a change (S-13.30): only to `https://github.com/`. */
+/** One link in a change: only to `https://github.com/`. */
 export interface LlamaReleaseNoteLink {
   label: string;
   url: string;
 }
 
-/** `GET /admin/llama/release-notes`'s answer (S-13.28). */
+/** `GET /admin/llama/release-notes`'s answer. */
 export interface LlamaReleaseNotes {
   matched: boolean;
   installed_tag: string | null;
@@ -642,7 +646,7 @@ export interface LlamaReleaseNotes {
   error: string | null;
 }
 
-/** `POST /admin/llama/backend`'s answer (S-13.32). */
+/** `POST /admin/llama/backend`'s answer. */
 export interface LlamaSwitch {
   started: boolean;
   reason: string | null;
@@ -650,13 +654,13 @@ export interface LlamaSwitch {
   job: LlamaJob;
 }
 
-/** `POST /admin/llama/backend`'s body (S-13.32), for the OpenAPI document only: [`parse`] reads the body itself, so its refusals keep the spec's words. Other keys are ignored. */
+/** Request body for `POST /admin/llama/backend`. Other keys are ignored. */
 export interface LlamaSwitchRequest {
   backend: string;
   confirm_large?: boolean | null;
 }
 
-/** `GET /admin/llama/update`'s answer (S-13.24). */
+/** `GET /admin/llama/update`'s answer. */
 export interface LlamaUpdate {
   supported: boolean;
   reason: string | null;
@@ -674,20 +678,20 @@ export interface LlamaUpdate {
   job: LlamaJob;
 }
 
-/** `POST /admin/llama/update`'s body (S-13.25), for the OpenAPI document only: [`parse`] reads the body itself, so its refusals keep the spec's words. The body may be empty. */
+/** Request body for `POST /admin/llama/update`. The body may be empty. */
 export interface LlamaUpdateRequest {
   backend?: string | null;
   confirm_large?: boolean | null;
   force?: boolean | null;
 }
 
-/** `POST /admin/llama/update`'s answer (S-13.25). */
+/** `POST /admin/llama/update`'s answer. */
 export interface LlamaUpdateStarted {
   started: boolean;
   job: LlamaJob;
 }
 
-/** `GET /admin/load-progress`'s answer (S-10.22). */
+/** `GET /admin/load-progress`'s answer. */
 export interface LoadProgress {
   model: string;
   phase: string;
@@ -714,7 +718,7 @@ export interface LoadRequest {
   reload?: boolean;
 }
 
-/** What a model would load with now (S-9.17). */
+/** Effective load settings shown in `GET /admin/model-info`. */
 export interface LoadSettings {
   context: number | null;
   gpu_layers: ShownLayers;
@@ -724,7 +728,7 @@ export interface LoadSettings {
   tensor_split: number[] | null;
 }
 
-/** `POST /admin/load-model`'s answer (S-10.5). */
+/** `POST /admin/load-model`'s answer. */
 export interface LoadedModel {
   status: string;
   model: string;
@@ -735,7 +739,7 @@ export interface LoadedModel {
   cpu_fallback: string | null;
 }
 
-/** One entry (E-1.8). */
+/** One entry. */
 export interface LocalModel {
   revision: string;
   local_model: LocalModelEntry;
@@ -747,7 +751,7 @@ export interface LocalModelEntry {
   pending: LocalModelPending | null;
 }
 
-/** One local model's entry (S-10.25). */
+/** One local model's entry. */
 export interface LocalModelEntry2 {
   name: string;
   state: string;
@@ -770,27 +774,27 @@ export interface LocalModelEntry2 {
   cpu_fallback: string | null;
 }
 
-/** How an entry differs from what runs (E-1.6). */
+/** How an entry differs from what runs. */
 export type LocalModelPending = "added" | "changed" | "removed";
 
 /** A removal's answers, for the OpenAPI document only. */
 export type LocalModelRemoveResult = LocalModelRemovedStaged | DryRunAnswer;
 
-/** What removing an entry removed with it (E-1.8). */
+/** What removing an entry removed with it. */
 export interface LocalModelRemoved {
   local_model: string;
   profiles: string[];
   aliases: string[];
 }
 
-/** A removal's answer (E-1.8). */
+/** A removal's answer. */
 export interface LocalModelRemovedStaged {
   staged: string[];
   revision: string;
   removed: LocalModelRemoved;
 }
 
-/** A write's answer (E-1.6). */
+/** A write's answer. */
 export interface LocalModelStaged {
   staged: string[];
   revision: string;
@@ -803,7 +807,7 @@ export type LocalModelValues = Record<string, unknown>;
 /** A write's answers, for the OpenAPI document only. */
 export type LocalModelWriteResult = LocalModelStaged | DryRunAnswer;
 
-/** The list (E-1.8). */
+/** The list. */
 export interface LocalModels {
   revision: string;
   local_models: LocalModelEntry[];
@@ -812,12 +816,12 @@ export interface LocalModels {
 /** A read's answers. */
 export type LocalModelsRead = LocalModels | LocalModel;
 
-/** `GET /admin/config-log`'s answer (E-1.19). */
+/** `GET /admin/config-log`'s answer. */
 export interface LogAnswer {
   entries: ConfigLogEntry[];
 }
 
-/** `GET /admin/logs`'s answer (S-21.6). */
+/** `GET /admin/logs`'s answer. */
 export interface LogRead {
   status: Status;
   reason: string | null;
@@ -833,13 +837,13 @@ export interface LogRead {
   size_bytes: number;
 }
 
-/** `GET /admin/model-chat-template`'s answer (S-9.19). */
+/** `GET /admin/model-chat-template`'s answer. */
 export interface ModelChatTemplate {
   model: string;
   chat_template: string | null;
 }
 
-/** `GET /admin/model-info`'s answer: a local model's details (S-9.17), or what Hugging Face says about a repo not on the computer (S-9.18). */
+/** `GET /admin/model-info`'s answer. */
 export interface ModelInfo {
   model: string;
   name: string | null;
@@ -854,7 +858,7 @@ export interface ModelInfo {
   load_settings: LoadSettings | null;
 }
 
-/** The model list (C-5.1). */
+/** The model list. */
 export interface ModelList {
   object: string;
   data: AnyModelListEntry[];
@@ -879,13 +883,13 @@ export interface ModelListEntry {
   quant?: string | null;
 }
 
-/** `GET /admin/model-path`'s answer (S-19.30). */
+/** `GET /admin/model-path`'s answer. */
 export interface ModelPath {
   path: string;
   folder: boolean;
 }
 
-/** One row of the version list (S-17.17), in its order. */
+/** One row of the version list, in its order. */
 export interface ModelVersion {
   file: string;
   quant: string;
@@ -901,7 +905,7 @@ export interface ModelVersion {
   missing_helper_bytes: number;
 }
 
-/** The version list (S-17.17). */
+/** The version list. */
 export interface ModelVersions {
   repo: string;
   versions: ModelVersion[];
@@ -927,14 +931,14 @@ export interface NamedKey {
   last_used_at: string | null;
 }
 
-/** One entry (E-1.9). */
+/** One entry. */
 export interface OnlineModel {
   revision: string;
   model: NamedEntry;
   running: Record<string, unknown> | null;
 }
 
-/** An online model's entry (S-9.3): its `[[model]]` entry's fields, with the capability fields it sets. */
+/** An online model's entry: its `[[model]]` entry's fields, with the capability fields it sets. */
 export interface OnlineModelListEntry {
   id: string;
   object: string;
@@ -950,20 +954,20 @@ export interface OnlineModelListEntry {
 /** A removal's answers, for the OpenAPI document only. */
 export type OnlineModelRemoveResult = OnlineModelRemovedStaged | DryRunAnswer;
 
-/** What a removal removed (E-1.9). */
+/** What a removal removed. */
 export interface OnlineModelRemoved {
   model: string;
   aliases: string[];
 }
 
-/** A removal's answer (E-1.9). */
+/** A removal's answer. */
 export interface OnlineModelRemovedStaged {
   staged: string[];
   revision: string;
   removed: OnlineModelRemoved;
 }
 
-/** A write's answer (E-1.6). */
+/** A write's answer. */
 export interface OnlineModelStaged {
   staged: string[];
   revision: string;
@@ -976,7 +980,7 @@ export type OnlineModelValues = Record<string, unknown>;
 /** A write's answers, for the OpenAPI document only. */
 export type OnlineModelWriteResult = OnlineModelStaged | DryRunAnswer;
 
-/** The list (E-1.9). */
+/** The list. */
 export interface OnlineModels {
   revision: string;
   models: NamedEntry[];
@@ -988,13 +992,21 @@ export type OnlineModelsRead = OnlineModels | OnlineModel;
 /** What the job does. */
 export type Operation = "install" | "update" | "switch";
 
-/** `GET /admin/orphans`'s answer (S-19.27). */
+/** `GET /admin/orphans`'s answer. */
 export interface Orphans {
   orphans: Record<string, unknown>[];
   total_bytes: number;
 }
 
-/** `GET /admin/config-pending`'s answer (S-2.8). */
+/** Snapshot of always-on atomic request outcome counters. */
+export interface OutcomeSnapshot {
+  completed: number;
+  error: number;
+  cancelled: number;
+  client_disconnected: number;
+}
+
+/** `GET /admin/config-pending`'s answer. */
 export interface PendingConfig {
   pending: boolean;
   config: Record<string, unknown> | null;
@@ -1005,7 +1017,7 @@ export interface PendingConfig {
   revision: string;
 }
 
-/** The saved profile selection (C-12.2). */
+/** The saved profile selection. */
 export interface PendingProfile {
   active_profile: string | null;
 }
@@ -1015,7 +1027,7 @@ export interface PendingRequest {
   index: number;
 }
 
-/** One profile (E-1.12). */
+/** One profile. */
 export interface Profile {
   revision: string;
   profile: NamedEntry;
@@ -1025,19 +1037,19 @@ export interface Profile {
 /** A removal's answers, for the OpenAPI document only. */
 export type ProfileRemoveResult = ProfileRemovedStaged | DryRunAnswer;
 
-/** What a removal removed (E-1.6). */
+/** What a removal removed. */
 export interface ProfileRemoved {
   profile: string;
 }
 
-/** A removal's answer (E-1.6). */
+/** A removal's answer. */
 export interface ProfileRemovedStaged {
   staged: string[];
   revision: string;
   removed: ProfileRemoved;
 }
 
-/** A write's answer (E-1.6). */
+/** A write's answer. */
 export interface ProfileStaged {
   staged: string[];
   revision: string;
@@ -1050,18 +1062,18 @@ export type ProfileValues = Record<string, unknown>;
 /** A write's answers, for the OpenAPI document only. */
 export type ProfileWriteResult = ProfileStaged | DryRunAnswer;
 
-/** `GET /admin/profiles`'s body (C-7.1). */
+/** `GET /admin/profiles`'s body. */
 export interface Profiles {
   profiles: string[];
 }
 
-/** The summary: exactly the contract's two fields (C-7.4). */
+/** The summary: exactly the contract's two fields. */
 export interface ProgressSummary {
   busy: boolean;
   text: string;
 }
 
-/** The slots, running requests, waiting requests and free slots of the loaded local models (S-21.21, decision 574). */
+/** The slots, running requests, waiting requests and free slots of the loaded local models. */
 export interface Queue {
   capacity: number;
   active: number;
@@ -1069,7 +1081,7 @@ export interface Queue {
   free: number;
 }
 
-/** The answer of both routes (S-18.36). */
+/** The answer of both routes. */
 export interface QueueCancelled {
   cancelled: boolean;
 }
@@ -1080,7 +1092,7 @@ export interface Ram {
   free_bytes: number;
 }
 
-/** The five sampling values recommended for a model (S-6.3, S-6.11); built with section 6's recommendation. */
+/** The five sampling values recommended for a model; built with section 6's recommendation. */
 export interface RecommendedSampling {
   temperature: number;
   top_p: number;
@@ -1089,7 +1101,7 @@ export interface RecommendedSampling {
   presence_penalty: number;
 }
 
-/** `POST /admin/library/remove-preview`'s answer (S-19.28). */
+/** `POST /admin/library/remove-preview`'s answer. */
 export interface RemovalPreview {
   repo: string;
   version: string | null;
@@ -1107,13 +1119,13 @@ export interface RemoveRequest {
   model: string;
 }
 
-/** `POST /admin/library/remove`'s answer (S-19.24). */
+/** `POST /admin/library/remove`'s answer. */
 export interface RemovedModel {
   removed: string;
   freed_bytes: number;
 }
 
-/** Why a read starts again from the end of the log (S-21.6). */
+/** Why a read starts again from the end of the log. */
 export type Reset = "initial" | "cursor_stale" | "rotated" | "truncated";
 
 /** What to show in the file manager (S-19.31). */
@@ -1122,18 +1134,18 @@ export interface RevealRequest {
   path?: string | null;
 }
 
-/** `POST /admin/reveal`'s answer (S-19.31). */
+/** `POST /admin/reveal`'s answer. */
 export interface Revealed {
   path: string;
 }
 
-/** `POST /admin/config-revert`'s answer (S-2.10). */
+/** `POST /admin/config-revert`'s answer. */
 export interface RevertAnswer {
   reverted: string[];
   revision: string;
 }
 
-/** The answer of `POST /models/load` and `POST /models/unload` (S-4.13). */
+/** The answer of `POST /models/load` and `POST /models/unload`. */
 export interface RouterDone {
   success: boolean;
   model: string;
@@ -1144,25 +1156,25 @@ export interface RouterLoadRequest {
   model: string;
 }
 
-/** One local model of `GET /models` (S-4.13). */
+/** One local model of `GET /models`. */
 export interface RouterModel {
   id: string;
   object: string;
   status: RouterModelStatus;
 }
 
-/** `GET /models`'s answer (S-4.13). */
+/** `GET /models`'s answer. */
 export interface RouterModelList {
   object: string;
   data: RouterModel[];
 }
 
-/** A model's state as llama-server's router gives it (S-4.13). */
+/** A model's state as llama-server's router gives it. */
 export interface RouterModelStatus {
   value: string;
 }
 
-/** One scan folder in the report (S-19.18). */
+/** One scan folder in the status report. */
 export interface ScanFolder {
   path: string;
   subfolders: boolean;
@@ -1171,13 +1183,13 @@ export interface ScanFolder {
   models: string[];
 }
 
-/** Where a scan folder comes from (S-1.5, S-19.18). */
+/** Origin of a scan folder. */
 export type ScanFolderSource = "file" | "command_line";
 
-/** A scan folder's status (S-19.18). */
+/** Scan folder inspection status. */
 export type ScanFolderStatus = "ok" | "missing" | "permission_denied" | "unreadable" | "partial" | "slow";
 
-/** One secret as `GET /admin/secrets` shows it (E-1.14). */
+/** One secret as `GET /admin/secrets` shows it. */
 export interface Secret {
   name: string;
   status: SecretStatus;
@@ -1188,7 +1200,7 @@ export interface Secret {
   pending: EntryPending | null;
 }
 
-/** `GET /admin/secrets`' answer (E-1.14). */
+/** `GET /admin/secrets`' answer. */
 export interface SecretList {
   revision: string;
   secrets: Secret[];
@@ -1203,17 +1215,17 @@ export interface SecretRequest {
 /** A write's answers, for the OpenAPI document only. */
 export type SecretResult = SecretStaged | DryRunAnswer;
 
-/** A write's answer (E-1.6). */
+/** A write's answer. */
 export interface SecretStaged {
   staged: string[];
   revision: string;
   secret: Secret;
 }
 
-/** A secret's state (S-2.12). */
+/** A secret's state. */
 export type SecretStatus = "set" | "missing" | "reenter";
 
-/** One setting of a section (E-1.7): its entry as `GET /admin/config` gives it, and its staged value when a staged edit changes it. */
+/** One setting of a section: its entry as `GET /admin/config` gives it, and its staged value when a staged edit changes it. */
 export interface SectionSetting {
   default: string | number | boolean | null | unknown[] | Record<string, unknown>;
   source: Source;
@@ -1236,7 +1248,7 @@ export interface SectionSetting {
   xet_dir?: string;
 }
 
-/** One setting's entry in `GET /admin/config` (S-2.6). */
+/** One setting's entry in `GET /admin/config`. */
 export interface SettingEntry {
   default: string | number | boolean | null | unknown[] | Record<string, unknown>;
   source: Source;
@@ -1258,7 +1270,7 @@ export interface SettingEntry {
   xet_dir?: string;
 }
 
-/** `GET /admin/settings/{section}`'s answer (E-1.7). */
+/** `GET /admin/settings/{section}`'s answer. */
 export interface SettingsSection {
   revision: string;
   section: string;
@@ -1268,7 +1280,7 @@ export interface SettingsSection {
 /** A section write's answers, for the OpenAPI document only. */
 export type SettingsSectionResult = SettingsSectionStaged | DryRunAnswer;
 
-/** A section write's answer (E-1.6, E-1.7): the staged files and the section as it now reads. */
+/** A section write's answer: the staged files and the section as it now reads. */
 export interface SettingsSectionStaged {
   staged: string[];
   revision: string;
@@ -1279,13 +1291,12 @@ export interface SettingsSectionStaged {
 /** The section's settings by key, as get_config's config has them under the section (a key as "***", a new key's text or null). */
 export type SettingsSectionValues = Record<string, unknown>;
 
-/** `gpu_layers` as the settings write it. */
 export type ShownLayers = number | string;
 
-/** Where a setting's value comes from (S-2.2). */
+/** Where a setting's value comes from. */
 export type Source = "command_line" | "file" | "environment" | "stored" | "default";
 
-/** One log source (S-21.5). */
+/** One log source. */
 export interface Source2 {
   id: string;
   family: Family;
@@ -1296,21 +1307,21 @@ export interface Source2 {
   is_current: boolean;
 }
 
-/** A live-transcription model's entry (S-9.3, C-5.1): exactly these three fields, with no `context`, so the Harness client skips it (C-5.2). */
+/** A live-transcription model's entry: exactly these three fields, with no `context`, so the Harness client skips it. */
 export interface SpeechModelListEntry {
   id: string;
   object: string;
   kind: string;
 }
 
-/** `speech` in `/admin/status`, in the existing Gateway's shape (S-23.6). */
+/** `speech` in `/admin/status`, in the existing Gateway's shape. */
 export interface SpeechStatus {
   configured: boolean;
   ready: boolean;
   gpu: boolean;
 }
 
-/** `PUT /admin/config`'s answer (S-2.7). */
+/** `PUT /admin/config`'s answer. */
 export interface StageAnswer {
   staged: string[];
   revision: string;
@@ -1324,10 +1335,10 @@ export interface StageRequest {
   force?: boolean | null;
 }
 
-/** `PUT /admin/config`'s answers, for the OpenAPI document only: the staged files, or a dry run's changes (E-1.4). */
+/** `PUT /admin/config`'s answers, for the OpenAPI document only: the staged files, or a dry run's changes. */
 export type StageResult = StageAnswer | DryRunAnswer;
 
-/** Who staged a change (E-1.15), as the change log's `by` (E-1.19). */
+/** Who staged a change, as the change log's `by`. */
 export interface StagedBy {
   kind: StagedByKind;
   name: string | null;
@@ -1337,7 +1348,7 @@ export interface StagedBy {
 /** Who a caller is (E-1.19's `kind`). */
 export type StagedByKind = "page" | "gateway_key" | "named_key";
 
-/** One change a staged edit makes (S-2.8). */
+/** One change a staged edit makes. */
 export interface StagedChange {
   path: string;
   running: string | number | boolean | null | unknown[] | Record<string, unknown>;
@@ -1352,34 +1363,34 @@ export interface StagedChange {
 /** How a change came (E-1.19's `via`). */
 export type StagedVia = "admin_api";
 
-/** The tunnel's state, as `GET /admin/config` reports it (S-3.21). */
+/** The tunnel's state, as `GET /admin/config` reports it. */
 export type State = "off" | "starting" | "running" | "failed";
 
-/** What a read found (S-21.6, S-21.9). */
+/** What a read found. */
 export type Status = "ok" | "empty" | "unreadable";
 
-/** Where a row stands (S-21.19). */
+/** Where a row stands. */
 export type Status2 = "running" | "completed" | "error" | "cancelled";
 
-/** The running command that started last (S-18.36). */
+/** The running command that started last. */
 export interface StatusActive {
   name: string;
   started_at: number;
 }
 
-/** Another running or waiting command (S-18.36). */
+/** Another running or waiting command. */
 export interface StatusPending {
   name: string;
   queued_at: number;
 }
 
-/** The command queue's running and waiting commands (S-18.36). */
+/** The command queue's running and waiting commands. */
 export interface StatusQueue {
   active: StatusActive | null;
   pending: StatusPending[];
 }
 
-/** `GET /admin/status`'s body: the contract's minimum (C-7.2), the fields of S-10.24, `speech` (S-23.6) and `version` (S-4.14). */
+/** `GET /admin/status`'s body: the contract's minimum, the fields of S-10.24, `speech` and `version`. */
 export interface StatusReport {
   profile: string | null;
   progress: ProgressSummary;
@@ -1400,7 +1411,7 @@ export interface StatusReport {
   co_residency: string;
 }
 
-/** One entry (E-1.13). */
+/** One entry. */
 export interface SttModel {
   revision: string;
   stt_model: NamedEntry;
@@ -1410,20 +1421,20 @@ export interface SttModel {
 /** A removal's answers, for the OpenAPI document only. */
 export type SttModelRemoveResult = SttModelRemovedStaged | DryRunAnswer;
 
-/** What a removal removed (E-1.13). */
+/** What a removal removed. */
 export interface SttModelRemoved {
   stt_model: string;
   profiles: string[];
 }
 
-/** A removal's answer (E-1.13). */
+/** A removal's answer. */
 export interface SttModelRemovedStaged {
   staged: string[];
   revision: string;
   removed: SttModelRemoved;
 }
 
-/** A write's answer (E-1.6). */
+/** A write's answer. */
 export interface SttModelStaged {
   staged: string[];
   revision: string;
@@ -1436,7 +1447,7 @@ export type SttModelValues = Record<string, unknown>;
 /** A write's answers, for the OpenAPI document only. */
 export type SttModelWriteResult = SttModelStaged | DryRunAnswer;
 
-/** The list (E-1.13). */
+/** The list. */
 export interface SttModels {
   revision: string;
   stt_models: NamedEntry[];
@@ -1445,7 +1456,7 @@ export interface SttModels {
 /** A read's answers. */
 export type SttModelsRead = SttModels | SttModel;
 
-/** `POST /admin/switch-profile`'s answer (C-7.3). */
+/** `POST /admin/switch-profile`'s answer. */
 export interface SwitchAnswer {
   profile: string | null;
   restart_required: boolean;
@@ -1456,7 +1467,7 @@ export interface SwitchRequest {
   name?: string | null;
 }
 
-/** `GET /admin/system`'s body (S-12.10). */
+/** `GET /admin/system`'s body. */
 export interface SystemReport {
   cpu: Cpu;
   ram: Ram | null;
@@ -1468,7 +1479,7 @@ export interface SystemReport {
   hub: string;
 }
 
-/** `thinking` in the model list (S-6.21, C-5.1). */
+/** `thinking` in the model list. */
 export type Thinking = "never" | "always" | "switchable";
 
 /** The model to unload (S-10.8). */
@@ -1477,7 +1488,7 @@ export interface UnloadRequest {
   force?: boolean;
 }
 
-/** `POST /admin/unload-model`'s answer (S-10.8). */
+/** `POST /admin/unload-model`'s answer. */
 export interface UnloadedModel {
   status: string;
   model: string;
@@ -1492,7 +1503,7 @@ export interface ValidateRequest {
   return_chat_template?: boolean;
 }
 
-/** `POST /admin/validate-model`'s answer (S-9.21). */
+/** `POST /admin/validate-model`'s answer. */
 export interface ValidatedModel {
   valid: boolean;
   message: string;
@@ -1513,7 +1524,7 @@ export interface ValidatedModel {
   busy: boolean;
 }
 
-/** One variable (S-2.3). */
+/** One variable. */
 export interface Variable {
   name: string;
   set: boolean;

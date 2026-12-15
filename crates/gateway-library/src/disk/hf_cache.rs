@@ -1,10 +1,10 @@
-//! The GGUF models in the Hugging Face cache (S-19.6), only ever read:
+//! The GGUF models in the Hugging Face cache, only ever read:
 //! nothing in the cache is created, written, renamed, locked or deleted,
 //! and Hugging Face is never asked.
 //!
 //! - **Repos:** the cache folder's entries in name order, at most
 //!   [`ENTRIES`] looked at, that are folders (not links) named
-//!   `models--<owner>--<name>` with a valid repo name (S-17.17's rule).
+//!   `models--<owner>--<name>` with a valid repo name.
 //! - **Snapshot:** the folder in `<repo>/snapshots` modified last (on a
 //!   tie, the greater path); older snapshots are not listed.
 //! - **Versions:** the `.gguf` files under the snapshot, labelled into
@@ -16,9 +16,9 @@
 //! read where it leads (its size), but a folder reached through a link is
 //! never entered. As a safety net, each folder inside a snapshot gives at
 //! most [`ENTRIES`] entries and is walked at most [`DEPTH`] folders down.
-//! A cache whose text names another computer or a device (S-2.18), or that
+//! A cache whose text names another computer or a device, or that
 //! is in another app's private folder, a system folder or a credential
-//! folder (S-2.19), is never read ([`readable`], checked when the library
+//! folder, is never read ([`readable`], checked when the library
 //! is made). A link, the cache folder itself included, is judged from its
 //! target's text before it is followed (`super::links`).
 
@@ -37,7 +37,7 @@ use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 use std::time::SystemTime;
-/// The most entries of the cache folder looked at (S-19.6), and of each
+/// The most entries of the cache folder looked at, and of each
 /// folder inside a snapshot.
 pub(crate) const ENTRIES: usize = 2_000;
 
@@ -52,11 +52,11 @@ pub(crate) struct CacheVersion {
     pub(crate) org: String,
     /// The repo's own name, as the folder spells it.
     pub(crate) repo: String,
-    /// The version's label (S-17.16).
+    /// The version's label.
     pub(crate) label: String,
     /// Its model files in the snapshot, first file first.
     pub(crate) files: Vec<PathBuf>,
-    /// The snapshot's projector, when it has one (S-17.16).
+    /// The snapshot's projector, when it has one.
     pub(crate) projector: Option<PathBuf>,
     /// Every file's size added up, the projector's included.
     pub(crate) size: u64,
@@ -65,7 +65,7 @@ pub(crate) struct CacheVersion {
 }
 
 impl CacheVersion {
-    /// `<org>/<repo>:<label>` (S-9.8).
+    /// `<org>/<repo>:<label>`.
     pub(crate) fn name(&self) -> String {
         format!("{}/{}:{}", self.org, self.repo, self.label)
     }
@@ -107,7 +107,7 @@ fn names(folder: &Path) -> Vec<String> {
 }
 
 /// The owner and name of the repo whose cache folder is named `folder`:
-/// `models--<owner>--<name>`, each part valid (S-17.17).
+/// `models--<owner>--<name>`, each part valid.
 fn repo_of(folder: &str) -> Option<(String, String)> {
     let rest = folder.strip_prefix("models--")?;
     let parts: Vec<&str> = rest.split("--").collect();
@@ -155,12 +155,12 @@ fn gguf_files(folder: &Path, prefix: &str, depth: usize, found: &mut Vec<RepoFil
             }
             continue;
         }
-        // macOS metadata files are left out of every list (S-19.45).
+        // macOS metadata files are left out of every list.
         let gguf = !crate::browse::is_metadata(&name)
             && Path::new(&name)
                 .extension()
                 .is_some_and(|extension| extension.eq_ignore_ascii_case("gguf"));
-        // A link is judged before it is followed (S-2.18, S-2.19).
+        // A link is judged before it is followed.
         let judged = !meta.file_type().is_symlink() || followable(&place);
         if gguf
             && judged
@@ -176,7 +176,7 @@ fn gguf_files(folder: &Path, prefix: &str, depth: usize, found: &mut Vec<RepoFil
     }
 }
 
-/// The versions in the snapshot `snapshot` of `org/repo` (S-19.6).
+/// The versions in the snapshot `snapshot` of `org/repo`.
 fn snapshot_versions(org: &str, repo: &str, snapshot: &Path) -> Vec<CacheVersion> {
     let mut files = Vec::new();
     gguf_files(snapshot, "", 0, &mut files);
@@ -218,7 +218,7 @@ pub(crate) fn blob_identity_of(target: &Path) -> Option<String> {
 }
 
 /// Whether a copy whose identity is `known` counts for a file listed with
-/// the SHA-256 `listed` (S-17.18): only a different known SHA-256 keeps it
+/// the SHA-256 `listed`: only a different known SHA-256 keeps it
 /// from counting.
 pub(crate) fn counts(listed: Option<&str>, known: Option<&str>) -> bool {
     match (listed, known) {
@@ -228,7 +228,7 @@ pub(crate) fn counts(listed: Option<&str>, known: Option<&str>) -> bool {
 }
 
 /// Finds a matching blob copy of `(org, repo)`'s `path` of exact `size` bytes
-/// in `cache` (`S-17.18`), skipping blobs whose SHA-256 differs from `sha256`
+/// in `cache`, skipping blobs whose SHA-256 differs from `sha256`
 /// and checking links before following them.
 #[must_use]
 pub fn cache_copy(
@@ -264,8 +264,8 @@ pub fn cache_copy(
         })
 }
 
-/// Every version in the cache at `cache`, repo by repo in name order
-/// (S-19.6); nothing when the cache may not be read.
+/// Every version in the cache at `cache`, repo by repo in name order;
+/// nothing when the cache may not be read.
 pub(crate) fn versions(cache: &Path) -> Vec<CacheVersion> {
     if !followable(cache) {
         return Vec::new();

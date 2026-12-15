@@ -3,7 +3,7 @@
 //! answers passed back are in `answers-tests.rs`.
 
 use crate::hf::Hf;
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::registry::Credential;
 use crate::http::registry::Found;
 use crate::http::registry::REFUSED_PATHS;
@@ -164,7 +164,7 @@ pub(super) async fn call(
     headers: &[(&str, &str)],
     credential: Credential,
 ) -> Response {
-    let gate = Arc::new(Gate {
+    let gate = Arc::new(AppState {
         hf: Arc::new(hf),
         ..crate::http::tests::gate(false)
     });

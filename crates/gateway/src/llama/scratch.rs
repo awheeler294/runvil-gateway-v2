@@ -1,5 +1,5 @@
 //! A folder per unit test inside the temporary folder, removed at the end
-//! and checked to be gone (R-40).
+//! and checked to be gone.
 
 use std::fs;
 use std::path::Path;

@@ -1,6 +1,5 @@
-//! Per-boot HMAC-SHA256 `loc:` location codes (`S-3.11`), `<path>` redaction
-//! (`S-3.9`, `S-3.10`), and public model name derivation (`S-9.9`).
-
+//! Per-boot HMAC-SHA256 `loc:` location codes, `<path>` redaction,
+//! and public model name derivation.
 use crate::error::LibraryError;
 pub use gateway_platform::{is_location_name as is_location, public_model_name as public_name};
 use hmac::{Hmac, KeyInit as _, Mac as _};
@@ -10,7 +9,7 @@ use std::fmt;
 
 const PATH: &str = "<path>";
 
-/// Per-boot HMAC-SHA256 key generating opaque `loc:` location codes (`S-3.11`).
+/// Per-boot HMAC-SHA256 key generating opaque `loc:` location codes.
 /// All fields are private and `Debug` redacts the secret.
 pub struct Codes([u8; 32]);
 
@@ -186,7 +185,7 @@ fn listed_after(chars: &[char], at: usize) -> Option<usize> {
 }
 
 /// Replaces every absolute path, `file:` URI, or path list in `text` with
-/// `<path>` (`S-3.10`).
+/// `<path>`.
 #[must_use]
 pub fn hide_paths(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();

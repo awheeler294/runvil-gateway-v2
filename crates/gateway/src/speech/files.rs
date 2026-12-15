@@ -1,4 +1,4 @@
-//! Getting the speech files (S-23.4): the speech runtime's builds
+//! Getting the speech files: the speech runtime's builds
 //! (`builds`) and which one this computer gets (`choice`); the runtime
 //! zip, the voice-activity model and the speech models. Nothing goes into
 //! the Hugging Face cache.
@@ -26,11 +26,11 @@ use reqwest::Url;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
-/// The voice-activity model (S-23.4).
+/// The voice-activity model.
 pub(crate) const VOICE_ACTIVITY: &str =
     "https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin";
 
-/// The voice-activity model's SHA-256 (S-23.4).
+/// The voice-activity model's SHA-256.
 pub(crate) const VOICE_ACTIVITY_SHA256: &str =
     "2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987";
 
@@ -190,17 +190,17 @@ pub(crate) const RELEASE: &str = "b4938";
 
 /// One build of the speech runtime.
 #[derive(Debug)]
-pub(crate) struct Build {
+pub(in crate::speech) struct Build {
     /// `<build>` in its address, such as `windows-x86_64`.
-    pub(crate) name: &'static str,
+    pub(in crate::speech) name: &'static str,
     /// The zip's SHA-256 pin.
-    pub(crate) sha256: &'static str,
+    pub(in crate::speech) sha256: &'static str,
     /// The library file in the zip that the Gateway opens.
-    pub(crate) library: &'static str,
+    pub(in crate::speech) library: &'static str,
 }
 
 impl Build {
-    /// Where the zip is fetched from (S-23.4).
+    /// Where the zip is fetched from.
     pub(crate) fn address(&self) -> String {
         format!(
             "https://github.com/cppalliance/runvil-gateway/releases/download/whisper-lib-{RELEASE}/whisper-{RELEASE}-{}.zip",
@@ -260,7 +260,7 @@ pub(crate) const LINUX_ARM: Build = Build {
 
 use crate::settings::Backend;
 
-/// The processor features every x86-64 build needs (S-23.4).
+/// The processor features every x86-64 build needs.
 const FEATURES: [&str; 6] = ["SSE4.2", "AVX", "AVX2", "BMI2", "FMA", "F16C"];
 
 /// The card kinds (compute capabilities) the Windows CUDA build runs on.
@@ -293,7 +293,7 @@ pub(crate) struct Look {
 }
 
 /// The build this computer gets for `backend`, or why there is none it
-/// can run. `nvidia-smi` is found through `tools` (S-12.3).
+/// can run. `nvidia-smi` is found through `tools`.
 pub(crate) fn chosen(backend: Backend, tools: &HardwareTools) -> Result<&'static Build, String> {
     choose(
         std::env::consts::OS,
@@ -357,7 +357,7 @@ fn pick(windows: bool, backend: Backend, look: impl FnOnce() -> Look) -> &'stati
 }
 
 /// Whether `auto` takes the CUDA build: a card is visible and every
-/// visible card suits it (PLAN-32.md, D9).
+/// visible card suits it.
 fn cuda_suits(windows: bool, look: &Look) -> bool {
     let driver = if windows { 580 } else { 570 };
     let cards = visible(look);

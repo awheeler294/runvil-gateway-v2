@@ -1,46 +1,9 @@
-//! The settings file, `gateway.toml`, found as C-12.1 says
-//! ([`crate::startup::config_file`]), in the format of SPEC section 2.
+//! `gateway.toml` configuration parser, `${NAME}` / `.env` expander, schema
+//! validator, first-run bootstrapper, and format-preserving staged-edit engine.
 //!
-//! On first run `<home>/.runvil/gateway.toml` is written with a fresh random
-//! key (C-12.1), the
-//! listen address `127.0.0.1:0`, `trust_loopback = true` and the profile
-//! `default` (C-12.1), selected in `gateway.state.toml` beside it, which loads the MVP's
-//! model [`FIRST_RUN_MODEL`] at a [`FIRST_RUN_CONTEXT`]-token context with its
-//! conversation memory at 8 bits ([`FIRST_RUN_MEMORY_FORMAT`]; PLAN.md,
-//! first-run settings), and the recommended speech models unless the
-//! installer declined them (C-3.11, S-23.3; [`first_run`]). An existing
-//! file is never overwritten. A file with no `[server] api_key` at all gets
-//! the Gateway's own key, saved encrypted ([`own_key()`], S-2.15; the saved
-//! keys: [`gateway_secrets::SecretStore`], S-2.13). Settings files are written safely
-//! (`gateway_platform::atomic_write`, S-2.33).
-//!
-//! Reading a file: its `${NAME}` references are resolved ([`expand`],
-//! S-2.3, with the `.env` beside it loaded first, [`dot_env`]); every
-//! section and key is checked against the spec's list ([`schema`],
-//! [`keys`], [`values`]: unknown ones, wrong kinds and ranges, S-2.4,
-//! S-2.5, S-2.32) and against the rules across entries ([`rules`]: names
-//! used twice, profiles, aliases, connections). Every problem is reported
-//! at once. Keys the spec accepts with no effect give a log line each.
-//!
-//! Of what is checked, the Gateway uses `[server] bind`, `api_key`,
-//! `trust_loopback` (S-3.2), `lan_access` and `lan_port` (S-2.28) and
-//! `max_request_mb` (S-2.29) (`server`), `[local] cache_dir`, `model_storage_dir` and
-//! `[hf] cache_dir` ([`folders`], S-2.16), `[local] llama_server_path`
-//! (S-13.1), `[hf] base_url` and `token` (S-2.25), each
-//! `[[local_model]]`'s `name`, `source` and its `sha256` pin (S-18.37,
-//! `pins`), `context`, `thinking` (S-6.21),
-//! `cache_type_k` and `cache_type_v` (S-11.8), `parallel`, `gpu_layers`,
-//! `flash_attention` and `n_predict` (S-11.5, S-11.6, S-10.29, S-11.25),
-//! `chat_template_file` (S-11.19, [`model_paths`]); `extra_args` and
-//! `chat_template` as far as [`model_edits`] checks them; and `kind`, `description`, `parallel_tool_calls`, `max_output` and
-//! `default_temperature` for the model list (S-9.2) ([`model`]),
-//! `[timeouts] load_stall_seconds` and `load_max_seconds` (S-1.11),
-//! `keepalive_seconds` (S-8.1), `first_token_seconds` (S-8.5) and
-//! `stream_stall_seconds` (S-8.6), and every `[[profile]]`, of which the
-//! one chosen at start loads its models ([`profiles`]), and the web search's
-//! section with its key (`web_search`, S-23.8), and `[stt]` with the
-//! speech models (`speech`, S-23.2, S-23.3). The other keys are read
-//! and checked, and used as their features are built.
+//! Validates every section, key, range, and cross-entry rule at once, persists
+//! files through `gateway_platform::atomic_write`, and applies live reloads
+//! behind [`apply::ApplyTargets`].
 
 pub(crate) mod apply;
 pub(crate) mod change_log;
@@ -90,16 +53,16 @@ use std::fmt;
 use std::net::SocketAddr;
 use std::path::Path;
 use std::path::PathBuf;
-/// `[server] max_request_mb` when left out (S-2.29).
+/// `[server] max_request_mb` when left out.
 pub(crate) const DEFAULT_MAX_REQUEST_MB: u64 = 64;
 
-/// `[local] stats_interval_seconds` when left out (S-2.23, S-21.25).
+/// `[local] stats_interval_seconds` when left out.
 pub(crate) const DEFAULT_STATS_INTERVAL_SECONDS: u64 = 10;
 
-/// The listen address when the file names none (S-2.21).
+/// The listen address when the file names none.
 pub(crate) const DEFAULT_BIND: &str = "127.0.0.1:0";
 
-/// The profile the first-run file defines and selects (C-12.1).
+/// The profile the first-run file defines and selects.
 pub(crate) const PROFILE: &str = "default";
 
 /// The model the first-run profile loads, named by its source (PLAN.md,
@@ -111,15 +74,15 @@ pub(crate) const FIRST_RUN_MODEL: &str = "Qwen/Qwen3-4B-GGUF:Q4_K_M";
 /// accepts).
 pub(crate) const FIRST_RUN_CONTEXT: u32 = 32_768;
 
-/// The first-run model's `cache_type_k` and `cache_type_v` (S-11.8): its
+/// The first-run model's `cache_type_k` and `cache_type_v`: its
 /// conversation memory at 8 bits (PLAN.md, the owner's decision of
 /// 2026-11-19).
 pub(crate) const FIRST_RUN_MEMORY_FORMAT: &str = "q8_0";
 
-/// Hugging Face's address when `[hf] base_url` is left out (S-2.25).
+/// Hugging Face's address when `[hf] base_url` is left out.
 pub(crate) const DEFAULT_HF_BASE_URL: &str = "https://huggingface.co";
 
-/// The Gateway's bearer key (C-10.1). Never shown by `Debug`.
+/// The Gateway's bearer key. Never shown by `Debug`.
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) struct ApiKey(String);
 
@@ -150,90 +113,87 @@ pub(crate) struct Settings {
     /// `[server] api_key`: the bearer key.
     pub(crate) api_key: ApiKey,
     /// `[server] trust_loopback`: whether programs on this computer may
-    /// use the routes S-3.2 lists without a key (C-10.2).
+    /// use the routes S-3.2 lists without a key.
     pub(crate) trust_loopback: bool,
     /// `[server] lan_port` while `[server] lan_access` is on: the port the
-    /// home-network listener takes (S-2.28); `None` while it is off.
+    /// home-network listener takes; `None` while it is off.
     pub(crate) home_network: Option<u16>,
-    /// `[local] llama_server_path`: the model server program to use
-    /// (S-13.1); `None` when left out or empty.
+    /// `[local] llama_server_path`: the model server program to use;
+    /// `None` when left out or empty.
     pub(crate) llama_server_path: Option<PathBuf>,
-    /// `[hf] base_url` without a trailing `/` (S-2.25).
+    /// `[hf] base_url` without a trailing `/`.
     pub(crate) hf_base_url: String,
-    /// `[hf] token`, when written and not blank (S-2.25). Never logged.
+    /// `[hf] token`, when written and not blank. Never logged.
     pub(crate) hf_token: Option<String>,
     /// The `[[local_model]]` entries, in the file's order.
     pub(crate) local_models: Vec<LocalModel>,
-    /// The `[[profile]]` entries, in the file's order (C-7.1).
+    /// The `[[profile]]` entries, in the file's order.
     pub(crate) profiles: Vec<self::profiles::Profile>,
-    /// The `[[alias]]` entries, in the file's order (S-9.12).
+    /// The `[[alias]]` entries, in the file's order.
     pub(crate) aliases: Vec<self::Alias>,
-    /// `[timeouts] load_stall_seconds` (S-1.11, S-2.22).
+    /// `[timeouts] load_stall_seconds`.
     pub(crate) load_stall_seconds: u64,
-    /// `[timeouts] load_max_seconds` (S-1.11, S-2.22).
+    /// `[timeouts] load_max_seconds`.
     pub(crate) load_max_seconds: u64,
-    /// `[timeouts] keepalive_seconds` (S-8.1, S-2.22).
+    /// `[timeouts] keepalive_seconds`.
     pub(crate) keepalive_seconds: u64,
-    /// `[timeouts] first_token_seconds` (S-8.5, S-2.22); 0 = no limit.
+    /// `[timeouts] first_token_seconds`; 0 = no limit.
     pub(crate) first_token_seconds: u64,
-    /// `[timeouts] stream_stall_seconds` (S-8.6, S-2.22).
+    /// `[timeouts] stream_stall_seconds`.
     pub(crate) stream_stall_seconds: u64,
-    /// `[local] cache_dir`, `model_storage_dir` and `[hf] cache_dir`
-    /// (S-2.16, S-2.17).
+    /// `[local] cache_dir`, `model_storage_dir` and `[hf] cache_dir`.
     pub(crate) folders: Folders,
-    /// `[local] embedding_model` as written, for the hidden models (S-19.5).
+    /// `[local] embedding_model` as written, for the hidden models.
     pub(crate) embedding_model: Option<String>,
-    /// `[server] max_request_mb` in bytes: the largest request body
-    /// (S-2.29).
+    /// `[server] max_request_mb` in bytes: the largest request body.
     pub(crate) request_limit: usize,
     /// `[server] cors_origins`: the websites allowed to call the Gateway
-    /// from a browser (S-3.19).
+    /// from a browser.
     pub(crate) cors_origins: Vec<String>,
-    /// `[server] public_tunnel`: the public address through Cloudflare
-    /// (S-3.21), off unless the owner turns it on.
+    /// `[server] public_tunnel`: the public address through Cloudflare,
+    /// off unless the owner turns it on.
     pub(crate) public_tunnel: bool,
-    /// One line for each key set that is accepted with no effect (S-2.5),
+    /// One line for each key set that is accepted with no effect,
     /// for the log at start-up.
     pub(crate) notes: Vec<String>,
-    /// The keys saved from the Settings page as read at start-up (S-2.13),
-    /// with those that must be entered again (S-2.14), kept for the page.
+    /// The keys saved from the Settings page as read at start-up,
+    /// with those that must be entered again, kept for the page.
     pub(crate) saved: gateway_secrets::Saved,
     /// The file as written at start-up, before its references were
-    /// resolved, for `GET /admin/config` (S-2.6).
+    /// resolved, for `GET /admin/config`.
     pub(crate) written: self::view::Written,
-    /// `[server] log_level` (E-1.23): how much the log records unless
+    /// `[server] log_level`: how much the log records unless
     /// `RUST_LOG` decides.
     pub(crate) log_level: tracing::level_filters::LevelFilter,
-    /// The connections and online models (S-16.1, S-16.2).
+    /// The connections and online models.
     pub(crate) online: self::online::Online,
-    /// `[server] cloud_models_url` (E-1.23).
+    /// `[server] cloud_models_url`.
     pub(crate) cloud_models_url: Option<String>,
-    /// The web search `[tools.web_search]` sets up (S-23.8); `None` without it.
+    /// The web search `[tools.web_search]` sets up; `None` without it.
     pub(crate) web_search: Option<self::WebSearch>,
-    /// `[server] request_monitor`: whether chats are recorded (S-21.14).
+    /// `[server] request_monitor`: whether chats are recorded.
     pub(crate) request_monitor: bool,
-    /// `[local] stats_interval_seconds`: the speed lines' interval; 0 = off
-    /// (S-2.23, S-21.25).
+    /// `[local] stats_interval_seconds`: the speed lines' interval; 0 = off.
     pub(crate) stats_interval_seconds: u64,
     /// `[local] pin_in_memory` and `reserve_ram`: how model files are held
-    /// in memory (S-2.23, S-11.10).
+    /// in memory.
     pub(crate) hold: Hold,
-    /// The other `[local]` loading keys (S-2.23).
+    /// The other `[local]` loading keys.
     pub(crate) loading: Loading,
-    /// `[stt]` (S-23.2).
+    /// `[stt]`.
     pub(crate) stt: self::Stt,
-    /// The `[[stt_model]]` entries, in the file's order (S-23.3).
+    /// The `[[stt_model]]` entries, in the file's order.
     pub(crate) stt_models: Vec<self::SpeechModel>,
 }
 
-/// Gives the Gateway's own key when the settings file has none (S-2.15);
+/// Gives the Gateway's own key when the settings file has none;
 /// asked only once the file passes every check.
-pub(crate) type OwnKey<'a> = &'a mut dyn FnMut() -> Result<ApiKey, SettingsError>;
+type OwnKey<'a> = &'a mut dyn FnMut() -> Result<ApiKey, SettingsError>;
 
 impl Settings {
-    /// The `[[local_model]]` entries the profile `profile` names, in order
-    /// (S-1.2); empty with no profile or no such profile. The speech models
-    /// it names (S-23.3) are left out: speech loads on its own (S-23.5).
+    /// The `[[local_model]]` entries the profile `profile` names, in order;
+    /// empty with no profile or no such profile. The speech models
+    /// it names are left out: speech loads on its own.
     pub(crate) fn start_up_models(&self, profile: Option<&str>) -> Vec<String> {
         self.profiles
             .iter()
@@ -305,9 +265,9 @@ struct Local {
 /// one over 1 MiB cannot be read.
 /// `earlier` are problems found before the file was read (its `.env`
 /// file's, S-2.3), reported with the file's own.
-/// `speech` gives the installer's speech choice (C-3.11); it is asked only
+/// `speech` gives the installer's speech choice; it is asked only
 /// when the first-run file is written. `own_key` gives the key when the
-/// file has none (S-2.15).
+/// file has none.
 pub(crate) fn load_or_create(
     path: &Path,
     temp: &Path,
@@ -317,7 +277,7 @@ pub(crate) fn load_or_create(
     own_key: OwnKey<'_>,
 ) -> Result<(Settings, bool), SettingsError> {
     // Another computer, a device or a drive letter with no device now is
-    // never touched (S-2.18); past 1 MiB the file is not read.
+    // never touched; past 1 MiB the file is not read.
     settings_file_place(path)?;
     let created = if !may_create || path.exists() {
         false
@@ -346,7 +306,7 @@ pub(crate) fn parse(path: &Path, text: &str) -> Result<Settings, SettingsError> 
 /// Reads and checks the settings in `text`, read from `path`, with
 /// `${NAME}` references resolved through `var`; `problems` holds those
 /// found before (S-2.3's `.env` lines), reported with the file's own.
-/// With no `[server] api_key` at all, the key is `own_key`'s (S-2.15).
+/// With no `[server] api_key` at all, the key is `own_key`'s.
 pub(crate) fn parse_with(
     path: &Path,
     text: &str,
@@ -357,7 +317,7 @@ pub(crate) fn parse_with(
     parse_against(path, text, var, problems, own_key, None)
 }
 
-/// [`parse_with`] for a staged edit (S-2.7): each model's `extra_args` and
+/// [`parse_with`] for a staged edit: each model's `extra_args` and
 /// `chat_template` are compared with `on_disk`, the file on disk now with
 /// its references resolved, as [`model_edits`] says.
 pub(crate) fn parse_against(
@@ -406,7 +366,7 @@ pub(crate) fn parse_against(
     );
     let timeouts = document.timeouts.checked(&mut problems);
     // A problem two checks both find is said once. Messages and notes quote
-    // values as written, never what a reference gave (S-2.12).
+    // values as written, never what a reference gave.
     problems.dedupe();
     let used = self::dot_env::used(&[written.table()], var);
     problems.rewrite(|message| self::dot_env::written_back(message, &used));
@@ -449,7 +409,7 @@ pub(crate) fn parse_against(
             cloud_models_url: server.cloud_models_url,
             web_search: self::WebSearch::of(document.tools.as_ref()),
             request_monitor: server.request_monitor,
-            // A value below 0 is a problem already (S-2.23).
+            // A value below 0 is a problem already.
             stats_interval_seconds: document
                 .local
                 .stats_interval_seconds
@@ -537,7 +497,7 @@ fn checked_document(
     self::online::check(&table, on_disk, &kept, problems);
     model_edits::check(&table, on_disk, &kept, problems);
     // Read after the references are resolved: the message quotes them as
-    // written (S-2.12).
+    // written.
     let used = expand::used(&[written.table()], var);
     let document: Document =
         toml::Value::Table(table)
@@ -588,22 +548,22 @@ pub(crate) enum SettingsError {
         /// What the TOML reader said.
         message: String,
     },
-    /// The file's own path names another computer or a device (S-2.18):
+    /// The file's own path names another computer or a device:
     /// S-2.18's message.
     #[error("{0}")]
     Refused(String),
-    /// The file breaks the checks (S-2.4's message form).
+    /// The file breaks the checks.
     #[error("in config file {}: {} problem(s): {}", path.display(), problems.len(), problems.joined())]
     Invalid {
         /// The file.
         path: PathBuf,
-        /// Every problem found, each where it is (E-1.5).
+        /// Every problem found, each where it is.
         problems: Problems,
     },
 }
 
 /// Whether the key `piece` (as written, maybe quoted) names a table whose
-/// values are keys: `headers` or `env` (OVERNIGHT-DECISIONS.md 397).
+/// values are keys: `headers` or `env`.
 fn holds_keys(piece: &str) -> bool {
     self::view::holds_keys(piece.trim().trim_matches(['"', '\'']))
 }
@@ -629,12 +589,12 @@ fn pieces_of<'a>(value: &'a str, in_table: bool, pieces: &mut Vec<&'a str>) {
 /// `message` with every value written for an `api_key` or a `token` (the
 /// Hugging Face token), or in a `headers` or `env` table, in `text`
 /// replaced by `<redacted>`, so a TOML error that quotes a wrongly written
-/// secret never shows it (S-3.15). Each piece of such a value (between
+/// secret never shows it. Each piece of such a value (between
 /// quotes, brackets, commas and spaces) is hidden, longest first; the
 /// names in a `headers` or `env` table stay.
 pub(crate) fn hide_written_keys(message: &str, text: &str) -> String {
     let mut pieces: Vec<&str> = Vec::new();
-    // Whether the lines are in a `[... .headers]` or `[... .env]` table.
+    // Whether the lines are in a `[....headers]` or `[....env]` table.
     let mut in_keys = false;
     for line in text.lines() {
         let trimmed = line.trim_start();
@@ -663,7 +623,7 @@ pub(crate) fn hide_written_keys(message: &str, text: &str) -> String {
 }
 
 use tracing::level_filters::LevelFilter;
-/// `[server] lan_port` when left out (S-2.28).
+/// `[server] lan_port` when left out.
 pub(crate) const DEFAULT_LAN_PORT: u16 = 8090;
 
 /// `[server]` as written.
@@ -693,23 +653,23 @@ pub(crate) struct CheckedServer {
     pub(crate) trust_loopback: bool,
     /// The home-network port while `lan_access` is on.
     pub(crate) home_network: Option<u16>,
-    /// How much the log records (E-1.23).
+    /// How much the log records.
     pub(crate) log_level: LevelFilter,
-    /// `cloud_models_url`, when written and not blank (E-1.23).
+    /// `cloud_models_url`, when written and not blank.
     pub(crate) cloud_models_url: Option<String>,
-    /// `request_monitor`, default true (S-2.21, S-21.14).
+    /// `request_monitor`, default true.
     pub(crate) request_monitor: bool,
-    /// `cors_origins`, default empty (S-3.19).
+    /// `cors_origins`, default empty.
     pub(crate) cors_origins: Vec<String>,
-    /// `public_tunnel`, default false (S-3.21).
+    /// `public_tunnel`, default false.
     pub(crate) public_tunnel: bool,
 }
 
 impl Server {
     /// Every value, defaulted and checked. Each problem is added to
     /// `problems`. A key not written at all is no problem: the Gateway then
-    /// uses its own (S-2.15).
-    pub(crate) fn checked(self, problems: &mut Problems) -> CheckedServer {
+    /// uses its own.
+    fn checked(self, problems: &mut Problems) -> CheckedServer {
         let bind_text = self.bind.as_deref().unwrap_or(DEFAULT_BIND);
         let bind = bind_text.trim().parse::<SocketAddr>().ok();
         if bind.is_none() {
@@ -763,19 +723,19 @@ impl Server {
     }
 }
 
-/// `[timeouts] load_stall_seconds` when left out (S-2.22).
+/// `[timeouts] load_stall_seconds` when left out.
 pub(crate) const DEFAULT_LOAD_STALL_SECONDS: u64 = 600;
 
-/// `[timeouts] load_max_seconds` when left out (S-2.22).
+/// `[timeouts] load_max_seconds` when left out.
 pub(crate) const DEFAULT_LOAD_MAX_SECONDS: u64 = 3600;
 
-/// `[timeouts] keepalive_seconds` when left out (S-2.22).
+/// `[timeouts] keepalive_seconds` when left out.
 pub(crate) const DEFAULT_KEEPALIVE_SECONDS: u64 = 5;
 
-/// `[timeouts] first_token_seconds` when left out (S-2.22): 20 minutes.
+/// `[timeouts] first_token_seconds` when left out: 20 minutes.
 pub(crate) const DEFAULT_FIRST_TOKEN_SECONDS: u64 = 1200;
 
-/// `[timeouts] stream_stall_seconds` when left out (S-2.22): 2 minutes.
+/// `[timeouts] stream_stall_seconds` when left out: 2 minutes.
 pub(crate) const DEFAULT_STREAM_STALL_SECONDS: u64 = 120;
 
 /// `[timeouts]` as written.
@@ -784,7 +744,7 @@ pub(crate) const DEFAULT_STREAM_STALL_SECONDS: u64 = 120;
     clippy::struct_field_names,
     reason = "the fields are the settings file's key names (S-2.22)"
 )]
-pub(crate) struct Timeouts {
+struct Timeouts {
     load_stall_seconds: Option<i64>,
     load_max_seconds: Option<i64>,
     keepalive_seconds: Option<i64>,
@@ -794,7 +754,7 @@ pub(crate) struct Timeouts {
 
 /// `[timeouts]` defaulted and checked, in seconds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct CheckedTimeouts {
+struct CheckedTimeouts {
     pub(crate) load_stall: u64,
     pub(crate) load_max: u64,
     pub(crate) keepalive: u64,
@@ -805,7 +765,7 @@ pub(crate) struct CheckedTimeouts {
 
 impl Timeouts {
     /// Every value, defaulted and checked; each problem is added to
-    /// `problems` (S-2.4).
+    /// `problems`.
     pub(crate) fn checked(&self, problems: &mut Problems) -> CheckedTimeouts {
         let mut get = |key, value, default| at_least_one(key, value, default, problems);
         let load_stall = get(
@@ -850,7 +810,7 @@ impl Timeouts {
 }
 
 /// `[timeouts] <key>`: `value`, or `default` when left out; a value below 1
-/// is a problem (S-2.4) and gives `default`.
+/// is a problem and gives `default`.
 fn at_least_one(key: &str, value: Option<i64>, default: u64, problems: &mut Problems) -> u64 {
     match value.map(u64::try_from) {
         None => default,
@@ -865,8 +825,8 @@ fn at_least_one(key: &str, value: Option<i64>, default: u64, problems: &mut Prob
     }
 }
 
-/// `[stt] whisper_backend` (S-23.2): which build of the speech runtime to
-/// use (S-23.4).
+/// `[stt] whisper_backend`: which build of the speech runtime to
+/// use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum Backend {
     /// The CUDA build when this computer can run it, else the CPU build.
@@ -878,7 +838,7 @@ pub(crate) enum Backend {
     Cuda,
 }
 
-/// `[stt]` in effect (S-23.2), each key's default when left out.
+/// `[stt]` in effect, each key's default when left out.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Stt {
     /// `window_seconds`: seconds of the latest audio in each pass.
@@ -895,7 +855,7 @@ impl Stt {
     /// `[stt]` as the checked `section` gives it; the defaults without one.
     pub(crate) fn of(section: Option<&Table>) -> Self {
         let get = |key: &str| section.and_then(|section| section.get(key));
-        // A value below 1 is a problem already (S-23.2).
+        // A value below 1 is a problem already.
         let whole = |key: &str, default: u64| {
             get(key)
                 .and_then(Value::as_integer)
@@ -924,7 +884,7 @@ impl Stt {
     }
 }
 
-/// A speech model's `role` (S-23.3).
+/// A speech model's `role`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Role {
     /// Transcribes while a take is still recording.
@@ -933,7 +893,7 @@ pub(crate) enum Role {
     Final,
 }
 
-/// One `[[stt_model]]` entry (S-23.3): what the speech load needs of it.
+/// One `[[stt_model]]` entry: what the speech load needs of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct SpeechModel {
     /// `name`: the name profiles use, and its `id` in the model list.
@@ -967,8 +927,8 @@ pub(crate) fn models(entries: &[Table]) -> Vec<SpeechModel> {
 }
 
 impl Settings {
-    /// The speech models the profile `profile` names, in its order
-    /// (S-23.3); empty with no profile or no such profile.
+    /// The speech models the profile `profile` names, in its order;
+    /// empty with no profile or no such profile.
     pub(crate) fn speech_models(&self, profile: Option<&str>) -> Vec<SpeechModel> {
         self.profiles
             .iter()
@@ -982,13 +942,13 @@ impl Settings {
 }
 
 use gateway_secrets::Saved;
-/// The saved key's setting (S-2.13).
+/// The saved key's setting.
 pub(crate) const SEARCH_KEY: &str = "tools.web_search.api_key";
 
-/// `base_url` when left out (S-23.8).
+/// `base_url` when left out.
 pub(crate) const DEFAULT_BASE_URL: &str = "https://api.search.brave.com/res/v1";
 
-/// The search provider (S-23.8).
+/// The search provider.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Provider {
     /// Brave Search.
@@ -998,11 +958,11 @@ pub(crate) enum Provider {
 /// The search in effect. Its key is never shown by `Debug`.
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) struct WebSearch {
-    /// `provider`: only Brave (S-23.8).
+    /// `provider`: only Brave.
     pub(crate) provider: Provider,
     /// `base_url` without surrounding spaces or a trailing `/`.
     pub(crate) base_url: String,
-    /// The key in effect (S-2.2); `None` when there is none.
+    /// The key in effect; `None` when there is none.
     pub(crate) api_key: Option<String>,
     /// `default_count`: results when a request gives no `count`.
     pub(crate) default_count: u32,
@@ -1075,7 +1035,7 @@ impl Settings {
     /// Takes `saved`, the keys saved from the Settings page as just read
     /// (at start-up or after an apply, S-2.13), into these settings: each
     /// connection and the web search with no key in the file uses its
-    /// saved key when it can be read (S-2.2, S-2.14).
+    /// saved key when it can be read.
     pub(crate) fn fill_saved(&mut self, saved: Saved) {
         self.online.fill_saved(&saved);
         if let Some(search) = &mut self.web_search
@@ -1090,7 +1050,7 @@ impl Settings {
     }
 
     /// The provider keys in effect: each connection's and the web
-    /// search's, for the log to hide (S-3.15).
+    /// search's, for the log to hide.
     pub(crate) fn provider_keys(&self) -> Vec<&str> {
         self.online
             .endpoints

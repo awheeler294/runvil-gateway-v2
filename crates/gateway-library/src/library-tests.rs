@@ -307,7 +307,7 @@ async fn s9_17_a_bad_or_missing_file_leaves_the_values_unknown() {
     let bad = serde_json::to_value(&bad).unwrap();
     assert_eq!(bad["native_context"], json!(null));
     assert_eq!(bad["quant"], json!("Q4_0"));
-    // An unknown maximum: 32,768, as S-11.4 reads (OVERNIGHT-DECISIONS.md 162).
+    // An unknown maximum: 32,768, as S-11.4 reads.
     assert_eq!(bad["load_settings"]["context"], json!(32_768));
     let missing = Arc::clone(&library)
         .details("missing".to_owned())

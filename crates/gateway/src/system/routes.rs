@@ -1,8 +1,7 @@
-//! The route the system area signs up: `GET /admin/system` (S-12.10), for
-//! this computer only (C-10.4, S-3.4), with the key or the sign-in cookie
-//! (S-3.6). Only the sign-in cookie sees the disk reading's folder (S-3.9).
-
-use crate::http::Gate;
+//! The route the system area signs up: `GET /admin/system`, for
+//! this computer only, with the key or the sign-in cookie.
+//! Only the sign-in cookie sees the disk reading's folder.
+use crate::http::AppState;
 use crate::http::error::json;
 use crate::http::registry::Access;
 use crate::http::registry::Credential;
@@ -57,8 +56,8 @@ static SYSTEM: Route = Route {
     },
 };
 
-/// `GET /admin/system`: the computer and its cards (S-12.10).
-fn system(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/system`: the computer and its cards.
+fn system(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
     let paths = parts.extensions.get::<Credential>() == Some(&Credential::Cookie);
     Box::pin(async move {

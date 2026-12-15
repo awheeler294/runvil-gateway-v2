@@ -1,5 +1,5 @@
 //! Shared provider translation trait, streaming chunk builders, and SSE stream
-//! driver (S-16.16, S-16.17, S-16.19 to S-16.23).
+//! driver.
 
 use crate::error::ProviderError;
 pub(crate) use crate::sse::SseEvent;
@@ -85,7 +85,7 @@ impl<P: Provider> ProviderStream<P> {
 }
 
 /// A provider's error inside a translated stream, written out in the contract's
-/// shape (S-16.22): `message`, and the `type` and `code` of S-16.21's rule for
+/// shape: `message`, and the `type` and `code` of S-16.21's rule for
 /// the HTTP status `status` the error counts as.
 pub(crate) fn error_event(message: &str, status: u16) -> String {
     let (kind, code) = match status {
@@ -131,7 +131,7 @@ pub(crate) fn texts(content: Option<&Value>) -> String {
 }
 
 /// The OpenAI `usage` for a provider's input and output token counts, a missing
-/// one being 0 (S-16.16, S-16.19).
+/// one being 0.
 pub(crate) fn usage(input: Option<u64>, output: Option<u64>) -> Value {
     let (prompt, completion) = (input.unwrap_or(0), output.unwrap_or(0));
     json!({
@@ -142,7 +142,7 @@ pub(crate) fn usage(input: Option<u64>, output: Option<u64>) -> Value {
 }
 
 /// One chunk of the stream `id`, made at `created` for the public model `model`,
-/// with `delta` and `finish`, written out (S-16.17, S-16.20).
+/// with `delta` and `finish`, written out.
 pub(crate) fn chunk(
     id: &str,
     created: u64,
@@ -172,7 +172,7 @@ pub(crate) fn usage_chunk(id: &str, created: u64, model: &str, usage: &Value) ->
 }
 
 /// A provider's `error` object inside a stream as one event in the contract's
-/// shape (S-16.22): its message (default `provider error`), and the type and
+/// shape: its message (default `provider error`), and the type and
 /// code for its numeric `code`, else for its name: Anthropic's `type`, or
 /// Google's `status` (question 3's recommendation).
 pub(crate) fn stream_error(error: Option<&Value>) -> String {

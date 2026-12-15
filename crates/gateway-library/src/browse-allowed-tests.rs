@@ -1,5 +1,5 @@
 //! Drive roots come from a made-up table of drives ([`FakeDrives`]); no real
-//! drive is listed, asked about or looked at (PLAN-22.md question 2).
+//! drive is listed, asked about or looked at.
 
 use super::{FakeDrives, Folders, Setup, inside, places};
 use crate::disk::others::OtherApps;
@@ -76,7 +76,7 @@ fn s19_21_s19_23_allowed_places_and_suggestions() {
     for folder in [&home, &hub, &lm, &models, &scan, &system, &cache, &ollama] {
         fs::create_dir_all(folder).unwrap();
     }
-    // Named as text only, never made (PLAN-22.md question 3).
+    // Named as text only, never made.
     let private = scratch.join(".unsloth").join("models");
     let setup = Setup {
         folders: Folders {

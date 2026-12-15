@@ -1,4 +1,3 @@
-use crate::http::Gate;
 use crate::http::tests::call;
 use crate::http::tests::gate;
 use axum::body::Body;
@@ -35,10 +34,12 @@ const CHALLENGE: &str = "what do ya want for nothing?";
 #[tokio::test]
 async fn s3_17_s3_2_a_program_here_gets_the_proof_without_a_key_whatever_trust_says() {
     for trust_loopback in [true, false] {
-        let gate = Arc::new(Gate {
+        let gate = Arc::new(crate::http::tests::gate_with(
+            8081,
+            true,
             trust_loopback,
-            ..gate(true)
-        });
+            Arc::new(gateway_secrets::NamedKeys::for_tests()),
+        ));
         let sent = json!({"challenge": CHALLENGE}).to_string();
         for headers in [
             &[][..],
@@ -68,7 +69,7 @@ async fn s3_17_s3_2_a_program_here_gets_the_proof_without_a_key_whatever_trust_s
 #[tokio::test]
 async fn s3_17_s3_1_s3_4_s3_19_who_is_refused() {
     let gate = Arc::new(gate(true));
-    gate.allowed_sites.set(&["http://app.example".to_owned()]);
+    gate.allowed_sites().set(&["http://app.example".to_owned()]);
     let sent = json!({"challenge": CHALLENGE}).to_string();
     // Another computer: the bare 403, with or without the key (S-3.4).
     for headers in [&[][..], &[("authorization", "Bearer the-key")][..]] {

@@ -1,13 +1,13 @@
-//! The routes the library area signs up: `GET /admin/library` (S-9.7),
-//! `GET /admin/model-info?model=` (S-9.17) and `GET /admin/orphans`
-//! (S-19.27), for this computer only (C-10.4, S-3.4), with the key or the
-//! sign-in cookie (S-3.6); model details for a Hugging Face repo that is no
+//! The routes the library area signs up: `GET /admin/library`,
+//! `GET /admin/model-info?model=` and `GET /admin/orphans`,
+//! for this computer only, with the key or the
+//! sign-in cookie; model details for a Hugging Face repo that is no
 //! local model ask Hugging Face (`super::repo`, S-9.18); and
-//! `GET /admin/model-chat-template?model=` (S-9.19), for any computer with
-//! either. Only the sign-in cookie sees paths (S-3.9).
+//! `GET /admin/model-chat-template?model=`, for any computer with
+//! either. Only the sign-in cookie sees paths.
 
 use crate::hf::TOKEN_PARAMETER;
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::error::ApiError;
 use crate::http::error::ErrorType;
 use crate::http::error::json;
@@ -120,8 +120,8 @@ pub(crate) struct Listed {
     models: Vec<Row>,
 }
 
-/// `GET /admin/library`: every local model (S-9.7), read from the disk now.
-fn library(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/library`: every local model, read from the disk now.
+fn library(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
     let paths = parts.extensions.get::<Credential>() == Some(&Credential::Cookie);
     Box::pin(async move {
@@ -135,9 +135,9 @@ fn library(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     })
 }
 
-/// `GET /admin/model-info?model=`: one local model's details (S-9.17), or
-/// what Hugging Face says about a repo that is no local model (S-9.18).
-fn model_info(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/model-info?model=`: one local model's details, or
+/// what Hugging Face says about a repo that is no local model.
+fn model_info(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
     let credential = parts.extensions.get::<Credential>().copied();
     let given = query_value(parts.uri.query().unwrap_or_default(), "model")
@@ -146,14 +146,14 @@ fn model_info(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
         let Some(given) = given else {
             return ApiError::malformed("`model` is required").into_response();
         };
-        // An online model, by its name or an alias of it (S-9.10, S-9.11).
+        // An online model, by its name or an alias of it.
         let alias = gate.library.alias_model(&given);
         let online = |name: &str| gate.chat.providers.has(name);
         if online(&given) || alias.as_deref().is_some_and(online) {
             return crate::chat::online::not_local(&given, false).into_response();
         }
-        // An alias whose model matches nothing names that model (S-9.10);
-        // it is never asked of Hugging Face (decision 4 of 16.37).
+        // An alias whose model matches nothing names that model;
+        // it is never asked of Hugging Face.
         let repo = alias
             .is_none()
             .then(|| crate::library::shape(&given))
@@ -168,10 +168,10 @@ fn model_info(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
                 serde_json::to_vec(&details).unwrap_or_default(),
             ),
             Err(reason) => failed(&format!("reading the model's details failed: {reason}")),
-            // Only once no local model matched (S-9.18).
+            // Only once no local model matched.
             Ok(None) if let Some(repo) = repo => {
                 // S-17.5's token; a bad header is 400 before anything is
-                // sent (decision 2 of 16.37).
+                // sent.
                 let token = match gate.hf.token(&parts.headers, credential.as_ref()) {
                     Ok(token) => token,
                     Err(error) => return error.into_response(),
@@ -189,7 +189,7 @@ fn model_info(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
             Ok(None) => ApiError::new(
                 StatusCode::NOT_FOUND,
                 ErrorType::InvalidRequest,
-                "model_not_found",
+                crate::http::error::ErrorCode::ModelNotFound,
                 format!("The model `{missing}` does not exist."),
             )
             .into_response(),
@@ -238,10 +238,10 @@ static MODEL_CHAT_TEMPLATE: Route = Route {
     },
 };
 
-/// `GET /admin/model-chat-template`'s answer (S-9.19).
+/// `GET /admin/model-chat-template`'s answer.
 #[derive(Serialize, JsonSchema)]
 #[schemars(rename = "ModelChatTemplate")]
-pub(crate) struct ChatTemplate {
+pub(in crate::library) struct ChatTemplate {
     /// The name as given.
     model: String,
     /// The template stored in the model's file, or `null`.
@@ -249,8 +249,8 @@ pub(crate) struct ChatTemplate {
 }
 
 /// `GET /admin/model-chat-template?model=`: a local model's built-in chat
-/// template (S-9.19), from any computer with the key or the cookie (S-3.4).
-fn model_chat_template(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// template, from any computer with the key or the cookie.
+fn model_chat_template(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
     let given = query_value(parts.uri.query().unwrap_or_default(), "model")
         .filter(|model| !model.is_empty());
@@ -258,7 +258,7 @@ fn model_chat_template(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, 
         let Some(given) = given else {
             return ApiError::malformed("`model` is required").into_response();
         };
-        // An online model, by its name or an alias of it (S-9.10, S-9.11).
+        // An online model, by its name or an alias of it.
         let alias = gate.library.alias_model(&given);
         let online = |name: &str| gate.chat.providers.has(name);
         if online(&given) || alias.as_deref().is_some_and(online) {
@@ -315,20 +315,20 @@ static ORPHANS: Route = Route {
     },
 };
 
-/// `GET /admin/orphans`'s answer (S-19.27).
+/// `GET /admin/orphans`'s answer.
 #[derive(Serialize, JsonSchema)]
 #[schemars(rename = "Orphans")]
-pub(crate) struct Orphans {
+pub(in crate::library) struct Orphans {
     /// The unused companion files: always empty.
     orphans: Vec<Map<String, Value>>,
     /// The bytes they take: always 0.
     total_bytes: u64,
 }
 
-/// `GET /admin/orphans` (S-19.27, C-8.5): companion files are the shared
+/// `GET /admin/orphans`: companion files are the shared
 /// parts of image and video models, which the Gateway does not list, so
 /// the list is always empty and nothing is ever removed.
-fn orphans(_gate: Arc<Gate>, _request: Request) -> BoxFuture<'static, Response> {
+fn orphans(_gate: Arc<AppState>, _request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let body = Orphans {
             orphans: Vec::new(),
@@ -348,7 +348,7 @@ fn failed(message: &str) -> Response {
     ApiError::new(
         StatusCode::INTERNAL_SERVER_ERROR,
         ErrorType::Server,
-        "blocking_task_failed",
+        crate::http::error::ErrorCode::BlockingTaskFailed,
         message,
     )
     .into_response()
@@ -443,7 +443,7 @@ static BROWSE: Route = Route {
     },
 };
 
-/// `GET /admin/folders/suggested`'s answer (S-19.20).
+/// `GET /admin/folders/suggested`'s answer.
 #[derive(Serialize, JsonSchema)]
 #[schemars(inline)]
 struct Suggested {
@@ -456,12 +456,12 @@ fn not_browsable(message: String) -> ApiError {
     ApiError::new(
         StatusCode::FORBIDDEN,
         ErrorType::Authentication,
-        "folder_not_browsable",
+        crate::http::error::ErrorCode::FolderNotBrowsable,
         message,
     )
 }
 
-/// `refusal`'s answer (S-19.22).
+/// `refusal`'s answer.
 pub(crate) fn browse_refused(refusal: Refusal) -> ApiError {
     match refusal {
         Refusal::Network => not_browsable(
@@ -471,7 +471,7 @@ pub(crate) fn browse_refused(refusal: Refusal) -> ApiError {
         Refusal::Missing(path) => ApiError::new(
             StatusCode::NOT_FOUND,
             ErrorType::InvalidRequest,
-            "folder_not_found",
+            crate::http::error::ErrorCode::FolderNotFound,
             format!("Path does not exist: {path}"),
         ),
         Refusal::NotAllowed => not_browsable(
@@ -484,14 +484,14 @@ pub(crate) fn browse_refused(refusal: Refusal) -> ApiError {
         Refusal::NotFolder(path) => ApiError::new(
             StatusCode::BAD_REQUEST,
             ErrorType::InvalidRequest,
-            "invalid_folder",
+            crate::http::error::ErrorCode::InvalidFolder,
             format!("Not a directory: {path}"),
         ),
         Refusal::Denied(path) => not_browsable(format!("Permission denied reading {path}")),
         Refusal::Unreadable(path) => ApiError::new(
             StatusCode::INTERNAL_SERVER_ERROR,
             ErrorType::Server,
-            "folder_read_error",
+            crate::http::error::ErrorCode::FolderReadError,
             format!("Could not read {path}"),
         ),
         Refusal::Task(reason) => ApiError::task_failed("reading the disk", &reason),
@@ -499,7 +499,7 @@ pub(crate) fn browse_refused(refusal: Refusal) -> ApiError {
 }
 
 /// `show_hidden` as given: `true` or `1`, `false` or `0`, any letter case;
-/// false when not given; else 400 `malformed_request` (S-19.22).
+/// false when not given; else 400 `malformed_request`.
 pub(crate) fn show_hidden(given: Option<&str>) -> Result<bool, ApiError> {
     match given {
         None => Ok(false),
@@ -511,8 +511,8 @@ pub(crate) fn show_hidden(given: Option<&str>) -> Result<bool, ApiError> {
     }
 }
 
-/// `GET /admin/folders/suggested` (S-19.20).
-fn suggested(gate: Arc<Gate>, _request: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/folders/suggested`.
+fn suggested(gate: Arc<AppState>, _request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         match Arc::clone(&gate.library).suggested_folders().await {
             Ok(folders) => answer(
@@ -530,8 +530,8 @@ fn suggested(gate: Arc<Gate>, _request: Request) -> BoxFuture<'static, Response>
     })
 }
 
-/// `GET /admin/folders?path=&show_hidden=` (S-19.21 to S-19.23).
-fn browse(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/folders?path=&show_hidden=`.
+fn browse(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
     let query = parts.uri.query().unwrap_or_default().to_owned();
     Box::pin(async move {
@@ -562,7 +562,7 @@ use crate::library::caches::Entry;
 use crate::library::caches::Sizes;
 use crate::library::caches::measure::KEYS;
 use serde::Deserialize;
-/// The words for one cache's path (E-2.2).
+/// The words for one cache's path.
 const KEY_PATH: &[Parameter] = &[piece(
     "key",
     "Which Hugging Face cache: `hf_xet`, `hf_assets`, `hf_datasets` or `hf_hub`, as list_caches gives it.",
@@ -685,7 +685,7 @@ static CLEAR: Route = Route {
     },
 };
 
-/// `POST /admin/caches/clear`'s body (S-19.38), for the OpenAPI document
+/// `POST /admin/caches/clear`'s body, for the OpenAPI document
 /// only: the route reads the body itself, so its refusals keep the spec's
 /// words.
 #[derive(Deserialize, JsonSchema)]
@@ -705,7 +705,7 @@ struct ClearRequest {
 /// The body `POST /admin/caches/clear` expects, for its 400s.
 const CLEAR_SHAPE: &str = "{\"keys\": [\"<key>\", ...]}";
 
-/// The keys `body` names (S-19.38), each once, in the order first named;
+/// The keys `body` names, each once, in the order first named;
 /// or the 400 `malformed_request` for a body that is not JSON, `keys` not a
 /// list of text, empty or longer than the number of rows (as sent), or a
 /// key not listed.
@@ -743,10 +743,10 @@ pub(crate) fn clear_keys(body: &[u8]) -> Result<Vec<String>, ApiError> {
     Ok(keys)
 }
 
-/// `POST /admin/caches/clear` (S-19.38): the keys checked, new loads (and,
+/// `POST /admin/caches/clear`: the keys checked, new loads (and,
 /// for the models folder, new downloads) held back while the caches are
 /// cleared, then the sizes measured again.
-fn clear(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn clear(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let (parts, body) = request.into_parts();
         let bytes = match read_json(&parts, body).await {
@@ -772,7 +772,7 @@ fn clear(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
                 return ApiError::task_failed("reading the disk", &reason).into_response();
             }
         };
-        // The working files held the kept saved conversations (S-19.38).
+        // The working files held the kept saved conversations.
         if drops_saves {
             gate.loads.drop_kept_save();
         }
@@ -786,7 +786,7 @@ fn clear(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     })
 }
 
-/// `GET /admin/caches/{key}`'s answer (S-19.37).
+/// `GET /admin/caches/{key}`'s answer.
 #[derive(Serialize, JsonSchema)]
 #[schemars(inline)]
 struct Breakdown {
@@ -797,7 +797,7 @@ struct Breakdown {
     truncated: bool,
 }
 
-/// `refresh` as given (S-19.36): `1`, `true`, `yes`, `on`, `t` or `y`, any
+/// `refresh` as given: `1`, `true`, `yes`, `on`, `t` or `y`, any
 /// letter case, is true; `0`, `false`, `no`, `off`, `f`, `n` or not given
 /// is false; anything else is 400 `malformed_request`.
 pub(crate) fn refresh(given: Option<&str>) -> Result<bool, ApiError> {
@@ -816,8 +816,8 @@ pub(crate) fn refresh(given: Option<&str>) -> Result<bool, ApiError> {
     }
 }
 
-/// `GET /admin/caches` (S-19.36).
-fn sizes(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/caches`.
+fn sizes(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
     let query = parts.uri.query().unwrap_or_default().to_owned();
     Box::pin(async move {
@@ -835,8 +835,8 @@ fn sizes(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     })
 }
 
-/// `GET /admin/caches/{key}` (S-19.37).
-fn entries(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/caches/{key}`.
+fn entries(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
     let key = parts
         .extensions
@@ -938,7 +938,7 @@ static PREVIEW: Route = Route {
     },
 };
 
-/// `POST /admin/library/remove`'s body (S-19.24), for the OpenAPI document
+/// `POST /admin/library/remove`'s body, for the OpenAPI document
 /// only: the route reads the body itself, so its refusals keep the spec's
 /// words.
 #[derive(Deserialize, JsonSchema)]
@@ -950,13 +950,13 @@ static PREVIEW: Route = Route {
     )
 )]
 #[schemars(description = "The model to remove (S-19.24).")]
-pub(crate) struct RemoveRequest {
+pub(in crate::library) struct RemoveRequest {
     /// The model's name, as list_library gives it (a location code for a
     /// model named by its location, with the key).
-    pub(crate) model: String,
+    pub(in crate::library) model: String,
 }
 
-/// `POST /admin/library/remove`'s answer (S-19.24).
+/// `POST /admin/library/remove`'s answer.
 #[derive(Serialize, JsonSchema)]
 #[schemars(rename = "RemovedModel")]
 pub(crate) struct Removed {
@@ -966,7 +966,7 @@ pub(crate) struct Removed {
     freed_bytes: u64,
 }
 
-/// `POST /admin/library/remove-preview`'s body (S-19.28), for the OpenAPI
+/// `POST /admin/library/remove-preview`'s body, for the OpenAPI
 /// document only, as [`RemoveRequest`].
 #[derive(Deserialize, JsonSchema)]
 #[cfg_attr(
@@ -977,17 +977,17 @@ pub(crate) struct Removed {
     )
 )]
 #[schemars(description = "What to preview the removal of (S-19.28).")]
-pub(crate) struct RemovePreviewRequest {
+pub(in crate::library) struct RemovePreviewRequest {
     /// The repo: `name` or `owner/name`.
-    pub(crate) repo: String,
+    pub(in crate::library) repo: String,
     /// One version of it; left out, null or blank, the whole repo.
-    pub(crate) version: Option<String>,
+    pub(in crate::library) version: Option<String>,
 }
 
-/// `POST /admin/library/remove-preview`'s answer (S-19.28).
+/// `POST /admin/library/remove-preview`'s answer.
 #[derive(Serialize, JsonSchema)]
 #[schemars(rename = "RemovalPreview")]
-pub(crate) struct Previewed {
+pub(in crate::library) struct Previewed {
     /// The repo, as sent.
     repo: String,
     /// The version, or null for the whole repo.
@@ -1023,17 +1023,17 @@ fn text(object: &Map<String, Value>, name: &str, shape: &str) -> Result<String, 
     }
 }
 
-/// A 409 `not_removable` with `message` (S-19.24).
+/// A 409 `not_removable` with `message`.
 fn not_removable(message: String) -> ApiError {
     ApiError::new(
         StatusCode::CONFLICT,
         ErrorType::InvalidRequest,
-        "not_removable",
+        crate::http::error::ErrorCode::NotRemovable,
         message,
     )
 }
 
-/// `refusal`'s answer (S-19.24), the model's name as `shown` gives it and
+/// `refusal`'s answer, the model's name as `shown` gives it and
 /// paths hidden unless `paths`.
 fn remove_refused(
     refusal: crate::library::remove::Refusal,
@@ -1049,13 +1049,13 @@ fn remove_refused(
         Refusal::NotFound => ApiError::new(
             StatusCode::NOT_FOUND,
             ErrorType::InvalidRequest,
-            "model_not_found",
+            crate::http::error::ErrorCode::ModelNotFound,
             "The model does not exist.",
         ),
         Refusal::NotOnDisk(name) => ApiError::new(
             StatusCode::CONFLICT,
             ErrorType::InvalidRequest,
-            "not_on_disk",
+            crate::http::error::ErrorCode::NotOnDisk,
             format!("'{}' has no files on disk", shown(&name)),
         ),
         Refusal::SetByPath(name) => not_removable(format!(
@@ -1085,8 +1085,8 @@ fn remove_refused(
     }
 }
 
-/// `POST /admin/library/remove` (S-19.24).
-fn remove(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `POST /admin/library/remove`.
+fn remove(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         match removed(&gate, request).await {
             Ok(body) => answer(
@@ -1099,7 +1099,7 @@ fn remove(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
 }
 
 /// [`remove`]'s work: its answer's body, or its refusal.
-async fn removed(gate: &Arc<Gate>, request: Request) -> Result<Removed, ApiError> {
+async fn removed(gate: &Arc<AppState>, request: Request) -> Result<Removed, ApiError> {
     const SHAPE: &str = "{\"model\": \"<name>\"}";
     let (object, cookie) = object(request, SHAPE).await?;
     let given = text(&object, "model", SHAPE)?;
@@ -1111,7 +1111,7 @@ async fn removed(gate: &Arc<Gate>, request: Request) -> Result<Removed, ApiError
             return Err(ApiError::new(
                 StatusCode::NOT_FOUND,
                 ErrorType::InvalidRequest,
-                "model_not_found",
+                crate::http::error::ErrorCode::ModelNotFound,
                 format!("The model '{given}' does not exist."),
             ));
         }
@@ -1142,7 +1142,7 @@ async fn removed(gate: &Arc<Gate>, request: Request) -> Result<Removed, ApiError
             Err(ApiError::new(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 ErrorType::Server,
-                "model_remove_error",
+                crate::http::error::ErrorCode::ModelRemoveError,
                 if cookie {
                     message
                 } else {
@@ -1157,7 +1157,7 @@ async fn removed(gate: &Arc<Gate>, request: Request) -> Result<Removed, ApiError
 }
 
 /// Whether `repo` is a valid repo name: `name` or `owner/name`, each part
-/// as S-17.17's rule (S-19.28).
+/// as S-17.17's rule.
 pub(in crate::library) fn valid_repo(repo: &str) -> bool {
     match repo.split_once('/') {
         Some((owner, name)) => repo_part(owner) && repo_part(name),
@@ -1165,7 +1165,7 @@ pub(in crate::library) fn valid_repo(repo: &str) -> bool {
     }
 }
 
-/// Whether `version` is a valid version name (S-19.28): 1 to 512
+/// Whether `version` is a valid version name: 1 to 512
 /// characters, no control character, no surrounding spaces, no empty, `.`
 /// or `..` part between `/`.
 pub(in crate::library) fn valid_version(version: &str) -> bool {
@@ -1177,7 +1177,7 @@ pub(in crate::library) fn valid_version(version: &str) -> bool {
             .all(|part| !part.is_empty() && part != "." && part != "..")
 }
 
-/// A preview body (S-19.28): `repo`, and `version` when it is not blank.
+/// A preview body: `repo`, and `version` when it is not blank.
 fn preview_body(object: &Map<String, Value>) -> Result<(String, Option<String>), ApiError> {
     const SHAPE: &str = "{\"repo\": \"<org>/<repo>\", \"version\": \"<label>\"}";
     let repo = text(object, "repo", SHAPE)?;
@@ -1200,8 +1200,8 @@ fn preview_body(object: &Map<String, Value>) -> Result<(String, Option<String>),
     Ok((repo, version))
 }
 
-/// `POST /admin/library/remove-preview` (S-19.28).
-fn preview(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `POST /admin/library/remove-preview`.
+fn preview(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let previewed = async {
             const SHAPE: &str = "{\"repo\": \"<org>/<repo>\"}";
@@ -1308,17 +1308,17 @@ static REVEAL: Route = Route {
     },
 };
 
-/// `GET /admin/model-path`'s answer (S-19.30).
+/// `GET /admin/model-path`'s answer.
 #[derive(Serialize, JsonSchema)]
 #[schemars(rename = "ModelPath")]
-pub(crate) struct ModelPath {
+pub(in crate::library) struct ModelPath {
     /// The place, as found.
     path: String,
     /// Whether it is a folder.
     folder: bool,
 }
 
-/// `POST /admin/reveal`'s body (S-19.31), for the OpenAPI document only:
+/// `POST /admin/reveal`'s body, for the OpenAPI document only:
 /// the route reads the body itself, so its refusals keep the spec's words.
 #[derive(Deserialize, JsonSchema)]
 #[cfg_attr(
@@ -1329,18 +1329,18 @@ pub(crate) struct ModelPath {
     )
 )]
 #[schemars(description = "What to show in the file manager (S-19.31).")]
-pub(crate) struct RevealRequest {
+pub(in crate::library) struct RevealRequest {
     /// By file: the file a listed model runs from.
-    pub(crate) path: Option<String>,
+    pub(in crate::library) path: Option<String>,
     /// By repo, `<org>/<repo>` or `<org>/<repo>:<label>`; by file, the
     /// model's name, to tell apart models sharing the file.
-    pub(crate) model: Option<String>,
+    pub(in crate::library) model: Option<String>,
 }
 
-/// `POST /admin/reveal`'s answer (S-19.31).
+/// `POST /admin/reveal`'s answer.
 #[derive(Serialize, JsonSchema)]
 #[schemars(rename = "Revealed")]
-pub(crate) struct Revealed {
+pub(in crate::library) struct Revealed {
     /// The place opened.
     path: String,
 }
@@ -1355,13 +1355,16 @@ fn not_revealable(message: String) -> ApiError {
     ApiError::new(
         StatusCode::FORBIDDEN,
         ErrorType::Authentication,
-        "not_revealable",
+        crate::http::error::ErrorCode::NotRevealable,
         message,
     )
 }
 
 /// `blocked`'s answer; `not_found` is the 404's code and message.
-pub(crate) fn reveal_refused(blocked: Blocked, not_found: (&'static str, &str)) -> ApiError {
+pub(crate) fn reveal_refused(
+    blocked: Blocked,
+    not_found: (crate::http::error::ErrorCode, &str),
+) -> ApiError {
     let missing = |message: String| {
         ApiError::new(
             StatusCode::NOT_FOUND,
@@ -1392,7 +1395,7 @@ pub(crate) fn reveal_refused(blocked: Blocked, not_found: (&'static str, &str)) 
             ApiError::new(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 ErrorType::Server,
-                "reveal_error",
+                crate::http::error::ErrorCode::RevealError,
                 "Failed to open file manager",
             )
         }
@@ -1400,8 +1403,8 @@ pub(crate) fn reveal_refused(blocked: Blocked, not_found: (&'static str, &str)) 
     }
 }
 
-/// `GET /admin/model-path?model=` (S-19.30).
-fn model_path(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/model-path?model=`.
+fn model_path(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
     let model = query_value(parts.uri.query().unwrap_or_default(), "model").unwrap_or_default();
     Box::pin(async move {
@@ -1416,14 +1419,17 @@ fn model_path(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
             ),
             Err(blocked) => reveal_refused(
                 blocked,
-                ("model_not_found", "Model not found on the computer"),
+                (
+                    crate::http::error::ErrorCode::ModelNotFound,
+                    "Model not found on the computer",
+                ),
             )
             .into_response(),
         }
     })
 }
 
-/// What a reveal body asks (S-19.31): by file when it has a text `path`,
+/// What a reveal body asks: by file when it has a text `path`,
 /// else by repo when it has a text `model`.
 pub(crate) fn asked(bytes: &[u8]) -> Result<Asked, ApiError> {
     let Ok(Value::Object(object)) = serde_json::from_slice::<Value>(bytes) else {
@@ -1440,8 +1446,8 @@ pub(crate) fn asked(bytes: &[u8]) -> Result<Asked, ApiError> {
     }
 }
 
-/// `POST /admin/reveal` (S-19.31).
-fn reveal(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `POST /admin/reveal`.
+fn reveal(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let revealed = async {
             let (parts, body) = request.into_parts();
@@ -1453,7 +1459,10 @@ fn reveal(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
                 .map_err(|blocked| {
                     reveal_refused(
                         blocked,
-                        ("reveal_path_not_found", "Model not found on the computer"),
+                        (
+                            crate::http::error::ErrorCode::RevealPathNotFound,
+                            "Model not found on the computer",
+                        ),
                     )
                 })
         };

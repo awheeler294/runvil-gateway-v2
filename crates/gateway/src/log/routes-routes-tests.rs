@@ -1,7 +1,7 @@
 //! The monitor routes through the real route table (S-21.2, S-21.21 to
 //! S-21.23, S-3.18).
 
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::tests::call;
 use crate::http::tests::gate;
 use crate::llama::models::Fields;
@@ -29,7 +29,7 @@ const HERE: &str = "127.0.0.1:5000";
 
 /// A gate whose monitor hides the key by value, with the local models
 /// `ready`, each started with `parallel`.
-fn gate_with(ready: &[(&str, Option<u32>)]) -> Arc<Gate> {
+fn gate_with(ready: &[(&str, Option<u32>)]) -> Arc<AppState> {
     let secrets = Secrets::default();
     secrets.hide("the-key");
     let names: Vec<String> = ready.iter().map(|(name, _)| (*name).to_owned()).collect();
@@ -57,7 +57,7 @@ fn gate_with(ready: &[(&str, Option<u32>)]) -> Arc<Gate> {
         };
         assert!(models.ready(name, listing, upstream));
     }
-    Arc::new(Gate {
+    Arc::new(AppState {
         models,
         monitor: Arc::new(Monitor::new(true, secrets)),
         ..gate(true)
@@ -71,12 +71,12 @@ enum Who {
     CrossSite,
 }
 
-fn ask(gate: &Gate, method: &str, path: &str, who: &Who, peer: &str) -> Request {
+fn ask(gate: &AppState, method: &str, path: &str, who: &Who, peer: &str) -> Request {
     let mut builder = Request::builder()
         .method(method)
         .uri(path)
         .header("host", "127.0.0.1:8081");
-    let cookie = format!("runvil-gateway-session={}", gate.session.value("the-key"));
+    let cookie = format!("runvil-gateway-session={}", gate.session().value("the-key"));
     builder = match who {
         Who::Cookie => builder
             .header("cookie", cookie)
@@ -102,7 +102,7 @@ async fn json_of(response: Response) -> Value {
 }
 
 /// `method path` as the Settings page sends it: status and JSON body.
-async fn page(gate: &Arc<Gate>, method: &str, path: &str) -> (StatusCode, Value) {
+async fn page(gate: &Arc<AppState>, method: &str, path: &str) -> (StatusCode, Value) {
     let answer = call(gate, ask(gate, method, path, &Who::Cookie, HERE)).await;
     (answer.status(), json_of(answer).await)
 }

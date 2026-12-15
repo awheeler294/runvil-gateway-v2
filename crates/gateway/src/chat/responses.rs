@@ -1,18 +1,19 @@
-//! `POST /v1/responses`, OpenAI's Responses format (S-4.9).
+//! `POST /v1/responses`, OpenAI's Responses format.
 //!
-//! The model is chosen as a chat's is (S-4.1). An online model's request
+//! The model is chosen as a chat's is. An online model's request
 //! goes to its provider ([`super::online`], S-16.4 to S-16.6). For a local
 //! model, S-5.5's checks come first (`checks`), before anything is
 //! loaded; the body is then passed to the model server's own
 //! `/v1/responses` as S-4.2 says, and its reply comes back plain or
 //! streamed. A stream ends well at `response.completed`,
 //! `response.incomplete` or `response.failed`, as at `data: [DONE]` (the
-//! conductor's ruling); an early stream's error is `response.failed`
-//! (S-8.2). The Gateway's own errors in a stream that has started are
-//! S-8.7's `data: {"error": ...}` (KNOWN-ISSUES.md K-33; PLAN-14.md
+//! conductor's ruling); an early stream's error is `response.failed`.
+//! The Gateway's own errors in a stream that has started are
+//! S-8.7's `data: {"error":...}` (KNOWN-ISSUES.md K-33
 //! question B).
 
 use crate::chat::Ask;
+use crate::chat::ChatServices;
 use crate::chat::Chosen;
 use crate::chat::chosen;
 use crate::chat::held;
@@ -20,7 +21,6 @@ use crate::chat::online;
 use crate::chat::online::Route;
 use crate::chat::relayed;
 use crate::chat::stream::Shape;
-use crate::http::Gate;
 use crate::http::error::ApiError;
 use crate::library::names::Forms;
 use crate::log::monitor::Recording;
@@ -33,7 +33,7 @@ pub(crate) const PATH: &str = "/v1/responses";
 /// The answer to a Responses `request`, as [`super::completions::answer`]
 /// answers its own.
 pub(crate) async fn answer(
-    gate: &Gate,
+    gate: &impl ChatServices,
     (keyless, forgiving): (bool, bool),
     request: Map<String, Value>,
     recording: Option<&Recording>,
@@ -42,9 +42,9 @@ pub(crate) async fn answer(
         Chosen::Local(name) => name,
         Chosen::Online(name) => {
             let started = tokio::time::Instant::now();
-            // Passed on as it comes (S-16.7).
+            // Passed on as it comes.
             let route = Route::Passed(PATH, Shape::Responses);
-            return online::answer(&gate.chat, &name, request, keyless, started, route).await;
+            return online::answer(gate.relay(), &name, request, keyless, started, route).await;
         }
     };
     if let Some(recording) = recording {
@@ -52,7 +52,7 @@ pub(crate) async fn answer(
     }
     crate::chat::checks::kind(gate, &name)?;
     self::check(&request)?;
-    let in_progress = gate.models.request(&name);
+    let in_progress = gate.models().request(&name);
     let response = relayed(
         gate,
         &name,
@@ -289,7 +289,7 @@ fn conversation(
 }
 
 /// S-5.5's fifth step: every function tool names its function, and a
-/// forced function names one (S-5.3; `name` or `function.name`).
+/// forced function names one.
 fn tools_named(request: &Map<String, Value>) -> Result<(), ApiError> {
     let named = |value: Option<&Value>| {
         value
@@ -336,7 +336,7 @@ fn unsupported(message: String, param: &'static str) -> ApiError {
     ApiError::new(
         StatusCode::BAD_REQUEST,
         ErrorType::InvalidRequest,
-        "unsupported_parameter",
+        crate::http::error::ErrorCode::UnsupportedParameter,
         message,
     )
     .with_param(param)

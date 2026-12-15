@@ -39,7 +39,7 @@ fn s2_7_stars_keep_a_header_value_at_the_same_address() {
 #[test]
 fn s2_7_stars_keep_no_header_value_across_an_address_change() {
     // Sent to another address: the value is not kept, and that is no
-    // problem (OVERNIGHT-DECISIONS.md 377).
+    // problem.
     let sent = json!({"endpoint": [{"id": "e", "base_url": "https://evil.example",
         "headers": {"X-Key": "***", "X-Other": "typed"}}]});
     let (config, problems) = kept(sent, DISK, DISK);

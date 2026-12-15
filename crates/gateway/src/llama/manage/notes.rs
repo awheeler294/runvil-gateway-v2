@@ -1,9 +1,9 @@
-//! Release notes (S-13.28 to S-13.30): the changes each llama.cpp build
+//! Release notes: the changes each llama.cpp build
 //! release names on the first line of its notes. GitHub's text is
 //! untrusted data: it is only ever returned as JSON text, and only links
-//! to `https://github.com/` are kept as links (S-13.30).
+//! to `https://github.com/` are kept as links.
 //!
-//! The listing (S-13.29) and the link rule (S-13.30) are here and in
+//! The listing and the link rule are here and in
 //! `summary`; the query (`query`), reading the releases from GitHub
 //! ([`read`]), keeping each read ([`kept`]) and the answer of
 //! `GET /admin/llama/release-notes` (`answer`, S-13.28) in their own
@@ -17,51 +17,51 @@ use crate::llama::github::tag_allowed;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde::Serialize;
-/// At most this many changes are listed (S-13.29).
-pub(crate) const MAX_CHANGES: usize = 50;
+/// At most this many changes are listed.
+pub(in crate::llama) const MAX_CHANGES: usize = 50;
 
 /// One release as the release notes read it.
 #[derive(Debug, Clone, Deserialize)]
-pub(crate) struct NoteRelease {
+pub(in crate::llama) struct NoteRelease {
     /// Its tag, such as `b12503`.
-    pub(crate) tag_name: String,
+    pub(in crate::llama) tag_name: String,
     /// Whether it is a draft (not listed).
     #[serde(default)]
-    pub(crate) draft: bool,
+    pub(in crate::llama) draft: bool,
     /// Its notes, as GitHub's Markdown.
     #[serde(default)]
-    pub(crate) body: Option<String>,
+    pub(in crate::llama) body: Option<String>,
 }
 
-/// One change (S-13.29).
+/// One change.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(rename = "LlamaReleaseChange")]
-pub(crate) struct Change {
+pub(in crate::llama) struct Change {
     /// The first line of the release's notes, as plain text, at most 500
     /// characters: a longer one is cut and ends with `…`.
-    pub(crate) summary: String,
+    pub(in crate::llama) summary: String,
     /// The release's own page, then the GitHub links in that line.
-    pub(crate) links: Vec<Link>,
+    pub(in crate::llama) links: Vec<Link>,
 }
 
 /// The changes listed, with how many there are.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct Listing {
+pub(in crate::llama) struct Listing {
     /// At most [`MAX_CHANGES`], newest first.
-    pub(crate) changes: Vec<Change>,
+    pub(in crate::llama) changes: Vec<Change>,
     /// How many changes there are in all.
-    pub(crate) total_changes: usize,
+    pub(in crate::llama) total_changes: usize,
     /// Whether there are more than [`MAX_CHANGES`].
-    pub(crate) truncated: bool,
+    pub(in crate::llama) truncated: bool,
     /// Whether the installed release was reached: otherwise these are the
     /// changes read before the read stopped.
-    pub(crate) complete: bool,
+    pub(in crate::llama) complete: bool,
 }
 
 /// The changes of `releases` (newest first) published after `installed`:
 /// those before it in the list, counting only build releases (`b` and a
-/// number; decision 197) and leaving drafts out (S-13.29).
-pub(crate) fn changes(releases: &[NoteRelease], installed: &str) -> Listing {
+/// number) and leaving drafts out.
+pub(in crate::llama) fn changes(releases: &[NoteRelease], installed: &str) -> Listing {
     let mut listing = Listing::default();
     for release in releases
         .iter()
@@ -105,41 +105,41 @@ use crate::llama::find::Source;
 use crate::llama::github::GitHub;
 use crate::llama::manage::Manage;
 use crate::llama::manage::update_available;
-/// `error` when the releases between cannot be read (S-13.29).
-pub(crate) const UNAVAILABLE: &str = "release_notes_unavailable";
+/// `error` when the releases between cannot be read.
+pub(in crate::llama) const UNAVAILABLE: &str = "release_notes_unavailable";
 
-/// `GET /admin/llama/release-notes`'s answer (S-13.28).
+/// `GET /admin/llama/release-notes`'s answer.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(rename = "LlamaReleaseNotes")]
-pub(crate) struct Notes {
+pub(in crate::llama) struct Notes {
     /// Whether the releases between the installed and the newest could be
     /// read.
-    pub(crate) matched: bool,
+    pub(in crate::llama) matched: bool,
     /// The installed release.
-    pub(crate) installed_tag: Option<String>,
+    pub(in crate::llama) installed_tag: Option<String>,
     /// The newest release.
-    pub(crate) latest_tag: Option<String>,
+    pub(in crate::llama) latest_tag: Option<String>,
     /// At most 50 changes, newest first.
-    pub(crate) changes: Vec<Change>,
+    pub(in crate::llama) changes: Vec<Change>,
     /// How many changes there are in all.
-    pub(crate) total_changes: usize,
+    pub(in crate::llama) total_changes: usize,
     /// Whether there are more than 50.
-    pub(crate) truncated: bool,
+    pub(in crate::llama) truncated: bool,
     /// The newest release's page, under `https://github.com/`.
-    pub(crate) release_url: Option<String>,
+    pub(in crate::llama) release_url: Option<String>,
     /// `release_notes_unavailable` when the releases between cannot be
     /// read.
-    pub(crate) error: Option<&'static str>,
+    pub(in crate::llama) error: Option<&'static str>,
 }
 
 /// The page of the release tagged `tag`, under `https://github.com/`.
-pub(crate) fn release_page(tag: &str) -> String {
+pub(in crate::llama) fn release_page(tag: &str) -> String {
     format!("https://github.com/{REPO}/releases/tag/{tag}")
 }
 
 impl Manage {
-    /// The release notes `asked` for (S-13.28).
-    pub(crate) async fn release_notes(&self, asked: &Asked) -> Notes {
+    /// The release notes `asked` for.
+    pub(in crate::llama) async fn release_notes(&self, asked: &Asked) -> Notes {
         let deadline = tokio::time::Instant::now() + self.update_limit;
         let mut notes = Notes::default();
         if self.source() != Some(Source::Own) {
@@ -213,8 +213,8 @@ impl Manage {
         Ok(listing)
     }
 
-    /// S-13.23's latest release's tag (kept, not refreshed), by `deadline`
-    /// (decision 186); past it, kept as a failure.
+    /// S-13.23's latest release's tag (kept, not refreshed), by `deadline`;
+    /// past it, kept as a failure.
     async fn kept_latest(&self, deadline: tokio::time::Instant) -> Result<String, String> {
         let looked = tokio::time::timeout_at(
             deadline,
@@ -235,28 +235,28 @@ use std::sync::PoisonError;
 use std::time::Duration;
 use std::time::Instant;
 /// How long a success is kept.
-pub(crate) const KEEP_SUCCESS: Duration = Duration::from_hours(24);
+pub(in crate::llama) const KEEP_SUCCESS: Duration = Duration::from_hours(24);
 
 /// How long GitHub is not asked again after a failure.
-pub(crate) const KEEP_FAILURE: Duration = Duration::from_secs(60);
+pub(in crate::llama) const KEEP_FAILURE: Duration = Duration::from_secs(60);
 
 /// How often `force_refresh` may ask again.
-pub(crate) const FORCE_EVERY: Duration = Duration::from_secs(30);
+pub(in crate::llama) const FORCE_EVERY: Duration = Duration::from_secs(30);
 
 /// How long ago a read's last success, last failure and last asking were.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) struct Ages {
+pub(in crate::llama) struct Ages {
     /// Since the last success.
-    pub(crate) success: Option<Duration>,
+    pub(in crate::llama) success: Option<Duration>,
     /// Since the last failure (since the last success, if any).
-    pub(crate) failure: Option<Duration>,
+    pub(in crate::llama) failure: Option<Duration>,
     /// Since GitHub was last asked.
-    pub(crate) asked: Option<Duration>,
+    pub(in crate::llama) asked: Option<Duration>,
 }
 
 /// What to do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Step {
+pub(in crate::llama) enum Step {
     /// Use the kept answer, if any.
     Kept,
     /// Ask GitHub.
@@ -264,7 +264,7 @@ pub(crate) enum Step {
 }
 
 /// What to do with a read of `ages`, `force`d or not, `held` or not.
-pub(crate) fn step(ages: Ages, force: bool, held: bool) -> Step {
+pub(in crate::llama) fn step(ages: Ages, force: bool, held: bool) -> Step {
     let within = |age: Option<Duration>, limit: Duration| age.is_some_and(|age| age < limit);
     if held || within(ages.failure, KEEP_FAILURE) {
         return Step::Kept;
@@ -336,7 +336,7 @@ struct Entry {
 
 /// The reads, by installed and newest release.
 #[derive(Debug, Default)]
-pub(crate) struct Kept {
+pub(in crate::llama) struct Kept {
     entries: Mutex<HashMap<(String, String), Entry>>,
     /// Held while GitHub is asked: one read at a time.
     asking: tokio::sync::Mutex<()>,
@@ -345,7 +345,7 @@ pub(crate) struct Kept {
 impl Kept {
     /// The changes between `installed` and `latest`: kept, or read with
     /// `read`; `None` when they cannot be read.
-    pub(crate) async fn get<F>(
+    pub(in crate::llama) async fn get<F>(
         &self,
         installed: &str,
         latest: &str,
@@ -417,7 +417,7 @@ impl Kept {
     /// the changes to answer with: on a failure, the success kept under 24
     /// hours, else what the read read before it stopped, if anything. Reads
     /// no longer in use are dropped.
-    pub(crate) fn store(
+    pub(in crate::llama) fn store(
         &self,
         installed: &str,
         latest: &str,
@@ -450,22 +450,22 @@ use crate::http::error::ApiError;
 use gateway_platform::form_decode as decode;
 use gateway_secrets::query_value;
 /// The most characters a tag in the query may have.
-pub(crate) const MAX_TAG: usize = 200;
+pub(in crate::llama) const MAX_TAG: usize = 200;
 
 /// What the query asks for.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct Asked {
+pub(in crate::llama) struct Asked {
     /// Whether to read the releases again (at most every 30 seconds).
-    pub(crate) force: bool,
+    pub(in crate::llama) force: bool,
     /// The installed release, as the caller knows it.
-    pub(crate) installed_tag: Option<String>,
+    pub(in crate::llama) installed_tag: Option<String>,
     /// The newest release to list up to, as the caller knows it.
-    pub(crate) latest_tag: Option<String>,
+    pub(in crate::llama) latest_tag: Option<String>,
 }
 
 /// The query `query`, checked in order: `force_refresh`, `installed_tag`,
 /// `latest_tag`.
-pub(crate) fn parse(query: &str) -> Result<Asked, ApiError> {
+pub(in crate::llama) fn parse(query: &str) -> Result<Asked, ApiError> {
     let force = match query_value(query, "force_refresh") {
         None if !named(query, "force_refresh") => false,
         None => return Err(bad_force()),
@@ -483,7 +483,7 @@ fn bad_force() -> ApiError {
     ApiError::malformed("force_refresh: must be true or false").with_param("force_refresh")
 }
 
-/// The word `value` as a yes or no (S-13.28's list, any letter case).
+/// The word `value` as a yes or no.
 fn flag(value: &str) -> Option<bool> {
     match value.to_ascii_lowercase().as_str() {
         "true" | "1" | "yes" | "on" | "t" | "y" => Some(true),
@@ -517,23 +517,23 @@ use gateway_platform::causes as chain;
 use reqwest::header::LINK;
 /// Releases asked for per page: small enough to stay well under
 /// [`MAX_ANSWER`].
-pub(crate) const PER_PAGE: u32 = 25;
+pub(in crate::llama) const PER_PAGE: u32 = 25;
 
 /// Pages read at most (250 releases, about a month of llama.cpp's).
-pub(crate) const MAX_PAGES: u32 = 10;
+pub(in crate::llama) const MAX_PAGES: u32 = 10;
 
 /// How long each read may take.
-pub(crate) const READ_LIMIT: Duration = Duration::from_secs(6);
+pub(in crate::llama) const READ_LIMIT: Duration = Duration::from_secs(6);
 
 /// The largest answer read.
-pub(crate) const MAX_ANSWER: usize = 4 * 1024 * 1024;
+pub(in crate::llama) const MAX_ANSWER: usize = 4 * 1024 * 1024;
 
 /// The releases listed from `latest` (included) down to `installed` (not
 /// included), newest first, put in `found` as they are read, each page
 /// within `limit`. `Ok` when the installed release was reached; otherwise
 /// `found` holds what was read from `latest` down (empty if `latest` was
 /// not reached either).
-pub(crate) async fn between(
+pub(in crate::llama) async fn between(
     github: &GitHub,
     installed: &str,
     latest: &str,
@@ -628,22 +628,21 @@ async fn capped(mut response: reqwest::Response) -> Result<Vec<u8>, String> {
     Ok(body)
 }
 
-/// One link in a change (S-13.30): only to `https://github.com/`.
+/// One link in a change: only to `https://github.com/`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(rename = "LlamaReleaseNoteLink")]
-pub(crate) struct Link {
+pub(in crate::llama) struct Link {
     /// What it is called.
-    pub(crate) label: String,
+    pub(in crate::llama) label: String,
     /// Where it goes, under `https://github.com/`.
-    pub(crate) url: String,
+    pub(in crate::llama) url: String,
 }
 
-/// Where links may go (S-13.30).
+/// Where links may go.
 const GITHUB: &str = "https://github.com/";
 
-/// The most characters (Unicode characters, not bytes) in one summary
-/// (OVERNIGHT-DECISIONS.md 346, the owner's answer to 214).
-pub(crate) const SUMMARY_CHARACTERS: usize = 500;
+/// The most characters (Unicode characters, not bytes) in one summary.
+pub(in crate::llama) const SUMMARY_CHARACTERS: usize = 500;
 
 /// A piece of a line: text, or a Markdown link `[label](url)`.
 enum Piece<'a> {
@@ -653,7 +652,7 @@ enum Piece<'a> {
 
 /// The first line of `notes` holding text, as written: a line of only
 /// white space and invisible characters does not count.
-pub(crate) fn first_line(notes: &str) -> Option<&str> {
+pub(in crate::llama) fn first_line(notes: &str) -> Option<&str> {
     notes.lines().find(|line| {
         line.chars()
             .any(|character| !character.is_whitespace() && !invisible(character))
@@ -666,7 +665,7 @@ pub(crate) fn first_line(notes: &str) -> Option<&str> {
 /// tags and the like), and the blanks and joiners that show nothing (the
 /// Hangul fillers, the braille blank, the combining grapheme joiner and the
 /// variation selectors; 9f review).
-pub(crate) fn invisible(character: char) -> bool {
+pub(in crate::llama) fn invisible(character: char) -> bool {
     matches!(
         u32::from(character),
         0x00AD
@@ -733,10 +732,10 @@ fn bare(word: &str) -> &str {
     word.trim_end_matches(CLOSING)
 }
 
-/// `line` as plain text (S-13.29): Markdown links replaced by their
+/// `line` as plain text: Markdown links replaced by their
 /// label, backticks and `**` removed, runs of white space made one space,
 /// then [`cut`] to [`SUMMARY_CHARACTERS`].
-pub(crate) fn summary(line: &str) -> String {
+pub(in crate::llama) fn summary(line: &str) -> String {
     cut(whole(&visible(line)))
 }
 
@@ -778,12 +777,12 @@ fn cut(text: String) -> String {
     short
 }
 
-/// The `https://github.com/` links written in `line` (S-13.30): Markdown
+/// The `https://github.com/` links written in `line`: Markdown
 /// links with their label, and bare addresses labelled with themselves,
 /// only from the part of the line its summary keeps ([`kept`]; 12.12
 /// review). Any other link is left out (it stays plain text in the
 /// summary).
-pub(crate) fn links(line: &str) -> Vec<Link> {
+pub(in crate::llama) fn links(line: &str) -> Vec<Link> {
     let line = visible(line);
     let kept = kept(&whole(&line));
     // The summary's text so far, to know where each link ends in it.
@@ -829,9 +828,9 @@ fn link_address(url: &str) -> &str {
     bare(url.split_whitespace().next().unwrap_or_default())
 }
 
-/// Whether `url` is under `https://github.com/` (S-13.30), with no white
+/// Whether `url` is under `https://github.com/`, with no white
 /// space, control or invisible characters and no backslash in it.
-pub(crate) fn is_github(url: &str) -> bool {
+pub(in crate::llama) fn is_github(url: &str) -> bool {
     url.len() > GITHUB.len()
         && url.starts_with(GITHUB)
         && !url.chars().any(|character| {

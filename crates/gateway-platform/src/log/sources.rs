@@ -1,4 +1,4 @@
-//! The log sources (S-21.3 to S-21.5): the 10 most recently changed model
+//! The log sources: the 10 most recently changed model
 //! server logs (`llama-*.log`, regular files only, newest first), then
 //! `gateway.log` and its rotated copies, newest first. Each has an id, its
 //! family then `:` and the first 16 hexadecimal digits of the SHA-256 of
@@ -22,35 +22,35 @@ use std::time::{Duration, UNIX_EPOCH};
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
-/// How many model server logs are listed (S-21.3).
+/// How many model server logs are listed.
 pub(crate) const MODEL_LOGS: usize = 10;
 
 /// Reason message returned when a log read exceeds its timeout.
 pub(crate) const TOO_LONG: &str = "Reading the log took too long.";
 
-/// The reason given when no log has been written (S-21.9).
+/// The reason given when no log has been written.
 pub(crate) const NONE_WRITTEN: &str = "No log files have been written yet.";
 
 /// The member naming the logs left out.
 pub(crate) const WARNINGS: &str = "EXPORT_WARNINGS.txt";
 
-/// The longest line returned, in bytes (S-21.8).
+/// The longest line returned, in bytes.
 const LONG_LINE: usize = 32 * 1024;
-/// How much of a log's end a first read looks at (S-21.6).
+/// How much of a log's end a first read looks at.
 const WINDOW: u64 = 1024 * 1024;
-/// How much a follow read returns at most (S-21.7).
+/// How much a follow read returns at most.
 const FOLLOW: u64 = 512 * 1024;
 
 /// Gives the log files the running model servers write now.
 pub(crate) type Writing = Arc<dyn Fn() -> Vec<PathBuf> + Send + Sync>;
 
-/// A log's family (S-21.5).
+/// A log's family.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 pub(crate) enum Family {
-    /// A model server's log (S-1.12).
+    /// A model server's log.
     #[serde(rename = "llama-server")]
     LlamaServer,
-    /// The Gateway's own log (S-21.1).
+    /// The Gateway's own log.
     #[serde(rename = "gateway")]
     Gateway,
 }
@@ -65,7 +65,7 @@ impl Family {
     }
 }
 
-/// One log source (S-21.5).
+/// One log source.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub(crate) struct Source {
     /// Its id: the family, `:`, then 16 hexadecimal digits.
@@ -85,7 +85,7 @@ pub(crate) struct Source {
     pub(crate) is_current: bool,
 }
 
-/// `GET /admin/logs/sources`'s answer (S-21.5).
+/// `GET /admin/logs/sources`'s answer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Listed {
     /// The model server logs, then the Gateway's own.
@@ -105,9 +105,9 @@ pub(crate) struct Limits {
     pub(crate) read: Duration,
     /// Building the export.
     pub(crate) export: Duration,
-    /// The most of one log an export holds (S-21.10).
+    /// The most of one log an export holds.
     pub(crate) per_log: u64,
-    /// The most of all logs an export holds (S-21.10).
+    /// The most of all logs an export holds.
     pub(crate) total: u64,
 }
 
@@ -121,9 +121,9 @@ impl Limits {
     };
 }
 
-/// The log routes' service: the log folder, the values hidden by value
-/// (S-21.28), what the model servers write now, this run's cursor tag and
-/// the one export at a time (S-21.10); all fields are private.
+/// The log routes' service: the log folder, the values hidden by value,
+/// what the model servers write now, this run's cursor tag and
+/// the one export at a time; all fields are private.
 pub struct Logs {
     /// The log folder, `<home>/.runvil/logs`.
     dir: PathBuf,
@@ -131,7 +131,7 @@ pub struct Logs {
     secrets: Secrets,
     /// The logs the running model servers write.
     writing: Writing,
-    /// This run's cursor tag (decision 573).
+    /// This run's cursor tag.
     tag: u64,
     /// Whether an export is being built.
     exporting: AtomicBool,
@@ -184,7 +184,7 @@ impl Logs {
         self
     }
 
-    /// The sources as they are now (S-21.5).
+    /// The sources as they are now.
     pub fn list(&self) -> Listed {
         let writing = (self.writing)();
         // A folder that cannot be read lists no model server log.
@@ -277,7 +277,7 @@ impl Logs {
     }
 
     /// Builds a ZIP export of all listed logs off the request threads,
-    /// enforcing one export at a time (S-21.10).
+    /// enforcing one export at a time.
     ///
     /// # Errors
     /// Returns [`PlatformError::LogExportBusy`] if an export is already
@@ -398,7 +398,7 @@ fn source(family: Family, path: &Path, meta: &fs::Metadata, is_current: bool) ->
     }
 }
 
-/// The id of the log of `family` at `full` (S-21.3, S-21.4).
+/// The id of the log of `family` at `full`.
 pub(crate) fn id(family: Family, full: &str) -> String {
     let digest = sha256(full.as_bytes());
     format!("{}:{}", family.name(), hex_encode(&digest[..8]))
@@ -494,7 +494,7 @@ fn member_text(
 }
 
 /// The export's file name for the time `now` (in UTC):
-/// `runvil-gateway-logs-YYYYmmdd-HHMMSS.zip` (S-21.10).
+/// `runvil-gateway-logs-YYYYmmdd-HHMMSS.zip`.
 #[must_use]
 pub fn file_name(now: time::OffsetDateTime) -> String {
     let now = now.to_offset(time::UtcOffset::UTC);
@@ -602,7 +602,7 @@ fn cut(text: &str) -> Vec<String> {
     pieces
 }
 
-/// What a read found (S-21.6, S-21.9).
+/// What a read found.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Status {
@@ -614,7 +614,7 @@ pub(crate) enum Status {
     Unreadable,
 }
 
-/// `GET /admin/logs`'s answer (S-21.6).
+/// `GET /admin/logs`'s answer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct LogRead {
     /// What was found.
@@ -662,7 +662,7 @@ impl LogRead {
         }
     }
 
-    /// No log files at all (S-21.9).
+    /// No log files at all.
     pub(crate) fn none_written() -> Self {
         Self::bare(Status::Empty, Some(NONE_WRITTEN.to_owned()), None)
     }
@@ -774,7 +774,7 @@ fn try_read(
     Ok(read)
 }
 
-/// `raw` lines as returned (S-21.8).
+/// `raw` lines as returned.
 fn prepared(raw: &[&[u8]], secrets: &[String]) -> Vec<String> {
     raw.iter().flat_map(|line| prepare(line, secrets)).collect()
 }

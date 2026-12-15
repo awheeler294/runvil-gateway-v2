@@ -22,7 +22,7 @@ pub(crate) const MAX_KEPT: usize = 4096;
 pub(crate) const CHECKS_PER_HOUR: usize = 3;
 pub(crate) const MAX_CALLERS: usize = 4096;
 
-/// What the check says (S-17.9).
+/// What the check says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 #[schemars(rename = "HfTokenCheckStatus")]
@@ -39,7 +39,7 @@ pub enum Status {
     Unavailable,
 }
 
-/// `POST /admin/hf/token/validate`'s answer (S-17.9).
+/// `POST /admin/hf/token/validate`'s answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(rename = "HfTokenCheck")]
 pub struct Checked {

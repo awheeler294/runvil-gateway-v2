@@ -1,5 +1,5 @@
-//! Staging a settings edit (feature 26, part 26d): `PUT /admin/config`
-//! (S-2.7) checks an edited configuration and keeps it as a staged edit,
+//! Staging a settings edit: `PUT /admin/config`
+//! checks an edited configuration and keeps it as a staged edit,
 //! `gateway.toml.next` and, when keys change, `gateway.secrets.toml.next`
 //! ([`files`]); nothing takes effect until it is applied (S-2.9, part
 //! 26e). The review (`GET /admin/config-pending`, `GET /admin/config-dirty`,
@@ -8,11 +8,11 @@
 //! three run one at a time (`super::lock`).
 //!
 //! A staged edit is refused, in S-2.7's order, when the document holds
-//! `active_profile` (S-2.5); when it changes a setting only a hand edit
-//! changes (S-2.11, S-11.24, `refusals`); when it gives `[hf] cache_dir`
+//! `active_profile`; when it changes a setting only a hand edit
+//! changes; when it gives `[hf] cache_dir`
 //! or a new `[hf] token` while an environment variable decides it (S-2.2,
-//! S-2.17); and when the whole result fails a check a load would make
-//! (S-2.4, S-2.5, S-2.17 to S-2.20), every problem in one answer, with
+//! S-2.17); and when the whole result fails a check a load would make,
+//! every problem in one answer, with
 //! `${NAME}` resolved against the environment and `.env` as they are now.
 //! A refusal stages nothing. Keys are handled as [`secrets`] says, the
 //! values of headers and of a model's `env` as `hidden_values` says, and
@@ -55,20 +55,20 @@ use std::ffi::OsString;
 use std::path::Path;
 use std::path::PathBuf;
 use toml::Table;
-/// Where the document sent is in the body: problems point under it (E-1.5).
+/// Where the document sent is in the body: problems point under it.
 const DOCUMENT: &str = "/config";
 
-/// How to fix a document holding `active_profile` (E-1.5).
+/// How to fix a document holding `active_profile`.
 const ACTIVE_PROFILE_HINT: &str = "Leave active_profile out of the document.";
 
 /// S-2.7's refusal of a setting only a hand edit changes.
 const HAND_EDIT: &str = "these settings can only be changed by editing gateway.toml";
 
-/// How to fix a change to a setting only a hand edit changes (E-1.5).
+/// How to fix a change to a setting only a hand edit changes.
 const HAND_EDIT_HINT: &str =
     "Send it as GET /admin/config shows it; only a hand edit of gateway.toml may change it.";
 
-/// How to fix a value an environment variable decides (E-1.5).
+/// How to fix a value an environment variable decides.
 const SET_BY_ENVIRONMENT_HINT: &str = "Leave it as it is while the environment variable is set.";
 
 /// S-2.5's problem with a document holding `active_profile`.
@@ -97,7 +97,7 @@ pub(crate) struct Place<'a> {
 pub(crate) enum Refusal {
     /// 400 `malformed_request`: the body is not a document.
     Malformed(String),
-    /// 422 `config_write_rejected`, with the message and the list (E-1.5).
+    /// 422 `config_write_rejected`, with the message and the list.
     Rejected(Refused),
     /// 422 `set_by_environment`, with the message and the list.
     SetByEnvironment(Refused),
@@ -109,14 +109,14 @@ pub(crate) enum Refusal {
     /// The request's time limit passed before anything was written.
     Late,
     /// 403 `api_key_scope_refused`: new key text from a key that may not
-    /// send keys (E-3.5), at these pointers into the body.
+    /// send keys, at these pointers into the body.
     KeysNotAllowed(Vec<String>),
     /// 403 `sign_in_required`: an edit that turns the public address on,
-    /// from a caller without the sign-in cookie (S-3.21).
+    /// from a caller without the sign-in cookie.
     SignInRequired,
 }
 
-/// The `config` object of the request body `body` (S-2.7).
+/// The `config` object of the request body `body`.
 fn document_of(body: &[u8]) -> Result<Map<String, Value>, Refusal> {
     let value: Value = serde_json::from_slice(body)
         .map_err(|error| Refusal::Malformed(format!("the body is not JSON: {error}")))?;
@@ -145,19 +145,19 @@ pub(crate) struct Ready {
     pub(crate) table: Table,
     /// Every key as it would be once applied.
     pub(crate) future: Vec<Raw>,
-    /// Who staged what, this write included (E-1.15).
+    /// Who staged what, this write included.
     pub(crate) who: Who,
-    /// What an import left out or kept (E-1.21); empty for other writes.
+    /// What an import left out or kept; empty for other writes.
     pub(crate) imported: Imported,
 }
 
-/// Stages the edit in `body` (S-2.7) as the Gateway's own key would.
+/// Stages the edit in `body` as the Gateway's own key would.
 #[cfg(test)]
 pub(crate) fn stage(place: &Place<'_>, body: &[u8]) -> Result<Vec<PathBuf>, Refusal> {
     stage_as(place, body, &By::kind(by::Kind::GatewayKey))
 }
 
-/// Stages the edit in `body` (S-2.7) for `caller`: the staged files
+/// Stages the edit in `body` for `caller`: the staged files
 /// written, or the refusal; nothing is staged when refused.
 pub(crate) fn stage_as(
     place: &Place<'_>,
@@ -167,7 +167,7 @@ pub(crate) fn stage_as(
     write(place, &ready(place, body, caller, (Keys::Sealed, false))?)
 }
 
-/// Stages the import in `body` (E-1.21) for `caller`: the staged files
+/// Stages the import in `body` for `caller`: the staged files
 /// written and what the import left out or kept, or the refusal; nothing
 /// is staged when refused.
 pub(crate) fn import_as(
@@ -181,7 +181,7 @@ pub(crate) fn import_as(
 
 /// Writes the staged files of `ready`, unless the request stopped waiting.
 fn write(place: &Place<'_>, ready: &Ready) -> Result<Vec<PathBuf>, Refusal> {
-    // A request that stopped waiting stages nothing (decision 13).
+    // A request that stopped waiting stages nothing.
     if place
         .deadline
         .is_some_and(|deadline| std::time::Instant::now() >= deadline)
@@ -199,7 +199,7 @@ fn write(place: &Place<'_>, ready: &Ready) -> Result<Vec<PathBuf>, Refusal> {
 }
 
 /// The edit in `body` checked as staging it for `caller` would check it
-/// (a dry run, E-1.4), as an import (E-1.21) when `import`, with nothing
+/// (a dry run, E-1.4), as an import when `import`, with nothing
 /// written: what would be staged, or the same refusal.
 pub(crate) fn try_stage(
     place: &Place<'_>,
@@ -220,7 +220,7 @@ fn ready(
 ) -> Result<Ready, Refusal> {
     let mut sent = document_of(body)?;
     let path = place.settings_file;
-    // Each problem points into the document as sent (E-1.5).
+    // Each problem points into the document as sent.
     let listed = |message: String, problems: &Problems| Refused {
         message,
         errors: problems.listed(Some(DOCUMENT)),
@@ -238,7 +238,7 @@ fn ready(
         problems.add(Problem::at(at, ACTIVE_PROFILE).hinted(ACTIVE_PROFILE_HINT));
         return Err(rejected(problems));
     }
-    // Keys never pass through a key that may not send them (E-3.5).
+    // Keys never pass through a key that may not send them.
     if !caller.may_send_keys() {
         let found = self::secrets::sent_keys(&sent);
         if !found.is_empty() {
@@ -273,7 +273,7 @@ fn ready(
     let kept = self::secrets::keep_as(&mut wanted, current, &disk, missing);
     plan.problems.extend(kept);
     imported.secrets_missing = std::mem::take(&mut plan.missing);
-    // A setting kept from disk keeps the file's own reference (E-1.21).
+    // A setting kept from disk keeps the file's own reference.
     let checked_refs = self::without(&sent, &imported.kept_from_disk);
     plan.problems
         .extend(self::document::added(&checked_refs, current));
@@ -282,7 +282,7 @@ fn ready(
     if let Some(refused) = hand_edited(&self::document::hand_edits(&sent, &disk, &staged)) {
         return Err(Refusal::Rejected(refused));
     }
-    // Only the owner turns the public address on (S-3.21).
+    // Only the owner turns the public address on.
     if caller.kind != by::Kind::Page && self::document::turns_tunnel_on(current, &staged) {
         return Err(Refusal::SignInRequired);
     }
@@ -322,8 +322,8 @@ fn ready(
 }
 
 /// The refusal of a write changing the settings only a hand edit changes,
-/// `hand` (S-2.11), one problem for each, pointing into the document as
-/// sent (E-1.5); `None` when there are none.
+/// `hand`, one problem for each, pointing into the document as
+/// sent; `None` when there are none.
 fn hand_edited(hand: &[(String, Spot)]) -> Option<Refused> {
     if hand.is_empty() {
         return None;
@@ -343,7 +343,7 @@ fn hand_edited(hand: &[(String, Spot)]) -> Option<Refused> {
 /// Who staged what after a write by `caller` that turns the staged edit
 /// `before` (its table and keys, and its text, whose record says who
 /// staged it so far) into `after` (its table and keys): the paths it
-/// changes take the caller (E-1.15). A record written before this build
+/// changes take the caller. A record written before this build
 /// keeps no one: its changes stay credited to no one until a write
 /// changes them.
 fn credited(
@@ -362,12 +362,12 @@ fn credited(
 
 /// S-2.9 step 1: the staged file `text` checked once more as a whole
 /// against the file on disk now, `disk`: every check a load makes, as
-/// staging makes them, and no `"***"` written as a key (S-2.7). (A file
+/// staging makes them, and no `"***"` written as a key. (A file
 /// edited by hand since staging is refused before this, so the settings
 /// only a hand edit changes are as staging checked them.) The refusal,
 /// `Rejected` with S-2.7's message, or the settings the staged file gives
 /// (without saved keys, and with a stand-in key when it has none). The
-/// apply sends no body, so the list's pointers are all `""` (E-1.5).
+/// apply sends no body, so the list's pointers are all `""`.
 pub(crate) fn recheck(place: &Place<'_>, text: &str, disk: &Table) -> Result<Settings, Refusal> {
     let staged: Table = text.parse().unwrap_or_default();
     let (mut problems, settings) = checked(place, text, (disk, &staged), Problems::default());
@@ -391,9 +391,9 @@ fn cache_text(table: &Table) -> Option<&toml::Value> {
     table.get("hf")?.as_table()?.get("cache_dir")
 }
 
-/// Every problem of the staged file `text` (S-2.4), checked as a load
-/// would check it, with the file on disk `disk` to compare models with
-/// (S-11.16, S-11.21), S-2.17's checks when the edit changes the cache
+/// Every problem of the staged file `text`, checked as a load
+/// would check it, with the file on disk `disk` to compare models with,
+/// S-2.17's checks when the edit changes the cache
 /// (the table `staged`), S-2.20's overlaps, S-19.16's steps on disk for
 /// the scan folders it adds (`scan_disk`), and `more` (the keys'). A
 /// problem found twice is said once. Also the settings it gives, when it
@@ -467,7 +467,7 @@ fn checked(
         }
     }
     problems.extend(more);
-    // Values quoted as written, never what a reference gave (S-2.12).
+    // Values quoted as written, never what a reference gave.
     let used = expand::used(&[staged, disk], &var);
     problems.rewrite(|message| expand::written_back(message, &used));
     problems.dedupe();
@@ -478,7 +478,7 @@ use crate::settings::Folders;
 use crate::settings::view::STARS;
 /// S-2.20's problems of the folders the staged file `staged` places, its
 /// references resolved through `var`, each at the folder setting involved.
-pub(crate) fn overlaps(
+pub(in crate::settings) fn overlaps(
     place: &Place<'_>,
     staged: &Table,
     var: &dyn Fn(&str) -> Option<String>,
@@ -513,7 +513,7 @@ pub(crate) fn overlaps(
         .into_iter()
         .map(|(key, problem)| {
             // The folder setting involved that the document gives: the
-            // `[local]` one, else the cache (E-1.5).
+            // `[local]` one, else the cache.
             let written = |name: &str, key: &str| {
                 staged
                     .get(name)
@@ -533,9 +533,9 @@ pub(crate) fn overlaps(
 }
 
 /// A problem for each key in the staged file `staged` written as `"***"`,
-/// which stands for a key and is never one (S-2.7): it would otherwise be
+/// which stands for a key and is never one: it would otherwise be
 /// sent to a provider as the key. The values of `headers` and `env` are
-/// keys too (OVERNIGHT-DECISIONS.md 397).
+/// keys too.
 pub(crate) fn star_keys(staged: &Table) -> Problems {
     let mut found = Problems::default();
     stars_in(staged, ("", &Spot::whole(), false), &mut found);
@@ -590,7 +590,7 @@ use crate::settings::revision;
 use axum::http::request::Parts;
 use schemars::JsonSchema;
 use serde::Serialize;
-/// `?dry_run=` on a staging write (E-1.4), for the OpenAPI document.
+/// `?dry_run=` on a staging write, for the OpenAPI document.
 pub(crate) const QUERY: Parameter = Parameter {
     name: "dry_run",
     description: "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
@@ -599,7 +599,7 @@ pub(crate) const QUERY: Parameter = Parameter {
     example: "true",
 };
 
-/// `?import=` on `PUT /admin/config` (E-1.21), for the OpenAPI document.
+/// `?import=` on `PUT /admin/config`, for the OpenAPI document.
 pub(crate) const IMPORT: Parameter = Parameter {
     name: "import",
     description: "true to stage an export (get_config's config, perhaps from another computer): a key sent as \"***\" with none here to keep is staged without one and listed in secrets_missing, and settings only a hand edit may change are kept as they are here and listed in kept_from_disk, instead of refusing the write.",
@@ -613,9 +613,9 @@ pub(crate) const IMPORT: Parameter = Parameter {
 pub(crate) struct Asked {
     /// Whether it is a dry run.
     pub(crate) dry_run: bool,
-    /// Whether it is an import (E-1.21).
+    /// Whether it is an import.
     pub(crate) import: bool,
-    /// The revisions it names (E-1.2).
+    /// The revisions it names.
     pub(crate) revision: Option<Vec<String>>,
 }
 
@@ -625,7 +625,7 @@ pub(crate) struct Asked {
 /// # Errors
 ///
 /// 400 `malformed_request` when `?dry_run=` or `?import=` is not `true`
-/// or `false`; the revision's own refusals (E-1.2).
+/// or `false`; the revision's own refusals.
 pub(crate) fn asked(parts: &Parts) -> Result<Asked, ApiError> {
     let query = parts.uri.query().unwrap_or_default();
     let flag = |name: &str| match gateway_secrets::query_value(query, name).as_deref() {
@@ -635,7 +635,7 @@ pub(crate) fn asked(parts: &Parts) -> Result<Asked, ApiError> {
     };
     let dry_run = flag("dry_run")?;
     let import = flag("import")?;
-    // A dry run needs no revision, but one sent is checked (E-1.2).
+    // A dry run needs no revision, but one sent is checked.
     Ok(Asked {
         dry_run,
         import,
@@ -643,35 +643,35 @@ pub(crate) fn asked(parts: &Parts) -> Result<Asked, ApiError> {
     })
 }
 
-/// What the review would show after a staging write (E-1.4).
+/// What the review would show after a staging write.
 #[derive(Debug)]
 pub(crate) struct DryRun {
     /// Its rows.
     pub(crate) changes: Vec<Change>,
     /// Whether a change waits for the next start.
     pub(crate) restart_required: bool,
-    /// What an import would leave out or keep (E-1.21).
+    /// What an import would leave out or keep.
     pub(crate) imported: self::Imported,
 }
 
-/// The answer to a dry run (E-1.4).
+/// The answer to a dry run.
 #[derive(Debug, Serialize, JsonSchema)]
 pub(crate) struct DryRunAnswer {
     /// Always true: nothing was staged.
     pub(crate) dry_run: bool,
-    /// The settings' revision now, unchanged (E-1.1).
+    /// The settings' revision now, unchanged.
     pub(crate) revision: String,
-    /// The rows the review would show after the write (E-1.15); keys only
+    /// The rows the review would show after the write; keys only
     /// as "***" or null.
     pub(crate) changes: Vec<Change>,
     /// Whether a change would wait for the next start.
     pub(crate) restart_required: bool,
-    /// For an import, what it would leave out or keep (E-1.21).
+    /// For an import, what it would leave out or keep.
     #[serde(flatten, skip_serializing_if = "Option::is_none")]
     pub(crate) imported: Option<self::Imported>,
 }
 
-/// A dry run of staging `body` for `caller` (E-1.4): every check staging
+/// A dry run of staging `body` for `caller`: every check staging
 /// makes, then the review's rows against what runs (`review`), nothing
 /// written; or the refusal staging would give.
 #[cfg(test)]
@@ -684,7 +684,7 @@ pub(crate) fn dry_run(
     dry_run_as(place, body, (caller, false), review)
 }
 
-/// A dry run (E-1.4) of staging `body` for `caller`, as an import (E-1.21)
+/// A dry run of staging `body` for `caller`, as an import
 /// when `import`: every check, then the review's rows against what runs
 /// (`review`), nothing written; or the refusal staging would give.
 pub(crate) fn dry_run_as(
@@ -767,7 +767,7 @@ pub(crate) fn problem(
 use self::document::at;
 use crate::settings::view::entries::SETTINGS;
 use crate::settings::view::label;
-/// What an import left out or kept (E-1.21).
+/// What an import left out or kept.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub(crate) struct Imported {
     /// The key settings staged without a value: `"***"` with no key on
@@ -830,7 +830,7 @@ pub(crate) fn keep_from_disk(sent: &mut Map<String, Value>, disk: &Table) -> Vec
 /// `sent` without the settings `kept` names (as [`keep_from_disk`] names
 /// them): their values come from the file on disk, so a `${NAME}`
 /// reference in one is the owner's own and is not checked against the
-/// staged edit (decision 406 applies to the rest).
+/// staged edit.
 pub(crate) fn without(sent: &Map<String, Value>, kept: &[String]) -> Map<String, Value> {
     let mut left = sent.clone();
     for name in kept {
@@ -946,7 +946,11 @@ fn same(one: &Path, other: &Path) -> bool {
 /// `staged` adds or changes against the file on disk `disk` (both with
 /// their references resolved), the system's variables read through the
 /// place's `var_os`.
-pub(crate) fn problems(place: &Place<'_>, staged: &Table, disk: &Table) -> Vec<Problem> {
+pub(in crate::settings) fn problems(
+    place: &Place<'_>,
+    staged: &Table,
+    disk: &Table,
+) -> Vec<Problem> {
     let systems = PathPolicy::system_folders(place.var_os);
     let check: Check = Arc::new(move |text: &str, at: &Path| {
         PathPolicy::check_scan_dir_on_disk(text, at, None, &systems)
@@ -960,7 +964,7 @@ pub(crate) fn problems(place: &Place<'_>, staged: &Table, disk: &Table) -> Vec<P
 
 /// [`problems`], each folder looked at by `check`, all waited for at most
 /// `limit`.
-pub(crate) fn problems_with(
+pub(in crate::settings) fn problems_with(
     place: &Place<'_>,
     staged: &Table,
     disk: &Table,

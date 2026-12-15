@@ -400,8 +400,6 @@ fn s11_15_the_item_after_a_file_option_is_its_value() {
 #[test]
 #[cfg(windows)]
 fn s11_15_s2_18_every_network_and_device_form() {
-    use std::sync::Arc;
-
     use gateway_platform::test_support::FakeDrives;
 
     for path in [
@@ -417,12 +415,12 @@ fn s11_15_s2_18_every_network_and_device_form() {
             "llama-server flag '--lora' names a network or device path ('{path}'); only files on this computer's drives may be given (Windows would contact the computer it names)"
         );
         assert_eq!(
-            check(&list(&["--lora", path])),
+            check(&list(&["--lora", path])).map_err(|error| error.to_string()),
             Err(expected.clone()),
             "{path}"
         );
         assert_eq!(
-            check_files(&list(&["--lora", path])),
+            check_files(&list(&["--lora", path])).map_err(|error| error.to_string()),
             Err(expected),
             "{path}"
         );
@@ -438,7 +436,7 @@ fn s11_15_s2_18_every_network_and_device_form() {
     );
     let _stand_in = fake.install();
     for path in ["Z:foo.gguf", r"Z:\models\a.gguf", "C:/a.gguf,Z:b.gguf"] {
-        let found = check(&list(&["--lora", path]));
+        let found = check(&list(&["--lora", path])).map_err(|error| error.to_string());
         assert!(
             found.as_ref().is_err_and(|problem| problem
                 .starts_with("llama-server flag '--lora' names a network or device path")),

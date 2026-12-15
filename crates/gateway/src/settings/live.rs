@@ -1,16 +1,16 @@
-//! The settings in effect (feature 26, part 26f): read at start-up, then
+//! The settings in effect: read at start-up, then
 //! replaced whole at each apply (S-2.9 step 4) by the settings file as the
 //! apply wrote it, except what waits for the next start.
 //!
 //! What waits for the next start: the settings only a hand edit changes
 //! (S-2.11: `bind`, the key, `trust_loopback`, `llama_server_path`,
 //! `[hf] base_url`, `cache_dir`), and, until this build makes them take
-//! effect while running, the home-network listener (S-2.28), the models
-//! folder and the Hugging Face cache (S-2.17) ([`NOT_YET_LIVE`]; the
+//! effect while running, the home-network listener, the models
+//! folder and the Hugging Face cache ([`NOT_YET_LIVE`]; the
 //! conductor's decision for 13.6). Those keep the
 //! values they ran with, and a change to them answers `restart_required`.
-//! The Hugging Face token is used from the next request to Hugging Face
-//! (S-2.25, milestone 14.7). The scan folders take effect at apply (S-19.15,
+//! The Hugging Face token is used from the next request to Hugging Face.
+//! The scan folders take effect at apply (S-19.15,
 //! milestone 16.45). The embedding model takes effect at apply too (S-15.37,
 //! milestone 24.11): a helper that no longer matches is removed.
 
@@ -20,7 +20,7 @@ use std::sync::Arc;
 use std::sync::PoisonError;
 use std::sync::RwLock;
 /// The settings whose changes this build does not yet make take effect
-/// while it runs, by the names the review's rows give them (S-2.8): they
+/// while it runs, by the names the review's rows give them: they
 /// wait for the next start.
 pub(crate) const NOT_YET_LIVE: &[&str] = &[
     "server.lan_access",
@@ -90,7 +90,7 @@ pub(crate) fn in_effect(running: &Settings, applied: Settings) -> Settings {
 }
 
 use serde::Deserialize;
-/// `[local] co_residency` (S-10.12).
+/// `[local] co_residency`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum CoResidency {
     /// `max_loaded_models` alone decides.
@@ -112,7 +112,7 @@ impl CoResidency {
     }
 }
 
-/// `[local] embedding_device` (S-15.37): where the default embedding helper
+/// `[local] embedding_device`: where the default embedding helper
 /// runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum EmbeddingDevice {

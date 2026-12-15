@@ -1,5 +1,5 @@
-//! NVIDIA's `nvidia-smi`: where the program is (S-12.3) and the questions
-//! the llama.cpp install and speech runtime ask it (S-13.5, S-23.4), each
+//! NVIDIA's `nvidia-smi`: where the program is and the questions
+//! the llama.cpp install and speech runtime ask it, each
 //! card's generation, driver version, UUID, and MIG slices.
 
 use crate::process::run_with_limit;
@@ -15,26 +15,26 @@ pub(crate) const PROGRAM: &str = if cfg!(windows) {
     "nvidia-smi"
 };
 
-/// The question for each card's generation (S-13.5).
+/// The question for each card's generation.
 pub(crate) const GENERATIONS: [&str; 2] = ["--query-gpu=compute_cap", "--format=csv,noheader"];
 
 /// The question for each card's identifier, driver version and generation,
-/// which the speech runtime's `auto` choice asks (S-23.4).
+/// which the speech runtime's `auto` choice asks.
 pub(crate) const CARDS: [&str; 2] = [
     "--query-gpu=uuid,driver_version,compute_cap",
     "--format=csv,noheader",
 ];
 
-/// The question for the card list with each card's MIG slices (S-23.4).
+/// The question for the card list with each card's MIG slices.
 pub(crate) const SLICES: [&str; 1] = ["-L"];
 
-/// The exit code that means no card was found: an empty answer (S-12.3).
+/// The exit code that means no card was found: an empty answer.
 const NOTHING_FOUND: i32 = 6;
 
 /// How long its output is waited for after it ends.
 pub(crate) const OUTPUT_GRACE: Duration = Duration::from_secs(2);
 
-/// What the lookup reads from the environment (S-12.3).
+/// What the lookup reads from the environment.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Places {
     /// `RUNVIL_NVIDIA_SMI`.
@@ -47,7 +47,7 @@ pub(crate) struct Places {
     pub(crate) system_root: Option<OsString>,
 }
 
-/// The program (S-12.3): `RUNVIL_NVIDIA_SMI` when set and not empty (even
+/// The program: `RUNVIL_NVIDIA_SMI` when set and not empty (even
 /// when nothing is there, so a test's missing file runs nothing else);
 /// else the program on `PATH`; else, on Windows,
 /// `%ProgramFiles%\NVIDIA Corporation\NVSMI\nvidia-smi.exe`, then
@@ -120,7 +120,7 @@ pub(crate) fn generations(output: &str) -> Vec<String> {
 }
 
 /// The driver's CUDA version from plain `nvidia-smi`'s answer: the first
-/// `CUDA ... Version: X.Y` (S-13.5), as its two numbers.
+/// `CUDA... Version: X.Y`, as its two numbers.
 pub(crate) fn cuda_version(output: &str) -> Option<(u32, u32)> {
     output.lines().find_map(|line| {
         let after_cuda = &line[line.find("CUDA")?..];
@@ -136,7 +136,7 @@ pub(crate) fn cuda_version(output: &str) -> Option<(u32, u32)> {
     })
 }
 
-/// One NVIDIA card reported by `nvidia-smi` (S-23.4).
+/// One NVIDIA card reported by `nvidia-smi`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NvidiaCard {
     /// Its `GPU-` identifier.
@@ -147,7 +147,7 @@ pub struct NvidiaCard {
     pub kind: String,
 }
 
-/// One NVIDIA MIG slice paired with its parent GPU identifier (S-23.4).
+/// One NVIDIA MIG slice paired with its parent GPU identifier.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NvidiaMigSlice {
     /// Its `MIG-` identifier.

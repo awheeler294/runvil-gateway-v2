@@ -21,22 +21,22 @@ pub enum LibraryError {
         /// Underlying failure or timeout message.
         message: String,
     },
-    /// Folder browse request was refused by path policy (`S-19.22`).
+    /// Folder browse request was refused by path policy.
     #[error("{0:?}")]
     Browse(BrowseRefusal),
-    /// Pre-unload model removal check refused (`S-19.24`).
+    /// Pre-unload model removal check refused.
     #[error("{0:?}")]
     RemoveRefused(RemoveRefusal),
-    /// Model removal from disk failed or was refused (`S-19.24` to `S-19.28`).
+    /// Model removal from disk failed or was refused.
     #[error("{0:?}")]
     Remove(RemoveFailure),
-    /// Reveal / Show in Explorer request was refused (`S-19.29` to `S-19.32`).
+    /// Reveal / Show in Explorer request was refused.
     #[error("{0:?}")]
     Reveal(RevealBlocked),
-    /// `--scan-dir` on-disk validation failed (`S-19.16`).
+    /// `--scan-dir` on-disk validation failed.
     #[error("{0}")]
     ScanDir(#[from] PlatformError),
-    /// Materializing `<runtime>/ollama-links` failed (`S-19.12`).
+    /// Materializing `<runtime>/ollama-links` failed.
     #[error("{message}")]
     OllamaLinks {
         /// Refusal reason.

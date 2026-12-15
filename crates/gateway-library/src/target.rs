@@ -1,11 +1,11 @@
 //! The local model a load, unload or load-progress route names (S-9.10,
-//! S-9.11): its exact name, a location code (S-3.11), the public name of
+//! S-9.11): its exact name, a location code, the public name of
 //! models named by their location, the loaded one first, or a forgiving
-//! name (S-9.13; these routes always need the key or the cookie); and what loading
+//! name; and what loading
 //! it takes. A `[[local_model]]` entry loads as written; a model found on
 //! disk (a download, a file put into the models folder, a version in the
 //! Hugging Face cache) loads from its file where it was found, with its
-//! projector, never fetching anything (S-19.4), with an entry made for it
+//! projector, never fetching anything, with an entry made for it
 //! whose `source` is that file: 32,768 tokens, or its own maximum when that
 //! is smaller, and its conversation memory at 8 bits (PLAN-MVP2.md, the
 //! owner's answer to question 1, over S-11.4's 8,192). An Ollama tag loads
@@ -37,20 +37,20 @@ pub(crate) const FOUND_MEMORY_FORMAT: &str = "q8_0";
 /// Where a resolved model's files come from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Source {
-    /// A file on this computer (`S-1.7`).
+    /// A file on this computer.
     File,
-    /// A Hugging Face model, `org/repo:QUANT` (`S-18`).
+    /// A Hugging Face model, `org/repo:QUANT`.
     Hub(String),
-    /// An `https` link with a `sha256` pin (`S-18.37`).
+    /// An `https` link with a `sha256` pin.
     Link,
-    /// An Ollama tag loaded through links (`S-19.12`).
+    /// An Ollama tag loaded through links.
     Ollama(Box<Tag>),
 }
 
-/// Resolved local model target for load, unload, and validate routes (`S-9.10`).
+/// Resolved local model target for load, unload, and validate routes.
 #[derive(Debug, Clone)]
 pub struct Target {
-    /// Model name (`S-9.8`).
+    /// Model name.
     pub name: String,
     /// Configured or synthesized model entry.
     pub model: ConfiguredModel,
@@ -61,16 +61,16 @@ pub struct Target {
     pub source: Source,
     /// First model `.gguf` file, when present on disk.
     pub file: Option<PathBuf>,
-    /// Multimodal projector `.gguf`, when present on disk (`S-9.16`).
+    /// Multimodal projector `.gguf`, when present on disk.
     pub projector: Option<PathBuf>,
-    /// Native context limit when below 32,768 tokens for a discovered model (`S-11.4`).
+    /// Native context limit when below 32,768 tokens for a discovered model.
     pub own_limit: Option<u32>,
-    /// `QUANT` of `org/repo:QUANT` when downloaded or cached (`S-9.16`).
+    /// `QUANT` of `org/repo:QUANT` when downloaded or cached.
     pub quant: Option<String>,
 }
 
 impl Target {
-    /// Whether loading must first download or pin-verify files (`S-18`).
+    /// Whether loading must first download or pin-verify files.
     #[must_use]
     pub fn needs_download(&self) -> bool {
         self.file.is_none() || self.source == Source::Link
@@ -84,7 +84,7 @@ pub enum Named {
     Model(Box<Target>),
     /// No model matched.
     NotFound,
-    /// Forgiving name matched a repo/group whose requested quant is missing (`S-9.13`).
+    /// Forgiving name matched a repo/group whose requested quant is missing.
     QuantMissing(Missing),
     /// No name was given and the Gateway knows zero or multiple models.
     NotOne,
@@ -116,7 +116,7 @@ pub(super) fn downloaded_entry(
 }
 
 /// Discovered disk model metadata used when staging a new `[[local_model]]`
-/// entry (`E-1.8`).
+/// entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OnDisk {
     /// Default `source` for a newly staged entry (`org/repo:QUANT` or file path;
@@ -152,7 +152,7 @@ pub(super) fn on_disk_in(
 }
 
 impl<R: RuntimeState> Library<R> {
-    /// Looks up a discovered disk model named `name` (`E-1.8`).
+    /// Looks up a discovered disk model named `name`.
     ///
     /// # Errors
     /// Returns [`crate::LibraryError::Task`] if the disk scan fails or times out.
@@ -191,7 +191,7 @@ impl<R: RuntimeState> Library<R> {
     }
 
     /// Resolves `given` (or the sole known model when `None`) into a [`Named`]
-    /// load target (`S-9.10`).
+    /// load target.
     ///
     /// # Errors
     /// Returns [`crate::LibraryError::Task`] if the disk scan or header read fails.

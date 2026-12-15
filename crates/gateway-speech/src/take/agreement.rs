@@ -1,5 +1,5 @@
 //! Token-level agreement helpers shared by take reconciliation and
-//! windowing (S-23.7). Ported from Vinnie's `stt/api/src/take/agreement*.rs`.
+//! windowing. Ported from Vinnie's `stt/api/src/take/agreement*.rs`.
 
 /// Bounded work that one range-guided alignment attempt did.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]

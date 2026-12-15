@@ -1,4 +1,4 @@
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::tests::call;
 use crate::http::tests::gate;
 use crate::llama::models::Fields;
@@ -34,7 +34,7 @@ fn asked(method: &str, uri: &str, key: bool) -> Request {
     request
 }
 
-async fn answer(gate: &Arc<Gate>, method: &str, uri: &str) -> (u16, Value) {
+async fn answer(gate: &Arc<AppState>, method: &str, uri: &str) -> (u16, Value) {
     let response = call(gate, asked(method, uri, true)).await;
     let status = response.status().as_u16();
     let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
@@ -47,7 +47,7 @@ async fn answer(gate: &Arc<Gate>, method: &str, uri: &str) -> (u16, Value) {
 }
 
 /// `name` is ready, its model server a program that only waits.
-fn ready(gate: &Gate, name: &str) {
+fn ready(gate: &AppState, name: &str) {
     assert!(gate.models.try_begin(name, State::Loading));
     #[cfg(windows)]
     let child = Command::new("ping")
@@ -84,7 +84,7 @@ fn ready(gate: &Gate, name: &str) {
     assert!(gate.models.ready(name, listing, upstream));
 }
 
-fn state_of(gate: &Gate, name: &str) -> Option<State> {
+fn state_of(gate: &AppState, name: &str) -> Option<State> {
     gate.models.state(name).map(|(state, _)| state)
 }
 

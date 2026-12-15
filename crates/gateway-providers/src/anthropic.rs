@@ -1,14 +1,14 @@
 //! An OpenAI-style chat translated to Anthropic's Messages format and
-//! back (S-16.15 to S-16.17, S-16.22): the request ([`request`]), the plain
+//! back: the request ([`request`]), the plain
 //! reply ([`reply`]) and the stream ([`AnthropicStream`]).
 //!
-//! The request (S-16.15): `model` is the model's `upstream`; `system` and
+//! The request: `model` is the model's `upstream`; `system` and
 //! `developer` turns are joined into `system`; assistant turns keep their
 //! text and their tool calls as `tool_use` blocks; `tool` turns become
 //! `tool_result` blocks in a user message; other turns are user messages
 //! (a user's empty message is left out, the owner's decision 477).
-//! Text and picture parts become blocks, other known parts are dropped
-//! (S-5.8); messages left without blocks are skipped, and neighbours of
+//! Text and picture parts become blocks, other known parts are dropped;
+//! messages left without blocks are skipped, and neighbours of
 //! the same role are merged. `max_tokens` is 4096 unless the chat gives
 //! one; `temperature`, `top_p`, `stream`, `stop`, `tools` and
 //! `tool_choice` are carried over in Anthropic's terms, and every other
@@ -19,13 +19,13 @@ use crate::translate::{Provider, chunk, given, stream_error, texts, usage, usage
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 
-/// The reply length asked for when the chat gives none (S-16.15).
+/// The reply length asked for when the chat gives none.
 const DEFAULT_MAX_TOKENS: u64 = 4096;
 
-/// The id used until `message_start` gives the message's own (S-16.17).
+/// The id used until `message_start` gives the message's own.
 const NO_ID: &str = "chatcmpl-anthropic";
 
-/// The request's body for Anthropic (S-16.15), `upstream` naming the model.
+/// The request's body for Anthropic, `upstream` naming the model.
 #[must_use]
 pub fn request(chat: &Map<String, Value>, upstream: &str) -> Map<String, Value> {
     let (system, messages) = messages(chat.get("messages"));
@@ -66,7 +66,7 @@ pub fn request(chat: &Map<String, Value>, upstream: &str) -> Map<String, Value> 
     body
 }
 
-/// The `system` text and the messages, skipped and merged (S-16.15).
+/// The `system` text and the messages, skipped and merged.
 fn messages(turns: Option<&Value>) -> (Option<String>, Vec<Value>) {
     let mut system: Vec<String> = Vec::new();
     let mut out: Vec<(&'static str, Vec<Value>)> = Vec::new();
@@ -79,7 +79,7 @@ fn messages(turns: Option<&Value>) -> (Option<String>, Vec<Value>) {
             }
             Some("assistant") => ("assistant", assistant(turn)),
             Some("tool") => ("user", vec![tool_result(turn)]),
-            // A user's empty message is left out (decision 477).
+            // A user's empty message is left out.
             _ if content.and_then(Value::as_str) == Some("") => continue,
             _ => ("user", blocks(content)),
         };
@@ -264,7 +264,7 @@ pub(crate) fn reply(message: &Value, model: &str, created: u64) -> Value {
     })
 }
 
-/// The `finish_reason` for Anthropic's `stop_reason` (S-16.16).
+/// The `finish_reason` for Anthropic's `stop_reason`.
 pub(crate) fn finish_reason(stop_reason: Option<&str>) -> &'static str {
     match stop_reason {
         Some("max_tokens") => "length",

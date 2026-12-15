@@ -10,7 +10,6 @@ use super::Listener;
 use super::Served;
 use super::registry::Access;
 use super::respond;
-use super::tests::gate;
 use super::tests::real_table;
 use axum::body::Body;
 use axum::extract::ConnectInfo;
@@ -29,10 +28,15 @@ const MISSING: &str = "Missing API key: send Authorization: Bearer <key>.";
 
 /// The Gateway's routes behind `listener`, with `trust_loopback`.
 fn served(listener: Listener, trust_loopback: bool) -> Served {
-    let mut gate = gate(true);
-    gate.trust_loopback = trust_loopback;
+    let state = Arc::new(super::tests::gate_with(
+        8081,
+        true,
+        trust_loopback,
+        Arc::new(gateway_secrets::NamedKeys::for_tests()),
+    ));
     Served {
-        gate: Arc::new(gate),
+        policy: Arc::clone(&state.policy),
+        state,
         table: real_table(),
         listener,
     }

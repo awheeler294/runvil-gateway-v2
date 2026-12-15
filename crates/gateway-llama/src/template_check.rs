@@ -1,5 +1,5 @@
-//! `minijinja` AST chat-template validator (`S-11.20` to `S-11.22`) and
-//! thinking / tool-use capability inspection (`S-5.12`, `S-6.14`, `S-6.21`).
+//! `minijinja` AST chat-template validator and
+//! thinking / tool-use capability inspection.
 //!
 //! Isolates `minijinja`'s semver-exempt `unstable_machinery` token stream inside
 //! `gateway-llama`.
@@ -32,17 +32,16 @@ const UNSUPPORTED: [&str; 9] = [
 ];
 
 /// Validates a Jinja `chat_template` string against `llama.cpp`'s supported
-/// subset and complexity bounds (`S-11.20`).
+/// subset and complexity bounds.
 ///
 /// # Errors
-/// Returns [`LlamaError::InvalidChatTemplate`] with `Line <n>: ...` on failure.
+/// Returns [`LlamaError::InvalidChatTemplate`] with `Line <n>:...` on failure.
 pub fn validate(template: &str) -> Result<(), LlamaError> {
     check(template).map_err(|message| LlamaError::InvalidChatTemplate { message })
 }
 
 /// Validates a model's effective inline `chat_template` (`None` when blank or
-/// overridden by `extra_args`), prefixing any error with the model's `name`
-/// (`S-11.21`).
+/// overridden by `extra_args`), prefixing any error with the model's `name`.
 ///
 /// # Errors
 /// Returns [`LlamaError::InvalidChatTemplate`] on failure.
@@ -323,7 +322,7 @@ fn closed(
     Ok(())
 }
 
-/// Ordered reasoning effort levels recognized in chat templates (`S-6.14`).
+/// Ordered reasoning effort levels recognized in chat templates.
 pub const LEVELS: [&str; 6] = ["minimal", "low", "medium", "high", "xhigh", "max"];
 
 /// Reasoning/thinking control style supported by a model's chat template.
@@ -342,7 +341,7 @@ pub enum Kind {
 }
 
 /// Extracted capabilities and raw text of a reported `llama-server` chat
-/// template (`S-6.14`).
+/// template.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Template {
     /// Thinking control style.
@@ -351,7 +350,7 @@ pub struct Template {
     pub levels: Vec<String>,
     /// Whether the template references `preserve_thinking`.
     pub keeps_thinking: bool,
-    /// Whether the template accepts tool definitions (`S-5.12`).
+    /// Whether the template accepts tool definitions.
     pub takes_tools: bool,
     /// Raw template text.
     pub text: String,
@@ -415,7 +414,7 @@ fn checked_levels(template: &str) -> Option<Vec<String>> {
 }
 
 /// Whether `template` references `tools`, `tool_calls`, `'tool'`, or `"tool"`
-/// inside Jinja tags (`{% ... %}` / `{{ ... }}`).
+/// inside Jinja tags (`{%... %}` / `{{... }}`).
 #[must_use]
 pub fn takes_tools(template: &str) -> bool {
     if !template.contains("tool") {
@@ -465,7 +464,7 @@ pub(crate) fn kind(template: &str) -> Kind {
     }
 }
 
-/// `thinking` in the model list (S-6.21, C-5.1).
+/// `thinking` in the model list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Thinking {

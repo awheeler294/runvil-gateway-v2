@@ -65,7 +65,7 @@ fn c3_11_s23_3_declined_speech_leaves_out_the_speech_models() {
     assert!(!text.contains("stt_model"), "{text}");
     assert!(!text.contains("whisper"), "{text}");
     // The local model's entry stays, and `default` still names it
-    // (the owner's answer, 2026-11-21: A; OVERNIGHT-DECISIONS.md 120).
+    // (the owner's answer, 2026-11-21: A).
     assert!(text.contains("[[local_model]]\n"), "{text}");
     let settings = parse(Path::new("s.toml"), &text).unwrap();
     assert_eq!(settings.start_up_models(Some("default")), [FIRST_RUN_MODEL]);
@@ -73,7 +73,7 @@ fn c3_11_s23_3_declined_speech_leaves_out_the_speech_models() {
 
 #[test]
 fn c3_11_s23_3_declined_speech_keeps_the_local_model_in_default() {
-    // The owner's answer, 2026-11-21: A (OVERNIGHT-DECISIONS.md 120):
+    // The owner's answer, 2026-11-21: A:
     // only the speech models are dropped.
     let text = first_run_text(KEY, Speech::Declined);
     assert!(

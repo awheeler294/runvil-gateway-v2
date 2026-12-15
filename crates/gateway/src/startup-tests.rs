@@ -88,7 +88,7 @@ async fn s1_24_c3_7_a_drain_that_never_ends_is_cut_off_after_the_grace() {
     let models = Models::new([], 0);
     let library = Arc::new(Library::new(PathBuf::new(), Vec::new(), models.clone()).unwrap());
     let downloads = Downloads::for_tests(models.clone(), library, PathBuf::new());
-    let gate = crate::http::Gate {
+    let gate = crate::http::AppState {
         downloads: Arc::new(downloads),
         models: models.clone(),
         ..crate::http::tests::gate(true)

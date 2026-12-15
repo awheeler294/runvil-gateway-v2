@@ -33,7 +33,7 @@ fn s2_19_a_scan_folder_in_a_private_folder_is_a_problem() {
         check(r#"["~/.unsloth/models", { path = "D:/m/./.UNSLOTH", subfolders = true }, "D:/ok"]"#);
     // S-19.16's form, `local.scan_dirs (<folder>): <message>`, with S-2.19's
     // message as its step 3 says, without repeating its own leading
-    // `local.scan_dirs (<folder>)` (OVERNIGHT-DECISIONS.md 227 and 346).
+    // `local.scan_dirs (<folder>)`.
     assert_eq!(
         problems,
         [

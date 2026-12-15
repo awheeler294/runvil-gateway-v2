@@ -123,7 +123,6 @@ fn s11_6_auto_or_left_out_gives_fit_on() {
 #[test]
 fn s10_29_minus_one_leaves_placement_to_llama_cpp() {
     // llama.cpp's own fitting, with no layer count and no hidden cards
-    // (OVERNIGHT-DECISIONS.md 332).
     let told = options("gpu_layers = -1\n", HELP);
     let words = texts(&told.args);
     assert_eq!(words[..2], ["--fit", "on"]);
@@ -152,14 +151,14 @@ fn s11_25_flash_attention_false_gives_off_and_an_f16_value_format() {
         assert!(has(&words, ["--cache-type-v", "q8_0"]), "{words:?}");
     }
     // A help that could not be read: `off`, as if the build had it
-    // (S-11.13, OVERNIGHT-DECISIONS.md 338).
+    // (S-11.13).
     let unread = of(&entry("flash_attention = false\n"), &Help::unread(), None);
     assert!(has(&texts(&unread.args), ["--flash-attn", "off"]));
 }
 
 #[test]
 fn s11_25_flash_attention_false_on_a_bare_flag_build_is_left_out() {
-    // Off is such a build's own default (OVERNIGHT-DECISIONS.md 331); the
+    // Off is such a build's own default; the
     // value format is still given as `f16`.
     let words = args(
         "flash_attention = false\ncache_type_v = \"q4_0\"\n",

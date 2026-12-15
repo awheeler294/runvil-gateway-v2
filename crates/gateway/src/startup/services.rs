@@ -1,6 +1,5 @@
-//! The services the routes and the start-up share, made before serving,
-//! and the background start-up work (S-1.1 steps 6 to 8). Split from
-//! [`super`] to keep each file under 500 lines.
+//! Constructs binary-shell domain services, [`crate::http::HttpPolicy`], and
+//! background startup tasks prior to serving.
 
 use crate::download;
 use crate::library::disk::scan::FolderSource;
@@ -21,7 +20,7 @@ use std::time::SystemTime;
 /// S-19.10, S-19.11, S-19.13, S-19.40; hidden models left out with the
 /// embedding model in use, S-19.5), with the states in `models`. Its first
 /// update with the disk
-/// (S-19.2) starts now, on a thread of its own.
+/// starts now, on a thread of its own.
 fn library(
     places: &Places,
     settings: &settings::Settings,
@@ -54,7 +53,7 @@ fn library(
                 .with_folders(crate::library::browse::Folders {
                     home: places.home.clone(),
                     drives: Drives::system(),
-                    // Test builds list no drive root (PLAN-22.md question 2).
+                    // Test builds list no drive root.
                     list_drives: cfg!(not(debug_assertions)),
                 })
                 .with_caches(caches(places, settings)),
@@ -62,7 +61,7 @@ fn library(
         ))
     })
     .map_err(StartError::Codes)?;
-    // The aliases in effect at start-up (S-9.12).
+    // The aliases in effect at start-up.
     library.set_aliases(settings.aliases.clone());
     let first = Arc::clone(&library);
     let started = std::thread::Builder::new()
@@ -74,8 +73,8 @@ fn library(
     Ok(library)
 }
 
-/// What the cache sizes list is worked out from (S-19.33, S-19.34): this
-/// process's variables, `PATH` for pip and npm (S-19.48), the home and
+/// What the cache sizes list is worked out from: this
+/// process's variables, `PATH` for pip and npm, the home and
 /// temporary folders, the Hugging Face cache and the program's folders.
 fn caches(places: &Places, settings: &settings::Settings) -> crate::library::caches::Setup {
     use crate::library::caches::Setup;
@@ -102,11 +101,11 @@ fn caches(places: &Places, settings: &settings::Settings) -> crate::library::cac
     )
 }
 
-/// The scan folders (S-19.15): `[local] scan_dirs` with their `subfolders`
-/// switch, then each `--scan-dir` folder S-19.16's steps accept (S-1.5),
+/// The scan folders: `[local] scan_dirs` with their `subfolders`
+/// switch, then each `--scan-dir` folder S-19.16's steps accept,
 /// kept for the whole run (the library lists one the file names too only
 /// once, `crate::library::disk::scan_live`); a refused one is logged as
-/// `--scan-dir folder skipped: <reason>` (S-1.5's words) and start-up goes
+/// `--scan-dir folder skipped: <reason>` and start-up goes
 /// on. The system's variables are read through `var`.
 fn scan_dirs(
     places: &Places,
@@ -152,7 +151,7 @@ pub(super) type Services = (
 
 /// The models' states, the computer, the library, what starts the model
 /// servers, the loads, the Gateway's own Hugging Face token and the
-/// download manager, and the program's own llama.cpp (S-13.22 to S-13.26).
+/// download manager, and the program's own llama.cpp.
 pub(super) fn services(
     places: &Places,
     settings: &settings::Settings,
@@ -256,7 +255,7 @@ fn loader(
     })
 }
 
-/// The logs the log routes read (S-21.3 to S-21.5): the logs folder, with
+/// The logs the log routes read: the logs folder, with
 /// the values hidden by value (the Gateway's key first, S-21.28) and the
 /// logs the running model servers write now.
 pub(super) fn logs(
@@ -272,9 +271,9 @@ pub(super) fn logs(
     ))
 }
 
-/// The request monitor (S-21.14), recording while `[server]
+/// The request monitor, recording while `[server]
 /// request_monitor` is on, hiding the Gateway's key and the saved keys by
-/// value when read (decision 579).
+/// value when read.
 pub(super) fn monitor(
     settings: &settings::Settings,
     secrets: &Secrets,
@@ -285,7 +284,7 @@ pub(super) fn monitor(
     ))
 }
 
-/// The speed lines (S-21.25): every `[local] stats_interval_seconds`, the
+/// The speed lines: every `[local] stats_interval_seconds`, the
 /// ready local models' model servers are read until the stop.
 pub(super) fn speed(
     settings: &settings::Settings,
@@ -310,9 +309,9 @@ pub(super) fn speed(
     speed
 }
 
-/// This run's sign-in secret (S-3.3). The sign-in cookie's value for `key`
+/// This run's sign-in secret. The sign-in cookie's value for `key`
 /// is hidden by value from every log line and log route from now on, like
-/// the key itself (S-3.15, S-21.28).
+/// the key itself.
 pub(super) fn session(
     key: &settings::ApiKey,
     secrets: &Secrets,
@@ -323,12 +322,33 @@ pub(super) fn session(
     Ok(session)
 }
 
-/// The named API keys (S-3.16), read from their file in the state folder.
+/// The named API keys, read from their file in the state folder.
 pub(super) fn named_keys(places: &Places) -> Arc<gateway_secrets::NamedKeys> {
     Arc::new(gateway_secrets::NamedKeys::load(places.api_keys_file()))
 }
 
-/// The public address (S-3.21), off, keeping `cloudflared` in
+/// Builds the [`crate::http::HttpPolicy`] for `address` and `settings`.
+pub(super) fn http_policy(
+    address: std::net::SocketAddr,
+    places: &Places,
+    settings: &settings::Settings,
+    secrets: &Secrets,
+    tunnel: &Arc<crate::tunnel::Tunnel>,
+) -> Result<Arc<crate::http::HttpPolicy>, StartError> {
+    Ok(Arc::new(crate::http::HttpPolicy::new(
+        address.port(),
+        settings.api_key.as_str(),
+        named_keys(places),
+        session(&settings.api_key, secrets)?,
+        address.ip().is_loopback(),
+        settings.trust_loopback,
+        settings.request_limit,
+        crate::http::sites::AllowList::new(&settings.cors_origins),
+        Arc::clone(tunnel) as Arc<dyn crate::http::PublicTunnelGuard>,
+    )))
+}
+
+/// The public address, off, keeping `cloudflared` in
 /// `<home>/.runvil/cloudflared` and downloading it from GitHub at
 /// `RUNVIL_GITHUB_API_URL` (tests), else GitHub itself.
 pub(super) fn tunnel(places: &Places) -> Arc<crate::tunnel::Tunnel> {
@@ -337,8 +357,7 @@ pub(super) fn tunnel(places: &Places) -> Arc<crate::tunnel::Tunnel> {
 }
 
 /// Live transcription for the speech models the profile chosen at start
-/// names (S-23.1, S-23.3); speech loads once per start, from that profile
-/// (S-23.5).
+/// names; speech loads once per start, from that profile.
 pub(super) fn speech(
     (settings, places): (&settings::Settings, &Places),
     profiles: &settings::profiles::Selection,
@@ -356,14 +375,16 @@ pub(super) fn speech(
     ))
 }
 
-/// What starts once serving: the cloud model sheet's refresh (E-1.23),
-/// the speech load (S-23.5, C-2.3) and, when on in the file, the public
-/// address (S-3.21).
-pub(super) fn serving_started(gate: &Arc<crate::http::Gate>, settings: &settings::Settings) {
-    gate.sheets.start();
-    gate.loads.watch_idle();
-    gate.speech.start(&gate.progress);
-    gate.tunnel.launch(gate, settings.public_tunnel);
+/// What starts once serving: the cloud model sheet's refresh,
+/// the speech load and, when on in the file, the public
+/// address.
+pub(super) fn serving_started(state: &Arc<crate::http::AppState>, settings: &settings::Settings) {
+    state.sheets.start();
+    state.loads.watch_idle();
+    state.speech.start(&state.progress);
+    state
+        .tunnel
+        .launch(state.public_router_factory(), settings.public_tunnel);
 }
 
 /// Starts the background start-up work (S-1.1 steps 6 to 8): the
@@ -431,7 +452,7 @@ pub(super) fn hf_area(
     .map_err(StartError::Hf)
 }
 
-/// The Gateway's own Hugging Face token (S-2.2, S-18.13): `[hf] token`
+/// The Gateway's own Hugging Face token: `[hf] token`
 /// from the settings file, else `HF_TOKEN` when set and not blank, else the
 /// token saved from the Settings page ([`gateway_secrets::hf_token`]).
 /// It is hidden from the log.
@@ -446,15 +467,14 @@ fn hf_token(settings: &settings::Settings, secrets: &Secrets) -> Option<String> 
     Some(token)
 }
 
-/// Test builds (R-41, R-49): `library` records the file manager's command
-/// line in `test-revealed.txt` in the state folder, never starting it
-/// (S-19.32).
+/// Test builds: `library` records the file manager's command
+/// line in `test-revealed.txt` in the state folder, never starting it.
 #[cfg(debug_assertions)]
 fn test_opener(library: crate::library::Library, places: &Places) -> crate::library::Library {
     library.with_recorded_reveals(places.revealed())
 }
 
-/// Release builds start the file manager (S-19.32): `library` as it is.
+/// Release builds start the file manager: `library` as it is.
 #[cfg(not(debug_assertions))]
 fn test_opener(library: crate::library::Library, _: &Places) -> crate::library::Library {
     library

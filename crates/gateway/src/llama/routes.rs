@@ -1,12 +1,12 @@
-//! llama-server's own routes, which the Gateway refuses on purpose
-//! (S-4.16): the llama.cpp area signs them up as refused paths. And
-//! `GET /admin/llama/options` (S-11.14): the options the model server in
-//! use accepts, read from its help (S-11.13), for an editor of extra
-//! options; for this computer only (S-3.4), with the key or the sign-in
-//! cookie (S-3.6). It never fails because of the model server: when its
+//! llama-server's own routes, which the Gateway refuses on purpose:
+//! the llama.cpp area signs them up as refused paths. And
+//! `GET /admin/llama/options`: the options the model server in
+//! use accepts, read from its help, for an editor of extra
+//! options; for this computer only, with the key or the sign-in
+//! cookie. It never fails because of the model server: when its
 //! help cannot be read, the answer says so with `probe_ok`.
 
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::error::ApiError;
 use crate::http::error::json;
 use crate::http::registry::Access;
@@ -123,7 +123,7 @@ static LLAMA_OPTIONS: Route = Route {
     },
 };
 
-/// The answer of `GET /admin/llama/options` (S-11.14).
+/// The answer of `GET /admin/llama/options`.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(rename = "LlamaOptions")]
 pub(crate) struct Options {
@@ -151,7 +151,7 @@ pub(crate) struct Options {
 }
 
 impl Options {
-    /// The answer for the help `help` (S-11.14).
+    /// The answer for the help `help`.
     pub(crate) fn of(help: &Help) -> Self {
         let mut managed = MANAGED.to_vec();
         managed.sort_unstable();
@@ -173,7 +173,7 @@ impl Options {
     }
 }
 
-/// The query's `managed_only` (S-11.14): exactly one of its words, `false`
+/// The query's `managed_only`: exactly one of its words, `false`
 /// when left out; else 400 `malformed_request`.
 pub(crate) fn managed_only(query: &str) -> Result<bool, ApiError> {
     let given = query.split('&').find_map(|field| {
@@ -193,8 +193,8 @@ pub(crate) fn managed_only(query: &str) -> Result<bool, ApiError> {
     }
 }
 
-/// `GET /admin/llama/options` (S-11.14).
-fn llama_options(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/llama/options`.
+fn llama_options(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
     let managed_only = match managed_only(parts.uri.query().unwrap_or_default()) {
         Ok(managed_only) => managed_only,
@@ -370,13 +370,13 @@ fn ok(value: &impl Serialize) -> Response {
     )
 }
 
-/// `GET /admin/embedding-model` (S-15.40).
-fn state(gate: Arc<Gate>, _request: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/embedding-model`.
+fn state(gate: Arc<AppState>, _request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move { ok(&gate.loads.embedding_state()) })
 }
 
-/// `POST /admin/embedding-model/unload` (S-15.42).
-fn unload(gate: Arc<Gate>, _request: Request) -> BoxFuture<'static, Response> {
+/// `POST /admin/embedding-model/unload`.
+fn unload(gate: Arc<AppState>, _request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         match gate.loads.unload_helper().await {
             Ok(()) => ok(&gate.loads.embedding_state()),
@@ -385,12 +385,12 @@ fn unload(gate: Arc<Gate>, _request: Request) -> BoxFuture<'static, Response> {
     })
 }
 
-/// `GET /admin/embedding-model/resolve?model=` (S-15.41).
+/// `GET /admin/embedding-model/resolve?model=`.
 #[expect(
     clippy::needless_pass_by_value,
     reason = "the registry's handlers take the request by value"
 )]
-fn resolve(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn resolve(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let model = query_value(request.uri().query().unwrap_or_default(), "model");
     Box::pin(async move {
         let model = model.unwrap_or_default();
@@ -444,7 +444,7 @@ static VALIDATE_CHAT_TEMPLATE: Route = Route {
     },
 };
 
-/// The check's body (S-11.22), for the OpenAPI document only: [`checked`]
+/// The check's body, for the OpenAPI document only: [`checked`]
 /// reads the body itself, so its refusals keep the spec's words.
 #[derive(Deserialize, JsonSchema)]
 #[cfg_attr(
@@ -455,13 +455,13 @@ static VALIDATE_CHAT_TEMPLATE: Route = Route {
     )
 )]
 #[schemars(description = "The chat template to check (S-11.22).")]
-pub(crate) struct CheckRequest {
+pub(in crate::llama) struct CheckRequest {
     /// The template, as text; missing or null passes.
     #[serde(default)]
-    pub(crate) template: Option<String>,
+    pub(in crate::llama) template: Option<String>,
 }
 
-/// The check's answer (S-11.22).
+/// The check's answer.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(rename = "ChatTemplateCheck")]
 pub(crate) struct Checked {
@@ -472,7 +472,7 @@ pub(crate) struct Checked {
 }
 
 /// The answer to the body `bytes`: the template checked by S-11.20, or
-/// the refusal of a body that gives none (S-11.22).
+/// the refusal of a body that gives none.
 pub(crate) async fn checked(bytes: &[u8]) -> Result<Checked, ApiError> {
     let value: Value =
         serde_json::from_slice(bytes).map_err(|error| ApiError::malformed(error.to_string()))?;
@@ -488,7 +488,7 @@ pub(crate) async fn checked(bytes: &[u8]) -> Result<Checked, ApiError> {
         return Err(ApiError::new(
             StatusCode::UNPROCESSABLE_ENTITY,
             ErrorType::InvalidRequest,
-            "chat_template_too_large",
+            crate::http::error::ErrorCode::ChatTemplateTooLarge,
             "Chat template exceeds the 524288-byte limit.",
         ));
     }
@@ -503,8 +503,8 @@ pub(crate) async fn checked(bytes: &[u8]) -> Result<Checked, ApiError> {
     })
 }
 
-/// `POST /admin/validate-chat-template` (S-11.22).
-fn validate_chat_template(_gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `POST /admin/validate-chat-template`.
+fn validate_chat_template(_gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let (parts, body) = request.into_parts();
         let answered = match read_json(&parts, body).await {

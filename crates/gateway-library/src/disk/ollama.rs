@@ -9,7 +9,7 @@
 //! skipped when it is not a JSON object (a byte-order mark allowed), its
 //! `config` is there but not an object, a config file that exists is not a JSON object, `layers` is not
 //! a list, a layer's `mediaType` is not one of Ollama's ten
-//! (`application/vnd.ollama.image.` and `model`, `projector`, ...), a model
+//! (`application/vnd.ollama.image.` and `model`, `projector`,...), a model
 //! or projector layer's file is missing, or there is no model layer. A
 //! layer's file is `<folder>/blobs/<algorithm>-<value>` for its digest
 //! `<algorithm>:<value>`, the name only letters, digits, `.`, `_`, `+`, `-`.
@@ -18,8 +18,8 @@
 //! layer's blob and its projector the projector layer's blob, both read
 //! where they are; its `quant` is the config file's `file_type`. A manifest
 //! is read again when the tag's load starts ([`read`], S-19.46). A manifest
-//! or config file longer than [`JSON_BYTES`] reads as not JSON
-//! (OVERNIGHT-DECISIONS.md, proposed). Every link on the way to a manifest,
+//! or config file longer than [`JSON_BYTES`] reads as not JSON.
+//! Every link on the way to a manifest,
 //! a config file or a blob is judged by its target's text before it is
 //! followed (`super::links`). Nothing here writes, renames or locks
 //! anything.
@@ -75,7 +75,7 @@ pub struct Tag {
 }
 
 impl Tag {
-    /// Its name, `ollama/<repo>:<tag>` (`S-9.8`).
+    /// Its name, `ollama/<repo>:<tag>`.
     #[must_use]
     pub fn name(&self) -> String {
         format!("ollama/{}:{}", self.repo, self.tag)

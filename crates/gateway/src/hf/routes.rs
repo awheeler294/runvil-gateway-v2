@@ -1,10 +1,10 @@
-//! The routes the Hugging Face area signs up: `GET /admin/hf/search`
-//! (S-17.13), `GET /admin/hf/model/{owner}/{name}` and `.../readme`
-//! (S-17.14) and `GET /admin/hf/model/{owner}/{name}/versions` (S-17.17), for this
-//! computer only (C-10.4), with the key or the sign-in cookie (S-3.6).
+//! The routes the Hugging Face area signs up: `GET /admin/hf/search`,
+//! `GET /admin/hf/model/{owner}/{name}` and `.../readme`
+//! and `GET /admin/hf/model/{owner}/{name}/versions`, for this
+//! computer only, with the key or the sign-in cookie.
 
 use crate::hf::{Hf, TOKEN_PARAMETER, into_protected_response};
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::error::{ApiError, ErrorType, json};
 use crate::http::registry::{
     Access, Credential, Params, ROUTES, Route,
@@ -27,7 +27,7 @@ use gateway_secrets::Scope;
 use linkme::distributed_slice;
 use serde_json::{Map, Value};
 use std::sync::Arc;
-/// The words for a Hugging Face repo's path (E-2.2).
+/// The words for a Hugging Face repo's path.
 const REPO_PATH: &[Parameter] = &[
     piece(
         "owner",
@@ -41,7 +41,7 @@ const REPO_PATH: &[Parameter] = &[
     ),
 ];
 
-/// The search's query fields (S-17.13), each optional.
+/// The search's query fields, each optional.
 const SEARCH_QUERY: &[Parameter] = &[
     Parameter {
         name: "q",
@@ -232,7 +232,7 @@ static README: Route = Route {
     },
 };
 
-/// Hugging Face with the token the request uses (S-17.5), through the
+/// Hugging Face with the token the request uses, through the
 /// shared client, or S-17.5's 400.
 fn hub_for(hf: &Hf, parts: &Parts) -> Result<Hub, ApiError> {
     let token = hf.token(&parts.headers, parts.extensions.get::<Credential>())?;
@@ -251,8 +251,8 @@ fn owner_and_name(parts: &Parts) -> (String, String) {
     (piece("owner"), piece("name"))
 }
 
-/// `GET /admin/hf/search`: Hugging Face's search, passed back (S-17.13).
-fn hf_search(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/hf/search`: Hugging Face's search, passed back.
+fn hf_search(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
     let query = hub_query(parts.uri.query().unwrap_or_default()).map_err(ApiError::from);
     let hub = query.and_then(|query| Ok((query, hub_for(&gate.hf, &parts)?)));
@@ -271,8 +271,8 @@ fn hf_search(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> 
 }
 
 /// `GET /admin/hf/model/{owner}/{name}`: Hugging Face's model page with
-/// its files' sizes, passed back (S-17.14).
-fn model_page(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// its files' sizes, passed back.
+fn model_page(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
     let (owner, name) = owner_and_name(&parts);
     let hub = validate_model_page(&owner, &name)
@@ -294,9 +294,8 @@ fn model_page(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
     })
 }
 
-/// `GET /admin/hf/model/{owner}/{name}/readme`: the repo's model card
-/// (S-17.14).
-fn model_card(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/hf/model/{owner}/{name}/readme`: the repo's model card.
+fn model_card(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
     let (owner, name) = owner_and_name(&parts);
     let hub = validate_model_page(&owner, &name)
@@ -318,12 +317,11 @@ fn model_card(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
     })
 }
 
-/// `GET /admin/hf/model/{owner}/{name}/versions`: the repo's versions
-/// (S-17.17).
-fn version_list(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/hf/model/{owner}/{name}/versions`: the repo's versions.
+fn version_list(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
     let (owner, name) = owner_and_name(&parts);
-    // A refused token is read again without it (S-17.6).
+    // A refused token is read again without it.
     let hub = validate_version_list(&owner, &name)
         .map_err(ApiError::from)
         .and_then(|()| hub_for(&gate.hf, &parts))
@@ -399,7 +397,7 @@ use axum::http::header::HOST;
 use reqwest::Method;
 use reqwest::Url;
 use std::time::Duration;
-/// The words for the relay's path (E-2.2).
+/// The words for the relay's path.
 const RELAY_RELAY_PATH: &[Parameter] = &[
     piece(
         "tag",
@@ -497,12 +495,12 @@ struct Call {
     base_path: String,
 }
 
-/// `GET` or `HEAD /admin/hf/relay/{tag}/{path}` (S-17.11).
+/// `GET` or `HEAD /admin/hf/relay/{tag}/{path}`.
 #[expect(
     clippy::needless_pass_by_value,
     reason = "the registry's handlers take the state by value"
 )]
-fn relay(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn relay(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     // The caller's body is never read, nor sent.
     let (parts, _) = request.into_parts();
     let call = checked(&gate.hf, &parts);
@@ -528,7 +526,7 @@ fn checked(hf: &Hf, parts: &Parts) -> Result<Call, ApiError> {
         return Err(ApiError::new(
             StatusCode::CONFLICT,
             ErrorType::InvalidRequest,
-            "hf_address_changed",
+            crate::http::error::ErrorCode::HfAddressChanged,
             "The Hugging Face address changed. Reload to browse it.",
         ));
     }
@@ -564,7 +562,7 @@ fn checked(hf: &Hf, parts: &Parts) -> Result<Call, ApiError> {
     })
 }
 
-/// 400 `malformed_request`, `Invalid path.` (S-17.11).
+/// 400 `malformed_request`, `Invalid path.`.
 fn invalid_path() -> ApiError {
     ApiError::malformed("Invalid path.")
 }
@@ -577,7 +575,7 @@ enum Piece<B> {
     End,
 }
 
-/// Sends `call` and streams Hugging Face's answer back (S-17.12), all of it
+/// Sends `call` and streams Hugging Face's answer back, all of it
 /// within `limit`. A task of its own reads the answer, one piece ahead of
 /// the caller, and stops at the limit whether or not the caller reads:
 /// Hugging Face's connection is then closed and the caller's answer ends
@@ -684,7 +682,7 @@ use crate::settings::view::View;
 const TOKEN_DISK_WAIT: Duration = Duration::from_secs(10);
 
 /// Where the token sits in a document `PUT /admin/config` takes, and so in
-/// a refusal's pointers before they are moved to the body sent (E-1.5).
+/// a refusal's pointers before they are moved to the body sent.
 const TOKEN_POINTER: &str = "/config/hf";
 
 /// The token's place in the settings.
@@ -805,8 +803,8 @@ static TOKEN_DELETE: Route = Route {
     },
 };
 
-/// `GET /admin/hf/token` (S-17.8).
-fn get_token(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/hf/token`.
+fn get_token(gate: Arc<AppState>, _: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let view = Arc::clone(&gate.view);
         let Some(staging) = view.staging().cloned() else {
@@ -825,7 +823,7 @@ fn get_token(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
                 revision::with_etag(ok(&found), &tag)
             }
             Ok(Err(reason)) => server_error(
-                "config_read_error",
+                crate::http::error::ErrorCode::ConfigReadError,
                 &format!("the Hugging Face token cannot be read: {reason}"),
                 "the settings cannot be read; the Gateway's log says why",
             ),
@@ -834,8 +832,8 @@ fn get_token(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
     })
 }
 
-/// `PUT /admin/hf/token` (S-17.8).
-fn put_token(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `PUT /admin/hf/token`.
+fn put_token(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let (parts, body) = request.into_parts();
         let asked = match asked(&parts) {
@@ -853,8 +851,8 @@ fn put_token(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> 
     })
 }
 
-/// `DELETE /admin/hf/token` (S-17.8).
-fn delete_token(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `DELETE /admin/hf/token`.
+fn delete_token(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let (parts, _) = request.into_parts();
         match asked(&parts) {
@@ -870,7 +868,7 @@ fn set_by_environment() -> ApiError {
     ApiError::new(
         axum::http::StatusCode::UNPROCESSABLE_ENTITY,
         ErrorType::InvalidRequest,
-        "set_by_environment",
+        crate::http::error::ErrorCode::SetByEnvironment,
         message,
     )
     .with_errors(vec![ErrorItem::new(
@@ -890,7 +888,7 @@ fn settings_now(
         ApiError::new(
             axum::http::StatusCode::INTERNAL_SERVER_ERROR,
             ErrorType::Server,
-            "config_read_error",
+            crate::http::error::ErrorCode::ConfigReadError,
             "the settings file cannot be read; the Gateway's log says why",
         )
     })
@@ -898,9 +896,14 @@ fn settings_now(
 
 /// Stages `token` as `[hf] token` (a new key), or its removal for `None`,
 /// on the settings as they are now, as every staging write does. Any
-/// `PUT`, even of `"***"`, is refused while `HF_TOKEN` decides (S-17.8),
-/// judged by `gateway.toml` as it is on disk (S-2.2).
-async fn stage(gate: &Arc<Gate>, parts: &Parts, asked: Asked, token: Option<String>) -> Response {
+/// `PUT`, even of `"***"`, is refused while `HF_TOKEN` decides,
+/// judged by `gateway.toml` as it is on disk.
+async fn stage(
+    gate: &Arc<AppState>,
+    parts: &Parts,
+    asked: Asked,
+    token: Option<String>,
+) -> Response {
     let caller = By::of(&parts.extensions);
     let make = move |view: &View, staging: &Staging| {
         if token.is_some() {
@@ -980,8 +983,8 @@ static VALIDATE_VALIDATE: Route = Route {
     },
 };
 
-/// `POST /admin/hf/token/validate` (S-17.9).
-fn validate(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `POST /admin/hf/token/validate`.
+fn validate(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
     let token = gate
         .hf

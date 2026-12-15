@@ -15,7 +15,7 @@ async fn e1_5_a_refusal_lists_its_problems_beside_the_contract_fields() {
     let error = ApiError::new(
         StatusCode::UNPROCESSABLE_ENTITY,
         ErrorType::InvalidRequest,
-        "config_write_rejected",
+        crate::http::error::ErrorCode::ConfigWriteRejected,
         "two problems",
     )
     .with_errors(vec![

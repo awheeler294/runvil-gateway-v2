@@ -153,13 +153,13 @@ fn from_configured(configured: &ConfiguredModel) -> LocalModel {
     }
 }
 
-/// Reads load-time [`FileFacts`] for `model` and `file` (`S-9.2`, `S-9.16`).
+/// Reads load-time [`FileFacts`] for `model` and `file`.
 pub(crate) fn at_load(model: &LocalModel, file: &Path, name_quant: Option<&str>) -> FileFacts {
     gateway_library::at_load(&model.source, file, name_quant)
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct GatewayRuntime {
+struct GatewayRuntime {
     models: Models,
     entries: Arc<RwLock<Arc<Vec<LocalModel>>>>,
     jobs: Arc<Mutex<Option<Jobs>>>,

@@ -1,4 +1,4 @@
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::tests::call;
 use crate::http::tests::gate;
 use crate::progress::Kind;
@@ -10,7 +10,7 @@ use serde_json::json;
 use std::net::SocketAddr;
 use std::sync::Arc;
 /// `POST path` with `body`, with the key, from this computer.
-async fn post(gate: &Arc<Gate>, path: &str, body: &str) -> Value {
+async fn post(gate: &Arc<AppState>, path: &str, body: &str) -> Value {
     let mut request = Request::post(path)
         .header("host", "127.0.0.1:8081")
         .header("authorization", "Bearer the-key")
@@ -86,7 +86,7 @@ async fn s18_36_the_speech_load_is_in_the_queue_but_cannot_be_cancelled() {
 }
 
 /// `GET path`, with the key, from this computer.
-async fn get(gate: &Arc<Gate>, path: &str) -> Value {
+async fn get(gate: &Arc<AppState>, path: &str) -> Value {
     let mut request = Request::get(path)
         .header("host", "127.0.0.1:8081")
         .header("authorization", "Bearer the-key")

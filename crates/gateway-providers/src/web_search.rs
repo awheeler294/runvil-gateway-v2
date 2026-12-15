@@ -1,6 +1,6 @@
 //! Web search request validation, Brave JSON result parsing, HTML/entity text
 //! cleaning, tracking-parameter stripping, domain/per-host filtering, and error
-//! key redaction (C-6.1, C-6.2, S-3.15, S-4.18, S-23.8, S-23.9).
+//! key redaction.
 
 use crate::error::ProviderError;
 use schemars::JsonSchema;
@@ -22,7 +22,7 @@ const FIELDS: [&str; 8] = [
     "exclude_domains",
 ];
 
-/// The longest `query`, in characters (S-23.9).
+/// The longest `query`, in characters.
 const QUERY_LIMIT: usize = 512;
 
 /// The most characters of a refused value a message quotes.
@@ -43,13 +43,13 @@ const LINK: usize = 2048;
 /// The tracking parameters removed by name; any starting `utm_` too.
 const TRACKING: [&str; 4] = ["fbclid", "gclid", "mc_cid", "mc_eid"];
 
-/// What a copy of the key in a message becomes (S-3.15).
+/// What a copy of the key in a message becomes.
 const HIDDEN: &str = "<redacted>";
 
 /// The shortest start of the key hidden when the text ends with it.
 const SHORTEST_TAIL: usize = 4;
 
-/// The named references decoded (decision 494).
+/// The named references decoded.
 const NAMED: [(&str, char); 13] = [
     ("amp", '&'),
     ("lt", '<'),
@@ -116,7 +116,7 @@ impl RawSearchHit {
     }
 }
 
-/// Parses `web.results` from Brave's JSON response `body` (S-23.9).
+/// Parses `web.results` from Brave's JSON response `body`.
 ///
 /// # Errors
 /// Returns [`ProviderError::InvalidSearchJson`] when `body` is not a JSON
@@ -530,7 +530,7 @@ fn wanted(host: &str, search: &PreparedSearch) -> bool {
 
 /// Extracts and redacts the provider's error message from `body` for HTTP
 /// status `status_code`, hiding every literal, JSON-escaped, percent-encoded,
-/// and truncated-tail occurrence of `key` (S-3.15, S-4.18, S-23.9).
+/// and truncated-tail occurrence of `key`.
 #[must_use]
 pub fn redact_error(status_code: u16, body: &[u8], key: &str) -> String {
     let said = provider_message(body).unwrap_or_else(|| String::from_utf8_lossy(body).into_owned());

@@ -1,5 +1,5 @@
 //! Smoke-testing (`--version`), atomic staging-to-install swap with rollback,
-//! and interrupted-install recovery (`S-13.13` to `S-13.15`).
+//! and interrupted-install recovery.
 
 use crate::find::{self as record, PROGRAM};
 use gateway_platform::{retried_io, run_with_limit};
@@ -120,7 +120,7 @@ pub(crate) fn repair(folders: &Folders) -> Repair {
 }
 
 /// Restores `folders.rollback` into `folders.install` if `install` is missing
-/// and `rollback` holds a valid `runvil-llama.json` record (`S-13.15`).
+/// and `rollback` holds a valid `runvil-llama.json` record.
 ///
 /// Returns `Ok(true)` when a rollback was restored, `Ok(false)` when nothing
 /// needed repair, or `Err(LlamaError::Install)` if restoring failed.

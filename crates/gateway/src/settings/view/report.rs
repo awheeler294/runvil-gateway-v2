@@ -1,10 +1,10 @@
-//! `GET /admin/config`'s `settings` (S-2.6), worked out at start-up from
+//! `GET /admin/config`'s `settings`, worked out at start-up from
 //! the file as written, the environment and the saved keys: each setting's
-//! value in effect, its default, where it comes from (S-2.2), when a
-//! change takes effect and whether it can be changed through the Gateway
-//! (S-2.11, S-11.24). A secret has no value: its `status` and `hint`
-//! instead (S-2.12). A text value holding a `${NAME}` reference is shown as
-//! written, since `.env`'s values are secrets (S-2.12); `$$` is one `$`.
+//! value in effect, its default, where it comes from, when a
+//! change takes effect and whether it can be changed through the Gateway.
+//! A secret has no value: its `status` and `hint`
+//! instead. A text value holding a `${NAME}` reference is shown as
+//! written, since `.env`'s values are secrets; `$$` is one `$`.
 
 use crate::library::disk::scan::ScanDir;
 use crate::settings::view as hf_cache;
@@ -30,37 +30,37 @@ use toml::Value as Toml;
 /// What the settings in effect are worked out from, at start-up.
 pub(crate) struct Start<'a> {
     /// The settings file as written.
-    pub(crate) written: &'a Table,
-    /// The Gateway's key in effect (S-2.15).
-    pub(crate) api_key: &'a str,
-    /// The keys saved from the Settings page (S-2.13).
-    pub(crate) saved: &'a Saved,
+    pub(in crate::settings) written: &'a Table,
+    /// The Gateway's key in effect.
+    pub(in crate::settings) api_key: &'a str,
+    /// The keys saved from the Settings page.
+    pub(in crate::settings) saved: &'a Saved,
     /// `<home>`.
-    pub(crate) home: &'a Path,
+    pub(in crate::settings) home: &'a Path,
     /// `<home>/.runvil`, `[local] cache_dir`'s default.
-    pub(crate) state_dir: &'a Path,
+    pub(in crate::settings) state_dir: &'a Path,
     /// `[local] cache_dir` in effect.
-    pub(crate) cache_dir: &'a Path,
-    /// The Hugging Face cache in effect (S-2.17).
-    pub(crate) hf_cache: &'a Path,
+    pub(in crate::settings) cache_dir: &'a Path,
+    /// The Hugging Face cache in effect.
+    pub(in crate::settings) hf_cache: &'a Path,
     /// The scan folders in use: `[local] scan_dirs`, then the `--scan-dir`
-    /// folders accepted, none twice (S-1.5, S-19.15), as the library has
+    /// folders accepted, none twice, as the library has
     /// them.
-    pub(crate) scan_dirs: &'a [ScanDir],
+    pub(in crate::settings) scan_dirs: &'a [ScanDir],
     /// The environment.
-    pub(crate) var: &'a dyn Fn(&str) -> Option<String>,
+    pub(in crate::settings) var: &'a dyn Fn(&str) -> Option<String>,
     /// The environment, values as they are (`RUST_LOG`, E-1.23).
-    pub(crate) var_os: &'a dyn Fn(&str) -> Option<OsString>,
+    pub(in crate::settings) var_os: &'a dyn Fn(&str) -> Option<OsString>,
 }
 
 /// The environment, read as text.
-pub(crate) type Var = dyn Fn(&str) -> Option<String>;
+pub(in crate::settings) type Var = dyn Fn(&str) -> Option<String>;
 
 /// The environment, read as it is.
-pub(crate) type VarOs = dyn Fn(&str) -> Option<OsString>;
+pub(in crate::settings) type VarOs = dyn Fn(&str) -> Option<OsString>;
 
 /// What [`Report::at_start`] reads besides the settings, kept to work the
-/// report out again after an apply (S-2.9).
+/// report out again after an apply.
 #[derive(Debug, Clone)]
 pub(crate) struct Places {
     /// `<home>`.
@@ -146,7 +146,7 @@ impl Report {
     /// whose change waits for the next start (its `applies`, or not yet
     /// taken while running in this build) keeps its entry from `running`.
     #[must_use]
-    pub(crate) fn kept_from(mut self, running: &Self) -> Self {
+    pub(in crate::settings) fn kept_from(mut self, running: &Self) -> Self {
         for (name, entry) in &mut self.entries {
             let waits =
                 entry.applies == Applies::NextStart || crate::settings::live::not_yet_live(name);
@@ -161,7 +161,7 @@ impl Report {
     }
 
     /// The settings with a key saved from the Settings page.
-    pub(crate) fn saved(&self) -> &[String] {
+    pub(in crate::settings) fn saved(&self) -> &[String] {
         &self.saved
     }
 
@@ -257,14 +257,14 @@ fn plain(start: &Start<'_>, setting: &Setting) -> Entry {
                 None => entry(setting, Value::Null, default, Source::Default),
             }
         }
-        // RUST_LOG decides (E-1.23); it may come from `.env`, whose values
-        // are never shown (S-2.12; decision 414).
+        // RUST_LOG decides; it may come from `.env`, whose values
+        // are never shown.
         "server.log_level"
             if gateway_platform::set_by_environment((start.var_os)("RUST_LOG").as_deref()) =>
         {
             entry(setting, Value::Null, default, Source::Environment)
         }
-        // RUNVIL_MODELS_SHEET_URL decides (E-1.23), shown like RUST_LOG.
+        // RUNVIL_MODELS_SHEET_URL decides, shown like RUST_LOG.
         "server.cloud_models_url"
             if crate::download::sheet::decided((start.var_os)(
                 crate::download::sheet::VARIABLE,
@@ -343,7 +343,7 @@ fn secret(start: &Start<'_>, name: &str, setting: &Setting, file: Option<&Toml>)
     }
 }
 
-/// What each `[[endpoint]]`'s key is: a secret, changed at apply (S-2.27).
+/// What each `[[endpoint]]`'s key is: a secret, changed at apply.
 const ENDPOINT_KEY: Setting = Setting {
     name: "endpoint.<id>.api_key",
     default: Builtin::Json("null"),
@@ -352,8 +352,8 @@ const ENDPOINT_KEY: Setting = Setting {
     secret: true,
 };
 
-/// The entries of each `[[endpoint]]`'s key (S-2.6; at apply, S-2.27) and
-/// each local model's `env`, changed only by hand (S-11.24).
+/// The entries of each `[[endpoint]]`'s key and
+/// each local model's `env`, changed only by hand.
 fn per_entry(start: &Start<'_>) -> Vec<(String, Entry)> {
     let tables = |section: &str| -> Vec<(String, &Table)> {
         start
@@ -384,7 +384,7 @@ fn per_entry(start: &Start<'_>) -> Vec<(String, Entry)> {
     }
     for (named, table) in tables("local_model") {
         if let Some(env) = table.get("env") {
-            // Its values are keys (OVERNIGHT-DECISIONS.md 397).
+            // Its values are keys.
             let entry = Entry {
                 value: Some(hidden(env)),
                 default: Value::Object(serde_json::Map::new()),

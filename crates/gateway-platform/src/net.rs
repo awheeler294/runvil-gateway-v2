@@ -1,6 +1,6 @@
 //! Outbound HTTP client builder, canonical loopback URL detection, shared
 //! GitHub release/asset host-allowlist policy, and digest-verified release
-//! asset downloading (S-13.3, S-13.8, S-13.11, S-13.12).
+//! asset downloading.
 //!
 //! Release files come only over https from GitHub's own hosts, and redirects
 //! are followed only there, at most 5. A token in `GH_TOKEN` or `GITHUB_TOKEN`
@@ -69,7 +69,7 @@ pub struct GitHubAsset {
 
 impl GitHubAsset {
     /// The published SHA-256 in lower case, when the digest is
-    /// `sha256:<64 hex digits>` (S-13.11).
+    /// `sha256:<64 hex digits>`.
     #[must_use]
     pub fn sha256(&self) -> Option<String> {
         let hex = self.digest.as_deref()?.strip_prefix("sha256:")?;
@@ -108,9 +108,9 @@ pub fn user_agent() -> String {
 /// reqwest's `system-proxy` reads them (spec R-7): the `HTTPS_PROXY`,
 /// `HTTP_PROXY`, `ALL_PROXY` and `NO_PROXY` variables, else Windows'
 /// Internet settings; this computer's own addresses always go direct
-/// (`through_proxy`, OVERNIGHT-DECISIONS.md 163). Test builds (any build with
+/// (`through_proxy`). Test builds (any build with
 /// debug assertions, R-41) use no proxy, so a test never reads the
-/// computer's proxy settings (spec R-42; OVERNIGHT-DECISIONS.md 143).
+/// computer's proxy settings (spec R-42).
 pub fn outside_client() -> ClientBuilder {
     let builder = Client::builder();
     if cfg!(debug_assertions) {
@@ -174,7 +174,7 @@ fn credentials(found: &Intercept) -> Option<(String, String)> {
 }
 
 /// Whether a token may go to `api`: only `api.github.com` over https on
-/// port 443 with no embedded credentials (S-13.8).
+/// port 443 with no embedded credentials.
 #[must_use]
 pub fn github_token_allowed(api: &str) -> bool {
     Url::parse(api).is_ok_and(|url| {
@@ -229,7 +229,7 @@ pub fn github_redirect_policy(local_api: bool) -> Policy {
 }
 
 /// The request for `asset`'s file, from its own address: never with the
-/// GitHub token (S-13.8).
+/// GitHub token.
 pub(crate) fn github_asset_request(client: &Client, asset: &GitHubAsset) -> RequestBuilder {
     client
         .get(&asset.browser_download_url)
@@ -240,7 +240,7 @@ pub(crate) fn github_asset_request(client: &Client, asset: &GitHubAsset) -> Requ
 /// checks it against `sha256` (lower-case hex), trying once more when the
 /// checksum differs. `progress` hears the bytes so far and the size expected,
 /// never fewer than before: a second download holds at the first one's highest
-/// until it passes it (OVERNIGHT-DECISIONS.md 185). Returns the downloaded file
+/// until it passes it. Returns the downloaded file
 /// path.
 ///
 /// # Errors
@@ -355,7 +355,7 @@ async fn fetch_asset_once(
 
 /// Whether `url` has the same scheme, ASCII-case-insensitive host, and
 /// effective port as `base`, with a path inside `base`'s path on whole-segment
-/// boundaries (`S-17.4`, `S-16.12`).
+/// boundaries.
 #[must_use]
 pub fn same_place(base: &Url, url: &Url) -> bool {
     let inside = |base_path: &str, path: &str| {
@@ -403,6 +403,18 @@ pub fn follow_redirect(url: &Url, response: &reqwest::Response) -> Option<Url> {
 /// bytes are not valid UTF-8.
 #[must_use]
 pub fn form_decode(text: &str) -> Option<String> {
+    decode_with(text, true)
+}
+
+/// Decodes an RFC 3986 percent-encoded path segment (valid `%XX` hex -> byte,
+/// `+` preserved literally, bare `%` preserved); returns `None` when the
+/// decoded bytes are not valid UTF-8.
+#[must_use]
+pub fn percent_decode(text: &str) -> Option<String> {
+    decode_with(text, false)
+}
+
+fn decode_with(text: &str, plus_as_space: bool) -> Option<String> {
     let bytes = text.as_bytes();
     let mut decoded = Vec::with_capacity(bytes.len());
     let mut at = 0;
@@ -418,7 +430,7 @@ pub fn form_decode(text: &str) -> Option<String> {
                 decoded.push(value);
                 at += 3;
             }
-            (b'+', None) => {
+            (b'+', None) if plus_as_space => {
                 decoded.push(b' ');
                 at += 1;
             }

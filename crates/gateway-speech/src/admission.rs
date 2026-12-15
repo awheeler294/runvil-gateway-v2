@@ -1,6 +1,6 @@
 //! Admission to the one speech runtime, and counting the work in hand, so
 //! a stop can refuse new sessions, cancel the open ones and wait for the
-//! running passes (S-1.24, S-23.5). Ported from Vinnie's
+//! running passes. Ported from Vinnie's
 //! `stt/api/src/admission.rs` (spec R-95).
 
 use std::sync::Arc;

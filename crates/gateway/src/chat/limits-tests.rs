@@ -180,13 +180,16 @@ fn s8_5_s8_6_s8_7_the_messages_and_codes() {
     let clock = Clock::start(limits(Some(1200), 120), Instant::now());
     assert_eq!(
         clock.message(Expired::FirstWord),
-        ("no reply within 1200 s".to_owned(), "first_token_timeout")
+        (
+            "no reply within 1200 s".to_owned(),
+            crate::http::error::ErrorCode::FirstTokenTimeout
+        )
     );
     assert_eq!(
         clock.message(Expired::Stall),
         (
             "the reply stalled for 120 s".to_owned(),
-            "stream_stall_timeout"
+            crate::http::error::ErrorCode::StreamStallTimeout
         )
     );
     let late = clock.late_headers();

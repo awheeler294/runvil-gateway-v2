@@ -3,7 +3,7 @@
 //! it is asked, a gate with local models ready on it, and requests through
 //! the real route table.
 
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::tests::gate;
 use crate::llama::models::Fields;
 use crate::llama::models::FileFacts;
@@ -121,7 +121,7 @@ pub(super) fn gate_with(
     local: &[(&str, Option<u16>)],
     aliases: &[(&str, &str)],
     online: &[&str],
-) -> Arc<Gate> {
+) -> Arc<AppState> {
     let models = Models::new(local.iter().map(|(name, _)| (*name).to_owned()), 0);
     for (name, port) in local {
         if let Some(port) = port {
@@ -141,7 +141,7 @@ pub(super) fn gate_with(
             assert!(models.ready(name, listing, upstream));
         }
     }
-    let gate = Gate {
+    let gate = AppState {
         models,
         ..gate(true)
     };

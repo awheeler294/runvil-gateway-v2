@@ -44,8 +44,7 @@ snake_case name, a description, a tag, examples and its marks,
 E-2.2) and that `web/src/types` is what the generator makes; the generated
 folder imports nothing.
 
-`cargo xtask web-check` runs the page's checks (`web/`, PLAN-MVP2.md
-milestone 4.2): no file outside a screen's or
+`cargo xtask web-check` runs the page's checks (`web/`): no file outside a screen's or
 part's folder (`web/src/screens/<name>/`, `web/src/parts/<name>/`) imports
 it; `web/src/core` never imports `web/src/services` (imports go core,
 then services, then screens and parts); `registerScreen` and `registerPart`

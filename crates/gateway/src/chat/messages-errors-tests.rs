@@ -21,7 +21,7 @@ fn failure(status: u16) -> ApiError {
     ApiError::new(
         StatusCode::from_u16(status).unwrap(),
         ErrorType::Server,
-        "some_code",
+        crate::http::error::ErrorCode::InternalError,
         "what went wrong",
     )
 }

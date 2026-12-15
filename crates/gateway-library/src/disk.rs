@@ -1,16 +1,15 @@
-//! The models found on disk (S-19.1 to S-19.3), kept between updates
-//! (S-19.2).
+//! The models found on disk, kept between updates.
 //!
 //! The places, in S-19.1's order: the downloads in the models folder
 //! ([`super::found`], S-19.7) and the files put into it by hand
 //! (`models_folder`, S-19.8, with S-19.9's `folder` rules), then the
 //! Hugging Face cache in use ([`hf_cache`], S-19.6) and the default cache
-//! when another is set (S-19.40), then other apps' folders ([`others`]:
+//! when another is set, then other apps' folders ([`others`]:
 //! LM Studio's, Ollama's and Hermes', S-19.10 to S-19.13). Hidden models are
 //! left out (`hidden`, S-19.5), then the scan folders (`scan`, S-19.15 to
 //! S-19.17), each looked at for at most 5 seconds (`scan_looks`, S-19.41);
-//! the remembered download folders come later (S-19.19). Two Ollama tags
-//! sharing one file are two models (S-19.1).
+//! the remembered download folders come later. Two Ollama tags
+//! sharing one file are two models.
 //!
 //! S-19.3: a model found on disk is not added when a model of its name is
 //! already known (a `[[local_model]]` entry, then an earlier place), when
@@ -53,7 +52,7 @@ pub(super) struct Disk {
     /// Held for the whole of an update, so one runs at a time.
     updating: Mutex<()>,
     /// Whether the last update kept a model no longer found, because it
-    /// still answers or loads (S-19.2).
+    /// still answers or loads.
     lingering: Mutex<bool>,
 }
 
@@ -62,14 +61,14 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// A version in the Hugging Face cache as the library knows it (S-19.14).
+/// A version in the Hugging Face cache as the library knows it.
 pub(super) fn cached(version: &CacheVersion) -> Known {
     Known {
         name: version.name(),
         title: version.repo.clone(),
         author: version.org.clone(),
         quant: version.label.clone(),
-        // `repo` is only for a download (S-19.14).
+        // `repo` is only for a download.
         repo: None,
         source_quant: Some(version.label.clone()),
         files: Some(version.all_files()),
@@ -84,7 +83,7 @@ pub(super) fn cached(version: &CacheVersion) -> Known {
     }
 }
 
-/// `known`'s file: its first model file, written one way (S-19.1, S-19.3).
+/// `known`'s file: its first model file, written one way.
 fn first_file(known: &Known) -> Option<String> {
     known
         .files
@@ -97,22 +96,22 @@ fn first_file(known: &Known) -> Option<String> {
 /// hidden.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Sources {
-    /// The Hugging Face cache in use (S-2.17), only ever read; none read
-    /// when it is refused (S-2.18, S-2.19).
+    /// The Hugging Face cache in use, only ever read; none read
+    /// when it is refused.
     pub(crate) cache: Option<PathBuf>,
     /// The other Hugging Face caches S-19.40 lists, after it: the default
     /// cache when another is set.
     pub(crate) other_caches: Vec<PathBuf>,
-    /// The hidden models (S-19.5).
+    /// The hidden models.
     pub(crate) hidden: Hidden,
     /// `(org, repo)` pairs currently being written by active downloads.
     pub(crate) active_downloads: Vec<(String, String)>,
-    /// Other apps' folders (S-19.10, S-19.11, S-19.13), only ever read.
+    /// Other apps' folders, only ever read.
     pub(crate) apps: self::others::OtherApps,
-    /// The scan folders (S-19.15), only ever read.
+    /// The scan folders, only ever read.
     pub(crate) scan: Vec<self::scan::ScanDir>,
     /// The scan folders' looks, each waited for only so long, with what
-    /// each folder's last look found (S-19.41); shared by every copy.
+    /// each folder's last look found; shared by every copy.
     pub(crate) looks: Arc<self::scan::Looks>,
 }
 
@@ -127,7 +126,7 @@ impl Sources {
 }
 
 /// Whether `model`, found by its repo `org/repo` when `repo` is given, is
-/// hidden (S-19.5).
+/// hidden.
 fn hides(
     check: &mut Check<'_>,
     known: &Known,
@@ -144,9 +143,9 @@ fn hides(
 }
 
 /// Every model found on disk now, in S-19.1's order, before S-19.3, hidden
-/// models left out (S-19.5): the downloads in `models_dir` (S-19.7) and the
-/// files put into it by hand (S-19.8), then the versions in the Hugging Face
-/// cache in use and the other caches (S-19.6, S-19.40).
+/// models left out: the downloads in `models_dir` and the
+/// files put into it by hand, then the versions in the Hugging Face
+/// cache in use and the other caches.
 pub(super) fn found(models_dir: &Path, sources: &Sources) -> Vec<Known> {
     let mut check = Check::new(&sources.hidden);
     let mut found = Vec::new();
@@ -193,7 +192,7 @@ pub(super) fn found(models_dir: &Path, sources: &Sources) -> Vec<Known> {
 
 /// Marks not removable each model of `listed` (the `[[local_model]]`
 /// entries naming a download included) with a file in a place Remove from
-/// disk never deletes from, inside the models folder (S-19.26).
+/// disk never deletes from, inside the models folder.
 pub(super) fn keep_held(models_dir: &Path, sources: &Sources, listed: &mut [Known]) {
     let kept = crate::remove::Kept::new(models_dir, sources);
     if kept.is_empty() {
@@ -212,7 +211,7 @@ pub(super) fn keep_held(models_dir: &Path, sources: &Sources, listed: &mut [Know
 }
 
 impl<R: RuntimeState> crate::Library<R> {
-    /// Also lists models in the Hugging Face cache `hf_cache` (`S-19.6`),
+    /// Also lists models in the Hugging Face cache `hf_cache`,
     /// unless refused by `S-2.18` / `S-2.19`.
     #[must_use]
     pub fn with_hf_cache(
@@ -232,7 +231,7 @@ impl<R: RuntimeState> crate::Library<R> {
     }
 
     /// Also lists, read-only, models in the default Hugging Face cache when it
-    /// differs from the active cache (`S-19.40`).
+    /// differs from the active cache.
     #[must_use]
     pub fn with_default_hf_cache(
         mut self,
@@ -248,7 +247,7 @@ impl<R: RuntimeState> crate::Library<R> {
         self
     }
 
-    /// Hides the default/configured `embedding_model` helper repo (`S-19.5`).
+    /// Hides the default/configured `embedding_model` helper repo.
     #[must_use]
     pub fn with_embedding_model(mut self, embedding_model: Option<&str>) -> Self {
         self.sources.hidden = Hidden::new(embedding_model);
@@ -263,7 +262,7 @@ impl<R: RuntimeState> crate::Library<R> {
         self
     }
 
-    /// Also lists, read-only, models in the custom scan folders `dirs` (`S-19.15`).
+    /// Also lists, read-only, models in the custom scan folders `dirs`.
     #[must_use]
     pub fn with_scan_dirs(mut self, dirs: Vec<self::scan::ScanDir>) -> Self {
         self.scan = self::scan::InEffect::new(dirs);
@@ -285,7 +284,7 @@ pub(super) fn listed(
     let mut names: HashSet<String> = entries.iter().map(|entry| entry.name.clone()).collect();
     // An entry runs its model files; a projector it shares is no reason.
     // Each file is kept with whether an Ollama tag was found with it first:
-    // two Ollama tags sharing one file are two models (S-19.1).
+    // two Ollama tags sharing one file are two models.
     let mut files: HashMap<String, bool> = entries
         .iter()
         .flat_map(|entry| {
@@ -325,12 +324,12 @@ pub(super) fn listed(
 
 impl Disk {
     /// Whether the last update kept a model no longer found on disk, which
-    /// a later update removes once it answers nothing (S-19.2).
+    /// a later update removes once it answers nothing.
     pub(super) fn lingering(&self) -> bool {
         *locked(&self.lingering)
     }
 
-    /// Brings the models found on disk up to date (S-19.2), one update at a
+    /// Brings the models found on disk up to date, one update at a
     /// time: `scan` gives the `[[local_model]]` entries and the models
     /// found now (S-19.3 applied). Every local model after the update, also
     /// given to `publish` before the next update may begin, so an older
@@ -490,7 +489,7 @@ pub(crate) fn entries(folder: &Path, budget: &mut usize) -> Vec<(String, Kind)> 
     names
         .into_iter()
         .filter_map(|name| {
-            // macOS metadata files are left out of every list (S-19.45).
+            // macOS metadata files are left out of every list.
             if crate::browse::is_metadata(&name) {
                 return None;
             }
@@ -549,7 +548,7 @@ pub(crate) fn files(entries: &[(String, Kind)]) -> Vec<String> {
 }
 
 use std::io::Read as _;
-/// The most bytes of a `config.json` read (S-19.5).
+/// The most bytes of a `config.json` read.
 pub(crate) const CONFIG_BYTES: u64 = 4 * 1024 * 1024;
 
 /// The 32 repos SPEC.md S-19.5 names, separated by white space (one text,
@@ -589,7 +588,7 @@ const SPEC_REPOS: &str = "
     LiquidAI/d1-3B-MLX-8bit
 ";
 
-/// The 14 repos REQUIREMENTS.md R-67 names (R-63's two among them),
+/// The 14 repos REQUIREMENTS.md R-67 names,
 /// separated by white space.
 const REQUIREMENTS_REPOS: &str = "
     unsloth/bge-small-en-v1.5
@@ -631,7 +630,7 @@ fn shaped_part(part: &str) -> bool {
         && bytes.all(|byte| byte.is_ascii_alphanumeric() || b"_.-".contains(&byte))
 }
 
-/// Whether `value` is shaped `owner/name` (S-19.5).
+/// Whether `value` is shaped `owner/name`.
 fn shaped(value: &str) -> bool {
     value
         .split_once('/')
@@ -704,7 +703,7 @@ impl Hidden {
     }
 }
 
-/// Whether `folder` holds a `config.json` naming Whisper (S-19.5): at most
+/// Whether `folder` holds a `config.json` naming Whisper: at most
 /// [`CONFIG_BYTES`] read, a link judged before it is followed.
 pub(crate) fn whisper_config(folder: &Path) -> bool {
     let file = folder.join("config.json");
@@ -735,7 +734,7 @@ pub(crate) fn whisper_config(folder: &Path) -> bool {
 /// One model found on disk, as S-19.5 looks at it.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Candidate<'a> {
-    /// Its name (S-9.8).
+    /// Its name.
     pub(crate) name: &'a str,
     /// Its repo, `owner/name`, for a version found by its repo.
     pub(crate) repo: Option<&'a str>,
@@ -772,7 +771,7 @@ impl<'a> Check<'a> {
         found
     }
 
-    /// Whether `model` is hidden (S-19.5).
+    /// Whether `model` is hidden.
     pub(crate) fn hides(&mut self, model: Candidate<'_>) -> bool {
         let file_text = model.file.map(|file| file.to_string_lossy().into_owned());
         let snapshot_text = model
@@ -855,7 +854,7 @@ pub(crate) fn json_object(bytes: &[u8]) -> Option<serde_json::Map<String, serde_
     }
 }
 
-/// The most entries looked at, counted together (S-19.8).
+/// The most entries looked at, counted together.
 pub(crate) const ENTRIES: usize = 2_000;
 
 /// The files put into `models_dir` by hand, in S-19.8's order.

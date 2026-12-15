@@ -211,10 +211,23 @@ fn s2_18_s11_19_a_drive_mapped_after_start_up_is_refused_before_a_load() {
     );
 }
 
+#[cfg(windows)]
+fn link_folder(target: &Path, link: &Path) {
+    if std::os::windows::fs::symlink_dir(target, link).is_err() {
+        let status = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(link)
+            .arg(target)
+            .stdout(std::process::Stdio::null())
+            .status()
+            .unwrap();
+        assert!(status.success(), "mklink /J failed");
+    }
+}
+
 #[test]
 #[cfg(windows)]
 fn s2_18_s2_19_s11_19_a_link_on_the_way_is_judged_before_a_load() {
-    use crate::library::remove::tests::link_folder;
     use crate::llama::scratch::Scratch;
     let scratch = Scratch::new("template-link");
     let far = scratch.join("far");
@@ -266,7 +279,6 @@ fn s2_18_s2_19_s11_19_a_link_on_the_way_is_judged_before_a_load() {
 #[test]
 #[cfg(windows)]
 fn s2_19_s11_19_a_link_into_a_private_folder_is_refused_before_a_load() {
-    use crate::library::remove::tests::link_folder;
     use crate::llama::scratch::Scratch;
     // A junction inside the test's own folder to an empty folder named as
     // another app's private one: its target is judged from its text, and

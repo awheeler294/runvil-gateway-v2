@@ -1,10 +1,9 @@
-//! The local models' states (S-10.1) and what `GET /v1/models` lists
-//! (S-9.1, S-9.2, S-9.5, C-5.1, C-5.2).
+//! The local models' states and what `GET /v1/models` lists.
 //!
 //! Every `[[local_model]]` entry starts `unloaded`. A start-up load moves
 //! its model through `downloading` (Hugging Face models, S-18) and
 //! `loading` to `ready`, or to `failed` with the reason; a ready model whose
-//! model server dies is `failed` too (S-1.18). Only `ready` models with a
+//! model server dies is `failed` too. Only `ready` models with a
 //! known context are listed, by their public names, in the library's order,
 //! one entry per `id`, with their entries' own fields and what their files
 //! said (`fields`, `list`). Clones share the states.
@@ -25,30 +24,30 @@ use std::sync::PoisonError;
 use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 use tokio::sync::watch;
-/// The error of a ready model whose model server died (S-1.18).
+/// The error of a ready model whose model server died.
 pub(crate) const DIED: &str = "llama-server exited unexpectedly; the next request starts it again";
 
 /// S-17.7's notice that a load read its public model without a token
 /// Hugging Face refused.
 pub(crate) const READ_WITHOUT_TOKEN: &str = "Hugging Face rejected the saved token (it may be expired or revoked), so this public model was read without it. Update or clear the token in Settings to keep access to gated and private models.";
 
-/// A local model's state (S-10.1).
+/// A local model's state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum State {
     /// Not loaded.
     Unloaded,
-    /// Its files are being fetched (S-18).
+    /// Its files are being fetched.
     Downloading,
     /// Its model server is starting.
     Loading,
-    /// Its model server answered its health check (S-1.10).
+    /// Its model server answered its health check.
     Ready,
     /// Its last load failed, or its model server died while ready.
     Failed,
 }
 
 impl State {
-    /// Its name (S-10.1).
+    /// Its name.
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Unloaded => "unloaded",
@@ -64,22 +63,22 @@ impl State {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Listing {
     /// The context its model server runs with; `None` when not known, and
-    /// then it is not listed (C-5.2).
+    /// then it is not listed.
     pub(crate) context: Option<u32>,
-    /// `thinking` (S-6.21).
+    /// `thinking`.
     pub(crate) thinking: Thinking,
     /// For a model found on disk without a `[[local_model]]` entry: its
     /// own context limit, when below the 32,768 tokens Workshop's chat
-    /// needs (S-11.4, C-5.3), for its load report's note (S-12.37).
+    /// needs, for its load report's note.
     pub(crate) own_limit: Option<u32>,
-    /// Its own fields from its entry (S-9.2).
+    /// Its own fields from its entry.
     pub(crate) fields: Fields,
-    /// What its load read of its file (S-9.2, S-9.16).
+    /// What its load read of its file.
     pub(crate) file: FileFacts,
 }
 
-/// How requests reach a ready model's server (S-1.7, S-4.2), and what its
-/// chat template understands (S-6.14).
+/// How requests reach a ready model's server, and what its
+/// chat template understands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Upstream {
     /// Its port on `127.0.0.1`.
@@ -89,7 +88,7 @@ pub(crate) struct Upstream {
     /// What its reported chat template understands; `None` when it
     /// reported none.
     pub(crate) template: Option<Template>,
-    /// Its control words (S-5.23), built on its first chat.
+    /// Its control words, built on its first chat.
     pub(crate) words: Cell,
 }
 
@@ -106,40 +105,39 @@ pub(in crate::llama::models) struct Entry {
     server: Option<Arc<Server>>,
     upstream: Option<Upstream>,
     download: Option<(u64, u64)>,
-    /// Whether the start-up profile has yet to load it (S-1.2).
+    /// Whether the start-up profile has yet to load it.
     waiting: bool,
-    /// Whether an unload asked its load to stop (S-10.9).
+    /// Whether an unload asked its load to stop.
     cancel: bool,
-    /// Whether its last cancelled load stopped a model server (S-10.8).
+    /// Whether its last cancelled load stopped a model server.
     cancel_stopped: bool,
-    /// Its requests in progress (S-10.10).
+    /// Its requests in progress.
     in_progress: usize,
-    /// When it was last used (S-10.10).
+    /// When it was last used.
     last_used: Instant,
-    /// Its load's `bytes_loaded` and `bytes_total` (S-10.22).
+    /// Its load's `bytes_loaded` and `bytes_total`.
     bytes: (u64, u64),
-    /// When its load's download first told its progress (S-18.16).
+    /// When its load's download first told its progress.
     fetching_since: Option<Instant>,
-    /// How many times its model server was started again after dying
-    /// (S-1.17).
+    /// How many times its model server was started again after dying.
     restarts: u32,
-    /// Whether the start-up profile began its latest load (S-10.3).
+    /// Whether the start-up profile began its latest load.
     started_up: bool,
-    /// Whether a request began its latest load (S-10.16).
+    /// Whether a request began its latest load.
     requested: bool,
-    /// Whether the request that started its load went away (S-1.19).
+    /// Whether the request that started its load went away.
     abandoned: bool,
-    /// Why it runs on the processor, kept until unloaded (S-13.39).
+    /// Why it runs on the processor, kept until unloaded.
     cpu_fallback: Option<crate::llama::fallback::Reason>,
-    /// How its model server was last started (S-10.7).
+    /// How its model server was last started.
     launched: Option<Launched>,
-    /// Removed by an apply, waiting to be unloaded (S-10.27): not found.
+    /// Removed by an apply, waiting to be unloaded: not found.
     removed: bool,
-    /// Whether its load read without a refused token (S-17.7).
+    /// Whether its load read without a refused token.
     read_without_token: bool,
-    /// What load route calls left behind (S-10.6).
+    /// What load route calls left behind.
     remembered: Kept,
-    /// For the default embedding helper (S-15.37): its fixed `--n-gpu-layers`.
+    /// For the default embedding helper: its fixed `--n-gpu-layers`.
     helper: Option<i64>,
     /// A helper an apply replaced and that is still going (with `removed`).
     replaced: bool,
@@ -181,7 +179,7 @@ impl Entry {
 #[derive(Debug)]
 struct Shared {
     entries: Mutex<Vec<Entry>>,
-    /// Counts every change of the entries, so a waiter can wake (S-10.4).
+    /// Counts every change of the entries, so a waiter can wake.
     changes: watch::Sender<u64>,
     /// The Gateway's start time in Unix seconds (`created`, S-9.2).
     created: u64,
@@ -261,7 +259,7 @@ impl Models {
     }
 
     /// The start-up profile will load the known models among `names`, in
-    /// turn (S-1.2): until a model's turn has begun, it is `unloaded`
+    /// turn: until a model's turn has begun, it is `unloaded`
     /// waiting for it.
     pub(crate) fn waiting_for_start_up(&self, names: &[String]) {
         let mut entries = self
@@ -284,7 +282,7 @@ impl Models {
     }
 
     /// `done` of `total` bytes of `name`'s files are on the computer while
-    /// it downloads (S-18.34).
+    /// it downloads.
     pub(crate) fn download_progress(&self, name: &str, done: u64, total: u64) {
         self.change(name, |entry| {
             if entry.state == State::Downloading {
@@ -363,8 +361,8 @@ impl Models {
     }
 
     /// `name` is ready, listed with `listing` and reached through
-    /// `upstream`, with all its bytes loaded (S-10.22); unless an unload has
-    /// cancelled its load (S-10.9): then nothing changes and it says so.
+    /// `upstream`, with all its bytes loaded; unless an unload has
+    /// cancelled its load: then nothing changes and it says so.
     pub(crate) fn ready(&self, name: &str, listing: Listing, upstream: Upstream) -> bool {
         self.change(name, |entry| {
             if entry.cancel {
@@ -388,7 +386,7 @@ impl Models {
         self.change(name, |entry| entry.error = Some(error.to_owned()));
     }
 
-    /// `name`'s model server `server` died while ready (S-1.18); nothing
+    /// `name`'s model server `server` died while ready; nothing
     /// changes when `name` has moved on to another server. Whether it
     /// changed.
     pub(crate) fn died(&self, name: &str, server: &Arc<Server>) -> bool {
@@ -409,14 +407,14 @@ impl Models {
     }
 
     /// Whether `name`'s model server died while ready and has not been
-    /// started again (S-1.18).
+    /// started again.
     pub(crate) fn has_died(&self, name: &str) -> bool {
         self.state(name)
             .is_some_and(|(state, error)| state == State::Failed && error.as_deref() == Some(DIED))
     }
 
     /// The model server of the ready model `name` when it has exited
-    /// without being stopped and that is not yet noticed (S-1.17).
+    /// without being stopped and that is not yet noticed.
     pub(crate) fn unnoticed_exit(&self, name: &str) -> Option<Arc<Server>> {
         let entries = self
             .0
@@ -431,8 +429,8 @@ impl Models {
         (server.exited().is_some() && !server.was_stopped()).then(|| Arc::clone(server))
     }
 
-    /// How many times `name`'s model server was started again after dying
-    /// (S-1.17); shown once `/admin/status` has `local_models` (S-10.25).
+    /// How many times `name`'s model server was started again after dying;
+    /// shown once `/admin/status` has `local_models`.
     #[cfg(test)]
     pub(crate) fn restarts(&self, name: &str) -> u32 {
         let entries = self
@@ -460,7 +458,7 @@ impl Models {
     }
 
     /// The names of the models `downloading` or `loading`, for
-    /// `loading_models` (S-10.24).
+    /// `loading_models`.
     pub(crate) fn loading_names(&self) -> Vec<String> {
         let entries = self
             .0
@@ -475,9 +473,9 @@ impl Models {
     }
 }
 
-/// What began a load (S-10.3, S-10.16): the start-up profile, a load route
+/// What began a load: the start-up profile, a load route
 /// (`POST /admin/load-model`, `POST /models/load`) or a request that names
-/// the model, a restart of a dead model server included (S-1.17). In
+/// the model, a restart of a dead model server included. In
 /// memory only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Starter {
@@ -489,7 +487,7 @@ pub(crate) enum Starter {
     Request,
 }
 
-/// A known model as a request finds it (S-10.3).
+/// A known model as a request finds it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Found {
     /// Its state.
@@ -499,12 +497,12 @@ pub(crate) struct Found {
     /// While it downloads: the bytes done and the total, once known.
     pub(crate) download: Option<(u64, u64)>,
     /// Whether it is `unloaded` waiting for its turn in the start-up
-    /// profile's load (S-1.2).
+    /// profile's load.
     pub(crate) waiting: bool,
     /// Its entry's own `parallel_tool_calls`, as listed now (S-5.13,
     /// S-9.2); `None` when it sets none or is not listed.
     pub(crate) parallel_tool_calls: Option<bool>,
-    /// Whether the start-up profile began its latest load (S-10.3); a
+    /// Whether the start-up profile began its latest load; a
     /// request never joins or starts one of those. In memory only.
     pub(crate) started_up: bool,
 }
@@ -527,7 +525,7 @@ impl Models {
 
 impl Models {
     /// Marks `name` as the helper, which runs with `layers` as its fixed
-    /// `--n-gpu-layers` (S-15.37). The first mark stays.
+    /// `--n-gpu-layers`. The first mark stays.
     #[cfg(test)]
     pub(crate) fn mark_helper(&self, name: &str, layers: i64) {
         self.change(name, |entry| {
@@ -538,8 +536,8 @@ impl Models {
     }
 
     /// `name` is no longer the helper: its mark is gone and, like a removed
-    /// entry (S-10.27), no new request finds it while those in progress go
-    /// on (S-15.37, S-10.13).
+    /// entry, no new request finds it while those in progress go
+    /// on.
     pub(crate) fn drop_helper(&self, name: &str) {
         self.change(name, |entry| {
             entry.helper = None;
@@ -559,7 +557,7 @@ impl Models {
     }
 
     /// `name` stays in the list as an ordinary model: a configured entry
-    /// of its name took the helper's place (S-15.37).
+    /// of its name took the helper's place.
     pub(crate) fn unmark_helper(&self, name: &str) {
         self.change(name, |entry| entry.helper = None);
     }
@@ -586,7 +584,7 @@ impl Models {
 
     /// Adds the helper `name` once: the name of the helper there is, else
     /// `name` marked with `layers`. One step under the lock, so requests
-    /// arriving together all get the same helper (S-15.37).
+    /// arriving together all get the same helper.
     pub(crate) fn add_helper_once(&self, name: &str, layers: i64) -> String {
         let mut entries = self
             .0
@@ -622,7 +620,7 @@ impl Models {
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::time::Duration;
-/// What saving a ready model's conversations needs of it (S-10.18).
+/// What saving a ready model's conversations needs of it.
 #[derive(Debug, Clone)]
 pub(crate) struct SaveFacts {
     /// Its model server's port on `127.0.0.1`.
@@ -641,7 +639,7 @@ pub(crate) struct SaveFacts {
 
 /// Whether `entry` is due for idle unload: `ready`, no request in
 /// progress, unused for at least `idle`, and not spared by
-/// `requested_only` (S-10.14, S-10.16).
+/// `requested_only`.
 fn due(entry: &Entry, idle: Duration, requested_only: bool) -> bool {
     !idle.is_zero()
         && entry.state == State::Ready
@@ -651,7 +649,7 @@ fn due(entry: &Entry, idle: Duration, requested_only: bool) -> bool {
 }
 
 impl Models {
-    /// Whether a request began `name`'s latest load (S-10.16), for tests.
+    /// Whether a request began `name`'s latest load, for tests.
     #[cfg(test)]
     pub(crate) fn was_requested(&self, name: &str) -> bool {
         self.read(|entries| entries.iter().any(|e| e.name == name && e.requested))
@@ -678,7 +676,7 @@ impl Models {
         })
     }
 
-    /// An ordinary unload of `name` (S-10.8, without `force`) made only
+    /// An ordinary unload of `name` made only
     /// while it is still due, in one step: what the unload found and the
     /// seconds it was idle, or `None` when it is not due (S-10.18's checks
     /// after saving).
@@ -720,7 +718,7 @@ impl Models {
 
     /// What saving `name`'s conversations needs, when it is `ready` and
     /// was started by a load.
-    pub(crate) fn save_facts(&self, name: &str) -> Option<SaveFacts> {
+    pub(in crate::llama) fn save_facts(&self, name: &str) -> Option<SaveFacts> {
         self.read(|entries| {
             let entry = entries
                 .iter()
@@ -760,8 +758,7 @@ pub(crate) struct Launched {
     inputs: Inputs,
     /// Its options and environment.
     options: LoadOptions,
-    /// The model file it was started with, and the model server program
-    /// (S-10.18's fingerprint).
+    /// The model file it was started with, and the model server program.
     files: (PathBuf, PathBuf),
 }
 
@@ -783,18 +780,18 @@ impl Launched {
     }
 
     /// Its model file, program and command line, for saving its
-    /// conversations (S-10.18).
+    /// conversations.
     pub(crate) fn run(&self) -> (&Path, &Path, &LoadOptions) {
         (&self.files.0, &self.files.1, &self.options)
     }
 
-    /// Its request slots: its `parallel`, else 1 (S-21.21, S-8.16).
+    /// Its request slots: its `parallel`, else 1.
     pub(crate) fn slots(&self) -> u32 {
         self.model.parallel.unwrap_or(1).max(1)
     }
 
     /// Whether a load of `now` would start the model server otherwise:
-    /// another file, command line or environment (S-11.3).
+    /// another file, command line or environment.
     fn differs(&self, now: &LocalModel) -> bool {
         now.source != self.model.source
             || !self
@@ -806,13 +803,13 @@ impl Launched {
 
 impl Models {
     /// Makes `name`, an entry an apply has (added or kept), known:
-    /// `unloaded` when new (S-2.9), and no longer waiting to be removed.
+    /// `unloaded` when new, and no longer waiting to be removed.
     pub(crate) fn know(&self, name: &str) {
         self.change(name, |entry| entry.removed = false);
     }
 
     /// `name`'s entry was removed by an apply: no new request finds it,
-    /// while those in progress go on (S-10.27).
+    /// while those in progress go on.
     pub(crate) fn removing(&self, name: &str) {
         self.change(name, |entry| {
             entry.removed = true;
@@ -850,7 +847,7 @@ impl Models {
     }
 
     /// `name`'s model server is being started as `launched` says.
-    pub(crate) fn launched_as(&self, name: &str, launched: Launched) {
+    pub(in crate::llama) fn launched_as(&self, name: &str, launched: Launched) {
         self.change(name, |entry| entry.launched = Some(launched));
     }
 
@@ -866,8 +863,8 @@ impl Models {
     }
 
     /// Whether `name` is ready and runs other than a load of `now`, its
-    /// entry now, with what load route calls left behind (S-10.6), would
-    /// start it (S-11.3); false for a model not running, or with no entry
+    /// entry now, with what load route calls left behind, would
+    /// start it; false for a model not running, or with no entry
     /// now.
     pub(crate) fn reload_required(&self, name: &str, now: Option<&LocalModel>) -> bool {
         now.is_some_and(|now| self.runs_otherwise(name, &self.in_effect(name, now.clone())))
@@ -891,7 +888,7 @@ impl Models {
     }
 
     /// A ready `name`'s list fields and `thinking`, which take effect at
-    /// apply (S-11.1, S-9.2), from its entry `model` now.
+    /// apply, from its entry `model` now.
     pub(crate) fn refresh_listing(&self, name: &str, model: &LocalModel) {
         let mut entries = self
             .0
@@ -923,7 +920,7 @@ impl Models {
     }
 
     /// The ready local models, in order, each with the context its model
-    /// server runs with and its request slots (S-21.21, decision 574): its
+    /// server runs with and its request slots: its
     /// `parallel` when started with one, else 1 until S-8.11 reads the
     /// model server's own count.
     pub(crate) fn serving(&self) -> Vec<(String, Option<u32>, u32)> {
@@ -960,7 +957,7 @@ use serde_json::Value;
 pub(crate) enum One {
     /// The list's entry for it, as JSON.
     Entry(Vec<u8>),
-    /// No model has that name: the name its 404 gives (S-9.15, S-9.10).
+    /// No model has that name: the name its 404 gives.
     Unknown(String),
     /// A model the Gateway knows that is not in the list now: the name its
     /// 404 gives.
@@ -970,7 +967,7 @@ pub(crate) enum One {
 impl Models {
     /// The answer for `given`, with the online models `online`, the
     /// library's order `order`, the aliases `aliases` and the ready speech
-    /// models `speech`, a speech model named by its exact name (S-9.6); or
+    /// models `speech`, a speech model named by its exact name; or
     /// why the list could not be built.
     pub(crate) fn one(
         &self,
@@ -1039,30 +1036,30 @@ use std::sync::atomic::Ordering;
 /// marked "yes" that section 11 covers); `None` where the call set none.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Given {
-    /// `cache_type_k` (S-11.8).
+    /// `cache_type_k`.
     pub(crate) cache_type_k: Option<Written>,
-    /// `cache_type_v` (S-11.8).
+    /// `cache_type_v`.
     pub(crate) cache_type_v: Option<Written>,
-    /// `n_batch` (S-11.9).
+    /// `n_batch`.
     pub(crate) n_batch: Option<u32>,
-    /// `n_ubatch` (S-11.9).
+    /// `n_ubatch`.
     pub(crate) n_ubatch: Option<u32>,
-    /// `ctx_checkpoints` (S-11.9).
+    /// `ctx_checkpoints`.
     pub(crate) ctx_checkpoints: Option<u32>,
-    /// `cache_ram` (S-11.9).
+    /// `cache_ram`.
     pub(crate) cache_ram: Option<i64>,
-    /// `memory_mapping` (S-11.10).
+    /// `memory_mapping`.
     pub(crate) memory_mapping: Option<Written>,
-    /// `chat_template`, never blank (S-11.18).
+    /// `chat_template`, never blank.
     pub(crate) chat_template: Option<Written>,
 }
 
 /// What a model keeps from the load route calls that succeeded.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Remembered {
-    /// The last call's GPU layers (S-11.7); `None` before any call.
+    /// The last call's GPU layers; `None` before any call.
     layers: Option<GpuLayers>,
-    /// The other settings of the last call that gave any (S-10.6).
+    /// The other settings of the last call that gave any.
     given: Option<Given>,
 }
 
@@ -1127,14 +1124,14 @@ struct Pending {
     given: Option<Given>,
     /// Whether it succeeded.
     succeeded: bool,
-    /// Whether an unload ended it (S-10.9, the conductor's ruling).
+    /// Whether an unload ended it.
     cancelled: bool,
 }
 
 impl Kept {
     /// The settings in effect for a load by the call `upto` (only the calls
     /// up to it count), or by anything else (`None`: every call).
-    pub(crate) fn upto(&self, upto: Option<u64>) -> Remembered {
+    pub(in crate::llama) fn upto(&self, upto: Option<u64>) -> Remembered {
         self.calls
             .iter()
             .filter(|call| !call.cancelled && upto.is_none_or(|upto| call.number <= upto))
@@ -1197,7 +1194,7 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 
 impl Models {
     /// `name`'s entry `model` with what calls left behind for it: the
-    /// settings in effect (S-10.6).
+    /// settings in effect.
     pub(crate) fn in_effect(&self, name: &str, model: LocalModel) -> LocalModel {
         self.in_effect_for(name, model, None)
     }
@@ -1228,7 +1225,12 @@ impl Models {
 
     /// A call deciding `layers` and giving `given` for `name` begins: its
     /// settings count from now; its ticket, which ends it.
-    pub(crate) fn called(&self, name: &str, layers: GpuLayers, given: Option<Given>) -> Ticket {
+    pub(in crate::llama) fn called(
+        &self,
+        name: &str,
+        layers: GpuLayers,
+        given: Option<Given>,
+    ) -> Ticket {
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
         self.change(name, |entry| {
             entry.remembered.calls.push(Pending {
@@ -1250,7 +1252,7 @@ impl Models {
     /// The call `number` for `name` ended: kept if it `succeeded`, else
     /// dropped, so the settings are those of the calls that succeeded,
     /// and of those still under way. Nothing for a call an apply removing
-    /// the entry forgot (S-10.27).
+    /// the entry forgot.
     fn ended(&self, name: &str, number: u64, succeeded: bool) {
         self.change(name, |entry| {
             let kept = &mut entry.remembered;
@@ -1289,7 +1291,7 @@ impl Models {
     /// [`Models::try_begin`] for a load `starter` began, for the call
     /// `number` (`None` for a load that is no call's), in one step: `None` when an unload ended the
     /// call, so it never begins a load after the unload.
-    pub(crate) fn begin_for(
+    pub(in crate::llama) fn begin_for(
         &self,
         name: &str,
         state: State,
@@ -1327,8 +1329,8 @@ impl Models {
     }
 }
 
-/// A model other than the one loading that occupies room (S-10.11); the
-/// default embedding helper never does (S-10.13).
+/// A model other than the one loading that occupies room; the
+/// default embedding helper never does.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Slot {
     /// Its name.
@@ -1336,12 +1338,12 @@ pub(crate) struct Slot {
     /// Whether it may be unloaded to make room: `ready`, answering
     /// nothing, with its model server in hand.
     pub(crate) candidate: bool,
-    /// When it was last used (S-10.10).
+    /// When it was last used.
     pub(crate) last_used: Instant,
 }
 
 impl Models {
-    /// The models other than `name` that occupy room (S-10.11).
+    /// The models other than `name` that occupy room.
     pub(crate) fn room_slots(&self, name: &str) -> Vec<Slot> {
         self.read(|entries| {
             entries
@@ -1358,7 +1360,7 @@ impl Models {
         })
     }
 
-    /// Takes `name` out of service when it is still a candidate (S-10.11):
+    /// Takes `name` out of service when it is still a candidate:
     /// its model server, which is to be stopped. `None` when it no longer
     /// is one.
     pub(crate) fn evict_named(&self, name: &str) -> Option<Arc<Server>> {
@@ -1390,8 +1392,8 @@ impl Models {
 use gateway_llama::test_support::StopGate as Gate;
 use std::sync::Condvar;
 /// How long the stop sequence waits for the starts under way to reach
-/// their models: only starting a process, recording it (S-1.14) and
-/// opening its log file (S-1.12) remain.
+/// their models: only starting a process, recording it and
+/// opening its log file remain.
 const START_WAIT: Duration = Duration::from_secs(5);
 
 /// The model server starts under way.
@@ -1429,7 +1431,7 @@ impl Models {
 
     /// A model server is about to start; `None` once the stop sequence has
     /// begun: then none may.
-    pub(crate) fn start_under_way(&self) -> Option<StartUnderWay> {
+    pub(in crate::llama) fn start_under_way(&self) -> Option<StartUnderWay> {
         let mut count = self
             .0
             .starts
@@ -1443,8 +1445,8 @@ impl Models {
         Some(StartUnderWay(self.clone()))
     }
 
-    /// The stop sequence (S-1.24): no more loads, and every model server
-    /// stopped, ones still loading included (S-1.20), ones just started
+    /// The stop sequence: no more loads, and every model server
+    /// stopped, ones still loading included, ones just started
     /// too: the starts under way are waited for first.
     pub(crate) fn stop_all(&self) {
         self.no_more_starts();
@@ -1518,7 +1520,7 @@ impl Models {
 }
 
 use crate::llama::fallback::Reason;
-/// What an unload finds (S-10.8, S-10.9).
+/// What an unload finds.
 #[derive(Debug, Default)]
 pub(crate) enum Unload {
     /// No model server ran: the model is `unloaded` now.
@@ -1534,7 +1536,7 @@ pub(crate) enum Unload {
     Busy(usize),
 }
 
-/// A model's load progress (S-10.22).
+/// A model's load progress.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct LoadProgress {
     /// Its state.
@@ -1547,7 +1549,7 @@ pub(crate) struct LoadProgress {
     pub(crate) total: u64,
 }
 
-/// A load fetching its model's files right now (S-18.16).
+/// A load fetching its model's files right now.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Fetching {
     /// The model's name.
@@ -1560,7 +1562,7 @@ pub(crate) struct Fetching {
     pub(crate) since: Instant,
 }
 
-/// A request in progress on a model (S-10.10), counted until it is
+/// A request in progress on a model, counted until it is
 /// dropped, when its reply's last byte has been sent or dropped.
 #[derive(Debug)]
 pub(crate) struct InProgress {
@@ -1601,7 +1603,7 @@ fn unload_entry(entry: &mut Entry, force: bool, keep: bool) -> Unload {
     }
 }
 
-/// Whether `entry` occupies room (S-10.11).
+/// Whether `entry` occupies room.
 fn occupies(entry: &Entry) -> bool {
     matches!(
         entry.state,
@@ -1627,7 +1629,7 @@ impl Models {
 
     /// A load of `name` begins in `state` (`loading`, or `downloading`
     /// first), unless one is running or it is ready: checked and begun at
-    /// once, so two loads of one model never start (S-10.4). Whether it
+    /// once, so two loads of one model never start. Whether it
     /// began; a begun load is not cancelled yet.
     pub(crate) fn try_begin(&self, name: &str, state: State) -> bool {
         self.change(name, |entry| {
@@ -1635,7 +1637,7 @@ impl Models {
         })
     }
 
-    /// `name`, begun `loading`, must first download its files (S-18).
+    /// `name`, begun `loading`, must first download its files.
     pub(crate) fn downloading(&self, name: &str) {
         self.change(name, |entry| {
             if entry.state == State::Loading {
@@ -1653,9 +1655,9 @@ impl Models {
         })
     }
 
-    /// The request that started `name`'s load went away before it finished
-    /// (S-1.19): a load still running is cancelled as an unload cancels it
-    /// (S-10.9), so a half-started model server is stopped, and it ends
+    /// The request that started `name`'s load went away before it finished:
+    /// a load still running is cancelled as an unload cancels it,
+    /// so a half-started model server is stopped, and it ends
     /// `unloaded` with its loaded bytes at 0.
     pub(crate) fn abandon(&self, name: &str) {
         self.change(name, |entry| {
@@ -1666,7 +1668,7 @@ impl Models {
         });
     }
 
-    /// Whether an unload has cancelled `name`'s load (S-10.9).
+    /// Whether an unload has cancelled `name`'s load.
     pub(crate) fn is_cancelled(&self, name: &str) -> bool {
         self.read(|entries| {
             entries
@@ -1675,10 +1677,10 @@ impl Models {
         })
     }
 
-    /// `name`'s cancelled load has ended: it is `unloaded` (S-10.9), and
+    /// `name`'s cancelled load has ended: it is `unloaded`, and
     /// `stopped` says whether a half-started model server was stopped (for
-    /// `was_loaded`, S-10.8). Its loaded bytes are kept (S-10.22), or are 0
-    /// when the request that started it went away (S-1.19).
+    /// `was_loaded`, S-10.8). Its loaded bytes are kept, or are 0
+    /// when the request that started it went away.
     pub(crate) fn cancelled(&self, name: &str, stopped: bool) {
         self.change(name, |entry| {
             if entry.abandoned {
@@ -1703,12 +1705,12 @@ impl Models {
         self.change(name, |entry| std::mem::take(&mut entry.cancel_stopped))
     }
 
-    /// `name`'s load starts with `total` bytes to load (S-10.22).
+    /// `name`'s load starts with `total` bytes to load.
     pub(crate) fn load_bytes(&self, name: &str, total: u64) {
         self.change(name, |entry| entry.bytes = (0, total));
     }
 
-    /// `name`, loading, has `loaded` bytes in memory (S-1.11).
+    /// `name`, loading, has `loaded` bytes in memory.
     pub(crate) fn loaded_bytes(&self, name: &str, loaded: u64) {
         self.change(name, |entry| {
             if entry.state == State::Loading {
@@ -1717,7 +1719,7 @@ impl Models {
         });
     }
 
-    /// The loads fetching files right now (S-18.16): `downloading`, with
+    /// The loads fetching files right now: `downloading`, with
     /// bytes still to come (or not known yet), in the models' order.
     pub(crate) fn fetching(&self) -> Vec<Fetching> {
         self.read(|entries| {
@@ -1739,7 +1741,7 @@ impl Models {
     }
 
     /// `name`'s load progress, if the Gateway knows it.
-    pub(crate) fn progress(&self, name: &str) -> Option<LoadProgress> {
+    pub(in crate::llama) fn progress(&self, name: &str) -> Option<LoadProgress> {
         self.read(|entries| {
             let entry = entries.iter().find(|entry| entry.name == name)?;
             let (loaded, total) = match entry.state {
@@ -1756,7 +1758,7 @@ impl Models {
     }
 
     /// The context `name`'s model server runs with, if it is ready and
-    /// that is known (S-10.25).
+    /// that is known.
     pub(crate) fn context(&self, name: &str) -> Option<u32> {
         self.read(|entries| {
             entries
@@ -1767,9 +1769,9 @@ impl Models {
         })
     }
 
-    /// The load report's `memory_warning` of `name` while it is ready
-    /// (S-12.37): S-11.4's note on a model's own limit below 32,768 tokens
-    /// (D-122), then S-17.7's notice when its load read without a refused
+    /// The load report's `memory_warning` of `name` while it is ready:
+    /// S-11.4's note on a model's own limit below 32,768 tokens,
+    /// then S-17.7's notice when its load read without a refused
     /// token, one space between; `None` when there is neither.
     pub(crate) fn memory_warning(&self, name: &str) -> Option<String> {
         let (own_limit, without) = self.read(|entries| {
@@ -1789,14 +1791,13 @@ impl Models {
         (!notes.is_empty()).then(|| notes.join(" "))
     }
 
-    /// `name`'s load read its files without a refused token (S-17.7),
+    /// `name`'s load read its files without a refused token,
     /// noted until its next load.
     pub(crate) fn read_without_token(&self, name: &str) {
         self.change(name, |entry| entry.read_without_token = true);
     }
 
-    /// A request on `name` is in progress until what this gives is dropped
-    /// (S-10.10).
+    /// A request on `name` is in progress until what this gives is dropped.
     pub(crate) fn request(&self, name: &str) -> InProgress {
         self.change(name, |entry| {
             entry.in_progress += 1;
@@ -1808,14 +1809,14 @@ impl Models {
         }
     }
 
-    /// The requests in progress on every local model (S-13.25).
+    /// The requests in progress on every local model.
     pub(crate) fn answering(&self) -> usize {
         self.read(|entries| entries.iter().map(|entry| entry.in_progress).sum())
     }
 
     /// The names of the models that occupy room: `ready`, `loading` or
-    /// `downloading` (S-10.11), whose model servers an update or switch
-    /// stops (S-13.25, S-13.33).
+    /// `downloading`, whose model servers an update or switch
+    /// stops.
     pub(crate) fn occupying_names(&self) -> Vec<String> {
         self.read(|entries| {
             entries
@@ -1826,9 +1827,9 @@ impl Models {
         })
     }
 
-    /// An unload of `name` (S-10.8): a ready model is taken out of service
+    /// An unload of `name`: a ready model is taken out of service
     /// unless it is answering requests and `force` is false; a load is
-    /// cancelled (S-10.9); anything else becomes `unloaded`. Unless
+    /// cancelled; anything else becomes `unloaded`. Unless
     /// refused, it also ends every load route call under way for it (the
     /// conductor's ruling, 19.7 review).
     pub(crate) fn unload(&self, name: &str, force: bool) -> Unload {
@@ -1842,7 +1843,7 @@ impl Models {
     }
 
     /// An unload of `name` made only while it is idle, in one step under
-    /// the states' lock (S-19.2): `None`, nothing changed, while it is
+    /// the states' lock: `None`, nothing changed, while it is
     /// loading or answering requests; else what the unload found (a model
     /// the states never knew is not added).
     pub(crate) fn unload_if_idle(&self, name: &str) -> Option<Unload> {
@@ -1865,13 +1866,13 @@ impl Models {
         Some(unloaded)
     }
 
-    /// [`Self::unload`] for a reload by the load route (S-10.7), which
-    /// keeps a processor fallback (S-13.39).
+    /// [`Self::unload`] for a reload by the load route, which
+    /// keeps a processor fallback.
     pub(crate) fn unload_keeping_fallback(&self, name: &str) -> Unload {
         self.change(name, |entry| unload_entry(entry, false, true))
     }
 
-    /// The load report's `cpu_fallback` of `name` (S-13.40): why it runs
+    /// The load report's `cpu_fallback` of `name`: why it runs
     /// on the processor, while it is ready.
     pub(crate) fn cpu_fallback(&self, name: &str) -> Option<Reason> {
         self.read(|entries| {
@@ -1883,7 +1884,7 @@ impl Models {
     }
 
     /// Why `name` ran on the processor, kept until it is unloaded or a load
-    /// fails (S-13.39).
+    /// fails.
     pub(crate) fn kept_fallback(&self, name: &str) -> Option<Reason> {
         self.read(|entries| {
             entries
@@ -1893,12 +1894,12 @@ impl Models {
         })
     }
 
-    /// `name` runs on the processor for `reason` (S-13.39).
+    /// `name` runs on the processor for `reason`.
     pub(crate) fn fell_back(&self, name: &str, reason: Reason) {
         self.change(name, |entry| entry.cpu_fallback = Some(reason));
     }
 
-    /// `name` no longer keeps a processor fallback (S-13.39).
+    /// `name` no longer keeps a processor fallback.
     pub(crate) fn forget_fallback(&self, name: &str) {
         self.change(name, |entry| entry.cpu_fallback = None);
     }
@@ -1952,7 +1953,7 @@ fn begin_entry(entry: &mut Entry, state: State, starter: self::Starter) -> bool 
     ) {
         return false;
     }
-    // Loading a model whose server died is a restart (S-1.17).
+    // Loading a model whose server died is a restart.
     if entry.state == State::Failed && entry.error.as_deref() == Some(self::DIED) {
         entry.restarts = entry.restarts.saturating_add(1);
     }

@@ -5,11 +5,11 @@
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 use std::fmt;
-/// The values `[[local_model]] thinking` may take (S-6.21), as
+/// The values `[[local_model]] thinking` may take, as
 /// [`super::keys`] checks them.
 pub(crate) const THINKING_VALUES: [&str; 3] = ["never", "always", "switchable"];
 
-/// The conversation memory's formats a model server is given (S-11.2).
+/// The conversation memory's formats a model server is given.
 pub(crate) const MEMORY_FORMATS: [&str; 9] = [
     "f16", "bf16", "q8_0", "q4_0", "q4_1", "q5_0", "q5_1", "iq4_nl", "f32",
 ];
@@ -18,105 +18,104 @@ pub(crate) const MEMORY_FORMATS: [&str; 9] = [
 /// entry with every key left out, an empty name and source.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 pub(crate) struct LocalModel {
-    /// Its name (S-9.8).
+    /// Its name.
     pub(crate) name: String,
-    /// Where its file comes from: `org/repo:QUANT` for a Hugging Face model
-    /// (S-18.2), a file on this computer, or an `https` link (S-18.37).
+    /// Where its file comes from: `org/repo:QUANT` for a Hugging Face model,
+    /// a file on this computer, or an `https` link.
     pub(crate) source: String,
     /// `sha256`, the pin an `https` link's file or a file on this computer
-    /// is checked against (S-18.37); `None` when left out. Checked as
-    /// `super::pins` says, and read without surrounding spaces (D-144),
+    /// is checked against; `None` when left out. Checked as
+    /// `super::pins` says, and read without surrounding spaces,
     /// so every check of the file compares the trimmed pin.
     #[serde(default, deserialize_with = "trimmed")]
     pub(crate) sha256: Option<String>,
     /// Its context, in tokens; `None` when left out.
     #[serde(default)]
     pub(crate) context: Option<u32>,
-    /// `thinking`: `never`, `always` or `switchable` (S-6.21); `None` when
+    /// `thinking`: `never`, `always` or `switchable`; `None` when
     /// left out. Checked as [`super::keys`] says.
     #[serde(default)]
     pub(crate) thinking: Option<String>,
-    /// `cache_type_k`, the memory format of the conversation memory's keys
-    /// (S-11.8); `None` when left out.
+    /// `cache_type_k`, the memory format of the conversation memory's keys;
+    /// `None` when left out.
     #[serde(default)]
     pub(crate) cache_type_k: Option<Written>,
-    /// `cache_type_v`, the memory format of its values (S-11.8); `None`
+    /// `cache_type_v`, the memory format of its values; `None`
     /// when left out.
     #[serde(default)]
     pub(crate) cache_type_v: Option<Written>,
-    /// `kind`: `chat`, `embedding` or `classifier` (S-9.2); `None` when
+    /// `kind`: `chat`, `embedding` or `classifier`; `None` when
     /// left out. Checked as [`super::keys`] says.
     #[serde(default)]
     pub(crate) kind: Option<String>,
-    /// `description`, for the model list (S-9.2); `None` when left out.
+    /// `description`, for the model list; `None` when left out.
     #[serde(default)]
     pub(crate) description: Option<String>,
-    /// `parallel_tool_calls`, for the model list (S-9.2); `None` when left
+    /// `parallel_tool_calls`, for the model list; `None` when left
     /// out.
     #[serde(default)]
     pub(crate) parallel_tool_calls: Option<bool>,
-    /// `max_output`, for the model list (S-9.2); `None` when left out.
+    /// `max_output`, for the model list; `None` when left out.
     #[serde(default)]
     pub(crate) max_output: Option<u64>,
-    /// `default_temperature`, for the model list (S-9.2, S-6.9); `None`
+    /// `default_temperature`, for the model list; `None`
     /// when left out.
     #[serde(default)]
     pub(crate) default_temperature: Option<f64>,
-    /// `parallel`, the request slots (S-11.5); `None` when left out.
+    /// `parallel`, the request slots; `None` when left out.
     #[serde(default)]
     pub(crate) parallel: Option<u32>,
-    /// `gpu_layers` (S-11.6, S-10.29).
+    /// `gpu_layers`.
     #[serde(default)]
     pub(crate) gpu_layers: GpuLayers,
-    /// `flash_attention` (S-11.8, S-11.25); `None` when left out. Read it
+    /// `flash_attention`; `None` when left out. Read it
     /// with [`LocalModel::flash_attention`].
     #[serde(default)]
     pub(crate) flash_attention: Option<bool>,
-    /// `n_predict`, the longest reply (S-11.25); `None` when left out.
+    /// `n_predict`, the longest reply; `None` when left out.
     #[serde(default)]
     pub(crate) n_predict: Option<i64>,
-    /// `n_batch`, the batch size (S-11.9); `None` when left out.
+    /// `n_batch`, the batch size; `None` when left out.
     #[serde(default)]
     pub(crate) n_batch: Option<u32>,
-    /// `n_ubatch`, the micro-batch size (S-11.9); `None` when left out.
+    /// `n_ubatch`, the micro-batch size; `None` when left out.
     #[serde(default)]
     pub(crate) n_ubatch: Option<u32>,
-    /// `ctx_checkpoints`, the conversation checkpoints (S-11.9); `None`
+    /// `ctx_checkpoints`, the conversation checkpoints; `None`
     /// when left out.
     #[serde(default)]
     pub(crate) ctx_checkpoints: Option<u32>,
-    /// `cache_ram`, the prompt cache size in MiB (S-11.9); `None` when left
+    /// `cache_ram`, the prompt cache size in MiB; `None` when left
     /// out.
     #[serde(default)]
     pub(crate) cache_ram: Option<i64>,
-    /// `memory_mapping` (S-11.10); `None` when left out. Read it with
+    /// `memory_mapping`; `None` when left out. Read it with
     /// [`LocalModel::memory_mapping`].
     #[serde(default)]
     pub(crate) memory_mapping: Option<Written>,
-    /// `chat_template_file`, a chat template file for the model server
-    /// (S-11.19); `None` when left out. Read it with
-    /// [`LocalModel::template_file`].
+    /// `chat_template_file`, a chat template file for the model server;
+    /// `None` when left out. Read it with [`LocalModel::template_file`].
     #[serde(default)]
     pub(crate) chat_template_file: Option<Written>,
-    /// `chat_template`, a chat template as text (S-11.18); `None` when
+    /// `chat_template`, a chat template as text; `None` when
     /// left out. Read it with [`LocalModel::chat_template`].
     #[serde(default)]
     pub(crate) chat_template: Option<Written>,
-    /// `extra_args`, the extra model server options given last (S-11.3);
+    /// `extra_args`, the extra model server options given last;
     /// empty when left out. Items that are not text are a problem of
     /// S-2.4 and are not read.
     #[serde(default, deserialize_with = "text_list")]
     pub(crate) extra_args: Vec<String>,
-    /// `env`, the model server's extra environment variables (S-11.23);
+    /// `env`, the model server's extra environment variables;
     /// empty when left out.
     #[serde(default)]
     pub(crate) env: ModelEnv,
 }
 
-/// A model's `env` (S-11.23): its variables in name order, each with its
+/// A model's `env`: its variables in name order, each with its
 /// text value. Values that are not text are a problem of S-2.4 and are not
 /// read. Its debug output names the variables only, since a value may be a
-/// key (D-146).
+/// key.
 #[derive(Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(from = "AnyTable")]
 pub(crate) struct ModelEnv(Vec<(String, String)>);
@@ -196,7 +195,7 @@ pub(crate) use gateway_llama::{
 };
 
 /// A value written where text belongs: the text, or something else, which
-/// is a problem of S-2.4 rather than a file that cannot be read (S-11.2).
+/// is a problem of S-2.4 rather than a file that cannot be read.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(from = "AnyValue")]
 pub(crate) enum Written {
@@ -226,9 +225,9 @@ impl From<AnyValue> for Written {
 }
 
 impl LocalModel {
-    /// `cache_type_k` as the model server is given it (S-11.8): surrounding
+    /// `cache_type_k` as the model server is given it: surrounding
     /// spaces removed and in lower case, when it is one of
-    /// [`MEMORY_FORMATS`]; other text is accepted but not passed (S-11.2).
+    /// [`MEMORY_FORMATS`]; other text is accepted but not passed.
     pub(crate) fn key_format(&self) -> Option<&'static str> {
         memory_format(self.cache_type_k.as_ref())
     }
@@ -238,8 +237,8 @@ impl LocalModel {
         memory_format(self.cache_type_v.as_ref())
     }
 
-    /// Whether the entry wants flash attention (S-11.8): `true` unless
-    /// `flash_attention = false` (S-11.25).
+    /// Whether the entry wants flash attention: `true` unless
+    /// `flash_attention = false`.
     pub(crate) fn flash_attention(&self) -> bool {
         self.flash_attention != Some(false)
     }
@@ -407,7 +406,7 @@ fn env_of(entry: Option<&Table>) -> Option<&Value> {
 }
 
 /// The place in the list and name of each model whose `env` the staged
-/// `document` adds, changes or removes, compared with `on_disk` (S-11.24),
+/// `document` adds, changes or removes, compared with `on_disk`,
 /// in the staged entries' order: each setting `local_model.<name>.env`.
 pub(crate) fn env_changes(document: &Table, on_disk: &Table) -> Vec<(usize, String)> {
     entries(document)
@@ -424,7 +423,7 @@ use std::path::PathBuf;
 const BUILTIN: &str = "builtin:";
 
 impl LocalModel {
-    /// The entry's `chat_template_file` (S-11.19).
+    /// The entry's `chat_template_file`.
     pub(crate) fn template_file(&self) -> TemplateFile<'_> {
         match &self.chat_template_file {
             Some(Written::Text(text)) if text.trim().is_empty() => TemplateFile::NotSet,
@@ -440,7 +439,7 @@ impl LocalModel {
 impl Settings {
     /// The template files the entries name, each as the model server is
     /// given it ([`template_path`]; it reads a relative one from the
-    /// working folder), for the test safeguard (R-41.3).
+    /// working folder), for the test safeguard.
     pub(crate) fn template_files(&self, home: &Path) -> Vec<PathBuf> {
         self.local_models
             .iter()
@@ -480,7 +479,7 @@ fn setting(name: &str) -> String {
 }
 
 /// The refusal of the template file `path` of model `name` from its text
-/// alone (S-2.18, S-2.19), if any.
+/// alone, if any.
 fn refused_by_text(name: &str, path: &str) -> Option<String> {
     if PathPolicy::is_network_path(path) {
         Some(PathPolicy::network_path_problem(
@@ -598,8 +597,7 @@ fn table(table: &Table, (prefix, place): (&str, &Place), problems: &mut Problems
     let source_at = || place.clone().then("source");
     let pin_at = || place.clone().then("sha256");
     let source = table.get("source").and_then(Value::as_str);
-    // Surrounding spaces are ignored, as the existing format accepts them
-    // (D-144).
+    // Surrounding spaces are ignored, as the existing format accepts them.
     let pin = table.get("sha256").and_then(Value::as_str).map(str::trim);
     if let Some(source) = source {
         let https = source

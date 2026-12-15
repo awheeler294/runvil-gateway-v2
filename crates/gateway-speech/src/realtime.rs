@@ -210,7 +210,7 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::PoisonError;
 use tokio::task::JoinHandle;
-/// The most sessions open at once (S-23.7).
+/// The most sessions open at once.
 const MAX_SESSIONS: usize = 8;
 
 /// The count of places taken; all fields are private.
@@ -561,7 +561,7 @@ impl InputSnapshot {
         &self.prompt
     }
 
-    /// Whether the session asked for the hypothesis event (S-23.1).
+    /// Whether the session asked for the hypothesis event.
     pub(crate) const fn include_hypothesis(&self) -> bool {
         self.hypothesis
     }
@@ -569,7 +569,7 @@ impl InputSnapshot {
 
 /// The terms every pass of a take is steered by: the `[stt] vocabulary`
 /// first, so a glossary cut to whisper's room keeps it, then the
-/// session prompt's terms (S-23.2).
+/// session prompt's terms.
 fn guidance(engine: &Lease, snapshot: &InputSnapshot) -> Vec<String> {
     let mut guidance = engine.guidance().to_vec();
     guidance.extend(prompt_terms(&snapshot.prompt));

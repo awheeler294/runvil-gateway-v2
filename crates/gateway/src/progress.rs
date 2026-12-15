@@ -1,10 +1,10 @@
-//! The progress summary (C-7.4): whether the Gateway is busy, and a line of
-//! text saying with what. `GET /admin/status` shows it as `progress` (C-7.2)
+//! The progress summary: whether the Gateway is busy, and a line of
+//! text saying with what. `GET /admin/status` shows it as `progress`
 //! and `GET /admin/progress` streams it.
 //!
 //! Things that run (loads, downloads, applies, the speech load, a llama.cpp
 //! install) each hold a [`Task`]; the summary is the text of the task that
-//! began last, and idle (`busy` false, `text` "") when none runs (S-10.23).
+//! began last, and idle (`busy` false, `text` "") when none runs.
 //!
 //! The stream sends the summary at once, then one event each time it
 //! changes, and a `: heartbeat` comment after each quiet spell of
@@ -15,7 +15,7 @@
 
 pub(crate) mod queue;
 mod routes;
-mod status;
+pub(crate) mod status;
 
 pub(crate) use self::queue::{Kind, Queue};
 use futures_util::Stream;
@@ -47,7 +47,7 @@ impl Progress {
         self.summary.snapshot()
     }
 
-    /// The command queue (S-18.36).
+    /// The command queue.
     pub(crate) fn queue(&self) -> &Queue {
         &self.queue
     }
@@ -59,7 +59,7 @@ impl Progress {
     }
 
     /// Starts something that runs, showing `text` until a task that begins
-    /// later takes the place (S-10.23).
+    /// later takes the place.
     pub(crate) fn begin(&self, text: impl Into<String>) -> Task {
         self.summary.begin(text)
     }

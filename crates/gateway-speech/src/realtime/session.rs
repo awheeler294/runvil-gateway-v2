@@ -1,4 +1,4 @@
-//! One live session (S-23.7): the input being recorded, its interim passes
+//! One live session: the input being recorded, its interim passes
 //! and the committed items still finishing. Ported from Vinnie's
 //! `stt/api/src/realtime/session.rs` and `session/`: the state
 //! (`state`), commits and items' results (`items`), and the server
@@ -23,7 +23,7 @@ use crate::runtime::Lease;
 type Opening = Option<(String, InputSnapshot, Lease, Arc<tokio::sync::Notify>)>;
 
 impl Session {
-    /// Applies a `session.update` that was read whole (C-9.2).
+    /// Applies a `session.update` that was read whole.
     pub(super) fn update(&mut self, patch: crate::realtime::wire::SessionPatch) {
         self.effective.apply(patch);
     }
@@ -43,9 +43,9 @@ impl Session {
         Ok(())
     }
 
-    /// Appends base64 PCM16 `payload` (C-9.2) off the runtime thread; the
+    /// Appends base64 PCM16 `payload` off the runtime thread; the
     /// first append of an input opens it. A refused append changes
-    /// nothing (S-23.10).
+    /// nothing.
     pub(super) async fn append(&mut self, payload: String) -> Result<(), SessionError> {
         let (input, opening) = self.prepare_append()?;
         let appended =
@@ -690,7 +690,7 @@ pub(in crate::realtime) fn sample_millis(samples: u64) -> u64 {
 
 impl Session {
     /// Commits the input (`input_audio_buffer.commit`). A refused commit
-    /// leaves the input as it was, to commit again (S-23.10).
+    /// leaves the input as it was, to commit again.
     pub(in crate::realtime) fn commit(&mut self) -> Result<CommitReceipt, SessionError> {
         let input = self.input.as_ref().ok_or(SessionError::NoInput)?;
         input.validate_commit()?;
@@ -821,7 +821,7 @@ use crate::realtime::wire::IdGenerator;
 /// `clear` or `commit` with `audio_queue_lag` (Vinnie's measure,
 /// decision 625, question 5).
 pub(crate) const CANCELLED_PASS_CAPACITY: usize = 8;
-/// Committed items finishing at once (S-23.7).
+/// Committed items finishing at once.
 pub(crate) const MAX_COMMITTED_ITEMS: usize = 4;
 
 pub(crate) type InterimTask = TrackedTask<InterimTaskOutput>;
@@ -849,8 +849,8 @@ pub(in crate::realtime) enum InterimTaskOutput {
 
 pub(crate) use crate::error::SessionError;
 
-/// Transport-agnostic OpenAI Realtime transcription session state machine
-/// (S-23.7, C-9.1 to C-9.3); all fields are private.
+/// Transport-agnostic OpenAI Realtime transcription session state machine;
+/// all fields are private.
 #[derive(Debug)]
 pub struct Session {
     registration: Option<Registration>,

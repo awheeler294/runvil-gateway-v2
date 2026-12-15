@@ -1,4 +1,4 @@
-//! The two speech workers (S-23.5, S-23.7): one thread for the quick
+//! The two speech workers: one thread for the quick
 //! interim passes and one for the accurate final passes, each owning its
 //! decoder and a queue of up to 8 waiting passes. [`SttEngine`] holds
 //! them; the back end supplies the decoders through a [`ModelFactory`],
@@ -391,7 +391,7 @@ use std::time::Duration;
 /// Below this loudness a stretch counts as silence: a decoder would invent
 /// words rather than transcribe it.
 const SILENCE_RMS: f64 = 0.001;
-/// How long both models get to load (the spec is silent; PLAN-32.md
+/// How long both models get to load (the spec is silent
 /// section 5 keeps Vinnie's two minutes).
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(120);
 
@@ -414,7 +414,7 @@ impl EnginePolicy {
     /// The samples a detector judges at once: 32 ms.
     pub(crate) const DETECTOR_CHUNK_SAMPLES: usize = 512;
 
-    /// `[stt]`'s `window_seconds` and `interval_ms` (S-23.2), and whether
+    /// `[stt]`'s `window_seconds` and `interval_ms`, and whether
     /// the runtime runs on a graphics card.
     ///
     /// # Errors
@@ -501,7 +501,7 @@ use std::sync::PoisonError;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;
 
-/// The passes that may wait for each worker (S-23.7's limits).
+/// The passes that may wait for each worker.
 pub(crate) const JOB_CAPACITY: usize = 8;
 
 type DecodeResult = Result<DecodeOutput, SpeechError>;

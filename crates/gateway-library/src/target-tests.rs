@@ -139,7 +139,7 @@ async fn s11_4_s10_5_a_download_loads_with_32768_tokens_or_its_own_smaller_maxim
 
 /// A model found on disk whose header cannot be read loads with 32,768
 /// tokens, as S-11.4 reads, not the model server's own size, and with no
-/// note (the owner's answer, OVERNIGHT-DECISIONS.md 162).
+/// note (the owner's answer).
 #[tokio::test]
 async fn s11_4_a_found_model_whose_header_cannot_be_read_loads_with_32768_tokens() {
     let scratch = Scratch::new("target-unreadable");

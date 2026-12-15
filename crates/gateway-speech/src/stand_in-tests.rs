@@ -1,4 +1,4 @@
-//! The test-only stand-in (PLAN-32.md question 9): its switch, which a
+//! The test-only stand-in: its switch, which a
 //! release build ignores, its scripted decoder and its loudness detector.
 
 use super::*;

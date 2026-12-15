@@ -1,5 +1,5 @@
-//! Builds the OpenAPI 3.1 document (E-2.1) from the routes' descriptions
-//! (E-2.2). The document names no address or port, so it is the same on
+//! Builds the OpenAPI 3.1 document from the routes' descriptions.
+//! The document names no address or port, so it is the same on
 //! every computer; its keys come in a fixed order and it is written with
 //! two-space indents, so the committed copy can be compared byte for byte.
 
@@ -28,7 +28,7 @@ const METHOD_ORDER: [&str; 5] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 struct Generators {
     sent: SchemaGenerator,
     read: SchemaGenerator,
-    /// The error envelope's shape (C-11.1).
+    /// The error envelope's shape.
     error: Value,
 }
 
@@ -203,7 +203,7 @@ fn parameters(route: &Route, generators: &mut Generators) -> Vec<Value> {
             if rest {
                 parameter["description"] = json!("The rest of the path; it may hold `/`.");
             }
-            // The route's own words for it (E-2.2).
+            // The route's own words for it.
             if let Some(words) = doc.path.iter().find(|words| words.name == name) {
                 parameter["description"] = json!(words.description);
                 parameter["example"] = json!(words.example);

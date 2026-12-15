@@ -43,7 +43,7 @@ pub(crate) const TOKEN_PARAMETER: Parameter = Parameter {
 
 type DiskWork = Shared<(String, Vec<RepoFile>), VersionList>;
 
-/// Per-Gateway Hugging Face service coordinator held in `Gate`.
+/// Per-Gateway Hugging Face service coordinator.
 pub(crate) struct Hf {
     pub(super) base_url: String,
     own_token: OwnToken,
@@ -184,42 +184,43 @@ fn caller_token(headers: &HeaderMap) -> Result<Option<String>, ApiError> {
 
 impl From<HfError> for ApiError {
     fn from(error: HfError) -> Self {
+        use crate::http::error::ErrorCode;
         match error {
             HfError::InvalidInput { message } => Self::malformed(message),
             HfError::UpstreamTransport { message } => Self::new(
                 StatusCode::BAD_GATEWAY,
                 ErrorType::Server,
-                "upstream_transport",
+                ErrorCode::UpstreamTransport,
                 message,
             ),
             HfError::UpstreamProtocol { message } => Self::new(
                 StatusCode::BAD_GATEWAY,
                 ErrorType::Server,
-                "upstream_protocol",
+                ErrorCode::UpstreamProtocol,
                 message,
             ),
             HfError::UpstreamRateLimited { message } => Self::new(
                 StatusCode::TOO_MANY_REQUESTS,
                 ErrorType::RateLimit,
-                "upstream_rate_limited",
+                ErrorCode::UpstreamRateLimited,
                 message,
             ),
             HfError::UpstreamClientError { status, message } => Self::new(
                 StatusCode::from_u16(status).unwrap_or(StatusCode::BAD_REQUEST),
                 ErrorType::InvalidRequest,
-                "upstream_client_error",
+                ErrorCode::UpstreamClientError,
                 message,
             ),
             HfError::UpstreamServerError { message } => Self::new(
                 StatusCode::BAD_GATEWAY,
                 ErrorType::Server,
-                "upstream_error",
+                ErrorCode::UpstreamError,
                 message,
             ),
             HfError::RelayUnreached { .. } => Self::new(
                 StatusCode::BAD_GATEWAY,
                 ErrorType::Server,
-                "upstream_connect",
+                ErrorCode::UpstreamConnect,
                 error.to_string(),
             ),
             HfError::ModelLookupFailed { repo, reason } => {
@@ -227,7 +228,7 @@ impl From<HfError> for ApiError {
                 Self::new(
                     StatusCode::BAD_GATEWAY,
                     ErrorType::Server,
-                    "model_lookup_failed",
+                    ErrorCode::ModelLookupFailed,
                     format!("Could not list the versions of {repo}: {reason}"),
                 )
             }
@@ -237,7 +238,7 @@ impl From<HfError> for ApiError {
                 Self::new(
                     StatusCode::BAD_GATEWAY,
                     ErrorType::Server,
-                    "model_lookup_failed",
+                    ErrorCode::ModelLookupFailed,
                     format!("Could not list the versions of {repo}: {detail}"),
                 )
             }
@@ -257,7 +258,7 @@ impl From<HfError> for ApiError {
             other => Self::new(
                 StatusCode::BAD_GATEWAY,
                 ErrorType::Server,
-                "upstream_error",
+                ErrorCode::UpstreamError,
                 other.to_string(),
             ),
         }
@@ -271,12 +272,13 @@ pub(super) fn map_list_refused(
     error_message: Option<&str>,
     fallback_detail: &str,
 ) -> ApiError {
+    use crate::http::error::ErrorCode;
     let message = format!("Hugging Face answered {status} for {repo}");
     let not_found = || {
         ApiError::new(
             StatusCode::NOT_FOUND,
             ErrorType::InvalidRequest,
-            "model_not_found",
+            ErrorCode::ModelNotFound,
             message.clone(),
         )
     };
@@ -284,7 +286,7 @@ pub(super) fn map_list_refused(
         ApiError::new(
             StatusCode::FORBIDDEN,
             ErrorType::InvalidRequest,
-            "model_access_denied",
+            ErrorCode::ModelAccessDenied,
             message.clone(),
         )
     };
@@ -298,7 +300,7 @@ pub(super) fn map_list_refused(
         client @ 400..=499 => ApiError::new(
             StatusCode::from_u16(client).unwrap_or(StatusCode::BAD_REQUEST),
             ErrorType::InvalidRequest,
-            "upstream_client_error",
+            ErrorCode::UpstreamClientError,
             message,
         ),
         _ => {
@@ -306,7 +308,7 @@ pub(super) fn map_list_refused(
             ApiError::new(
                 StatusCode::BAD_GATEWAY,
                 ErrorType::Server,
-                "model_lookup_failed",
+                ErrorCode::ModelLookupFailed,
                 format!("Could not list the versions of {repo}: {fallback_detail}"),
             )
         }

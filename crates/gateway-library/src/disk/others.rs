@@ -1,15 +1,14 @@
 //! Other apps' folders, only ever read: LM Studio's (`super::lmstudio`,
 //! S-19.10), Ollama's ([`super::ollama`], S-19.11) and Hermes'
-//! (`super::hermes`, S-19.13), in that order, and their library rows
-//! (S-19.14).
+//! (`super::hermes`, S-19.13), in that order, and their library rows.
 //!
-//! S-19.1: a folder whose text names another computer or a device
-//! (S-2.18), or that is, or leads into, another app's private folder
-//! (S-2.19), is skipped before any file call; every link on the way to it
+//! S-19.1: a folder whose text names another computer or a device,
+//! or that is, or leads into, another app's private folder,
+//! is skipped before any file call; every link on the way to it
 //! is judged by its target's text first ([`followable`]). Each app's list
 //! of folders keeps the folders that exist, once each by the path the disk
 //! gives, spelled as listed ([`existing`]). The Gateway's own folder of
-//! links to Ollama's files is never walked (R-56).
+//! links to Ollama's files is never walked.
 
 use self as hermes;
 use self as lmstudio;
@@ -34,7 +33,7 @@ pub struct OtherApps {
     pub ollama: Vec<PathBuf>,
     /// Hermes' two models folders.
     pub hermes: Vec<PathBuf>,
-    /// The Gateway's own folder of links to Ollama's files (`S-19.12`).
+    /// The Gateway's own folder of links to Ollama's files.
     pub links: PathBuf,
 }
 
@@ -57,7 +56,7 @@ pub(crate) fn existing(folders: &[PathBuf], links: &Path) -> Vec<PathBuf> {
 }
 
 /// A model found in a folder of LM Studio's (`added_by` `lmstudio`) or
-/// Hermes' (`hermes`), as the library knows it (S-19.14).
+/// Hermes' (`hermes`), as the library knows it.
 pub(super) fn by_path(model: &FolderModel, added_by: &'static str) -> Known {
     let name = model.file.to_string_lossy().into_owned();
     let title = if added_by == "hermes" {
@@ -84,7 +83,7 @@ pub(super) fn by_path(model: &FolderModel, added_by: &'static str) -> Known {
     }
 }
 
-/// An Ollama tag as the library knows it (S-19.14).
+/// An Ollama tag as the library knows it.
 pub(super) fn tag(model: &OllamaModel) -> Known {
     let files = &model.files;
     Known {
@@ -220,7 +219,7 @@ use crate::disk::json_object;
 use crate::disk::models as picked;
 use crate::disk::read_judged;
 /// The most entries looked at in each folder of an LM Studio folder, each
-/// folder on its own (OVERNIGHT-DECISIONS.md 358).
+/// folder on its own.
 pub(crate) const ENTRIES: usize = 2_000;
 
 /// The most bytes of LM Studio's settings file read.

@@ -58,7 +58,7 @@ fn s13_15_s13_41_a_failed_repair_or_a_kept_rollback_stops_the_automatic_install(
 
 #[test]
 fn s13_2_s13_41_a_record_naming_another_backend_is_not_the_gateways_own() {
-    // The owner's answer of 2026-11-21 (OVERNIGHT-DECISIONS.md 97): a record
+    // The owner's answer of 2026-11-21: a record
     // whose backend is none of the official builds' (the existing
     // Gateway's `cuda-blackwell`) marks a folder of someone else's.
     let dir = Scratch::new("auto-other-backend");

@@ -35,7 +35,7 @@ fn asked(method: &str, path: &str, body: Option<&str>, key: bool) -> Request {
 }
 
 /// The status and JSON body of `request` on `gate`.
-async fn answer(gate: &Arc<crate::http::Gate>, request: Request) -> (StatusCode, Value) {
+async fn answer(gate: &Arc<crate::http::AppState>, request: Request) -> (StatusCode, Value) {
     let response = call(gate, request).await;
     let status = response.status();
     let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
@@ -45,7 +45,7 @@ async fn answer(gate: &Arc<crate::http::Gate>, request: Request) -> (StatusCode,
 }
 
 /// A Gateway knowing the `[[local_model]]` entries `names`.
-fn knowing(names: &[&str]) -> Arc<crate::http::Gate> {
+fn knowing(names: &[&str]) -> Arc<crate::http::AppState> {
     let gate = gate(true);
     let entries = names
         .iter()
@@ -172,7 +172,7 @@ async fn s4_13_s10_30_a_bad_token_header_is_refused_as_on_the_load_route() {
 fn e2_2_the_router_examples_are_what_the_routes_read_and_answer() {
     let example = include_str!("examples/router_load_model-request.json");
     let typed: super::RouterLoadRequest = serde_json::from_str(example).unwrap();
-    let (model, _) = super::parse(example.as_bytes(), &[]).unwrap();
+    let (model, _) = crate::llama::loads::parse(example.as_bytes(), &[]).unwrap();
     assert_eq!(model, typed.model);
     let done = serde_json::to_value(super::Done::with("C:/models/Found-Q4_K_M.gguf")).unwrap();
     assert_eq!(done, json!({"success": true, "model": "Found-Q4_K_M"}));

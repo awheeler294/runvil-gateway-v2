@@ -1,10 +1,10 @@
-//! Idle unload (S-10.14 to S-10.17) and the saving of conversations before
-//! it (S-10.18, S-10.21), by a watcher that checks every 15 seconds (every
+//! Idle unload and the saving of conversations before
+//! it, by a watcher that checks every 15 seconds (every
 //! half of the idle time when that is shorter; every second while the idle
 //! time that applies is 0, when it reads the settings again).
 //!
 //! The idle time that applies is `[local] idle_unload_seconds`, but 0 while
-//! `pin_in_memory` is on or `load_on_request` is off (S-10.15). A due model
+//! `pin_in_memory` is on or `load_on_request` is off. A due model
 //! is saved (when keeping is on and the rules and checks allow it), then
 //! unloaded as an ordinary unload without `force`, only if it is still due
 //! after the save with the settings as they are by then; else the save is
@@ -28,7 +28,7 @@ use crate::settings::Loading;
 use std::sync::Arc;
 use std::time::Duration;
 use std::time::Instant;
-/// How long what a save reads off the disk may take (S-8.5, R-7).
+/// How long what a save reads off the disk may take.
 const READ_LIMIT: Duration = Duration::from_secs(60);
 
 /// What a save reads off the disk, in one blocking job: the model file's
@@ -52,10 +52,10 @@ pub(super) fn prepare(name: &str, facts: &SaveFacts) -> Prepared {
     }
 }
 
-/// How often the watcher checks while idle unload applies (S-10.14).
+/// How often the watcher checks while idle unload applies.
 const CHECK_EVERY: Duration = Duration::from_secs(15);
 
-/// The idle time that applies, in seconds (S-10.15): 0 with `pinned`
+/// The idle time that applies, in seconds: 0 with `pinned`
 /// (`pin_in_memory`) or without `load_on_request`.
 pub(super) fn idle_time(loading: &Loading, pinned: bool) -> u64 {
     if pinned || !loading.load_on_request {
@@ -65,7 +65,7 @@ pub(super) fn idle_time(loading: &Loading, pinned: bool) -> u64 {
 }
 
 /// How long the watcher waits before its next check when the idle time
-/// that applies is `idle` seconds (S-10.14).
+/// that applies is `idle` seconds.
 pub(super) fn wait_for(idle: u64) -> Duration {
     if idle == 0 {
         return Duration::from_secs(1);
@@ -74,7 +74,7 @@ pub(super) fn wait_for(idle: u64) -> Duration {
 }
 
 /// What began a load: a load route call has a number, a request's load has
-/// none (S-10.16).
+/// none.
 pub(super) fn starter(call: Option<u64>) -> Starter {
     if call.is_some() {
         Starter::Route
@@ -92,12 +92,12 @@ impl Loads {
         (loading, idle)
     }
 
-    /// Drops the kept save: clearing the working files (S-19.38).
+    /// Drops the kept save: clearing the working files.
     pub(crate) fn drop_kept_save(&self) {
         self.loader.saves.delete();
     }
 
-    /// Keeps `kept` as the one save (S-10.20), for tests.
+    /// Keeps `kept` as the one save, for tests.
     #[cfg(test)]
     pub(super) fn keep_save(&self, kept: Kept) {
         self.loader.saves.keep(kept);
@@ -126,7 +126,7 @@ impl Loads {
     }
 
     /// One check: unloads every model due for idle unload; the names of
-    /// those unloaded (S-10.14).
+    /// those unloaded.
     pub(crate) async fn idle_check(self: &Arc<Self>) -> Vec<String> {
         self.idle_check_with(&(Arc::new(prepare) as Prepare), READ_LIMIT)
             .await
@@ -154,9 +154,9 @@ impl Loads {
     }
 
     /// Saves the conversations of `name` if wanted, then unloads it if it
-    /// is still due (S-10.18); whether it was unloaded. The save is kept
+    /// is still due; whether it was unloaded. The save is kept
     /// before the unload, so that a load right after it finds the save,
-    /// and a delete that happened since the save began wins (S-10.20).
+    /// and a delete that happened since the save began wins.
     async fn idle_unload(self: &Arc<Self>, name: &str, prepare: &Prepare, limit: Duration) -> bool {
         let (models, saves) = (&self.loader.models, &self.loader.saves);
         let checked = Instant::now();
@@ -196,9 +196,9 @@ impl Loads {
     }
 
     /// The save of `name`'s conversations, when the rules and checks allow
-    /// it and a slot was saved (S-10.18, S-10.21); `checked` is when it
+    /// it and a slot was saved; `checked` is when it
     /// was found due. What it reads off the disk is one blocking job that
-    /// `prepare` does within `within` (R-7): past it nothing is saved.
+    /// `prepare` does within `within`: past it nothing is saved.
     async fn saved(
         &self,
         name: &str,
@@ -258,12 +258,12 @@ use gateway_hf::{Advice, Hub, list_repo, parse_source, version_files};
 use crate::llama::routes::EmbeddingState;
 use crate::llama::routes::Resolved;
 use crate::settings::LocalModel;
-/// How long working out what a choice would download may take (S-8.3).
+/// How long working out what a choice would download may take.
 const RESOLVE_LIMIT: Duration = Duration::from_secs(60);
 
 impl Loads {
     /// Takes the embedding model setting `setting` (`[local]
-    /// embedding_model` as written), fixed for the run (S-15.36).
+    /// embedding_model` as written), fixed for the run.
     pub(crate) fn set_embedding_model(&self, setting: Option<String>) {
         *self
             .embedding_model
@@ -282,12 +282,12 @@ impl Loads {
     }
 
     /// Adds the helper for the embedding model in effect when it is not
-    /// there yet, running with `layers` as its fixed `--n-gpu-layers`
-    /// (S-15.37), and gives its name. Requests arriving together all get
+    /// there yet, running with `layers` as its fixed `--n-gpu-layers`,
+    /// and gives its name. Requests arriving together all get
     /// the same helper, with the layers the first decided. Its entry has
     /// the embedding model's name, what is downloaded as its `source` and
     /// no other setting but its kind, which makes it an embedding model
-    /// before its file is read (S-9.2).
+    /// before its file is read.
     pub(crate) fn add_helper(&self, layers: i64) -> String {
         let names = self.embedding_names();
         if self.loader.models.is_replaced(&names.name) {
@@ -305,7 +305,7 @@ impl Loads {
         self.loader.models.add_helper_once(&names.name, layers)
     }
 
-    /// What an apply does to the helper (S-15.37, S-2.9): when a configured
+    /// What an apply does to the helper: when a configured
     /// entry of its name took its place it is an ordinary model from now
     /// on; else, when `changed` (the embedding model's name or download, or
     /// its device, no longer matches), it is taken off the model list and
@@ -339,8 +339,7 @@ impl Loads {
     }
 
     /// Whether a model with exactly the embedding model's name is in the
-    /// list and is no helper: a configured model answers as configured
-    /// (S-15.36).
+    /// list and is no helper: a configured model answers as configured.
     pub(crate) fn embedding_configured(&self) -> bool {
         let name = self.embedding_names().name;
         self.loader.models.helper_layers(&name).is_none()
@@ -352,7 +351,7 @@ impl Loads {
     }
 
     /// S-15.40's answer.
-    pub(crate) fn embedding_state(&self) -> EmbeddingState {
+    pub(in crate::llama) fn embedding_state(&self) -> EmbeddingState {
         let names = self.embedding_names();
         let default = Names::of(None);
         let models = &self.loader.models;
@@ -373,7 +372,7 @@ impl Loads {
         }
     }
 
-    /// Unloads the helper, even mid-reply (S-15.42); a configured model
+    /// Unloads the helper, even mid-reply; a configured model
     /// that answers for the setting is not touched.
     pub(crate) async fn unload_helper(&self) -> Result<(), ApiError> {
         match self.loader.models.helper_name() {
@@ -383,7 +382,7 @@ impl Loads {
     }
 
     /// What choosing `name` (its shape checked) as the embedding model
-    /// would download, without downloading anything (S-15.41).
+    /// would download, without downloading anything.
     pub(crate) async fn resolve(&self, name: &str) -> Resolved {
         let names = Names::of(Some(name));
         let failed = |reason: String| Resolved {
@@ -504,7 +503,7 @@ pub(crate) struct Rules {
 /// Why no room can be made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Refusal {
-    /// The limit is reached and no model can be unloaded (S-10.11).
+    /// The limit is reached and no model can be unloaded.
     Busy {
         /// `max_loaded_models`.
         limit: usize,
@@ -531,7 +530,7 @@ pub(crate) fn next(slots: &[Slot], rules: &Rules) -> Next {
             .min_by_key(|slot| slot.last_used)
             .map(|slot| slot.name.clone())
     };
-    // The limit first, in every mode (S-10.11).
+    // The limit first, in every mode.
     if rules.limit > 0 && slots.len() >= rules.limit {
         return least_recently_used().map_or(
             Next::Stuck(Refusal::Busy { limit: rules.limit }),
@@ -566,13 +565,13 @@ use crate::http::error::ErrorType;
 use crate::library::hide::public_name;
 use crate::llama::loads::error;
 use axum::http::StatusCode;
-/// The error for a refusal (S-10.11) of loading `name`.
+/// The error for a refusal of loading `name`.
 fn refused(name: &str, refusal: Refusal) -> ApiError {
     let Refusal::Busy { limit } = refusal;
     error(
         StatusCode::SERVICE_UNAVAILABLE,
         ErrorType::Server,
-        "model_busy",
+        crate::http::error::ErrorCode::ModelBusy,
         format!(
             "cannot load `{name}`: {limit} model(s) may be loaded at once and all are busy; try again shortly"
         ),
@@ -581,7 +580,7 @@ fn refused(name: &str, refusal: Refusal) -> ApiError {
 }
 
 impl Loads {
-    /// Unloads other models until `name` has room (S-10.11, S-10.12),
+    /// Unloads other models until `name` has room,
     /// adding their public names to `evicted`; or the refusal, with nothing
     /// unloaded. `keep_loaded` is the load's own ask.
     pub(super) async fn make_room(
@@ -605,7 +604,7 @@ impl Loads {
     ) -> Result<(), ApiError> {
         let models = &self.loader.models;
         // The default embedding helper is never refused for lack of room
-        // and never unloads another model (S-10.13).
+        // and never unloads another model.
         if models.helper_layers(name).is_some() {
             return Ok(());
         }
@@ -615,7 +614,7 @@ impl Loads {
             co: loading.co_residency,
             keep_loaded,
         };
-        // The whole plan first: a refusal unloads nothing (S-10.12).
+        // The whole plan first: a refusal unloads nothing.
         would_unload(models.room_slots(name), &rules).map_err(|refusal| refused(name, refusal))?;
         loop {
             // Never refused from here on: what cannot be unloaded any more
@@ -637,18 +636,14 @@ impl Loads {
 }
 
 use crate::chat::online::not_local;
-use crate::http::Gate;
-use crate::llama::loads::parse;
-use crate::llama::loads::routes::read;
-use crate::llama::loads::routes::whose;
+use crate::llama::loads::ProviderLookup;
 use crate::llama::loads::settings;
-use axum::extract::Request;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde::Serialize;
 use serde_json::Map;
-/// `POST /models/load`'s body (S-4.13), for the OpenAPI document only:
-/// [`load`] reads the body itself.
+/// `POST /models/load`'s body, for the OpenAPI document only:
+/// the route reads the body itself.
 #[derive(Deserialize, JsonSchema)]
 #[cfg_attr(
     not(test),
@@ -658,12 +653,12 @@ use serde_json::Map;
     )
 )]
 #[schemars(description = "The model to load (S-4.13).")]
-pub(crate) struct RouterLoadRequest {
+pub(in crate::llama) struct RouterLoadRequest {
     /// The model's name; any other field is ignored.
-    pub(crate) model: String,
+    pub(in crate::llama) model: String,
 }
 
-/// The answer of `POST /models/load` and `POST /models/unload` (S-4.13).
+/// The answer of `POST /models/load` and `POST /models/unload`.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(rename = "RouterDone")]
 pub(crate) struct Done {
@@ -683,52 +678,57 @@ impl Done {
     }
 }
 
-/// `POST /models/load` (S-4.13): as `POST /admin/load-model` with only
-/// `model` (S-10.5).
-pub(crate) async fn load(gate: Arc<Gate>, request: Request) -> Result<Done, ApiError> {
-    let loads: &Arc<Loads> = &gate.loads;
-    let whose = whose(&request)?;
-    let (bytes, _) = read(request).await?;
-    let (model, _) = parse(&bytes, &[])?;
-    if gate.chat.providers.has(&model) {
-        return Err(not_local(&model, true));
+impl Loads {
+    /// Loads local model `model` (`POST /models/load`, `S-4.13`), refusing
+    /// online models via `providers`.
+    pub(crate) async fn load_local(
+        self: &Arc<Self>,
+        model: &str,
+        providers: &impl ProviderLookup,
+        whose: crate::llama::loads::Whose,
+    ) -> Result<Done, ApiError> {
+        if providers.has_online_model(model) {
+            return Err(not_local(model, true));
+        }
+        let loaded = self
+            .load_calling(model, (false, whose), (settings(&Map::new()), false))
+            .await?;
+        Ok(Done::with(&loaded.name))
     }
-    let loaded = loads
-        .load_calling(&model, (false, whose), (settings(&Map::new()), false))
-        .await?;
-    Ok(Done::with(&loaded.name))
-}
 
-/// `POST /models/unload` (S-4.13): as `POST /admin/unload-model` (S-10.8).
-pub(crate) async fn unload(gate: Arc<Gate>, request: Request) -> Result<Done, ApiError> {
-    let loads: &Arc<Loads> = &gate.loads;
-    let (bytes, _) = read(request).await?;
-    let (model, flags) = parse(&bytes, &["force"])?;
-    if gate.chat.providers.has(&model) {
-        return Err(not_local(&model, true));
+    /// Unloads local model `model` (`POST /models/unload`, `S-4.13`), refusing
+    /// online models via `providers`.
+    pub(crate) async fn unload_local(
+        &self,
+        model: &str,
+        providers: &impl ProviderLookup,
+        force: bool,
+    ) -> Result<Done, ApiError> {
+        if providers.has_online_model(model) {
+            return Err(not_local(model, true));
+        }
+        let (name, _) = self.unload(model, force).await?;
+        Ok(Done::with(&name))
     }
-    let force = flags.first().copied().unwrap_or_default();
-    let (name, _) = loads.unload(&model, force).await?;
-    Ok(Done::with(&name))
 }
 
 use gateway_platform::Card;
-/// The built-in default embedding model's Hugging Face name (R-63).
+/// The built-in default embedding model's Hugging Face name.
 pub(crate) const DEFAULT_NAME: &str = "unsloth/bge-small-en-v1.5";
 
-/// The quant downloaded when the name gives none (S-15.36).
+/// The quant downloaded when the name gives none.
 const DEFAULT_QUANT: &str = "F16";
 
-/// A card with at least this much memory free takes `auto`'s helper
-/// (S-15.37): 1 GiB.
+/// A card with at least this much memory free takes `auto`'s helper:
+/// 1 GiB.
 const FREE_FOR_CARD: u64 = 1_073_741_824;
 
-/// The embedding model in effect and what it is downloaded as (S-15.36).
+/// The embedding model in effect and what it is downloaded as.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Names {
     /// Its name: `[local] embedding_model` without surrounding spaces, or
     /// the built-in default's when that is left out or blank. It is the
-    /// helper's name too (S-15.37).
+    /// helper's name too.
     pub(crate) name: String,
     /// Its GGUF repo: the name's own repo when it holds `gguf` as a whole
     /// word (split at anything that is not a letter or digit, any letter
@@ -774,7 +774,7 @@ impl Names {
     }
 
     /// Whether `given` names the embedding model in a form a request may
-    /// use (S-15.32): its name, its GGUF repo or `<GGUF repo>:<QUANT>`,
+    /// use: its name, its GGUF repo or `<GGUF repo>:<QUANT>`,
     /// letter case ignored.
     pub(crate) fn is_form(&self, given: &str) -> bool {
         given.eq_ignore_ascii_case(&self.name)
@@ -810,7 +810,7 @@ pub(crate) fn name_problem(name: &str) -> Option<&'static str> {
         .then_some(SHAPE)
 }
 
-/// The helper's `--n-gpu-layers` for `auto` (S-15.37): -1 (every layer on
+/// The helper's `--n-gpu-layers` for `auto`: -1 (every layer on
 /// the card) when some card the model server reports has at least 1 GiB
 /// free or is an Apple chip, else 0.
 pub(crate) fn auto_layers(cards: &[Card]) -> i64 {

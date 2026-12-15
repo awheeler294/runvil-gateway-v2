@@ -86,7 +86,10 @@ async fn s2_23_stats_interval_seconds_read_and_changed_at_once_by_an_apply() {
     let live = Live::new(default);
     take_effect(&gate, &live, off, &gateway_platform::Secrets::default());
     assert_eq!(gate.speed.seconds(), 0);
-    let three = read(&format!("{head}[local]\nstats_interval_seconds = 3\n"));
+    let three = read(&format!(
+        "{head}max_request_mb = 32\n[local]\nstats_interval_seconds = 3\n"
+    ));
     take_effect(&gate, &live, three, &gateway_platform::Secrets::default());
     assert_eq!(gate.speed.seconds(), 3);
+    assert_eq!(gate.request_limit(), 32 * 1024 * 1024);
 }

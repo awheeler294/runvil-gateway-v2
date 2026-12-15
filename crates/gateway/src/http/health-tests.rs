@@ -2,7 +2,7 @@
 //! real route table: never refused for want of a key, `version` only for a
 //! caller let in, and never more than the discovery probe reads (C-2.2).
 
-use super::super::Gate;
+use super::super::AppState;
 use super::super::Listener;
 use super::super::Served;
 use super::super::respond;
@@ -47,7 +47,7 @@ async fn read(response: Response) -> (StatusCode, usize, Vec<u8>) {
 
 /// The JSON body of `/health` from `peer` with `headers` on `gate`,
 /// checked 200 with its `Content-Length`.
-async fn body(gate: &Arc<Gate>, peer: &str, headers: &[(&str, &str)]) -> Value {
+async fn body(gate: &Arc<AppState>, peer: &str, headers: &[(&str, &str)]) -> Value {
     let (status, length, body) = read(call(gate, health(peer, headers)).await).await;
     assert_eq!(status, StatusCode::OK, "{headers:?}");
     assert_eq!(length, body.len());
@@ -119,7 +119,8 @@ async fn s4_15_hf_relay_is_null_for_hugging_face_s_own_address() {
 async fn s4_14_s4_15_the_version_only_for_a_caller_let_in() {
     let gate = Arc::new(gate(false));
     let main = Served {
-        gate: Arc::clone(&gate),
+        policy: Arc::clone(&gate.policy),
+        state: Arc::clone(&gate),
         table: super::super::tests::real_table(),
         listener: Listener::Main,
     };
@@ -177,8 +178,12 @@ async fn s4_14_s4_15_the_version_only_for_a_caller_let_in() {
         }
     }
     // With loopback trust off, a keyless program here is not let in.
-    let mut off = super::super::tests::gate(false);
-    off.trust_loopback = false;
+    let off = super::super::tests::gate_with(
+        8081,
+        false,
+        false,
+        Arc::new(gateway_secrets::NamedKeys::for_tests()),
+    );
     let body = body(&Arc::new(off), HERE, &[]).await;
     assert!(body.get("version").is_none());
     // Another site's page is still refused (S-3.18).

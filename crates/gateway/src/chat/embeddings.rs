@@ -1,34 +1,15 @@
-//! `POST /v1/embeddings` (S-15.31, C-15.1): OpenAI's embeddings route for
-//! key and sign-in cookie holders (the route's access, S-3.2, S-3.6).
-//!
-//! The request's input is checked first (`input`), before any model is
-//! chosen. The model is chosen as S-15.32 says: a `model` named as on the
-//! other routes (S-9.11); with none, the first loaded, `ready` local model
-//! that makes embeddings, else the usual rules (S-4.1). An online model's
-//! request goes to its provider as it is, for a model of kind `embedding`
-//! (S-16.4, S-16.5). A local model must be an embedding model (C-11.3,
-//! C-15.1); `truncate` and `dimensions` are taken out of the request that
-//! goes on, and the answer's vectors must have the width `dimensions`
-//! asks for (S-15.35). The model server's answer, its status and headers
-//! go back as they came.
-//!
-//! A model named as the default embedding model, a local model known not
-//! to make embeddings, or no model at all may be answered by the default
-//! embedding model, which is the helper the Gateway adds on first need and
-//! loads whatever `load_on_request` says (S-15.32, S-15.36, [`pick`],
-//! `helper`). Inputs the model server refuses as too large are cut and
-//! sent again (`retry`, S-15.34).
-//!
-//! Not built yet (feature 21's later milestones): the wait for a request
-//! slot (S-8.12).
+//! `POST /v1/embeddings` handler: validates inputs, resolves local or online
+//! embedding models (provisioning the default embedding helper on first need),
+//! enforces requested `dimensions`, and retries oversized inputs via
+//! token-count truncation.
 
+use crate::chat::ChatServices;
 use crate::chat::held;
 use crate::chat::limits::Clock;
 use crate::chat::online;
 use crate::chat::online::Route;
 use crate::chat::read_object;
 use crate::chat::stream::Shape;
-use crate::http::Gate;
 use crate::http::error::ApiError;
 use crate::http::error::ErrorType;
 use crate::library::hide::public_name;
@@ -51,7 +32,7 @@ const PATH: &str = "/v1/embeddings";
 const ANSWER_LIMIT: usize = 512 * 1024 * 1024;
 
 /// Answers `POST /v1/embeddings`.
-pub(in crate::chat) async fn handle(gate: &Gate, request: Request) -> Response {
+pub(in crate::chat) async fn handle(gate: &impl ChatServices, request: Request) -> Response {
     let answered = match read_object(request).await {
         Ok(body) => answer(gate, body).await,
         Err(error) => Err(error),
@@ -60,12 +41,15 @@ pub(in crate::chat) async fn handle(gate: &Gate, request: Request) -> Response {
 }
 
 /// The answer to `request`, or the failure before any reply started.
-async fn answer(gate: &Gate, mut request: Map<String, Value>) -> Result<Response, ApiError> {
+async fn answer(
+    gate: &impl ChatServices,
+    mut request: Map<String, Value>,
+) -> Result<Response, ApiError> {
     self::check(&request)?;
     // The helper's wait and load count against the first-word limit from
-    // here (S-8.5).
-    let clock = Clock::start(gate.chat.limits(), tokio::time::Instant::now());
-    // A `model` left out is one that is empty (S-15.32).
+    // here.
+    let clock = Clock::start(gate.relay().limits(), tokio::time::Instant::now());
+    // A `model` left out is one that is empty.
     if matches!(request.get("model"), Some(Value::Null))
         || matches!(request.get("model"), Some(Value::String(name)) if name.is_empty())
     {
@@ -75,7 +59,7 @@ async fn answer(gate: &Gate, mut request: Map<String, Value>) -> Result<Response
         Picked::Online(name) => {
             let started = tokio::time::Instant::now();
             let route = Route::Passed(PATH, Shape::Chat);
-            return online::answer(&gate.chat, &name, request, false, started, route).await;
+            return online::answer(gate.relay(), &name, request, false, started, route).await;
         }
         Picked::Local(name) => name,
         Picked::Helper => self::name(gate, &clock).await?,
@@ -90,11 +74,11 @@ async fn answer(gate: &Gate, mut request: Map<String, Value>) -> Result<Response
         ));
     }
     let dimensions = request.shift_remove("dimensions");
-    // `truncate` is true unless it is `false` (S-15.34).
+    // `truncate` is true unless it is `false`.
     let truncate = request.shift_remove("truncate") != Some(Value::Bool(false));
-    // In progress from the moment its model is chosen (S-10.10).
-    let in_progress = gate.models.request(&name);
-    if gate.models.helper_layers(&name).is_some() || gate.models.is_replaced(&name) {
+    // In progress from the moment its model is chosen.
+    let in_progress = gate.models().request(&name);
+    if gate.models().helper_layers(&name).is_some() || gate.models().is_replaced(&name) {
         self::loaded(gate, &clock, &name).await?;
     }
     let response = self::send(gate, &name, &mut request, truncate).await?;
@@ -110,12 +94,12 @@ async fn answer(gate: &Gate, mut request: Map<String, Value>) -> Result<Response
 }
 
 /// The refusal of a local model of the wrong kind, the route needing a
-/// model of kind `wanted` (C-11.3, S-16.5's words).
+/// model of kind `wanted`.
 pub(crate) fn kind_mismatch(shown: &str, kind: ModelKind, wanted: ModelKind) -> ApiError {
     ApiError::new(
         StatusCode::BAD_REQUEST,
         ErrorType::InvalidRequest,
-        "kind_mismatch",
+        crate::http::error::ErrorCode::KindMismatch,
         format!(
             "The model `{shown}` is a {} model; this route needs a {} model.",
             kind.name(),
@@ -125,7 +109,7 @@ pub(crate) fn kind_mismatch(shown: &str, kind: ModelKind, wanted: ModelKind) -> 
 }
 
 /// `response` (a 200, the only answer S-15.35 checks) as it is when its first vector has the width
-/// `wanted` (S-15.35), with its length worked out again; else the 400.
+/// `wanted`, with its length worked out again; else the 400.
 async fn width_checked(
     response: Response,
     wanted: &Value,
@@ -142,7 +126,7 @@ async fn width_checked(
         return Err(ApiError::new(
             StatusCode::BAD_REQUEST,
             ErrorType::InvalidRequest,
-            "unsupported_parameter",
+            crate::http::error::ErrorCode::UnsupportedParameter,
             format!("'dimensions' is not supported by {shown}."),
         ));
     }
@@ -150,7 +134,7 @@ async fn width_checked(
 }
 
 /// The head and the whole body of `response`. The body comes within the
-/// stall limit like any plain reply's (S-8.6); one that breaks or stalls
+/// stall limit like any plain reply's; one that breaks or stalls
 /// is cut off with nothing added, as the other routes cut one off: that
 /// reply is the `Err`.
 pub(crate) async fn whole(response: Response) -> Result<(Parts, Bytes), Box<Response>> {
@@ -194,16 +178,18 @@ use crate::chat::on_request;
 use crate::llama::loads::idle::auto_layers;
 use crate::settings::EmbeddingDevice;
 /// The helper's name, adding it first when there is none. The fixed layers
-/// are those of the first request to add it (S-15.37).
-pub(crate) async fn name(gate: &Gate, clock: &Clock) -> Result<String, ApiError> {
+/// are those of the first request to add it.
+pub(crate) async fn name(gate: &impl ChatServices, clock: &Clock) -> Result<String, ApiError> {
     // A helper an apply just replaced is still going: the new one is
-    // added once it has gone (S-15.37).
-    // It waits within the request's first-word limit (S-8.5).
+    // added once it has gone.
+    // It waits within the request's first-word limit.
     let gone = async {
-        let mut changes = gate.models.changes();
+        let mut changes = gate.models().changes();
         loop {
             changes.borrow_and_update();
-            if !gate.models.is_replaced(&gate.loads.embedding_names().name)
+            if !gate
+                .models()
+                .is_replaced(&gate.loads().embedding_names().name)
                 || changes.changed().await.is_err()
             {
                 break;
@@ -216,31 +202,35 @@ pub(crate) async fn name(gate: &Gate, clock: &Clock) -> Result<String, ApiError>
             .map_err(|_| clock.late_headers())?,
         None => gone.await,
     }
-    if let Some(name) = gate.models.helper_name() {
+    if let Some(name) = gate.models().helper_name() {
         return Ok(name);
     }
-    let layers = match gate.loads.loading().embedding_device {
+    let layers = match gate.loads().loading().embedding_device {
         EmbeddingDevice::Cpu => 0,
         EmbeddingDevice::Gpu => -1,
-        EmbeddingDevice::Auto => auto_layers(&gate.system.card_list().await),
+        EmbeddingDevice::Auto => auto_layers(&gate.system().card_list().await),
     };
-    Ok(gate.loads.add_helper(layers))
+    Ok(gate.loads().add_helper(layers))
 }
 
-/// The helper `name` loaded, or the refusal of its load (S-10.28); the
+/// The helper `name` loaded, or the refusal of its load; the
 /// wait counts against the first-word limit like any load a request waits
-/// for (S-8.5).
-pub(crate) async fn loaded(gate: &Gate, clock: &Clock, name: &str) -> Result<(), ApiError> {
-    if gate.models.is_ready(name) && !gate.models.has_died(name) {
+/// for.
+pub(crate) async fn loaded(
+    gate: &impl ChatServices,
+    clock: &Clock,
+    name: &str,
+) -> Result<(), ApiError> {
+    if gate.models().is_ready(name) && !gate.models().has_died(name) {
         return Ok(());
     }
     // A request still holding a helper a setting change just replaced
-    // would have to start it again (S-10.13).
-    if gate.models.is_replaced(name) {
+    // would have to start it again.
+    if gate.models().is_replaced(name) {
         return Err(replaced(name));
     }
-    let waited = on_request::wait(&gate.loads, clock, name).await;
-    if waited.is_err() && gate.models.is_replaced(name) {
+    let waited = on_request::wait(gate.loads(), clock, name).await;
+    if waited.is_err() && gate.models().is_replaced(name) {
         return Err(replaced(name));
     }
     waited
@@ -251,7 +241,7 @@ fn replaced(name: &str) -> ApiError {
     ApiError::new(
         StatusCode::SERVICE_UNAVAILABLE,
         ErrorType::Server,
-        "model_busy",
+        crate::http::error::ErrorCode::ModelBusy,
         format!("`{name}` was just removed or replaced; try again"),
     )
 }
@@ -334,11 +324,14 @@ pub(crate) enum Picked {
 }
 
 /// The model that answers `request`, whose empty `model` has been taken
-/// out (S-15.32).
-pub(crate) fn pick(gate: &Gate, request: &Map<String, Value>) -> Result<Picked, ApiError> {
+/// out.
+pub(crate) fn pick(
+    gate: &impl ChatServices,
+    request: &Map<String, Value>,
+) -> Result<Picked, ApiError> {
     let default = || default_model(gate);
     if let Some(Value::String(model)) = request.get("model") {
-        if gate.loads.embedding_names().is_form(model) && !exactly_named(gate, model) {
+        if gate.loads().embedding_names().is_form(model) && !exactly_named(gate, model) {
             return Ok(default());
         }
         return Ok(match chosen(gate, request, true, Forms::Aliases)? {
@@ -365,44 +358,44 @@ pub(crate) fn pick(gate: &Gate, request: &Map<String, Value>) -> Result<Picked, 
 
 /// The local model `name` chosen: the default embedding model instead when
 /// it is known not to make embeddings, the helper when it is the helper.
-fn local(gate: &Gate, name: String) -> Picked {
+fn local(gate: &impl ChatServices, name: String) -> Picked {
     if makes_no_embeddings(gate, &name) {
         default_model(gate)
-    } else if gate.models.helper_layers(&name).is_some() {
+    } else if gate.models().helper_layers(&name).is_some() {
         Picked::Helper
     } else {
         Picked::Local(name)
     }
 }
 
-/// The default embedding model (S-15.36): a configured model with exactly
+/// The default embedding model: a configured model with exactly
 /// its name, else the helper.
-fn default_model(gate: &Gate) -> Picked {
-    if gate.loads.embedding_configured() {
-        Picked::Local(gate.loads.embedding_names().name)
+fn default_model(gate: &impl ChatServices) -> Picked {
+    if gate.loads().embedding_configured() {
+        Picked::Local(gate.loads().embedding_names().name)
     } else {
         Picked::Helper
     }
 }
 
 /// Whether a model, local or online, has exactly the name `name`.
-fn exactly_named(gate: &Gate, name: &str) -> bool {
-    gate.chat.providers.has(name)
+fn exactly_named(gate: &impl ChatServices, name: &str) -> bool {
+    gate.relay().providers.has(name)
         || gate
-            .models
-            .known_in(&gate.library.order())
+            .models()
+            .known_in(&gate.library().order())
             .iter()
             .any(|known| known == name)
 }
 
 /// The one model the Gateway knows, local or online, when it knows exactly
 /// one. The helper is nobody's model to know: the answer never depends on
-/// whether it was added earlier (S-15.32).
-fn only_known(gate: &Gate) -> Option<Chosen> {
+/// whether it was added earlier.
+fn only_known(gate: &impl ChatServices) -> Option<Chosen> {
     with_known(gate, true, |(local, online, ..)| {
         let mut names: Vec<Chosen> = local
             .iter()
-            .filter(|name| gate.models.helper_layers(name).is_none())
+            .filter(|name| gate.models().helper_layers(name).is_none())
             .map(|name| Chosen::Local(name.clone()))
             .chain(online.iter().map(|name| Chosen::Online(name.clone())))
             .collect();
@@ -411,8 +404,8 @@ fn only_known(gate: &Gate) -> Option<Chosen> {
 }
 
 /// The first loaded, `ready` local model that makes embeddings.
-fn first_embedding(gate: &Gate) -> Option<String> {
-    gate.models
+fn first_embedding(gate: &impl ChatServices) -> Option<String> {
+    gate.models()
         .running()
         .into_iter()
         .find(|name| kind_of(gate, name) == Some(ModelKind::Embedding))
@@ -421,7 +414,7 @@ fn first_embedding(gate: &Gate) -> Option<String> {
 /// Whether the local model `name` is known not to make embeddings: its
 /// kind is known and is another (a model whose file cannot be read yet is
 /// asked as named).
-fn makes_no_embeddings(gate: &Gate, name: &str) -> bool {
+fn makes_no_embeddings(gate: &impl ChatServices, name: &str) -> bool {
     kind_of(gate, name).is_some_and(|kind| kind != ModelKind::Embedding)
 }
 
@@ -429,9 +422,9 @@ fn makes_no_embeddings(gate: &Gate, name: &str) -> bool {
 /// while it is ready (its file read at the load, S-9.16), else as its
 /// entry's `kind` says; `None` when neither tells (nothing is read from
 /// disk, decision 505).
-pub(in crate::chat) fn kind_of(gate: &Gate, name: &str) -> Option<ModelKind> {
-    gate.models.listed_kind(name).or_else(|| {
-        gate.library
+pub(in crate::chat) fn kind_of(gate: &impl ChatServices, name: &str) -> Option<ModelKind> {
+    gate.models().listed_kind(name).or_else(|| {
+        gate.library()
             .local_models()
             .iter()
             .find(|entry| entry.name == name)
@@ -441,8 +434,8 @@ pub(in crate::chat) fn kind_of(gate: &Gate, name: &str) -> Option<ModelKind> {
 }
 
 /// The kind of the online model `name`.
-fn online_kind(gate: &Gate, name: &str) -> Option<String> {
-    gate.chat
+fn online_kind(gate: &impl ChatServices, name: &str) -> Option<String> {
+    gate.relay()
         .providers
         .get()
         .models
@@ -462,10 +455,10 @@ use serde_json::json;
 const RETRIES: usize = 2;
 
 /// `request`'s answer from the model `name`, shortened and sent again
-/// while the model server refuses an input as too large (S-15.34). The
+/// while the model server refuses an input as too large. The
 /// model server's refusals are errors here, as S-4.18 makes them.
 pub(crate) async fn send(
-    gate: &Gate,
+    gate: &impl ChatServices,
     name: &str,
     request: &mut Map<String, Value>,
     truncate: bool,
@@ -500,7 +493,7 @@ pub(crate) async fn send(
     outcome
 }
 
-/// The limit a refusal's message gives, in tokens (S-15.34): the batch
+/// The limit a refusal's message gives, in tokens: the batch
 /// size, the context size, or the available context size less one.
 fn limit_of(text: &str) -> Option<usize> {
     let after = |marker: &str| {
@@ -556,7 +549,7 @@ impl Shortening {
                 items: item(input).map(|item| vec![item]),
                 single: true,
             },
-            // A list of whole numbers is one item of tokens (S-15.31).
+            // A list of whole numbers is one item of tokens.
             Value::Array(list) if list.iter().all(Value::is_i64) => Self {
                 items: Some(vec![Item::Kept(input.clone())]),
                 single: false,
@@ -574,7 +567,7 @@ impl Shortening {
 
     /// The input cut to `limit` tokens, or `None` when nothing was cut or
     /// a tokenize call failed.
-    async fn cut(&mut self, gate: &Gate, name: &str, limit: usize) -> Option<Value> {
+    async fn cut(&mut self, gate: &impl ChatServices, name: &str, limit: usize) -> Option<Value> {
         let single = self.single;
         let items = self.items.as_mut()?;
         let mut cut_any = false;
@@ -608,7 +601,7 @@ impl Shortening {
 /// `Some(None)` when it is kept as it is, `None` when a tokenize call
 /// failed.
 async fn cut_text(
-    gate: &Gate,
+    gate: &impl ChatServices,
     name: &str,
     (text, full, plain): (&str, &mut Option<Vec<i64>>, &mut Option<Vec<i64>>),
     limit: usize,
@@ -645,10 +638,15 @@ async fn cut_text(
 
 /// `text` as the model makes tokens of it, `special` for its special
 /// tokens; `None` when the call failed.
-async fn tokenize(gate: &Gate, name: &str, text: &str, special: bool) -> Option<Vec<i64>> {
-    let (upstream, _) = ready(&gate.models, name).ok()?;
+async fn tokenize(
+    gate: &impl ChatServices,
+    name: &str,
+    text: &str,
+    special: bool,
+) -> Option<Vec<i64>> {
+    let (upstream, _) = ready(gate.models(), name).ok()?;
     let asked = json!({"content": text, "add_special": special});
-    let (status, answer) = step(&gate.chat, &upstream, TOKENIZE, &asked, STEP_LIMIT).await?;
+    let (status, answer) = step(gate.relay(), &upstream, TOKENIZE, &asked, STEP_LIMIT).await?;
     if !(200..=299).contains(&status) {
         return None;
     }

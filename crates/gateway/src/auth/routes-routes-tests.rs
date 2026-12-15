@@ -1,7 +1,6 @@
 use super::asked;
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::tests::call;
-use crate::http::tests::gate;
 use crate::llama::scratch::Scratch;
 use axum::body::Body;
 use axum::extract::ConnectInfo;
@@ -20,12 +19,12 @@ use time::OffsetDateTime;
 /// folder (declared after it), it waits for the saves of when keys were
 /// last used still running in the background, so none writes into the
 /// folder while it is removed.
-struct Keyed(Arc<Gate>);
+struct Keyed(Arc<AppState>);
 
 impl std::ops::Deref for Keyed {
-    type Target = Arc<Gate>;
+    type Target = Arc<AppState>;
 
-    fn deref(&self) -> &Arc<Gate> {
+    fn deref(&self) -> &Arc<AppState> {
         &self.0
     }
 }
@@ -34,7 +33,7 @@ impl Drop for Keyed {
     fn drop(&mut self) {
         let done = self
             .0
-            .named_keys
+            .named_keys()
             .wait_for_saves(std::time::Duration::from_secs(10));
         assert!(done || std::thread::panicking(), "a save did not end");
     }
@@ -42,10 +41,12 @@ impl Drop for Keyed {
 
 /// A Gateway whose named keys live in `scratch`.
 fn gate_in(scratch: &Scratch) -> Keyed {
-    Keyed(Arc::new(Gate {
-        named_keys: Arc::new(NamedKeys::load(scratch.join("api-keys.toml"))),
-        ..gate(true)
-    }))
+    Keyed(Arc::new(crate::http::tests::gate_with(
+        8081,
+        true,
+        true,
+        Arc::new(NamedKeys::load(scratch.join("api-keys.toml"))),
+    )))
 }
 
 /// `method path` from this computer with `headers` and `body`.
@@ -73,7 +74,7 @@ async fn body(response: Response) -> Value {
 }
 
 /// Makes a key named `name` with the Gateway's key; its answer.
-async fn create(gate: &Arc<Gate>, sent: &Value) -> (StatusCode, Value, Option<String>) {
+async fn create(gate: &Arc<AppState>, sent: &Value) -> (StatusCode, Value, Option<String>) {
     let request = from_here("POST", "/admin/api-keys", &[OWN], &sent.to_string());
     let response = call(gate, request).await;
     let status = response.status();
@@ -223,12 +224,14 @@ async fn s3_16_an_expired_named_key_is_401_this_api_key_has_expired() {
 async fn s3_16_s2_33_a_file_that_cannot_be_written_is_500_and_changes_nothing() {
     let scratch = Scratch::new("s3_16_write_500");
     std::fs::write(scratch.join("blocked"), "a file").unwrap();
-    let gate = Arc::new(Gate {
-        named_keys: Arc::new(NamedKeys::load(
+    let gate = Arc::new(crate::http::tests::gate_with(
+        8081,
+        true,
+        true,
+        Arc::new(NamedKeys::load(
             scratch.join("blocked").join("api-keys.toml"),
         )),
-        ..gate(true)
-    });
+    ));
     let (status, answer, _) = create(&gate, &json!({"name": "x"})).await;
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
     assert_eq!(answer["error"]["code"], "config_write_error");
@@ -317,14 +320,19 @@ async fn s3_16_e1_5_the_route_answers_a_bad_body_with_its_problems() {
 }
 
 /// The key a create with `scope` makes.
-async fn key_with(gate: &Arc<Gate>, scope: &str) -> String {
+async fn key_with(gate: &Arc<AppState>, scope: &str) -> String {
     let (status, made, _) = create(gate, &json!({"name": scope, "scope": scope})).await;
     assert_eq!(status, StatusCode::CREATED, "{made}");
     made["key"].as_str().unwrap().to_owned()
 }
 
 /// `method path` with `key`: its status and body (null when not JSON).
-async fn with_key(gate: &Arc<Gate>, key: &str, method: &str, path: &str) -> (StatusCode, Value) {
+async fn with_key(
+    gate: &Arc<AppState>,
+    key: &str,
+    method: &str,
+    path: &str,
+) -> (StatusCode, Value) {
     let bearer = format!("Bearer {key}");
     let headers = [("authorization", bearer.as_str())];
     let answer = call(gate, from_here(method, path, &headers, "{}")).await;
@@ -413,7 +421,7 @@ async fn e1_17_the_list_shows_when_a_key_last_admitted_a_request() {
     let scratch = Scratch::new("e1_17_last_used");
     let gate = gate_in(&scratch);
     let read = key_with(&gate, "read").await;
-    let last_used = |gate: Arc<Gate>| async move {
+    let last_used = |gate: Arc<AppState>| async move {
         let listed = call(&gate, from_here("GET", "/admin/api-keys", &[OWN], "")).await;
         body(listed).await["keys"][0]["last_used_at"].clone()
     };

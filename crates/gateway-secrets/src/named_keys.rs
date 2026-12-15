@@ -1,4 +1,4 @@
-//! Named API keys (S-3.16): the owner gives each program its own key, with an
+//! Named API keys: the owner gives each program its own key, with an
 //! expiry date and a scope (`read`, `stage` or `admin`, E-1.17), and revokes
 //! one without changing the others.
 //!
@@ -6,9 +6,9 @@
 //! bits from the operating system) and is shown only once, in the answer that
 //! creates it. `<home>/.runvil/api-keys.toml` keeps each key only as its
 //! SHA-256 hash, with its id (16 random hexadecimal digits; names may repeat),
-//! name, hint (S-2.12), scope, creation time, expiry and when it last admitted
+//! name, hint, scope, creation time, expiry and when it last admitted
 //! a request, to the minute; it is written through the safe writer, readable by
-//! its owner only (S-2.33). A presented key is hashed and compared in constant
+//! its owner only. A presented key is hashed and compared in constant
 //! time with every stored hash. Keys are created and revoked at once, not
 //! staged: the list in memory changes only once the file is written, so a
 //! failed write changes nothing. A file that cannot be read at start is kept as
@@ -48,20 +48,20 @@ const ID_BYTES: usize = 8;
 const HEADER: &str = "# Named API keys (S-3.16), written by the Gateway: each key is kept only as\n\
                       # its SHA-256 hash. Create and revoke them from the Gateway, not here.\n\n";
 
-/// The lowest scope that may call a route (E-1.18), lowest first: a key whose
+/// The lowest scope that may call a route, lowest first: a key whose
 /// scope is below it is refused before the route runs. The Gateway's key and
-/// the sign-in cookie are always `admin` (E-1.17). It is also the route's
-/// `x-scope` in the OpenAPI document (E-2.2).
+/// the sign-in cookie are always `admin`. It is also the route's
+/// `x-scope` in the OpenAPI document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Scope {
     /// No key is needed at all (`/health`, the sign-in link, the identity
     /// proof, and the routes loopback trust may let in, S-3.2); a key of any
     /// scope that is presented passes.
     None,
-    /// What changes nothing, and dry runs (E-1.4).
+    /// What changes nothing, and dry runs.
     Read,
-    /// The configuration writes that stage, as long as they carry no new key
-    /// (E-3.5), and a revert of the key's own changes (E-3.6).
+    /// The configuration writes that stage, as long as they carry no new key,
+    /// and a revert of the key's own changes.
     Stage,
     /// Everything.
     Admin,
@@ -80,7 +80,7 @@ impl Scope {
     }
 }
 
-/// A named key's id: 16 hexadecimal digits (S-3.16); its bytes are private to
+/// A named key's id: 16 hexadecimal digits; its bytes are private to
 /// preserve the 16-hex-digit invariant.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct KeyId([u8; 16]);
@@ -112,7 +112,7 @@ impl fmt::Debug for KeyId {
 /// What the named keys say of a presented key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Named {
-    /// It is the named key with this id and scope (E-1.17), not expired.
+    /// It is the named key with this id and scope, not expired.
     Valid(KeyId, Scope),
     /// It is a named key past its expiry.
     Expired,
@@ -120,7 +120,7 @@ pub enum Named {
     Unknown,
 }
 
-/// A named key's scope (E-1.17): what it may do (E-1.18).
+/// A named key's scope: what it may do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 #[schemars(rename = "ApiKeyScope")]
@@ -191,7 +191,7 @@ pub struct Row {
     pub expires_at: Option<String>,
     /// Whether it has expired.
     pub expired: bool,
-    /// What it may do (E-1.17, E-1.18).
+    /// What it may do.
     pub scope: KeyScope,
     /// When it last admitted a request (RFC 3339, to the minute), or null
     /// if never.
@@ -228,7 +228,7 @@ pub struct Created {
 /// What revoking found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Revoked {
-    /// The key is gone: its name and scope, for the change log (E-1.19).
+    /// The key is gone: its name and scope, for the change log.
     Done(String, KeyScope),
     /// No key has that id.
     NotFound,
@@ -420,7 +420,7 @@ impl NamedKeys {
         Ok(Revoked::Done(name, scope))
     }
 
-    /// Notes that the key `id` admitted a request now (E-1.17): its name, for
+    /// Notes that the key `id` admitted a request now: its name, for
     /// who staged a change; it is saved off the request's path, at most once a
     /// minute.
     #[must_use]

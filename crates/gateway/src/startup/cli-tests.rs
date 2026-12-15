@@ -1,5 +1,5 @@
 //! The command line's tests (C-3.6, S-1.5, S-1.6, S-1.27), split from
-//! `cli.rs` to keep it under 500 lines.
+//! `cli.rs`.
 
 use super::Asked;
 use super::Install;
@@ -149,7 +149,7 @@ fn s1_6_install_options_are_read() {
             confirm_large: true,
         })
     );
-    // `auto` is accepted (OVERNIGHT-DECISIONS.md 170).
+    // `auto` is accepted.
     assert_eq!(
         read(args(&["x", "--install-llama-cpp", "--backend", "auto"])),
         Asked::InstallLlama(Install {

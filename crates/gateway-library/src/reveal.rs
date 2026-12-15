@@ -1,12 +1,12 @@
-//! A model's place on the computer (S-19.29), `GET /admin/model-path`
-//! (S-19.30), and "Show in Explorer", `POST /admin/reveal` (S-19.31),
+//! A model's place on the computer, `GET /admin/model-path`,
+//! and "Show in Explorer", `POST /admin/reveal`,
 //! which opens the file manager there (`opener`, S-19.32). Its routes
 //! are in `routes`.
 //!
 //! Every path is judged from its text before any file call: a path naming
-//! another computer or a device (S-2.18) is refused, so the computer it
-//! names is never contacted, and so is one in another app's private folder
-//! (S-2.19). Links on the way are judged by their targets' text before
+//! another computer or a device is refused, so the computer it
+//! names is never contacted, and so is one in another app's private folder.
+//! Links on the way are judged by their targets' text before
 //! they are followed ([`followable`]), and where a place really leads is
 //! checked again for a private folder. Nothing is written or deleted;
 //! only the file manager is started.
@@ -23,7 +23,7 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
-/// A repo's or version's place (S-19.29).
+/// A repo's or version's place.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Place {
     /// The place, as found.
@@ -45,9 +45,9 @@ pub enum Blocked {
     NoRepo,
     /// The version has no file on the computer: its repo and label.
     NoVersion(String, String),
-    /// Another computer or a device (S-2.18).
+    /// Another computer or a device.
     Network,
-    /// Another app's private folder (S-2.19): the path.
+    /// Another app's private folder: the path.
     Private(PathBuf),
     /// Several listed models share the file.
     Several,
@@ -59,7 +59,7 @@ pub enum Blocked {
     Task(String),
 }
 
-/// Whether `repo` is a valid repo name: `name` or `owner/name` (`S-19.28`).
+/// Whether `repo` is a valid repo name: `name` or `owner/name`.
 #[must_use]
 pub fn valid_repo(repo: &str) -> bool {
     use gateway_hf::repo_part;
@@ -69,7 +69,7 @@ pub fn valid_repo(repo: &str) -> bool {
     }
 }
 
-/// Whether `version` is a valid version name (`S-19.28`).
+/// Whether `version` is a valid version name.
 #[must_use]
 pub fn valid_version(version: &str) -> bool {
     (1..=512).contains(&version.chars().count())
@@ -106,8 +106,8 @@ fn is_folder(path: &Path) -> bool {
     followable(path) && path.is_dir()
 }
 
-/// The place of `repo` (`org/repo` or `name`), or one `label` of it
-/// (S-19.29), in `models_dir` and the Hugging Face cache `cache`.
+/// The place of `repo` (`org/repo` or `name`), or one `label` of it,
+/// in `models_dir` and the Hugging Face cache `cache`.
 pub(crate) fn place_of(
     models_dir: &Path,
     cache: Option<&Path>,
@@ -165,7 +165,7 @@ fn in_cache(cache: Option<&Path>, repo: &str, label: &str) -> Option<PathBuf> {
 }
 
 /// An error unless `path` is on this computer and neither is, nor really
-/// leads into, another app's private folder (S-2.18, S-2.19).
+/// leads into, another app's private folder.
 fn judged(path: &Path) -> Result<(), Blocked> {
     if PathPolicy::is_network_path(&path.to_string_lossy()) {
         return Err(Blocked::Network);
@@ -232,7 +232,7 @@ pub(crate) fn by_file(
     Ok(file)
 }
 
-/// What `POST /admin/reveal` asks to open (`S-19.31`).
+/// What `POST /admin/reveal` asks to open.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Asked {
     /// By repo or version: `<org>/<repo>[:<label>]`.
@@ -243,7 +243,7 @@ pub enum Asked {
 
 impl<R: crate::RuntimeState> Library<R> {
     /// Configures debug builds to append revealed command lines to `path`
-    /// instead of launching the OS file manager (`C-8`).
+    /// instead of launching the OS file manager.
     #[cfg(debug_assertions)]
     #[must_use]
     pub fn with_recorded_reveals(mut self, path: PathBuf) -> Self {
@@ -257,7 +257,7 @@ impl<R: crate::RuntimeState> Library<R> {
         self
     }
 
-    /// Resolves the on-disk [`Place`] of `model` (`S-19.29`).
+    /// Resolves the on-disk [`Place`] of `model`.
     ///
     /// # Errors
     /// Returns [`crate::LibraryError::Reveal`] when invalid, missing, or timed out.
@@ -278,7 +278,7 @@ impl<R: crate::RuntimeState> Library<R> {
             .map_err(crate::LibraryError::Reveal)
     }
 
-    /// Opens the OS file manager at `asked` (`S-19.31`) and returns the opened
+    /// Opens the OS file manager at `asked` and returns the opened
     /// path.
     ///
     /// # Errors
@@ -422,7 +422,7 @@ fn above(place: &Path) -> PathBuf {
 }
 
 /// The command that opens the file manager on `system` at `place`, a
-/// folder when `folder` is true, else a file shown selected (S-19.32); or
+/// folder when `folder` is true, else a file shown selected; or
 /// why Explorer cannot be found.
 pub(crate) fn command(system: System, place: &Path, folder: bool) -> Result<Command, String> {
     let plain = |path: &Path| Part::Plain(path.as_os_str().to_owned());

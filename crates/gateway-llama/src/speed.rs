@@ -1,5 +1,4 @@
-//! Periodic `llama-server` `/metrics` and `/slots` throughput logger
-//! (`S-21.25`).
+//! Periodic `llama-server` `/metrics` and `/slots` throughput logger.
 
 use std::collections::HashMap;
 use std::fmt::{self, Write as _};
@@ -200,7 +199,7 @@ impl Speed {
         Self(watch::Sender::new(seconds))
     }
 
-    /// Updates the polling interval immediately (`S-2.23`).
+    /// Updates the polling interval immediately.
     pub fn set(&self, seconds: u64) {
         self.0.send_if_modified(|now| {
             let changed = *now != seconds;

@@ -125,9 +125,8 @@ pub(crate) fn start_up_models(start: &StartUp, program: &Result<PathBuf, String>
             State::Downloading
         };
         // Checked and begun at once, under the load routes' lock: a load
-        // route may have loaded it, or begun loading it, before its turn
-        // (S-10.4, S-10.5), and none begins while files are removed
-        // (S-19.24).
+        // route may have loaded it, or begun loading it, before its turn,
+        //   and none begins while files are removed.
         if !start.loads.begin_start_up(name, first) {
             continue;
         }
@@ -198,7 +197,7 @@ impl fmt::Debug for Place<'_> {
 /// returns `(model_file_path, progress_task)`. Ownership of `Task` is handed
 /// directly to `loader.load(...)` so the `/admin/status` progress summary
 /// never flickers idle in the gap between download completion and
-/// `llama-server` startup (`S-10.23`).
+/// `llama-server` startup.
 pub(crate) fn for_load(
     place: &Place<'_>,
     loader: &Loader,

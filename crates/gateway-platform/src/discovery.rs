@@ -1,7 +1,7 @@
 //! How Workshop finds the Gateway: the discovery file `gateway.json` (C-1.2,
-//! C-1.3) and the instance lock `gateway.instance.lock` (C-3.3).
+//! C-1.3) and the instance lock `gateway.instance.lock`.
 //!
-//! The Gateway never takes `gateway.json.lock` (C-3.4): Workshop holds it
+//! The Gateway never takes `gateway.json.lock`: Workshop holds it
 //! while it launches the Gateway.
 
 use crate::atomic_write::{retrying_in_use, save_io};
@@ -25,7 +25,7 @@ const ANSWER_TIMEOUT: Duration = Duration::from_secs(2);
 const READ_LIMIT: usize = 256;
 
 /// Held instance lock guard; dropping it closes the file and releases the OS
-/// file lock (C-3.3).
+/// file lock.
 #[derive(Debug)]
 pub struct InstanceGuard(#[expect(dead_code, reason = "held open for the lock's lifetime")] File);
 
@@ -38,7 +38,7 @@ pub enum InstanceLock {
     HeldElsewhere,
 }
 
-/// Takes the instance lock at `path` without waiting (C-3.3). The file is
+/// Takes the instance lock at `path` without waiting. The file is
 /// created when missing and never truncated.
 ///
 /// # Errors
@@ -58,7 +58,7 @@ pub fn take_instance_lock(path: &Path) -> Result<InstanceLock, PlatformError> {
     }
 }
 
-/// The contents of `gateway.json` (C-1.2), in the contract's field order,
+/// The contents of `gateway.json`, in the contract's field order,
 /// keeping `epoch` and `started_at` consistent and redacting `api_key` in
 /// [`fmt::Debug`].
 #[derive(Clone, PartialEq, Eq, Serialize)]
@@ -174,7 +174,7 @@ impl Published {
     }
 }
 
-/// Writes `gateway.json` so no reader ever sees half of it (C-1.3): a
+/// Writes `gateway.json` so no reader ever sees half of it: a
 /// uniquely named file beside it, synced, then renamed over it, retrying
 /// while Windows reports it in use. A failed write leaves the previous
 /// contents.
@@ -197,7 +197,7 @@ pub fn publish(discovery_file: &Path, published: &Published) -> Result<(), Platf
 }
 
 /// Removes `gateway.json` only if its `pid` is `pid`, so a replacement's
-/// file is never removed (C-1.3). Says whether it was removed.
+/// file is never removed. Says whether it was removed.
 ///
 /// # Errors
 /// Returns [`PlatformError::FileIo`] if reading or removing `discovery_file`

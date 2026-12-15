@@ -74,8 +74,8 @@ async fn s3_21_on_in_the_file_a_start_is_tried_at_launch() {
         scratch.join("cloudflared"),
         Some("http://127.0.0.1:9".to_owned()),
     ));
-    let gate = std::sync::Arc::new(crate::http::tests::gate(false));
-    tunnel.launch(&gate, true);
+    let state = std::sync::Arc::new(crate::http::tests::gate(false));
+    tunnel.launch(state.public_router_factory(), true);
     let deadline = Instant::now() + Duration::from_secs(60);
     while tunnel.report().state != State::Failed && Instant::now() < deadline {
         tokio::time::sleep(Duration::from_millis(50)).await;

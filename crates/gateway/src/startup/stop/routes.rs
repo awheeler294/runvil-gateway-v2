@@ -1,7 +1,7 @@
-//! The route the stop signs up: `POST /shutdown` (C-3.7), for callers on
+//! The route the stop signs up: `POST /shutdown`, for callers on
 //! this computer with the key or the sign-in cookie.
 
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::error::bare;
 use crate::http::registry::Access;
 use crate::http::registry::ROUTES;
@@ -53,10 +53,10 @@ static SHUTDOWN: Route = Route {
 };
 
 /// `POST /shutdown`: 202 with an empty body (PLAN.md, the conductor's
-/// sprint-1 choice), then the stop sequence (C-3.7, S-1.24, S-1.26). The
+/// sprint-1 choice), then the stop sequence. The
 /// log names the caller's address, so a stop another program asked for is
-/// told from the tray's Quit (milestone 12.10).
-fn shutdown(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// told from the tray's Quit.
+fn shutdown(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
     let peer = parts
         .extensions

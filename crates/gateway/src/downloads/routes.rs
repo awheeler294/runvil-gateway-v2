@@ -1,14 +1,14 @@
-//! The routes the download manager signs up: `POST /admin/downloads`
-//! (S-18.15), `GET /admin/downloads` (S-18.16) and
-//! `DELETE /admin/downloads/{id}` (S-18.17), for this computer only
-//! (S-3.4), with the key or the sign-in cookie (S-3.6). Programs holding
-//! the key see no paths (S-3.9, S-3.10).
+//! The routes the download manager signs up: `POST /admin/downloads`,
+//! `GET /admin/downloads` and
+//! `DELETE /admin/downloads/{id}`, for this computer only,
+//! with the key or the sign-in cookie. Programs holding
+//! the key see no paths.
 
 use crate::downloads::Asked;
 use crate::downloads::Row;
 use crate::hf::TOKEN_PARAMETER;
 use crate::hf::Whose;
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::body::read_json;
 use crate::http::error::ApiError;
 use crate::http::error::ErrorType;
@@ -42,7 +42,7 @@ use std::path::Component;
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
-/// The words for one download's path (E-2.2).
+/// The words for one download's path.
 const ID_PATH: &[Parameter] = &[piece(
     "id",
     "The download's `id`, as list_downloads gives it.",
@@ -167,7 +167,7 @@ static CANCEL: Route = Route {
     },
 };
 
-/// A download body (S-18.15), for the OpenAPI document only: [`parse`]
+/// A download body, for the OpenAPI document only: [`parse`]
 /// reads the body itself, so its refusals keep the spec's words.
 #[derive(Deserialize, JsonSchema)]
 #[cfg_attr(
@@ -189,7 +189,7 @@ pub(super) struct DownloadRequest {
     pub(super) target_dir: Option<String>,
 }
 
-/// `GET /admin/downloads`'s body (S-18.16).
+/// `GET /admin/downloads`'s body.
 #[derive(Serialize, JsonSchema)]
 #[schemars(rename = "DownloadList")]
 pub(super) struct DownloadList {
@@ -197,7 +197,7 @@ pub(super) struct DownloadList {
     downloads: Vec<Row>,
 }
 
-/// `DELETE /admin/downloads/{id}`'s body (S-18.17).
+/// `DELETE /admin/downloads/{id}`'s body.
 #[derive(Serialize, JsonSchema)]
 #[schemars(rename = "CancelledDownload")]
 pub(super) struct Cancelled {
@@ -206,7 +206,7 @@ pub(super) struct Cancelled {
     /// The download's number.
     id: u64,
 }
-/// A download body's fields (S-18.15), before `source` is read.
+/// A download body's fields, before `source` is read.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Sent {
     /// `source`, as sent.
@@ -217,7 +217,7 @@ pub(super) struct Sent {
     pub(super) target_dir: Option<Value>,
 }
 
-/// Reads a download body (S-18.15): a JSON object with `source` as text;
+/// Reads a download body: a JSON object with `source` as text;
 /// `mmproj` `true`, `false` or null. Other fields are ignored.
 pub(super) fn parse(bytes: &[u8]) -> Result<Sent, ApiError> {
     let expected = |detail: &str| {
@@ -268,23 +268,19 @@ fn compared(path: &Path) -> String {
     }
 }
 
-/// A 400 `invalid_folder` with `message` (S-18.22).
+/// A 400 `invalid_folder` with `message`.
 fn invalid_folder(message: &str) -> ApiError {
     ApiError::new(
         StatusCode::BAD_REQUEST,
         ErrorType::InvalidRequest,
-        "invalid_folder",
+        crate::http::error::ErrorCode::InvalidFolder,
         message,
     )
 }
 
-/// S-18.22's check of `target_dir`: not sent, null or only spaces means
-/// the models folder `models_dir`, and so does the models folder itself
-/// however it is written (step 8); a path that is not absolute gets step
-/// 3's refusal. Choosing another folder is not built yet (S-18.22 to
-/// S-18.25 are on the later list), so it is refused before anything is
-/// created, written or fetched (OVERNIGHT-DECISIONS.md entry 37, for the
-/// owner to decide).
+/// Validates `target_dir`: `None`, `null`, blank text, or a path resolving to
+/// `models_dir` is accepted; non-absolute paths and alternate folders are
+/// refused before touching disk.
 pub(super) fn folder(target_dir: Option<&Value>, models_dir: &Path) -> Result<(), ApiError> {
     let text = match target_dir {
         None | Some(Value::Null) => return Ok(()),
@@ -314,13 +310,13 @@ fn send(status: StatusCode, value: &impl serde::Serialize) -> Response {
     answer(status, serde_json::to_vec(value).unwrap_or_default())
 }
 
-/// `POST /admin/downloads` (S-18.15): 202 with a new job, 200 with the
+/// `POST /admin/downloads`: 202 with a new job, 200 with the
 /// running job of the same `source`.
-fn start_download(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn start_download(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, body) = request.into_parts();
     let credential = parts.extensions.get::<Credential>().copied();
     let paths = credential == Some(Credential::Cookie);
-    // The token header first (S-18.13).
+    // The token header first.
     let whose = Whose::of(&parts.headers, credential.as_ref());
     Box::pin(async move {
         let started = async {
@@ -350,8 +346,8 @@ fn start_download(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Respo
     })
 }
 
-/// `GET /admin/downloads` (S-18.16).
-fn list_downloads(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/downloads`.
+fn list_downloads(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
     let paths = parts.extensions.get::<Credential>() == Some(&Credential::Cookie);
     Box::pin(async move {
@@ -368,8 +364,8 @@ pub(super) fn job_id(id: &str) -> Option<u64> {
     id.parse().ok()
 }
 
-/// `DELETE /admin/downloads/{id}` (S-18.17).
-fn cancel_download(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `DELETE /admin/downloads/{id}`.
+fn cancel_download(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
     let id = parts
         .extensions
@@ -393,7 +389,7 @@ fn cancel_download(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Resp
             None => ApiError::new(
                 StatusCode::NOT_FOUND,
                 ErrorType::InvalidRequest,
-                "download_not_found",
+                crate::http::error::ErrorCode::DownloadNotFound,
                 format!("no download {id}"),
             )
             .into_response(),

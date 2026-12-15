@@ -1,4 +1,4 @@
-//! The live connection's audio (S-23.7): base64 PCM16 mono at 24 kHz,
+//! The live connection's audio: base64 PCM16 mono at 24 kHz,
 //! an odd trailing byte kept for the next append, turned into 16 kHz, with
 //! the 15 MiB append limit, the 30-second limit and the 100 ms commit
 //! minimum. Ported from Vinnie's `stt/api/src/audio.rs`.

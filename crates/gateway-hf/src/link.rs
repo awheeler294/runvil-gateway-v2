@@ -314,27 +314,6 @@ pub fn check_path(
     }
 }
 
-fn percent_decoded(text: &str) -> Option<String> {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut at = 0;
-    while let Some(&byte) = bytes.get(at) {
-        let hex = bytes
-            .get(at + 1..at + 3)
-            .filter(|pair| pair.iter().all(u8::is_ascii_hexdigit))
-            .and_then(|pair| std::str::from_utf8(pair).ok())
-            .and_then(|pair| u8::from_str_radix(pair, 16).ok());
-        if let (b'%', Some(decoded)) = (byte, hex) {
-            out.push(decoded);
-            at += 3;
-        } else {
-            out.push(byte);
-            at += 1;
-        }
-    }
-    String::from_utf8(out).ok()
-}
-
 fn is_device(stem: &str) -> bool {
     let upper = stem.to_uppercase();
     let numbered = ["COM", "LPT"].iter().any(|start| {
@@ -374,7 +353,7 @@ pub fn file_name(link: &str) -> String {
             url.path_segments()
                 .and_then(|mut parts| parts.next_back().map(str::to_owned))
         })
-        .and_then(|last| percent_decoded(&last))
+        .and_then(|last| gateway_platform::percent_decode(&last))
         .filter(|name| plain_name(name))
         .unwrap_or_else(|| FALLBACK_NAME.to_owned())
 }

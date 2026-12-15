@@ -1,4 +1,4 @@
-//! A launch that found the instance lock held (C-3.3, C-3.5).
+//! A launch that found the instance lock held.
 //!
 //! It never serves beside the holder. It waits until the holder's
 //! `gateway.json` is live (its `pid` is not this process's, and `/health`
@@ -10,9 +10,9 @@
 //! exits 0 because Workshop's launcher fails a launched
 //! process that exits before a live `gateway.json` exists. Meanwhile it
 //! keeps asking for the lock: if the holder was a Gateway that is still
-//! dying, Windows may release its lock a little late (C-3.8), and this
+//! dying, Windows may release its lock a little late, and this
 //! launch then takes it and serves. It gives up after 30 s, Workshop's own
-//! limit (C-2.3). It never takes `gateway.json.lock` (C-3.4). (PLAN.md, the
+//! limit. It never takes `gateway.json.lock`. (PLAN.md, the
 //! conductor's sprint-1 choice.)
 
 use gateway_platform::{InstanceGuard, InstanceLock, Live, PlatformError};
@@ -31,7 +31,7 @@ pub(crate) enum Waited {
     /// The lock came free and this launch now holds it: serve.
     Lock(InstanceGuard),
     /// Another Gateway is live: exit 0, after handing over its Settings
-    /// page when it was live `at_once` (C-3.5).
+    /// page when it was live `at_once`.
     Live {
         /// The live Gateway.
         live: Live,

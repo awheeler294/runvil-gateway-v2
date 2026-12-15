@@ -1,4 +1,4 @@
-//! The keys in a staged edit (S-2.7, S-2.13): the Hugging Face token
+//! The keys in a staged edit: the Hugging Face token
 //! (`hf.token`), the web search's key (`tools.web_search.api_key`) and each
 //! connection's key (`endpoint.<id>.api_key`), as `GET /admin/config` shows
 //! them and a program sends them back.
@@ -7,20 +7,19 @@
 //!   is staged (`gateway.toml.next` with the keys staged with it), else the
 //!   file on disk with the saved keys: the file's value there (kept as
 //!   written), else the saved key, kept as it is, even one that must be
-//!   entered again (S-2.14; PLAN-26.md's note for 26d). With none, or when
+//!   entered again. With none, or when
 //!   the connection or web search section is not in the current settings
 //!   at all (a saved key left behind by a hand edit is never handed on),
 //!   it is a problem: `<setting>: there is no saved key to keep`.
 //! - Text holding a `${NAME}` reference (a lone one, or inside other text:
 //!   `sk-${X}`) is written to the file as written (only text the current
 //!   settings already hold there: `super::references` refuses any other,
-//!   and it is left out of the document too; D-147, OVERNIGHT-DECISIONS.md
-//!   485).
+//!   and it is left out of the document too; D-147).
 //! - Other text is a new key: saved encrypted in the staged store, and the
 //!   file gets no value for it. Blank text is written as it is, and counts
 //!   as no key.
 //! - Left out or `null`: removed, from the file and the store.
-//! - A connection, or the web search (the conductor's decision), whose
+//! - A connection, or the web search, whose
 //!   `base_url` differs from the current one loses its key unless new text
 //!   comes with it: `"***"` and a reference keep nothing across the change.
 //! - A section the file on disk does not have that would be staged empty
@@ -48,15 +47,15 @@ use std::fmt;
 use std::sync::OnceLock;
 use toml::Table;
 use toml::Value as Toml;
-/// The setting of the web search's key (S-23.8).
+/// The setting of the web search's key.
 const SEARCH_KEY: &str = "tools.web_search.api_key";
 
-/// How to fix `"***"` with no key to keep (E-1.5).
+/// How to fix `"***"` with no key to keep.
 const NO_KEY_HINT: &str = "Send the key itself, or leave the setting out to have none.";
 
 /// A key of the staged store.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Key {
+pub(in crate::settings) enum Key {
     /// An entry kept as it is written.
     Kept(Raw),
     /// A new key for a setting, to be encrypted when staged. The text is
@@ -66,7 +65,7 @@ pub(crate) enum Key {
 
 /// A key's text typed in a staged edit. Never shown by `Debug`.
 #[derive(Clone, PartialEq, Eq)]
-pub(crate) struct Typed(pub(crate) String);
+pub(in crate::settings) struct Typed(pub(in crate::settings) String);
 
 impl fmt::Debug for Typed {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -75,36 +74,36 @@ impl fmt::Debug for Typed {
 }
 
 /// What the keys are now.
-pub(crate) struct Current<'a> {
+pub(in crate::settings) struct Current<'a> {
     /// `gateway.toml` as it is on disk now, as written.
-    pub(crate) disk: &'a Table,
+    pub(in crate::settings) disk: &'a Table,
     /// The saved keys as applied.
-    pub(crate) applied: &'a [Raw],
+    pub(in crate::settings) applied: &'a [Raw],
     /// The staged store, when keys are staged with the staged file.
-    pub(crate) staged: Option<&'a [Raw]>,
+    pub(in crate::settings) staged: Option<&'a [Raw]>,
     /// The staged `gateway.toml.next`, when an edit is staged.
-    pub(crate) staged_file: Option<&'a Table>,
+    pub(in crate::settings) staged_file: Option<&'a Table>,
 }
 
 /// The staged edit's keys.
 #[derive(Debug, Default, PartialEq, Eq)]
-pub(crate) struct Plan {
+pub(in crate::settings) struct Plan {
     /// The staged store, in order.
-    pub(crate) keys: Vec<Key>,
+    pub(in crate::settings) keys: Vec<Key>,
     /// The problems found (`"***"` with no key to keep).
-    pub(crate) problems: Problems,
+    pub(in crate::settings) problems: Problems,
     /// Whether new text was given for the Hugging Face token.
-    pub(crate) new_hf_token: bool,
+    pub(in crate::settings) new_hf_token: bool,
     /// For an import, the settings whose `"***"` had no key to keep,
-    /// staged without one (E-1.21).
-    pub(crate) missing: Vec<String>,
+    /// staged without one.
+    pub(in crate::settings) missing: Vec<String>,
 }
 
 /// One place a key may be in the document.
 struct Slot<'a> {
     /// Its setting.
     setting: String,
-    /// Where it is in the document sent (E-1.5).
+    /// Where it is in the document sent.
     place: Place,
     /// The object holding it, sent.
     parent: &'a mut Map<String, Value>,
@@ -285,7 +284,7 @@ fn has_place(setting: &str) -> bool {
 /// the document is changed so the staged file keeps the current file's
 /// value as written, or gets none. A problem when there is none to keep.
 /// For an import (`missing` given), none to keep is no problem: the setting
-/// is named in `missing` and staged without a key (E-1.21).
+/// is named in `missing` and staged without a key.
 fn keep(
     slot: &mut Slot<'_>,
     keys: &[Raw],
@@ -352,15 +351,15 @@ fn drop_empty(config: &mut Map<String, Value>, disk: &Table) {
 /// key leaves the file with no value; a kept file value is set back to the
 /// value as written, so the file's own value is kept.
 #[cfg(test)]
-pub(crate) fn plan(config: &mut Map<String, Value>, current: &Current<'_>) -> Plan {
+pub(in crate::settings) fn plan(config: &mut Map<String, Value>, current: &Current<'_>) -> Plan {
     plan_as(config, current, false)
 }
 
 /// The keys of a staged edit, worked out as the module says; for an import
-/// (E-1.21) when `import`: `"***"` with no key to
+/// when `import`: `"***"` with no key to
 /// keep is then no problem but a key staged without a value, named in
 /// [`Plan::missing`].
-pub(crate) fn plan_as(
+pub(in crate::settings) fn plan_as(
     config: &mut Map<String, Value>,
     current: &Current<'_>,
     import: bool,
@@ -412,7 +411,7 @@ pub(crate) fn plan_as(
                 slot.parent.remove(slot.key);
                 None
             }
-            // Not text: the checks refuse it (S-2.4).
+            // Not text: the checks refuse it.
             Some(_) => None,
         };
         decided.retain(|(setting, _)| *setting != slot.setting);
@@ -437,7 +436,7 @@ pub(crate) fn plan_as(
     plan
 }
 
-/// How to fix a header's `"***"` with no value to keep (E-1.5).
+/// How to fix a header's `"***"` with no value to keep.
 const NO_VALUE_HINT: &str = "Send the value itself, or leave the header out.";
 
 /// Works out each `"***"` sent in `config` (the document sent) for a
@@ -445,7 +444,7 @@ const NO_VALUE_HINT: &str = "Send the value itself, or leave the header out.";
 /// disk), and for a model's `env` value, against `disk` (the file on
 /// disk); the problems found.
 #[cfg(test)]
-pub(crate) fn keep_hidden(
+pub(in crate::settings) fn keep_hidden(
     config: &mut Map<String, Value>,
     current: &Table,
     disk: &Table,
@@ -454,10 +453,10 @@ pub(crate) fn keep_hidden(
 }
 
 /// The `"***"` values of headers and `env` worked out as the module says;
-/// for an import (E-1.21), with `missing` given, a header's `"***"` with
+/// for an import, with `missing` given, a header's `"***"` with
 /// no value to keep (none, or its connection's address changed) is no
-/// problem: the header is left out and named in `missing` (decision 412).
-pub(crate) fn keep_as(
+/// problem: the header is left out and named in `missing`.
+pub(in crate::settings) fn keep_as(
     config: &mut Map<String, Value>,
     current: &Table,
     disk: &Table,
@@ -575,8 +574,8 @@ fn env(config: &mut Map<String, Value>, disk: &Table) {
 
 use crate::settings::stage::DOCUMENT;
 
-/// How to fix new key text from such a key (E-1.5).
-pub(crate) const HINT: &str = "Stage it without the key (\"***\" keeps the current one); the owner enters keys on the Settings page.";
+/// How to fix new key text from such a key.
+pub(in crate::settings) const HINT: &str = "Stage it without the key (\"***\" keeps the current one); the owner enters keys on the Settings page.";
 
 /// Whether `value` is new key text.
 fn new_text(value: &Value) -> bool {
@@ -584,8 +583,8 @@ fn new_text(value: &Value) -> bool {
 }
 
 /// Whether `text`, sent where a key goes, is new key text: not blank, not
-/// `"***"` and not a `${NAME}` reference (E-3.5).
-pub(crate) fn is_new_key(text: &str) -> bool {
+/// `"***"` and not a `${NAME}` reference.
+pub(in crate::settings) fn is_new_key(text: &str) -> bool {
     !text.trim().is_empty() && text != STARS && !names_a_variable(text)
 }
 
@@ -600,7 +599,7 @@ fn pointer(parts: &[&str]) -> String {
 
 /// Where the document `sent` holds new key text, as pointers into the
 /// body, in document order.
-pub(crate) fn sent_keys(sent: &Map<String, Value>) -> Vec<String> {
+pub(in crate::settings) fn sent_keys(sent: &Map<String, Value>) -> Vec<String> {
     let at = |path: &[&str]| {
         let (last, parents) = path.split_last()?;
         let mut table = sent;
@@ -643,7 +642,7 @@ use gateway_secrets::SecretStore as Store;
 /// How the new keys of a staging write are held.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Keys {
-    /// Encrypted, to be written (S-2.13).
+    /// Encrypted, to be written.
     Sealed,
     /// Stand-ins for a dry run: nothing encrypted, no key file made.
     StandIn,

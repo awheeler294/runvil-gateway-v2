@@ -1,7 +1,7 @@
-//! Measuring a cache folder, read only (S-19.35): its checks in the spec's
+//! Measuring a cache folder, read only: its checks in the spec's
 //! order, then a walk that never follows a link or junction and never
 //! enters another app's private folder or link folder, nor the Gateway's
-//! own folder of links to Ollama's files (R-56).
+//! own folder of links to Ollama's files.
 //!
 //! Before any file call a folder is judged as 22h judges every place: from
 //! its text (another computer or a device, a drive letter Windows' table
@@ -26,7 +26,7 @@ pub(crate) struct Judge<'a> {
     /// Whether a full path is on one of this computer's own drives, judged
     /// without touching it.
     pub(crate) local: &'a dyn Fn(&Path) -> bool,
-    /// The Gateway's own folder of links to Ollama's files (R-56).
+    /// The Gateway's own folder of links to Ollama's files.
     pub(crate) links: &'a Path,
 }
 
@@ -93,7 +93,7 @@ impl Named {
     }
 }
 
-/// What a folder is compared with (S-19.35).
+/// What a folder is compared with.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Guard {
     /// The protected places, for other programs' and Hugging Face rows.
@@ -101,7 +101,7 @@ pub(crate) struct Guard {
     /// The home folder and the known Hugging Face homes, for the program's
     /// own rows.
     pub(crate) protected_for_own: Vec<Named>,
-    /// The program's folders (S-2.16).
+    /// The program's folders.
     pub(crate) program: Vec<Named>,
     /// The folders of the opt-in and pattern-limited rows: the row's key,
     /// the folder, and whether it is matplotlib's.
@@ -257,7 +257,7 @@ pub(crate) struct Walked {
 }
 
 /// Whether an entry named `name`, directly in matplotlib's folder, is
-/// matplotlib's cache (S-19.33): `fontlist-*.json`, `tex.cache`, `ttfcache`.
+/// matplotlib's cache: `fontlist-*.json`, `tex.cache`, `ttfcache`.
 pub(crate) fn matplotlib_entry(name: &str) -> bool {
     name == "tex.cache"
         || name == "ttfcache"
@@ -387,7 +387,7 @@ use std::ffi::OsString;
 
 use crate::caches::Asked;
 
-/// Environment variable names controlling cache locations (`S-19.33`).
+/// Environment variable names controlling cache locations.
 pub const VARIABLES: &[&str] = &[
     "UV_CACHE_DIR",
     "PIP_CACHE_DIR",
@@ -410,10 +410,10 @@ pub const VARIABLES: &[&str] = &[
     "XDG_CACHE_HOME",
 ];
 
-/// The Hugging Face rows, the only ones with a breakdown (S-19.37).
+/// The Hugging Face rows, the only ones with a breakdown.
 pub(crate) const HF_KEYS: [&str; 4] = ["hf_xet", "hf_assets", "hf_datasets", "hf_hub"];
 
-/// Ordered cache row keys accepted by `POST /admin/caches/clear` (`S-19.38`).
+/// Ordered cache row keys accepted by `POST /admin/caches/clear`.
 pub const KEYS: [&str; 19] = [
     "uv",
     "pip",
@@ -461,8 +461,7 @@ impl Os {
     }
 }
 
-/// Whose a row is, which decides `clearable` and `blocked_reason`
-/// (S-19.36).
+/// Whose a row is, which decides `clearable` and `blocked_reason`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Owner {
     /// Another program's cache.
@@ -476,7 +475,7 @@ pub(crate) enum Owner {
 }
 
 impl Owner {
-    /// Whether the row is one of the program's own (S-19.34).
+    /// Whether the row is one of the program's own.
     pub(crate) const fn is_own(self) -> bool {
         matches!(self, Self::OwnCache | Self::OwnKept(_))
     }
@@ -494,7 +493,7 @@ pub(crate) struct Row {
     /// Its own folders, in order.
     pub(crate) folders: Vec<PathBuf>,
     /// For the Hugging Face rows, the same folder in every known Hugging
-    /// Face home (S-19.35); empty for the others.
+    /// Face home; empty for the others.
     pub(crate) also: Vec<PathBuf>,
     /// Whose it is.
     pub(crate) owner: Owner,
@@ -503,7 +502,7 @@ pub(crate) struct Row {
     pub(crate) patterns: bool,
 }
 
-/// Gateway's own folders protected or managed by cache sizing/clearing (`S-2.16`).
+/// Gateway's own folders protected or managed by cache sizing/clearing.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Own {
     /// `<home>/.runvil`.
@@ -549,7 +548,7 @@ pub(crate) struct Env<'a> {
     pub(crate) temp: &'a Path,
     /// The system.
     pub(crate) os: Os,
-    /// The Hugging Face cache in use (S-2.17).
+    /// The Hugging Face cache in use.
     pub(crate) hf_cache: &'a Path,
     /// Whether `[hf] cache_dir` places it.
     pub(crate) hf_setting: bool,
@@ -557,7 +556,7 @@ pub(crate) struct Env<'a> {
     pub(crate) earlier: &'a [PathBuf],
     /// The program's own folders.
     pub(crate) own: &'a Own,
-    /// What pip and npm answered (S-19.48).
+    /// What pip and npm answered.
     pub(crate) asked: &'a Asked,
     /// Whether a folder is there, judged before it is touched.
     pub(crate) is_folder: &'a dyn Fn(&Path) -> bool,
@@ -600,7 +599,7 @@ impl Env<'_> {
             .unwrap_or_else(|| self.home.join(".cache"))
     }
 
-    /// "The usual cache folder for `name`" (S-19.33).
+    /// "The usual cache folder for `name`".
     fn usual(&self, name: &str) -> PathBuf {
         match self.os {
             Os::Windows => self.local_app_data().join(name).join("Cache"),
@@ -621,7 +620,7 @@ impl Env<'_> {
     }
 
     /// The user's name for `torchinductor_<user>`: `USERNAME`, else `USER`,
-    /// else `unknown_user`; `\ / : * ? " < > |` made `_`.
+    /// else `unknown_user`; `\ /: * ? " < > |` made `_`.
     fn user(&self) -> String {
         let name = self
             .set("USERNAME")
@@ -732,7 +731,7 @@ pub(crate) fn rows(env: &Env<'_>) -> Vec<Row> {
     rows
 }
 
-/// matplotlib's folder (S-19.33): `MPLCONFIGDIR`; on Windows
+/// matplotlib's folder: `MPLCONFIGDIR`; on Windows
 /// `<home>\.matplotlib` when it is there, else `<LOCALAPPDATA>\matplotlib`
 /// when that variable is set, else `<home>\.matplotlib`; on macOS
 /// `<home>/.matplotlib`; elsewhere `<XDG cache>/matplotlib`.
@@ -748,7 +747,7 @@ fn matplotlib_folder(env: &Env<'_>) -> PathBuf {
     })
 }
 
-/// CUDA's usual folder (S-19.33).
+/// CUDA's usual folder.
 fn cuda(env: &Env<'_>) -> PathBuf {
     let home = env.home;
     match env.os {
@@ -766,7 +765,7 @@ fn cuda(env: &Env<'_>) -> PathBuf {
     }
 }
 
-/// The program's own four rows (S-19.34).
+/// The program's own four rows.
 fn own_rows(own: &Own) -> Vec<Row> {
     let row = |key, opt_in, folder: &PathBuf, owner| Row {
         key,
@@ -796,7 +795,7 @@ fn own_rows(own: &Own) -> Vec<Row> {
 }
 
 /// The Hugging Face cache's home: the folder above it when its own folder
-/// is named `hub` (any letter case), else the cache itself (S-2.17).
+/// is named `hub` (any letter case), else the cache itself.
 fn home_of(cache: &Path) -> PathBuf {
     let hub = cache
         .file_name()
@@ -818,7 +817,7 @@ pub(crate) struct Hf {
 }
 
 impl Env<'_> {
-    /// The Hugging Face places (S-2.17, S-19.35).
+    /// The Hugging Face places.
     pub(crate) fn hf(&self) -> Hf {
         let by_hub = !self.hf_setting && self.set("HF_HUB_CACHE").is_some();
         let hf_home = self.set("HF_HOME");
@@ -866,7 +865,7 @@ impl Env<'_> {
     }
 
     /// The places the program's own rows are checked against: the home
-    /// folder and the known Hugging Face homes (S-19.35).
+    /// folder and the known Hugging Face homes.
     pub(crate) fn protected_for_own(&self) -> Vec<PathBuf> {
         let mut places = vec![self.home.to_path_buf()];
         places.extend(self.hf().known);
@@ -875,7 +874,7 @@ impl Env<'_> {
 }
 
 /// The four Hugging Face rows, each with the same folder in every known
-/// home (S-19.33, S-19.35).
+/// home.
 pub(super) fn hf_rows(env: &Env<'_>) -> Vec<Row> {
     let hf = env.hf();
     let row = |key, opt_in, folder: PathBuf, name: &str, extra: Vec<PathBuf>| {

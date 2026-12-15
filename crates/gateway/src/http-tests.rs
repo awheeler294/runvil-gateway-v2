@@ -1,4 +1,6 @@
-use super::Gate;
+use super::AppState;
+use super::HttpPolicy;
+use super::PublicTunnelGuard;
 use super::Served;
 use super::error::json;
 use super::registry::Access;
@@ -10,7 +12,6 @@ use super::registry::Route;
 use super::registry::Table;
 use super::respond;
 use crate::progress::Progress;
-use crate::settings::ApiKey;
 use crate::startup::stop::Stop;
 use axum::body::Body;
 use axum::extract::ConnectInfo;
@@ -20,19 +21,44 @@ use axum::response::Response;
 use futures_util::future::BoxFuture;
 use std::net::SocketAddr;
 use std::sync::Arc;
-pub(crate) fn gate(check_host: bool) -> Gate {
+
+pub(crate) fn gate(check_host: bool) -> AppState {
+    gate_with(
+        8081,
+        check_host,
+        true,
+        Arc::new(gateway_secrets::NamedKeys::for_tests()),
+    )
+}
+
+pub(crate) fn gate_with(
+    port: u16,
+    check_host: bool,
+    trust_loopback: bool,
+    named_keys: Arc<gateway_secrets::NamedKeys>,
+) -> AppState {
     let models = crate::llama::models::Models::new([], 0);
     let library = Arc::new(
         crate::library::Library::new(std::path::PathBuf::new(), Vec::new(), models.clone())
             .unwrap(),
     );
-    Gate {
-        port: 8081,
-        key: ApiKey::for_tests("the-key"),
-        named_keys: Arc::new(gateway_secrets::NamedKeys::for_tests()),
-        session: gateway_secrets::Session::for_tests(7),
+    let tunnel = Arc::new(crate::tunnel::Tunnel::new(
+        std::path::PathBuf::new(),
+        Some("http://127.0.0.1:9".to_owned()),
+    ));
+    let policy = Arc::new(HttpPolicy::new(
+        port,
+        "the-key",
+        named_keys,
+        gateway_secrets::Session::for_tests(7),
         check_host,
-        trust_loopback: true,
+        trust_loopback,
+        super::body::BODY_LIMIT,
+        super::sites::AllowList::default(),
+        Arc::clone(&tunnel) as Arc<dyn PublicTunnelGuard>,
+    ));
+    AppState {
+        policy,
         progress: Progress::new(),
         models: models.clone(),
         stop: Stop::new(),
@@ -47,8 +73,6 @@ pub(crate) fn gate(check_host: bool) -> Gate {
             )
             .unwrap(),
         ),
-        request_limit: std::sync::atomic::AtomicUsize::new(super::body::BODY_LIMIT),
-        allowed_sites: super::sites::AllowList::default(),
         llama: Arc::new(crate::llama::manage::Manage::for_tests()),
         loads: Arc::new(crate::llama::loads::Loads::for_tests(
             models.clone(),
@@ -77,19 +101,17 @@ pub(crate) fn gate(check_host: bool) -> Gate {
             gateway_platform::Secrets::default(),
         )),
         speed: crate::llama::speed::Speed::new(10),
-        tunnel: Arc::new(crate::tunnel::Tunnel::new(
-            std::path::PathBuf::new(),
-            Some("http://127.0.0.1:9".to_owned()),
-        )),
+        tunnel,
         speech: Arc::new(crate::speech::Speech::default()),
     }
 }
 
-/// The answer to `request` from `gate` through the real route table, as
+/// The answer to `request` from `state` through the real route table, as
 /// the main listener gets it.
-pub(crate) async fn call(gate: &Arc<Gate>, request: Request) -> Response {
+pub(crate) async fn call(state: &Arc<AppState>, request: Request) -> Response {
     let served = Served {
-        gate: Arc::clone(gate),
+        policy: Arc::clone(&state.policy),
+        state: Arc::clone(state),
         table: real_table(),
         listener: super::Listener::Main,
     };
@@ -102,8 +124,10 @@ pub(super) fn real_table() -> Table {
 }
 
 pub(super) fn served(check_host: bool) -> Served {
+    let state = Arc::new(gate(check_host));
     Served {
-        gate: Arc::new(gate(check_host)),
+        policy: Arc::clone(&state.policy),
+        state,
         table: real_table(),
         listener: super::Listener::Main,
     }
@@ -133,7 +157,7 @@ async fn shutdown_refuses_a_peer_on_another_computer_before_the_key() {
     ] {
         let answer = respond(&served, shutdown_from(peer)).await;
         assert_eq!(answer.status(), StatusCode::FORBIDDEN, "{peer:?}");
-        assert!(!*served.gate.stop.watch().borrow(), "{peer:?}");
+        assert!(!*served.state.stop.watch().borrow(), "{peer:?}");
     }
 }
 
@@ -143,7 +167,7 @@ async fn shutdown_from_this_computer_with_the_key_asks_for_the_stop() {
         let served = served(true);
         let answer = respond(&served, shutdown_from(Some(peer))).await;
         assert_eq!(answer.status(), StatusCode::ACCEPTED, "{peer}");
-        assert!(*served.gate.stop.watch().borrow(), "{peer}");
+        assert!(*served.state.stop.watch().borrow(), "{peer}");
     }
 }
 
@@ -197,7 +221,7 @@ static NAMED: [Route; 1] = [Route {
 }];
 
 /// Answers with the request's named pieces `owner` and `rest`.
-fn echo(_: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn echo(_: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let params = request.extensions().get::<Params>();
         let piece = |name| params.and_then(|params| params.get(name)).unwrap_or("?");
@@ -208,8 +232,10 @@ fn echo(_: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
 
 #[tokio::test]
 async fn r25_named_pieces_reach_the_handler_in_the_request_extensions() {
+    let state = Arc::new(gate(false));
     let served = Served {
-        gate: Arc::new(gate(false)),
+        policy: Arc::clone(&state.policy),
+        state,
         table: Table::build(NAMED.iter(), []).unwrap(),
         listener: super::Listener::Main,
     };
@@ -244,8 +270,8 @@ fn from_here(method: &str, path: &str, headers: &[(&str, &str)]) -> Request {
 async fn s3_20_every_answer_carries_the_security_headers_once() {
     let served = served(true);
     served
-        .gate
-        .allowed_sites
+        .state
+        .allowed_sites()
         .set(&["http://app.example".to_owned()]);
     let bearer = ("authorization", "Bearer the-key");
     let samples = [
@@ -319,7 +345,7 @@ static CROSS_SITE: [Route; 1] = [Route {
 
 /// Answers as a model server or provider might: with its own cross-site
 /// permissions.
-fn cross_site(_: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+fn cross_site(_: Arc<AppState>, _: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let mut answer = json(StatusCode::OK, b"{}".to_vec());
         for (name, value) in [
@@ -353,14 +379,16 @@ fn cross_site_headers(answer: &Response) -> Vec<(String, String)> {
 
 #[tokio::test]
 async fn s3_12_a_route_s_own_cross_site_headers_are_never_passed_on() {
+    let state = Arc::new(gate(true));
     let served = Served {
-        gate: Arc::new(gate(true)),
+        policy: Arc::clone(&state.policy),
+        state,
         table: Table::build(CROSS_SITE.iter(), []).unwrap(),
         listener: super::Listener::Main,
     };
     served
-        .gate
-        .allowed_sites
+        .state
+        .allowed_sites()
         .set(&["http://app.example".to_owned()]);
     // No website, or the Gateway's own address: none at all.
     for headers in [vec![], vec![("origin", "http://127.0.0.1:8081")]] {
@@ -388,8 +416,8 @@ async fn s3_12_a_route_s_own_cross_site_headers_are_never_passed_on() {
 async fn s3_12_options_is_405_without_cross_site_headers_unless_a_listed_preflight() {
     let served = served(true);
     served
-        .gate
-        .allowed_sites
+        .state
+        .allowed_sites()
         .set(&["http://app.example".to_owned()]);
     for headers in [
         vec![],

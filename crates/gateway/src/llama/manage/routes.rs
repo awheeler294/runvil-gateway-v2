@@ -1,13 +1,13 @@
-//! The routes the llama.cpp side signs up: `GET /admin/llama/update`
-//! (S-13.24), `GET /admin/llama/backend` (S-13.31),
-//! `POST /admin/llama/install` (S-13.42), `POST /admin/llama/update`
-//! (S-13.25), `POST /admin/llama/backend` (S-13.32) and
-//! `GET /admin/llama/release-notes` (S-13.28), for this computer
-//! only (S-3.4), with the key or the sign-in cookie (S-3.6). The routes
+//! The routes the llama.cpp side signs up: `GET /admin/llama/update`,
+//! `GET /admin/llama/backend`,
+//! `POST /admin/llama/install`, `POST /admin/llama/update`,
+//! `POST /admin/llama/backend` and
+//! `GET /admin/llama/release-notes`, for this computer
+//! only, with the key or the sign-in cookie. The routes
 //! that change the install take the llama.cpp job here and run the change
 //! on a thread that may block.
 
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::body::read_json;
 use crate::http::error::ApiError;
 use crate::http::error::ErrorType;
@@ -159,8 +159,8 @@ static LLAMA_INSTALL: Route = Route {
     },
 };
 
-/// `GET /admin/llama/backend` (S-13.31).
-fn backend(gate: Arc<Gate>, _request: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/llama/backend`.
+fn backend(gate: Arc<AppState>, _request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let builds = gate.llama.builds().await;
         json(
@@ -170,9 +170,9 @@ fn backend(gate: Arc<Gate>, _request: Request) -> BoxFuture<'static, Response> {
     })
 }
 
-/// `POST /admin/llama/install` (S-13.42): the job is taken here, and the
+/// `POST /admin/llama/install`: the job is taken here, and the
 /// install runs on a thread that may block.
-fn install(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn install(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let started = async {
             let (parts, body) = request.into_parts();
@@ -212,8 +212,8 @@ fn force_refresh(query: &str) -> Result<bool, ApiError> {
     }
 }
 
-/// `GET /admin/llama/update` (S-13.24).
-fn update(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/llama/update`.
+fn update(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
     let force = match force_refresh(parts.uri.query().unwrap_or_default()) {
         Ok(force) => force,
@@ -363,8 +363,8 @@ static LLAMA_RELEASE_NOTES: Route = Route {
     },
 };
 
-/// `GET /admin/llama/release-notes` (S-13.28): the query is checked first.
-fn release_notes(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/llama/release-notes`: the query is checked first.
+fn release_notes(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
     let asked = match query::parse(parts.uri.query().unwrap_or_default()) {
         Ok(asked) => asked,
@@ -387,7 +387,7 @@ fn written(value: &impl serde::Serialize) -> Response {
             ApiError::new(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 ErrorType::Server,
-                "internal_error",
+                crate::http::error::ErrorCode::InternalError,
                 message,
             )
             .into_response()
@@ -395,9 +395,9 @@ fn written(value: &impl serde::Serialize) -> Response {
     }
 }
 
-/// `POST /admin/llama/update` (S-13.25): the job is taken and the models
+/// `POST /admin/llama/update`: the job is taken and the models
 /// unloaded here; the install runs on a thread that may block.
-fn run_update(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn run_update(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let started = async {
             let (parts, body) = request.into_parts();
@@ -423,9 +423,9 @@ fn run_update(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
     })
 }
 
-/// `POST /admin/llama/backend` (S-13.32): the steps run here; once
-/// started, the switch runs on a thread that may block (S-13.33).
-fn run_switch(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `POST /admin/llama/backend`: the steps run here; once
+/// started, the switch runs on a thread that may block.
+fn run_switch(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let answered = async {
             let (parts, body) = request.into_parts();

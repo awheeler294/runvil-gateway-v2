@@ -1,4 +1,4 @@
-//! The Runvil cloud model sheet (C-14.1, S-16.29 to S-16.31).
+//! The Runvil cloud model sheet.
 //!
 //! Once the Gateway serves ([`Sheets::start`], never delaying start-up),
 //! the copy `<home>/.runvil/cloud-provider-models.json` is read; one that
@@ -10,7 +10,7 @@
 //! address in use (`RUNVIL_MODELS_SHEET_URL`, else `[server]
 //! cloud_models_url`, else the contract's, E-1.23), with no key and no
 //! identifying header, 10 seconds to connect, 30 seconds for each read and
-//! 120 in all (decision 441); its body may be at most 4 MiB (an announced
+//! 120 in all; its body may be at most 4 MiB (an announced
 //! larger length is refused before reading), must parse as the sheet and
 //! have `schema_version` 1. Only then is it written over the copy (a
 //! temporary file renamed, S-2.33) and used. A failed download keeps the
@@ -29,39 +29,39 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::PoisonError;
 use std::time::Duration;
-/// The contract's address of the sheet (C-14.1).
+/// The contract's address of the sheet.
 pub(crate) const DEFAULT_ADDRESS: &str = "https://github.com/cppalliance/runvil-cloud-providers/releases/download/models/cloud-provider-models.json";
 
-/// The variable that decides the address when set (C-14.1, E-1.23).
+/// The variable that decides the address when set.
 pub(crate) const VARIABLE: &str = "RUNVIL_MODELS_SHEET_URL";
 
-/// The copy's name, in `<home>/.runvil` (S-16.29).
+/// The copy's name, in `<home>/.runvil`.
 pub(crate) const COPY: &str = "cloud-provider-models.json";
 
-/// The largest body read, in bytes (S-16.29).
+/// The largest body read, in bytes.
 const BODY_LIMIT: usize = 4 * 1024 * 1024;
 
-/// The most redirects a download follows (decision 441).
+/// The most redirects a download follows.
 const MAX_REDIRECTS: usize = 10;
 
-/// The age after which the copy is downloaded again (S-16.29).
+/// The age after which the copy is downloaded again.
 const MAX_AGE: Duration = Duration::from_hours(7 * 24);
 
 /// The sheet in use: as published, and read.
 #[derive(Debug)]
 pub(crate) struct InUse {
-    /// Its bytes, as published (S-16.30).
-    pub(crate) bytes: Vec<u8>,
+    /// Its bytes, as published.
+    pub(in crate::download) bytes: Vec<u8>,
     /// Its contents.
     pub(crate) sheet: Sheet,
 }
 
-/// Why a download failed: its code and message (S-16.31).
+/// Why a download failed: its code and message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Failure {
     /// `cloud_models_body_too_large`, `cloud_models_schema_version` or
     /// `cloud_models_unavailable`.
-    pub(crate) code: &'static str,
+    pub(crate) code: crate::http::error::ErrorCode,
     /// The message.
     pub(crate) message: String,
 }
@@ -133,7 +133,7 @@ impl Sheets {
     /// For the route tests' Gateway: a folder in the temporary folder that
     /// is never made, and an address on this computer nothing listens on
     /// (the discard port), so no test can reach GitHub or write into the
-    /// crate's folder (decision 442).
+    /// crate's folder.
     #[cfg(test)]
     pub(crate) fn for_tests() -> Self {
         let folder = std::env::temp_dir().join(format!("rgw-gate-sheet-{}", std::process::id()));
@@ -159,7 +159,7 @@ impl Sheets {
         self.state().file_address = address;
     }
 
-    /// Start-up's part (S-16.29): reads the copy, and downloads in the
+    /// Start-up's part: reads the copy, and downloads in the
     /// background when it is missing, unreadable or old.
     pub(crate) fn start(self: &Arc<Self>) {
         let copy = std::fs::read(&self.copy)
@@ -180,7 +180,7 @@ impl Sheets {
     }
 
     /// The sheet in use; else whether start-up has not reached it, and the
-    /// last failure (S-16.30).
+    /// last failure.
     pub(crate) fn in_use(&self) -> Result<Arc<InUse>, Option<Failure>> {
         let state = self.state();
         match &state.in_use {
@@ -194,8 +194,7 @@ impl Sheets {
         self.state().started
     }
 
-    /// Downloads the sheet now, or waits for the download already running
-    /// (S-16.31).
+    /// Downloads the sheet now, or waits for the download already running.
     pub(crate) async fn download(self: &Arc<Self>) -> Outcome {
         let shared = {
             let mut running = self.running.lock().unwrap_or_else(PoisonError::into_inner);
@@ -211,7 +210,7 @@ impl Sheets {
                 let shared = async move {
                     task.await.unwrap_or_else(|error| {
                         Err(Failure {
-                            code: "cloud_models_unavailable",
+                            code: crate::http::error::ErrorCode::CloudModelsUnavailable,
                             message: format!("the cloud model sheet download stopped: {error}"),
                         })
                     })
@@ -248,7 +247,7 @@ impl Sheets {
     async fn fetch(&self) -> Outcome {
         let address = self.address();
         let failed = |detail: String| Failure {
-            code: "cloud_models_unavailable",
+            code: crate::http::error::ErrorCode::CloudModelsUnavailable,
             message: format!("cloud model sheet download from {address} failed: {detail}"),
         };
         let reply = self
@@ -266,7 +265,7 @@ impl Sheets {
             .and_then(|value| value.to_str().ok()?.parse::<u64>().ok());
         if let Some(length) = announced.filter(|length| *length > BODY_LIMIT as u64) {
             return Err(Failure {
-                code: "cloud_models_body_too_large",
+                code: crate::http::error::ErrorCode::CloudModelsBodyTooLarge,
                 message: format!(
                     "the cloud model sheet announced {length} bytes, more than the {BODY_LIMIT} allowed"
                 ),
@@ -275,7 +274,7 @@ impl Sheets {
         let bytes = bounded(reply).await.map_err(&failed)?;
         let in_use = read(bytes).map_err(|refusal| match refusal {
             Refusal::Version(version) => Failure {
-                code: "cloud_models_schema_version",
+                code: crate::http::error::ErrorCode::CloudModelsSchemaVersion,
                 message: format!(
                     "the cloud model sheet has schema version {version}; this Gateway reads version 1"
                 ),
@@ -327,7 +326,7 @@ async fn bounded(mut reply: reqwest::Response) -> Result<Vec<u8>, String> {
 }
 
 /// The address `RUNVIL_MODELS_SHEET_URL`'s value `value` decides, the one
-/// rule for when it counts as set (C-14.1, E-1.23): text that is not all
+/// rule for when it counts as set: text that is not all
 /// spaces, trimmed.
 pub(crate) fn decided(value: Option<std::ffi::OsString>) -> Option<String> {
     let text = value?.into_string().ok()?;
@@ -335,9 +334,9 @@ pub(crate) fn decided(value: Option<std::ffi::OsString>) -> Option<String> {
     (!text.is_empty()).then(|| text.to_owned())
 }
 
-/// Whether a redirect from the address `start` may go on to `next`
-/// (decision 442): an `https://` address (E-1.23) that passes S-16.24's
-/// checks as a provider's redirect does (decision 439); on the start
+/// Whether a redirect from the address `start` may go on to `next`:
+/// an `https://` address that passes S-16.24's
+/// checks as a provider's redirect does; on the start
 /// address's own server (scheme, host and port), its scheme may stay.
 fn hop_allowed(start: &reqwest::Url, next: &reqwest::Url) -> bool {
     let same_server = start.scheme() == next.scheme()
@@ -454,7 +453,7 @@ pub(crate) struct Sheet {
     #[schemars(extend("const" = 1))]
     pub(crate) schema_version: u32,
     /// RFC 3339; always this run's time.
-    pub(crate) generated_at: DateTime,
+    pub(in crate::download) generated_at: DateTime,
     /// Keyed by provider name, e.g. "anthropic".
     pub(crate) providers: BTreeMap<String, ProviderSlice>,
 }
@@ -467,21 +466,21 @@ pub(crate) struct Sheet {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub(crate) struct ProviderSlice {
     /// UI-facing name, e.g. "Anthropic".
-    pub(crate) display_name: String,
+    pub(in crate::download) display_name: String,
     /// The provider's tier, a curated product opinion.
-    pub(crate) tier: Tier,
+    pub(in crate::download) tier: Tier,
     /// Freshness of this slice.
-    pub(crate) status: SliceStatus,
+    pub(in crate::download) status: SliceStatus,
     /// Last fresh fetch; absent for `static` slices.
     #[schemars(required, schema_with = "nullable_date_time")]
-    pub(crate) fetched_at: Option<DateTime>,
+    pub(in crate::download) fetched_at: Option<DateTime>,
     /// The base URL of the provider's OpenAI-compatible chat API - the
     /// value an `[[endpoint]]` needs - or `None` when the provider has
     /// no such API.
-    pub(crate) openai_base_url: Option<String>,
+    pub(in crate::download) openai_base_url: Option<String>,
     /// The provider's environment variables, copied from the descriptor
     /// at build time so a consumer can render from the sheet alone.
-    pub(crate) env_vars: Vec<EnvVar>,
+    pub(in crate::download) env_vars: Vec<EnvVar>,
     /// The provider's normalized model entries.
     pub(crate) models: Vec<ModelEntry>,
 }
@@ -489,7 +488,7 @@ pub(crate) struct ProviderSlice {
 /// Curated product opinion, not a vendor fact.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub(crate) enum Tier {
+pub(in crate::download) enum Tier {
     /// The frontier providers.
     Prime,
     /// Credible challengers.
@@ -503,7 +502,7 @@ pub(crate) enum Tier {
 /// Freshness of one provider's slice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub(crate) enum SliceStatus {
+pub(in crate::download) enum SliceStatus {
     /// Fetched fresh this run.
     Ok,
     /// Copied verbatim from the previous sheet after a failed fetch.
@@ -516,19 +515,19 @@ pub(crate) enum SliceStatus {
 
 /// One environment variable a provider reads.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-pub(crate) struct EnvVar {
+pub(in crate::download) struct EnvVar {
     /// The variable name, e.g. "ANTHROPIC_API_KEY".
-    pub(crate) name: String,
+    pub(in crate::download) name: String,
     /// How the variable is used.
-    pub(crate) role: EnvRole,
+    pub(in crate::download) role: EnvRole,
     /// The value the provider assumes when the variable is unset.
-    pub(crate) default: Option<String>,
+    pub(in crate::download) default: Option<String>,
 }
 
 /// How a provider uses an environment variable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub(crate) enum EnvRole {
+pub(in crate::download) enum EnvRole {
     /// A credential: the variable holds API key material.
     Key,
     /// Configuration: the variable selects a region, endpoint, or similar.
@@ -593,9 +592,9 @@ pub(crate) struct ModelEntry {
     /// The provider's own default level name.
     pub(crate) default_effort: Option<String>,
     /// Normalized to per-million-token units.
-    pub(crate) pricing: Option<Pricing>,
+    pub(in crate::download) pricing: Option<Pricing>,
     /// Sunset information, when the provider reports it.
-    pub(crate) deprecation: Option<Deprecation>,
+    pub(in crate::download) deprecation: Option<Deprecation>,
     /// Optional: not every provider reports it. Absent reads as `None`, so
     /// the field is not required; the writer still emits the key.
     #[serde(default)]

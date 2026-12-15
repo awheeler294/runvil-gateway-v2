@@ -1,5 +1,5 @@
 //! GitHub API rate-limit hold shared across `llama.cpp` release lookups and
-//! installations (`S-13.9`).
+//! installations.
 
 use reqwest::header::HeaderMap;
 use std::sync::{Arc, Mutex, PoisonError};

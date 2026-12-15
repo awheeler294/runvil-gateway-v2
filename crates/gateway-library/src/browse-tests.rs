@@ -70,7 +70,7 @@ fn s19_22_each_check_in_order_with_status_and_code() {
         ("//server/.unsloth".to_owned(), network.clone()),
         (r"\??\C:\x".to_owned(), network.clone()),
         (r"Z:\models".to_owned(), network.clone()),
-        // Never made (PLAN-22.md question 3).
+        // Never made.
         (text(&private), Refusal::Private(text(&private))),
         (under("missing"), Refusal::Missing(under("missing"))),
         (text(&outside.join("missing")), Refusal::NotAllowed),
@@ -222,7 +222,7 @@ fn s2_18_s2_19_s19_22_links_on_the_way_are_judged_before_they_are_followed() {
     // Windows makes no junction to a drive that is not there: the made-up
     // table puts the real local folder `far` on another computer's drive.
     link_folder(&far, &home.join("to-far"));
-    // Named as text only, never made (PLAN-22.md question 3).
+    // Named as text only, never made.
     let private = scratch.join(".unsloth").join("models");
     link_folder(&private, &home.join("to-private"));
     let mut fake = Fake::here();

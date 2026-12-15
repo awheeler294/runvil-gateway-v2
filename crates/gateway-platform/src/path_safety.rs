@@ -14,7 +14,7 @@
 //!   Hugging Face cache, scan folders and download folders.
 //! - **Folders walks never enter** ([`PathPolicy::never_walked`]): the private
 //!   folders, other apps' link folders and the Gateway's own folder of links
-//!   to Ollama's files (S-19.12).
+//!   to Ollama's files.
 //! - **Windows logical drive classification** ([`Drives`]): classifies mapped
 //!   drives via `QueryDosDeviceW` before `GetDriveTypeW` so remote/network or
 //!   unattached drives are never touched.
@@ -33,13 +33,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
-/// Other apps' private folders (R-55, R-68).
+/// Other apps' private folders.
 const PRIVATE_FOLDERS: &[&str] = &[".unsloth"];
 
-/// Other apps' folders of model links (R-56, R-68).
+/// Other apps' folders of model links.
 const LINK_FOLDERS: &[&str] = &[".studio_links"];
 
-/// Credential and configuration folders (S-2.19).
+/// Credential and configuration folders.
 const CREDENTIAL_FOLDERS: &[&str] = &[
     // Cloud and developer tools.
     ".aws",
@@ -186,7 +186,7 @@ impl PathPolicy {
     }
 
     /// Whether a part of `path` is named as a credential or configuration
-    /// folder (S-2.19).
+    /// folder.
     #[must_use]
     pub fn credential_folder(path: &Path) -> bool {
         credential_folder(path)
@@ -198,14 +198,14 @@ impl PathPolicy {
         system_folders(var)
     }
 
-    /// The system folder (S-2.19) that `path` is, or is inside, if any, with
+    /// The system folder that `path` is, or is inside, if any, with
     /// the system's variables read through `var`.
     pub fn system_folder(path: &Path, var: &dyn Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
         system_folder(path, var)
     }
 
     /// Whether `path` is, or is inside, another app's private folder or link
-    /// folder (S-2.19, R-56), from its text: never entered, never deleted.
+    /// folder, from its text: never entered, never deleted.
     #[must_use]
     pub fn other_apps_folder(path: &Path) -> bool {
         other_apps_folder(path)
@@ -468,7 +468,7 @@ pub(crate) fn private_problem(setting: &str, path: &str) -> String {
 }
 
 /// Whether a part of `path` is named as a credential or configuration
-/// folder (S-2.19).
+/// folder.
 pub(crate) fn credential_folder(path: &Path) -> bool {
     has_part_named(path, CREDENTIAL_FOLDERS)
 }
@@ -521,7 +521,7 @@ pub(crate) fn is_at_or_inside(path: &Path, folder: &Path) -> bool {
     parts(path).starts_with(&parts(folder))
 }
 
-/// The system folder (S-2.19) that `path` is, or is inside, if any, with the
+/// The system folder that `path` is, or is inside, if any, with the
 /// system's variables read through `var`.
 pub(crate) fn system_folder(
     path: &Path,
@@ -540,7 +540,7 @@ pub(crate) fn never_walked(path: &Path, ollama_links: &Path) -> bool {
 }
 
 /// Whether `path` is, or is inside, another app's private folder or link
-/// folder (S-2.19, R-56), from its text: never entered, never deleted.
+/// folder, from its text: never entered, never deleted.
 pub(crate) fn other_apps_folder(path: &Path) -> bool {
     is_private(path) || has_part_named(path, LINK_FOLDERS)
 }
@@ -915,7 +915,7 @@ pub(crate) fn drive_roots(table: &Arc<dyn Table>) -> Vec<PathBuf> {
 }
 
 /// Whether `text` names a Windows UNC/device path or a mapped network drive
-/// without contacting any remote computer (S-2.18).
+/// without contacting any remote computer.
 pub(crate) fn is_network_path(text: &str) -> bool {
     let text = text.trim();
     cfg!(windows)
@@ -1114,7 +1114,7 @@ pub fn is_location_name(name: &str) -> bool {
             && matches!(bytes.get(2), Some(b'\\' | b'/')))
 }
 
-/// Derives the public model name (`S-9.9`) for `name`: non-location names pass
+/// Derives the public model name for `name`: non-location names pass
 /// through unchanged, Hugging Face cache snapshot paths become `owner/repo`,
 /// and local `.gguf` paths become the file stem.
 #[must_use]
@@ -1411,7 +1411,7 @@ pub fn handle_file_facts(file: &fs::File) -> io::Result<HandleFileFacts> {
 }
 
 /// Marks an open Windows `File` handle (opened with `DELETE` access) for
-/// deletion via `SetFileInformationByHandle(..., FileDispositionInfo, ...)`.
+/// deletion via `SetFileInformationByHandle(..., FileDispositionInfo,...)`.
 ///
 /// # Errors
 /// Returns an [`io::Error`] if Windows rejects the disposition or on
@@ -1454,10 +1454,10 @@ pub fn mark_handle_deleted(file: &fs::File) -> io::Result<()> {
     }
 }
 
-/// Owner PID marker filename inside `llama-cpu-<16-hex>` runtime folders (`S-1.16`).
+/// Owner PID marker filename inside `llama-cpu-<16-hex>` runtime folders.
 pub const CPU_COPY_OWNER_FILE: &str = "runvil-gateway-owner.pid";
 
-/// Directory name prefix for processor-only `llama.cpp` copies (`S-1.16`).
+/// Directory name prefix for processor-only `llama.cpp` copies.
 pub const CPU_COPY_PREFIX: &str = "llama-cpu-";
 
 /// Whether `name` has the CPU fallback copy folder shape `llama-cpu-<16-hex>`.

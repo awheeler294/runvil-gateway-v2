@@ -1,14 +1,13 @@
-//! The staged files beside the settings file (S-2.1): `gateway.toml.next`
+//! The staged files beside the settings file: `gateway.toml.next`
 //! and, when the edit changes the saved keys, `gateway.secrets.toml.next`
 //! (the whole store as it will be after the apply, readable by its owner
 //! only like the store, S-2.13), with the record of the edit (`record`).
-//! Each is written whole through a temporary file renamed into place
-//! (S-2.33). Staging writes the keys file, the record, then the staged
+//! Each is written whole through a temporary file renamed into place.
+//! Staging writes the keys file, the record, then the staged
 //! file; staging again replaces the earlier staged edit, and when it cannot
-//! be written the earlier one is put back as it was (S-2.7). Reverting
-//! deletes the staged file first, then the keys file and the record
-//! (S-2.10). A staged edit is used only whole ([`staged_edit`]).
-
+//! be written the earlier one is put back as it was. Reverting
+//! deletes the staged file first, then the keys file and the record.
+//! A staged edit is used only whole ([`staged_edit`]).
 use crate::settings::stage::review::Who;
 use gateway_platform::{PlatformError, atomic_replace_private, sha256_hex};
 use gateway_secrets::RawSecret as Raw;
@@ -20,15 +19,16 @@ use std::path::Path;
 use std::path::PathBuf;
 /// Why a staged edit cannot be used: its keys file is not the one its
 /// record names (a stop while staging, or a revert cut short).
-pub(crate) const INCOMPLETE: &str = "the staged change is incomplete: revert and stage again";
+pub(in crate::settings) const INCOMPLETE: &str =
+    "the staged change is incomplete: revert and stage again";
 
 /// A staged edit: its settings file's text and its keys (`None` when it
 /// changes none).
-pub(crate) type StagedEdit = (String, Option<Vec<Raw>>);
+pub(in crate::settings) type StagedEdit = (String, Option<Vec<Raw>>);
 
 /// Where staging can stop (tests), before the step named.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum StagePoint {
+pub(in crate::settings) enum StagePoint {
     /// Writing the record (the keys file is written).
     Record,
     /// Writing the staged file (the keys file and the record are written).
@@ -36,7 +36,7 @@ pub(crate) enum StagePoint {
 }
 
 /// `gateway.toml.next` beside the settings file `settings_file`.
-pub(crate) fn next_file(settings_file: &Path) -> PathBuf {
+pub(in crate::settings) fn next_file(settings_file: &Path) -> PathBuf {
     let mut name = settings_file
         .file_name()
         .map_or_else(OsString::new, OsString::from);
@@ -64,10 +64,10 @@ fn remove(path: &Path) -> io::Result<()> {
 /// Stages `text` as the settings file `settings_file`, made from its text
 /// `from` (recorded in [`base_file`]), and `keys` (when the edit changes
 /// the saved keys) as `store`'s staged store; with no `keys`, an earlier
-/// staged store is deleted; the record keeps `who` staged what (E-1.15).
+/// staged store is deleted; the record keeps `who` staged what.
 /// The staged files written, or why not (with the file's path), the
 /// earlier staged edit put back.
-pub(crate) fn write_by(
+pub(in crate::settings) fn write_by(
     settings_file: &Path,
     store: &Store,
     (text, from): (&str, &str),
@@ -80,7 +80,7 @@ pub(crate) fn write_by(
 
 /// [`write_by`] with no record of who staged it (tests).
 #[cfg(test)]
-pub(crate) fn write(
+pub(in crate::settings) fn write(
     settings_file: &Path,
     store: &Store,
     (text, from): (&str, &str),
@@ -92,7 +92,7 @@ pub(crate) fn write(
 
 /// [`write_by`]; with `stop` (tests), it ends as a stopped process would
 /// before that step: `None`.
-pub(crate) fn write_stopping(
+pub(in crate::settings) fn write_stopping(
     settings_file: &Path,
     store: &Store,
     (text, from): (&str, &str),
@@ -175,15 +175,18 @@ pub(crate) fn write_stopping(
 
 /// Deletes the staged files of `settings_file` and `store`, with the record
 /// of the file the edit was made from: the staged files deleted, or the
-/// reason naming the files left (S-2.10). The staged file goes first;
+/// reason naming the files left. The staged file goes first;
 /// while it stays, its keys file and record stay too.
-pub(crate) fn revert(settings_file: &Path, store: &Store) -> Result<Vec<PathBuf>, String> {
+pub(in crate::settings) fn revert(
+    settings_file: &Path,
+    store: &Store,
+) -> Result<Vec<PathBuf>, String> {
     revert_stopping(settings_file, store, false)
 }
 
 /// [`revert`]; with `stop` (tests), it ends as a stopped process would once
 /// the staged file is deleted.
-pub(crate) fn revert_stopping(
+pub(in crate::settings) fn revert_stopping(
     settings_file: &Path,
     store: &Store,
     stop: bool,
@@ -222,7 +225,7 @@ pub(crate) fn revert_stopping(
 }
 
 /// The staged settings file's text, `None` when nothing is staged.
-pub(crate) fn read_next(settings_file: &Path) -> Result<Option<String>, String> {
+pub(in crate::settings) fn read_next(settings_file: &Path) -> Result<Option<String>, String> {
     let next = next_file(settings_file);
     match bytes(&next) {
         Ok(Some(bytes)) => String::from_utf8(bytes)
@@ -235,7 +238,7 @@ pub(crate) fn read_next(settings_file: &Path) -> Result<Option<String>, String> 
 
 /// The digest that pairs a staged store with the staged settings file
 /// `text`: SHA-256, as hexadecimal.
-pub(crate) fn pairing(text: &str) -> String {
+pub(in crate::settings) fn pairing(text: &str) -> String {
     keys_digest(Some(text.as_bytes()))
 }
 
@@ -243,7 +246,7 @@ pub(crate) fn pairing(text: &str) -> String {
 /// changes none); `None` when nothing is staged. [`INCOMPLETE`] when the
 /// staged keys file is not exactly the one the record names for the staged
 /// file (or no record names it); why, when a file cannot be read.
-pub(crate) fn staged_edit(
+pub(in crate::settings) fn staged_edit(
     settings_file: &Path,
     store: &Store,
 ) -> Result<Option<StagedEdit>, String> {
@@ -284,24 +287,24 @@ pub(crate) fn drop_stale(settings_file: &Path, store: &Store) -> Result<(), Stri
 }
 
 /// What a pair records for "no staged keys file".
-pub(crate) const NO_KEYS: &str = "none";
+pub(in crate::settings) const NO_KEYS: &str = "none";
 
 /// One `[[edit]]` of the record.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Pair {
+pub(in crate::settings) struct Pair {
     /// The staged settings file's digest.
-    pub(crate) staged: String,
+    pub(in crate::settings) staged: String,
     /// The digest of the `gateway.toml` it was made from.
-    pub(crate) from: String,
+    pub(in crate::settings) from: String,
     /// The staged keys file's digest, or [`NO_KEYS`].
-    pub(crate) keys: String,
-    /// Who staged what (E-1.15); `None` in a record written before it
+    pub(in crate::settings) keys: String,
+    /// Who staged what; `None` in a record written before it
     /// was kept.
-    pub(crate) who: Option<Who>,
+    pub(in crate::settings) who: Option<Who>,
 }
 
 /// `gateway.toml.next.base` beside the settings file `settings_file`.
-pub(crate) fn base_file(settings_file: &Path) -> PathBuf {
+pub(in crate::settings) fn base_file(settings_file: &Path) -> PathBuf {
     let mut name = settings_file
         .file_name()
         .map_or_else(OsString::new, OsString::from);
@@ -310,7 +313,7 @@ pub(crate) fn base_file(settings_file: &Path) -> PathBuf {
 }
 
 /// The digest of a staged keys file's `bytes`, or [`NO_KEYS`] for none.
-pub(crate) fn keys_digest(bytes: Option<&[u8]>) -> String {
+pub(in crate::settings) fn keys_digest(bytes: Option<&[u8]>) -> String {
     bytes.map_or_else(|| NO_KEYS.to_owned(), sha256_hex)
 }
 
@@ -318,7 +321,7 @@ pub(crate) fn keys_digest(bytes: Option<&[u8]>) -> String {
 /// with the keys file digest `keys`, staged as `who` says; then the pair
 /// of the record `earlier` for the staged file there now (`current`), if
 /// it has one.
-pub(crate) fn base_text(
+pub(in crate::settings) fn base_text(
     (text, from, keys): (&str, &str, &str),
     who: Option<&Who>,
     earlier: Option<&[u8]>,
@@ -351,8 +354,7 @@ pub(crate) fn base_text(
     let current = current.map(|bytes| keys_digest(Some(bytes)));
     let mut earlier = earlier.map_or_else(Vec::new, pairs).into_iter();
     // The staged file still there keeps its pair; staging that same file
-    // again keeps the record as it was, so the revision does not move
-    // (decision 392).
+    // again keeps the record as it was, so the revision does not move.
     let kept = match current {
         Some(current) if current != staged => earlier.find(|pair| pair.staged == current),
         Some(_) => earlier.find(|pair| pair.staged != staged),
@@ -365,7 +367,7 @@ pub(crate) fn base_text(
 }
 
 /// The pairs of the record `bytes`; empty when it is not valid TOML.
-pub(crate) fn pairs(bytes: &[u8]) -> Vec<Pair> {
+pub(in crate::settings) fn pairs(bytes: &[u8]) -> Vec<Pair> {
     let Some(table) = std::str::from_utf8(bytes)
         .ok()
         .and_then(|text| text.parse::<toml::Table>().ok())
@@ -392,7 +394,10 @@ pub(crate) fn pairs(bytes: &[u8]) -> Vec<Pair> {
 
 /// The record's pair for the staged file `text`, `None` when there is no
 /// record or none is for it; why, when the record cannot be read.
-pub(crate) fn pair_for(settings_file: &Path, text: &str) -> Result<Option<Pair>, String> {
+pub(in crate::settings) fn pair_for(
+    settings_file: &Path,
+    text: &str,
+) -> Result<Option<Pair>, String> {
     let base = base_file(settings_file);
     let cannot = |why: String| format!("{} cannot be read: {why}", base.display());
     let Some(bytes) = bytes(&base).map_err(|error| cannot(error.to_string()))? else {
@@ -409,19 +414,26 @@ pub(crate) fn pair_for(settings_file: &Path, text: &str) -> Result<Option<Pair>,
 /// Whether the staged file `text` was made from the settings file's text
 /// `now`, as its pair records; false when there is none. Why, when the
 /// record cannot be read.
-pub(crate) fn staged_from(settings_file: &Path, text: &str, now: &str) -> Result<bool, String> {
+pub(in crate::settings) fn staged_from(
+    settings_file: &Path,
+    text: &str,
+    now: &str,
+) -> Result<bool, String> {
     Ok(pair_for(settings_file, text)?.is_some_and(|pair| pair.from == pairing(now)))
 }
 
 /// Who staged what in the staged file `text`, as its pair records; `None`
 /// when there is no pair or it keeps none. Why, when the record cannot be
 /// read.
-pub(crate) fn who_for(settings_file: &Path, text: &str) -> Result<Option<Who>, String> {
+pub(in crate::settings) fn who_for(
+    settings_file: &Path,
+    text: &str,
+) -> Result<Option<Who>, String> {
     Ok(pair_for(settings_file, text)?.and_then(|pair| pair.who))
 }
 
 /// Deletes the record when no edit is staged; a failure is logged.
-pub(crate) fn drop_lone_base(settings_file: &Path) {
+pub(in crate::settings) fn drop_lone_base(settings_file: &Path) {
     let base = base_file(settings_file);
     if next_file(settings_file).exists() {
         return;

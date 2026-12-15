@@ -101,7 +101,7 @@ fn s11_14_managed_only_takes_only_its_words() {
 }
 
 /// `GET /admin/llama/options` with `query`, through the route, as JSON.
-async fn asked(gate: &Arc<crate::http::Gate>, query: &str) -> (StatusCode, Value) {
+async fn asked(gate: &Arc<crate::http::AppState>, query: &str) -> (StatusCode, Value) {
     let request = Request::get(format!("/admin/llama/options{query}"))
         .body(Body::empty())
         .unwrap();

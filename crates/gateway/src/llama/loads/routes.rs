@@ -1,14 +1,14 @@
-//! The routes the loads sign up: `POST /admin/load-model` (S-10.5),
-//! `POST /admin/unload-model` (S-10.8) and `GET /admin/load-progress`
-//! (S-10.22), for holders of the key or the sign-in cookie (S-3.6), from
-//! other computers too (S-3.4). Programs holding the key are shown a model
+//! The routes the loads sign up: `POST /admin/load-model`,
+//! `POST /admin/unload-model` and `GET /admin/load-progress`,
+//! for holders of the key or the sign-in cookie, from
+//! other computers too. Programs holding the key are shown a model
 //! named by its location as its location code, and no paths in a load's
-//! error (S-3.9, S-3.10).
+//! error.
 
 use crate::chat::online::not_local;
 use crate::hf::TOKEN_PARAMETER;
 use crate::hf::Whose;
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::body::read_json;
 use crate::http::error::ApiError;
 use crate::http::registry::Access;
@@ -172,7 +172,7 @@ static VALIDATE_MODEL: Route = Route {
     pattern: "/admin/validate-model",
     access: Access::KeyOrCookie,
     scope: Scope::Read,
-    handler: crate::llama::loads::validate_model,
+    handler: validate_model,
     lists_problems: false,
     doc: Operation {
         id: "validate_model",
@@ -200,7 +200,7 @@ static VALIDATE_MODEL: Route = Route {
     },
 };
 
-/// `POST /admin/load-model`'s answer (S-10.5).
+/// `POST /admin/load-model`'s answer.
 #[derive(Serialize, JsonSchema)]
 #[schemars(rename = "LoadedModel")]
 pub(crate) struct Loaded {
@@ -214,20 +214,20 @@ pub(crate) struct Loaded {
     context: Option<u32>,
     /// Always null in this version.
     max_context: Option<u32>,
-    /// The load report's warning (S-12.37): in this version the note on a
+    /// The load report's warning: in this version the note on a
     /// model found on disk whose own limit is below the 32,768 tokens
-    /// Workshop's chat needs (S-11.4), then, when the load read its public
+    /// Workshop's chat needs, then, when the load read its public
     /// model without a token Hugging Face refused, S-17.7's notice, one
     /// space between; else null.
     memory_warning: Option<String>,
     /// Why it runs on the processor after its graphics driver crashed
-    /// while it started (S-13.40): `vulkan_startup_crash` in this version
+    /// while it started: `vulkan_startup_crash` in this version
     /// (`vulkan_startup_stall` and `vulkan_no_device` come with the Vulkan
     /// reading, S-12.5); else null.
     cpu_fallback: Option<&'static str>,
 }
 
-/// `POST /admin/unload-model`'s answer (S-10.8).
+/// `POST /admin/unload-model`'s answer.
 #[derive(Serialize, JsonSchema)]
 #[schemars(rename = "UnloadedModel")]
 pub(crate) struct Unloaded {
@@ -239,7 +239,7 @@ pub(crate) struct Unloaded {
     was_loaded: bool,
 }
 
-/// `GET /admin/load-progress`'s answer (S-10.22).
+/// `GET /admin/load-progress`'s answer.
 #[derive(Serialize, JsonSchema)]
 #[schemars(rename = "LoadProgress")]
 pub(crate) struct Progress {
@@ -264,7 +264,7 @@ pub(super) async fn read(request: Request) -> Result<(Vec<u8>, bool), ApiError> 
     Ok((read_json(&parts, body).await?, cookie))
 }
 
-/// Whose Hugging Face token a load's download uses (S-10.30, S-18.13): the
+/// Whose Hugging Face token a load's download uses: the
 /// caller's header, checked before anything starts, else as S-3.8 says.
 pub(super) fn whose(request: &Request) -> Result<Whose, ApiError> {
     Whose::of(request.headers(), request.extensions().get::<Credential>())
@@ -278,8 +278,8 @@ pub(super) fn ok(value: &impl Serialize) -> Response {
     )
 }
 
-/// `POST /admin/load-model` (S-10.5).
-fn load_model(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `POST /admin/load-model`.
+fn load_model(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let loads: &Arc<Loads> = &gate.loads;
         let loaded = async {
@@ -312,8 +312,8 @@ fn load_model(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
     })
 }
 
-/// `POST /admin/unload-model` (S-10.8).
-fn unload_model(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `POST /admin/unload-model`.
+fn unload_model(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let loads: &Arc<Loads> = &gate.loads;
         let unloaded = async {
@@ -337,7 +337,7 @@ fn unload_model(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Respons
     })
 }
 
-/// `fraction` (S-10.22): 1.0 when ready; else the share of the total
+/// `fraction`: 1.0 when ready; else the share of the total
 /// loaded, at most 1.0, when the total is known.
 pub(crate) fn fraction(progress: &LoadProgress) -> Option<f64> {
     if progress.state == State::Ready {
@@ -351,8 +351,8 @@ pub(crate) fn fraction(progress: &LoadProgress) -> Option<f64> {
     share.map(|share| share.min(1.0))
 }
 
-/// `GET /admin/load-progress?model=` (S-10.22).
-fn load_progress(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/load-progress?model=`.
+fn load_progress(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
     let paths = parts.extensions.get::<Credential>() == Some(&Credential::Cookie);
     let given = query_value(parts.uri.query().unwrap_or_default(), "model")
@@ -480,14 +480,57 @@ fn router_answer(answered: Result<Done, ApiError>) -> Response {
     }
 }
 
-/// `POST /models/load` (S-4.13).
-fn router_load(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
-    Box::pin(async move { router_answer(crate::llama::loads::idle::load(gate, request).await) })
+/// `POST /admin/validate-model`.
+fn validate_model(state: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
+    Box::pin(async move {
+        let validated = async {
+            let (bytes, cookie) = read(request).await?;
+            let (model, flags, _) = crate::llama::loads::read(
+                &bytes,
+                &["keep_loaded", "allow_partial_fit", "return_chat_template"],
+            )?;
+            let flag = |at: usize| flags.get(at).copied().unwrap_or_default();
+            state
+                .loads
+                .validate_local(&model, state.as_ref(), (flag(0), flag(2)), cookie)
+                .await
+        };
+        match validated.await {
+            Ok(body) => ok(&body),
+            Err(error) => error.into_response(),
+        }
+    })
 }
 
-/// `POST /models/unload` (S-4.13).
-fn router_unload(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
-    Box::pin(async move { router_answer(crate::llama::loads::idle::unload(gate, request).await) })
+/// `POST /models/load`.
+fn router_load(state: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
+    Box::pin(async move {
+        let result = async {
+            let whose = whose(&request)?;
+            let (bytes, _) = read(request).await?;
+            let (model, _) = crate::llama::loads::parse(&bytes, &[])?;
+            state.loads.load_local(&model, state.as_ref(), whose).await
+        }
+        .await;
+        router_answer(result)
+    })
+}
+
+/// `POST /models/unload`.
+fn router_unload(state: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
+    Box::pin(async move {
+        let result = async {
+            let (bytes, _) = read(request).await?;
+            let (model, flags) = crate::llama::loads::parse(&bytes, &["force"])?;
+            let force = flags.first().copied().unwrap_or_default();
+            state
+                .loads
+                .unload_local(&model, state.as_ref(), force)
+                .await
+        }
+        .await;
+        router_answer(result)
+    })
 }
 
 #[cfg(test)]

@@ -1,5 +1,5 @@
-//! Automatic Vulkan-to-CPU crash fallback (`S-13.35` to `S-13.40`) and
-//! processor-only runtime copy management (`S-1.16`, `S-13.38`).
+//! Automatic Vulkan-to-CPU crash fallback and
+//! processor-only runtime copy management.
 
 use crate::error::LlamaError;
 use crate::find::{self as record, Record, Source};
@@ -37,7 +37,7 @@ pub(crate) fn limit_message(on_card: bool, name: &str, why: &str, generic: Strin
     )
 }
 
-/// Reason a model is running on the CPU fallback copy (`S-13.40`).
+/// Reason a model is running on the CPU fallback copy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reason {
     /// Vulkan startup crashed with a fatal fault/signal.
@@ -89,7 +89,7 @@ impl Fallback {
     }
 
     /// Launches `llama-server` for `launch`, replaying once on a processor-only
-    /// copy if an automatic Vulkan build hard-crashes during startup (`S-13.37`).
+    /// copy if an automatic Vulkan build hard-crashes during startup.
     ///
     /// # Errors
     /// Returns [`LlamaError`] if startup (and any eligible CPU replay) fails.
@@ -262,7 +262,7 @@ fn link(from: &Path, to: &Path) -> io::Result<()> {
     fs::hard_link(from, to).or_else(|_| fs::copy(from, to).map(|_| ()))
 }
 
-fn reason(context: &str, path: &Path, error: &io::Error) -> String {
+fn reason(context: &str, path: &Path, error: &impl std::fmt::Display) -> String {
     format!("{context} {}: {error}", path.display())
 }
 
@@ -294,7 +294,7 @@ pub(crate) fn make(runtime_dir: &Path, program: &Path) -> Result<Copy, String> {
         removed: AtomicBool::new(false),
     };
     let owner = copy.folder.join(OWNER_FILE);
-    fs::write(&owner, std::process::id().to_string())
+    gateway_platform::atomic_replace(&owner, std::process::id().to_string().as_bytes())
         .map_err(|error| reason("cannot write", &owner, &error))?;
     link(program, &copy.program).map_err(|error| reason("cannot link", program, &error))?;
     let entries = fs::read_dir(source).map_err(|error| reason("cannot read", source, &error))?;
@@ -379,7 +379,7 @@ fn remove_once(folder: &Path) -> io::Result<()> {
 }
 
 /// Removes any leftover `llama-cpu-*` folders under `runtime_dir` whose owner
-/// PID is no longer running (`S-1.16`).
+/// PID is no longer running.
 pub fn remove(runtime_dir: &Path, after_stopping: bool) -> usize {
     remove_with(runtime_dir, after_stopping, is_pid_running)
 }

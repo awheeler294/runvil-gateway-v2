@@ -16,9 +16,9 @@
 //! readers poll the file ([`atomic_save`]).
 //!
 //! Where a rename cannot replace a file, the old file is first moved aside
-//! under a backup name and put back if the new one cannot be put in place
-//! (S-2.33, as S-2.9 says for `gateway.toml`). The operating system's
-//! rename replaces in one step on Windows too (OVERNIGHT-DECISIONS.md 103),
+//! under a backup name and put back if the new one cannot be put in place.
+//! The operating system's
+//! rename replaces in one step on Windows too,
 //! so that path is taken only through a `Mover` that says it cannot
 //! replace, which tests give.
 //!
@@ -198,7 +198,7 @@ pub(crate) fn write_atomic_io(path: &Path, bytes: &[u8], options: WriteOptions) 
 }
 
 /// Writes `bytes` as the whole of `path`, by way of a new temporary file
-/// beside it renamed over `path` in one step (`STATE-OWNERSHIP.md` Table B).
+/// beside it renamed over `path` in one step.
 ///
 /// # Errors
 /// Returns [`PlatformError::Io`] if writing, syncing, or renaming fails.
@@ -214,8 +214,7 @@ pub fn atomic_replace(path: &Path, bytes: &[u8]) -> Result<(), PlatformError> {
 }
 
 /// [`atomic_replace`] for a file of secrets: the temporary file, and so the new
-/// file, is readable by its owner only from the start (S-2.13;
-/// `STATE-OWNERSHIP.md` Table B).
+/// file, is readable by its owner only from the start.
 ///
 /// # Errors
 /// Returns [`PlatformError::Io`] if writing, syncing, or renaming fails.

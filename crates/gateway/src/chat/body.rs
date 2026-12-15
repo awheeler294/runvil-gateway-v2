@@ -1,16 +1,14 @@
-//! The body a local model's server gets for a chat (S-5.13): built new from
+//! The body a local model's server gets for a chat: built new from
 //! a fixed list of fields; every other field of the request is left out
 //! without an error. Inside each field passed on, keys keep the caller's
-//! order (S-5.16).
+//! order.
 //!
-//! `messages` are tidied (S-5.21), `tools` and `response_format` made safe
-//! (S-5.17 to S-5.19), `max_tokens` and `seed` filled as S-5.14 and S-5.15
-//! say, and `continue_final_message` sent only as S-5.22 says. Not built
-//! yet: `tool_choice` (section 7) and section 6's sampling fields (several
-//! answers are `super::several`). With
-//! `tools`, `parallel_tool_calls` is the caller's `true` or `false`, else
-//! the model entry's own `parallel_tool_calls` when it sets one, else
-//! `true` (D-116, D-141).
+//! `messages` are tidied, `tools`, `tool_choice`, sampling parameters, and
+//! `response_format` forwarded safely, `max_tokens` and `seed` filled in when
+//! unset, and `continue_final_message` sent only when the final message is an
+//! assistant turn. With `tools`, `parallel_tool_calls` is the caller's `true`
+//! or `false`, else the model entry's own `parallel_tool_calls` when it sets
+//! one, else `true`.
 
 use crate::chat::checks;
 use crate::chat::thinking;
@@ -19,7 +17,7 @@ use crate::llama::words::Words;
 use serde_json::Map;
 use serde_json::Value;
 use serde_json::json;
-/// The fields passed as sent when present and not `null` (S-5.13).
+/// The fields passed as sent when present and not `null`.
 const AS_SENT: [&str; 8] = [
     "stream",
     "temperature",
@@ -32,7 +30,7 @@ const AS_SENT: [&str; 8] = [
 ];
 
 /// The body for `request` to the model server started as `model`, whose
-/// chat template is `template` (S-5.13, S-6.15) and whose entry's own
+/// chat template is `template` and whose entry's own
 /// `parallel_tool_calls` is `own_parallel` (`None` when it sets none) and
 /// that runs with `context` tokens of context (`None` when not known).
 pub(crate) fn build(
@@ -111,12 +109,11 @@ pub(crate) fn build(
     body
 }
 
-/// The reply length when neither the request nor the model's context says
-/// (S-5.14).
+/// The reply length when neither the request nor the model's context says.
 const DEFAULT_LENGTH: u64 = 32_768;
 
 /// `tools` with each function's `parameters` (when an object) made safe
-/// (S-5.17) and its nested optional keys accepting any order (S-5.18), on a
+/// and its nested optional keys accepting any order, on a
 /// copy; the rest as sent.
 fn safe_tools(tools: &Value) -> Value {
     let mut tools = tools.clone();
@@ -135,7 +132,7 @@ fn safe_tools(tools: &Value) -> Value {
 }
 
 /// Whether `seed`, as a 32-bit number, is not "random" (4294967295, so -1
-/// too): then the prompt cache must stay off (S-5.15).
+/// too): then the prompt cache must stay off.
 fn fixed_seed(seed: &Value) -> bool {
     whole(seed).is_some_and(|whole| whole.rem_euclid(1 << 32) != 4_294_967_295)
 }
@@ -161,10 +158,10 @@ pub(super) fn whole(seed: &Value) -> Option<i128> {
         })
 }
 
-/// The `response_format` to send (S-5.19), or none: left out when callable
+/// The `response_format` to send, or none: left out when callable
 /// tools are in `body` and `tool_choice` is not `"none"` (unless it is
 /// `{"type": "text"}`); a `json_schema` one without `json_schema` gets its
-/// `schema` put under it; its schemas are made safe (S-5.17).
+/// `schema` put under it; its schemas are made safe.
 fn reply_format(request: &Map<String, Value>, body: &Map<String, Value>) -> Option<Value> {
     let format = request
         .get("response_format")
@@ -406,7 +403,7 @@ fn has_type(turns: &[Value], types: &[&str]) -> bool {
 }
 
 /// `tools` without the tools that carry control words, the others disarmed
-/// and their `schema_key` schemas made safe (S-5.17, S-5.18); `auto` is
+/// and their `schema_key` schemas made safe; `auto` is
 /// the `tool_choice` that replaces one naming a dropped tool.
 fn tools(body: &mut Map<String, Value>, words: &Words, schema_key: &str, auto: Value) {
     let Some(offered) = body.get("tools") else {
@@ -422,7 +419,7 @@ fn tools(body: &mut Map<String, Value>, words: &Words, schema_key: &str, auto: V
         }
     }
     // Every tool dropped: no `tools`, and a choice that wanted one (not
-    // `none`) becomes `auto`, as for a dropped named tool (S-5.25).
+    // `none`) becomes `auto`, as for a dropped named tool.
     let all_dropped = matches!(&tools, Value::Array(list) if list.is_empty())
         && matches!(offered, Value::Array(list) if !list.is_empty());
     if all_dropped {
@@ -509,7 +506,7 @@ fn calls(item: &mut Value, words: &Words) {
     }
 }
 
-/// `messages` tidied (S-5.21): empty assistant turns removed, back-to-back
+/// `messages` tidied: empty assistant turns removed, back-to-back
 /// user turns merged (only when `merge_users`, that is, for a request that
 /// is not a tool-or-format request), and all `system` and `developer`
 /// turns joined into one `system` turn first.
@@ -523,7 +520,7 @@ pub(crate) fn tidy(messages: &[Value], merge_users: bool) -> Vec<Value> {
     system_first(merged)
 }
 
-/// `items` of an Anthropic or Responses request tidied (S-5.32): empty
+/// `items` of an Anthropic or Responses request tidied: empty
 /// assistant turns removed and, only when `merge_users`, back-to-back
 /// `user` turns merged (a text joined with a list becomes a part of type
 /// `part`); system turns stay where they are (they are not
@@ -533,7 +530,7 @@ pub(crate) fn tidy_items(items: &[Value], merge_users: bool, part: &str) -> Vec<
     if merge_users { merge(kept, part) } else { kept }
 }
 
-/// Whether the model server is asked to continue the last turn (S-5.22):
+/// Whether the model server is asked to continue the last turn:
 /// `continue_final_message` is `true` and the last message is an
 /// `assistant` turn without tool calls that holds a started text.
 pub(crate) fn prefill(request: &Map<String, Value>) -> bool {
@@ -572,7 +569,7 @@ fn has_tool_calls(message: &Map<String, Value>) -> bool {
     matches!(message.get("tool_calls"), Some(Value::Array(calls)) if !calls.is_empty())
 }
 
-/// The text of a text part `{"type": "text", "text": ...}`.
+/// The text of a text part `{"type": "text", "text":...}`.
 fn part_text(part: &Value) -> Option<&str> {
     if part.get("type").and_then(Value::as_str) != Some("text") {
         return None;
@@ -750,7 +747,7 @@ const DROPPED: [&str; 19] = [
     "nullable",
 ];
 
-/// Changes `parameters` (S-5.18), the top level of a tool's schema.
+/// Changes `parameters`, the top level of a tool's schema.
 pub(crate) fn any_order(parameters: &mut Value) {
     let root = parameters.clone();
     walk(parameters, false, &root);
@@ -905,7 +902,7 @@ fn with_all_of(schema: &Map<String, Value>, root: &Value) -> usize {
     total
 }
 
-/// `object` made to accept any object (S-5.18, "How").
+/// `object` made to accept any object.
 fn wrapped(object: &Map<String, Value>) -> Value {
     let mut changed = Map::new();
     if ["$ref", "anyOf", "oneOf"]
@@ -970,7 +967,7 @@ pub(crate) const ONE_SCHEMA: [&str; 11] = [
 /// Keywords whose value is a list of schemas (each followed).
 const SCHEMA_LISTS: [&str; 5] = ["allOf", "anyOf", "oneOf", "prefixItems", "items"];
 
-/// The limits and the largest value each may have (S-5.17), and the
+/// The limits and the largest value each may have, and the
 /// pairs (smallest, largest) that must not cross.
 const LIMITS: [(&str, f64); 4] = [
     ("maxItems", 1997.0),
@@ -980,7 +977,7 @@ const LIMITS: [(&str, f64); 4] = [
 ];
 const PAIRS: [(&str, &str); 2] = [("minItems", "maxItems"), ("minLength", "maxLength")];
 
-/// Makes `schema` and every schema inside it safe (S-5.17).
+/// Makes `schema` and every schema inside it safe.
 pub(crate) fn safe(schema: &mut Value) {
     let Value::Object(object) = schema else {
         return;
@@ -1037,7 +1034,7 @@ fn number(object: &Map<String, Value>, key: &str) -> Option<f64> {
 }
 
 use crate::llama::words::Matcher;
-/// The schema keys whose object holds property names (S-5.25).
+/// The schema keys whose object holds property names.
 const NAME_KEYS: [&str; 6] = [
     "properties",
     "patternProperties",
@@ -1047,13 +1044,13 @@ const NAME_KEYS: [&str; 6] = [
     "dependencies",
 ];
 
-/// The schema keys whose value must be written exactly (S-5.25).
+/// The schema keys whose value must be written exactly.
 const VALUE_KEYS: [&str; 10] = [
     "enum", "const", "required", "pattern", "default", "format", "$ref", "$id", "$anchor",
     "$schema",
 ];
 
-/// `messages` disarmed (S-5.24).
+/// `messages` disarmed.
 pub(crate) fn messages(messages: &[Value], words: &Words) -> Vec<Value> {
     messages
         .iter()
@@ -1183,7 +1180,7 @@ pub(crate) fn arguments_of(arguments: &Value, list: &Matcher) -> Value {
 
 /// `tools` without the tools that carry a word of the model's full list,
 /// the others disarmed, and `choice` as `"auto"` when it names a dropped
-/// tool (S-5.25).
+/// tool.
 pub(crate) fn word_tools(
     tools: &Value,
     choice: Option<&Value>,
@@ -1223,7 +1220,7 @@ fn function_field<'a>(tool: &'a Value, key: &str) -> Option<&'a Value> {
         .or_else(|| tool.get(key))
 }
 
-/// Whether `tool`'s name or schema carries a word (S-5.25).
+/// Whether `tool`'s name or schema carries a word.
 fn carries(tool: &Value, list: &Matcher) -> bool {
     let named = function_field(tool, "name")
         .and_then(Value::as_str)

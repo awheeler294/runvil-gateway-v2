@@ -1,13 +1,13 @@
-//! The settings section routes (E-1.7): `GET`, `PUT` and `PATCH
+//! The settings section routes: `GET`, `PUT` and `PATCH
 //! /admin/settings/{section}`. This computer only, with the key or the
-//! sign-in cookie (S-3.4); the cross-site check covers the writes (S-3.18)
+//! sign-in cookie; the cross-site check covers the writes
 //! and the body is read as every route reads one (415, 413, 408). A read
 //! runs under the edit lock within its time limit, a write as every
 //! staging write does (`crate::settings::stage::routes::write`). An
 //! unknown section is 404 `settings_section_not_found` before anything
 //! else.
 
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::body::read_json;
 use crate::http::error::ApiError;
 use crate::http::registry::Access;
@@ -57,7 +57,7 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
-/// The words for one section's path (E-2.2).
+/// The words for one section's path.
 const SECTION_PATH: &[Parameter] = &[piece(
     "section",
     "One of: server, timeouts, local, downloads, hf, ui, stt or tools.web_search.",
@@ -186,7 +186,7 @@ static PATCH: Route = Route {
 };
 
 resource_dtos! {
-    /// A section's settings sent to `PUT` or `PATCH` (E-1.7), for the OpenAPI
+    /// A section's settings sent to `PUT` or `PATCH`, for the OpenAPI
     /// document only: the routes read the body themselves.
     values pub(crate) SectionValues(
         "SettingsSectionValues",
@@ -194,11 +194,11 @@ resource_dtos! {
     );
 }
 
-/// `GET /admin/settings/{section}`'s answer (E-1.7).
+/// `GET /admin/settings/{section}`'s answer.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(rename = "SettingsSection")]
-pub(crate) struct SectionAnswer {
-    /// The settings' revision (E-1.1), also in `ETag`.
+pub(in crate::settings) struct SectionAnswer {
+    /// The settings' revision, also in `ETag`.
     revision: String,
     /// The section.
     section: String,
@@ -206,7 +206,7 @@ pub(crate) struct SectionAnswer {
     settings: BTreeMap<String, SectionEntry>,
 }
 
-/// A section write's answer (E-1.6, E-1.7): the staged files and the
+/// A section write's answer: the staged files and the
 /// section as it now reads.
 #[derive(Serialize, JsonSchema)]
 #[schemars(rename = "SettingsSectionStaged")]
@@ -235,7 +235,7 @@ fn section_of(request: &Request) -> Result<&'static str, ApiError> {
 }
 
 /// The section `section` as it reads now: the revision first, then the
-/// content (E-1.2), each setting with the staged value from the review.
+/// content, each setting with the staged value from the review.
 fn answer(
     view: &View,
     staging: &Staging,
@@ -251,8 +251,8 @@ fn answer(
     })
 }
 
-/// `GET /admin/settings/{section}` (E-1.7).
-fn get_section(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/settings/{section}`.
+fn get_section(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let section = match section_of(&request) {
             Ok(section) => section,
@@ -290,19 +290,19 @@ enum How {
     Patch,
 }
 
-/// `PUT /admin/settings/{section}` (E-1.7).
-fn put_section(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `PUT /admin/settings/{section}`.
+fn put_section(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(write_section(gate, request, How::Replace))
 }
 
-/// `PATCH /admin/settings/{section}` (E-1.7).
-fn patch_section(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `PATCH /admin/settings/{section}`.
+fn patch_section(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(write_section(gate, request, How::Patch))
 }
 
-/// A section write (E-1.6, E-1.7): the section, the revision and the body
+/// A section write: the section, the revision and the body
 /// checked first, then staged as every staging write is.
-async fn write_section(gate: Arc<Gate>, request: Request, how: How) -> Response {
+async fn write_section(gate: Arc<AppState>, request: Request, how: How) -> Response {
     let section = match section_of(&request) {
         Ok(section) => section,
         Err(error) => return error.into_response(),
@@ -327,7 +327,7 @@ async fn write_section(gate: Arc<Gate>, request: Request, how: How) -> Response 
             ApiError::new(
                 axum::http::StatusCode::INTERNAL_SERVER_ERROR,
                 crate::http::error::ErrorType::Server,
-                "config_read_error",
+                crate::http::error::ErrorCode::ConfigReadError,
                 "the settings file cannot be read; the Gateway's log says why",
             )
         })?;
@@ -362,7 +362,7 @@ async fn write_section(gate: Arc<Gate>, request: Request, how: How) -> Response 
             after: None,
             ..
         }) => server_error(
-            "config_write_error",
+            crate::http::error::ErrorCode::ConfigWriteError,
             "a section write staged without its answer",
             "the edit was staged; read the section again",
         ),
@@ -390,7 +390,7 @@ use crate::settings::resources::aliases::RemoveResult;
 use crate::settings::resources::aliases::StagedAnswer;
 use crate::settings::resources::aliases::WriteResult;
 use crate::settings::resources::named::staging_words;
-/// The words for one alias's path (E-2.2).
+/// The words for one alias's path.
 const ALIAS_ONE_PATH: &[Parameter] = &[piece(
     "name",
     "The alias's name, as list_aliases gives it; spaces and letter case are ignored.",
@@ -403,7 +403,7 @@ const ALIAS_LIST: &str = "/admin/aliases";
 /// One alias's path.
 const ALIAS_ONE: &str = "/admin/aliases/{name}";
 
-/// What the writes stage: aliases take effect at the apply (S-9.12).
+/// What the writes stage: aliases take effect at the apply.
 const ALIAS_WRITE_MARKS: Marks = Marks {
     applies: Applies::Staged,
     restart: false,
@@ -642,7 +642,7 @@ static REMOVE_ALIAS: Route = Route {
 };
 
 use crate::settings::resources::profiles::ProfileValues;
-/// The words for one profile's path (E-2.2).
+/// The words for one profile's path.
 const PROFILE_ONE_PATH: &[Parameter] = &[piece(
     "name",
     "The profile's name, exactly as list_profiles gives it.",
@@ -656,7 +656,7 @@ const PROFILE_LIST: &str = "/admin/profiles";
 const PROFILE_ONE: &str = "/admin/profiles/{name}";
 
 /// What the writes stage: a change to the running profile takes effect at
-/// the next start (S-2.9).
+/// the next start.
 const PROFILE_WRITE_MARKS: Marks = Marks {
     applies: Applies::Staged,
     restart: true,
@@ -865,14 +865,14 @@ use crate::settings::resources::online_models::ModelValues;
 /// The routes' path.
 const ONLINE_PATH: &str = "/admin/models";
 
-/// What the writes stage: online models take effect at the apply (S-2.9).
+/// What the writes stage: online models take effect at the apply.
 const ONLINE_WRITE_MARKS: Marks = Marks {
     applies: Applies::Staged,
     restart: false,
     destructive: false,
 };
 
-/// `?name=` on a read (E-1.9).
+/// `?name=` on a read.
 const ONLINE_NAME_READ: Parameter = Parameter {
     name: "name",
     description: "One entry's name, exactly as written, to read only it (with how it runs now); left out, every entry is listed.",
@@ -881,7 +881,7 @@ const ONLINE_NAME_READ: Parameter = Parameter {
     example: "anthropic/claude-sonnet-5-5",
 };
 
-/// `?name=` on a write to one entry (E-1.9).
+/// `?name=` on a write to one entry.
 const ONLINE_NAME_WRITE: Parameter = Parameter {
     name: "name",
     description: "The entry's name, exactly as written.",
@@ -1092,15 +1092,14 @@ use crate::settings::resources::stt_models::SttModelValues;
 /// The routes' path.
 const STT_PATH: &str = "/admin/stt-models";
 
-/// What the writes stage: speech models take effect at the next start
-/// (S-2.9, S-23.5).
+/// What the writes stage: speech models take effect at the next start.
 const STT_WRITE_MARKS: Marks = Marks {
     applies: Applies::Staged,
     restart: true,
     destructive: false,
 };
 
-/// `?name=` on a read (E-1.13).
+/// `?name=` on a read.
 const STT_NAME_READ: Parameter = Parameter {
     name: "name",
     description: "One entry's name, exactly as written, to read only it (with how it runs now); left out, every entry is listed.",
@@ -1109,7 +1108,7 @@ const STT_NAME_READ: Parameter = Parameter {
     example: "whisper-base-en",
 };
 
-/// `?name=` on a write to one entry (E-1.13).
+/// `?name=` on a write to one entry.
 const STT_NAME_WRITE: Parameter = Parameter {
     name: "name",
     description: "The entry's name, exactly as written.",
@@ -1337,7 +1336,7 @@ const LOCAL_WRITE_MARKS: Marks = Marks {
     destructive: false,
 };
 
-/// `?name=` on a read (E-1.8).
+/// `?name=` on a read.
 const LOCAL_NAME_READ: Parameter = Parameter {
     name: "name",
     description: "One entry's name, exactly as written, to read only it (with how it runs now); left out, every entry is listed.",
@@ -1346,7 +1345,7 @@ const LOCAL_NAME_READ: Parameter = Parameter {
     example: "qwen3-4b",
 };
 
-/// `?name=` on a write to one entry (E-1.8).
+/// `?name=` on a write to one entry.
 const LOCAL_NAME_WRITE: Parameter = Parameter {
     name: "name",
     description: "The entry's name, exactly as written.",
@@ -1564,10 +1563,9 @@ static LOCAL_DELETE: Route = Route {
     },
 };
 
-/// The settings as they read now: the revision first, then the content
-/// (E-1.2).
+/// The settings as they read now: the revision first, then the content.
 pub(crate) struct Now {
-    /// The revision (E-1.1).
+    /// The revision.
     pub(crate) revision: String,
     /// The settings as they will be (the staged edit, else the file).
     pub(crate) current: Map<String, Value>,
@@ -1623,8 +1621,8 @@ pub(crate) fn name_in_query(query: &str) -> Result<Option<String>, ApiError> {
     }
 }
 
-/// `GET /admin/local-models`, with or without `?name=` (E-1.8).
-fn get_models(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/local-models`, with or without `?name=`.
+fn get_models(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let (parts, _) = request.into_parts();
         let name = match name_asked(&parts) {
@@ -1694,7 +1692,7 @@ use crate::settings::resources::endpoints::staged_view;
 use crate::settings::resources::endpoints::var;
 use crate::settings::stage::routes::not_set_up;
 use std::sync::OnceLock;
-/// The words for one connection's path (E-2.2), also used by `one`'s routes.
+/// The words for one connection's path, also used by `one`'s routes.
 pub(crate) const ID_PATH: &[Parameter] = &[piece(
     "id",
     "The provider connection's `id`, as list_endpoints gives it.",
@@ -1704,7 +1702,7 @@ pub(crate) const ID_PATH: &[Parameter] = &[piece(
 /// How long the list may take, waiting for an edit included.
 const ENDPOINTS_DISK_WAIT: Duration = Duration::from_secs(10);
 
-/// What the writes stage: connections take effect at the apply (S-2.9).
+/// What the writes stage: connections take effect at the apply.
 const ENDPOINTS_WRITE_MARKS: Marks = Marks {
     applies: Applies::Staged,
     restart: false,
@@ -1821,8 +1819,8 @@ static DISCONNECT: Route = Route {
     },
 };
 
-/// `GET /admin/endpoints` (S-16.26).
-fn list(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/endpoints`.
+fn list(gate: Arc<AppState>, _: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let view = Arc::clone(&gate.view);
         let Some(staging) = view.staging().cloned() else {
@@ -1856,13 +1854,12 @@ fn list(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
 
 /// The `{id}` of the path, decoded.
 pub(crate) fn id_of(request: &Request) -> Result<String, ApiError> {
-    let raw = request
-        .extensions()
-        .get::<Params>()
-        .and_then(|params| params.get("id"))
-        .unwrap_or_default();
-    gateway_platform::form_decode(&raw.replace('+', "%2B"))
-        .ok_or_else(|| ApiError::malformed("the id in the path is not valid text").structured())
+    match request.extensions().get::<Params>() {
+        Some(params) => params.decoded("id").ok_or_else(|| {
+            ApiError::malformed("the id in the path is not valid text").structured()
+        }),
+        None => Ok(String::new()),
+    }
 }
 
 /// Why the settings cannot be read for a write (logged; never a value).
@@ -1871,7 +1868,7 @@ pub(crate) fn read_error(reason: &str) -> ApiError {
     ApiError::new(
         axum::http::StatusCode::INTERNAL_SERVER_ERROR,
         ErrorType::Server,
-        "config_read_error",
+        crate::http::error::ErrorCode::ConfigReadError,
         "the settings file cannot be read; the Gateway's log says why",
     )
 }
@@ -1888,7 +1885,7 @@ pub(crate) fn on_disk(view: &View, staging: &Staging) -> Result<Map<String, Valu
     config::read(view.settings_file(), &saved).map_err(|why| read_error(&why))
 }
 
-/// A staged refusal's pointer moved into the connect's body (E-1.5): the
+/// A staged refusal's pointer moved into the connect's body: the
 /// connection's address and key to `/base_url` and `/api_key`, a new model
 /// to its item; anything else is about the request as a whole.
 fn moved(pointer: &str, connected: Option<&Connected>) -> String {
@@ -1911,8 +1908,8 @@ fn moved(pointer: &str, connected: Option<&Connected>) -> String {
         .map_or_else(String::new, |(_, index)| format!("/models/{index}"))
 }
 
-/// `POST /admin/endpoints/{id}` (S-16.27).
-fn post(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `POST /admin/endpoints/{id}`.
+fn post(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let id = match id_of(&request)
             .and_then(|id| crate::settings::resources::endpoints::check_id(&id).map(|()| id))
@@ -1988,7 +1985,7 @@ fn post(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
                 ..
             }) => dry_answer(run, revision),
             Ok(Done { .. }) => server_error(
-                "config_write_error",
+                crate::http::error::ErrorCode::ConfigWriteError,
                 "an endpoint write staged without its answer",
                 "the edit was staged; read the endpoints again",
             ),
@@ -1999,7 +1996,7 @@ fn post(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     })
 }
 
-/// A dry run's answer (E-1.4).
+/// A dry run's answer.
 pub(crate) fn dry_answer(run: dry_run::DryRun, revision: String) -> Response {
     ok(&DryRunAnswer {
         dry_run: true,
@@ -2010,8 +2007,8 @@ pub(crate) fn dry_answer(run: dry_run::DryRun, revision: String) -> Response {
     })
 }
 
-/// `DELETE /admin/endpoints/{id}` (S-16.28).
-fn delete(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `DELETE /admin/endpoints/{id}`.
+fn delete(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let id = match id_of(&request) {
             Ok(id) => id,
@@ -2166,7 +2163,7 @@ use crate::settings::stage::Asked;
 use crate::settings::stage::document as refusals;
 use crate::settings::view::STARS;
 use axum::http::StatusCode;
-/// The words for one secret's path (E-2.2).
+/// The words for one secret's path.
 const SECRET_ONE_PATH: &[Parameter] = &[piece(
     "name",
     "The secret's name, as list_secrets gives it.",
@@ -2319,8 +2316,7 @@ fn read_secrets(view: &View, staging: &Staging, running_profile: Option<&str>) -
     Ok((revision, listed(&sides, &rows)))
 }
 
-/// Whether `HF_TOKEN` decides the token, judged by `gateway.toml` on disk
-/// (S-2.2, S-17.8).
+/// Whether `HF_TOKEN` decides the token, judged by `gateway.toml` on disk.
 fn hf_decided(view: &View) -> bool {
     let var = |name: &str| std::env::var(name).ok();
     config::read_text(view.settings_file())
@@ -2333,19 +2329,17 @@ fn hf_decided(view: &View) -> bool {
 ///
 /// 400 for a name that is not valid text; 404 `secret_not_found`.
 fn name_param(request: &Request) -> Result<Name, ApiError> {
-    let raw = request
-        .extensions()
-        .get::<Params>()
-        .and_then(|params| params.get("name"))
-        .unwrap_or_default();
-    let text = gateway_platform::form_decode(&raw.replace('+', "%2B")).ok_or_else(|| {
-        ApiError::malformed("the name in the path is not valid text").structured()
-    })?;
+    let text = match request.extensions().get::<Params>() {
+        Some(params) => params.decoded("name").ok_or_else(|| {
+            ApiError::malformed("the name in the path is not valid text").structured()
+        })?,
+        None => String::new(),
+    };
     name_of(&text)
 }
 
-/// `GET /admin/secrets` (E-1.14).
-fn get_secrets(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/secrets`.
+fn get_secrets(gate: Arc<AppState>, _: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let view = Arc::clone(&gate.view);
         let Some(staging) = view.staging().cloned() else {
@@ -2373,8 +2367,8 @@ fn get_secrets(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
     })
 }
 
-/// `PUT /admin/secrets/{name}` (E-1.14).
-fn put_secret(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `PUT /admin/secrets/{name}`.
+fn put_secret(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let name = match name_param(&request) {
             Ok(Name::Own) => return own_rejected().into_response(),
@@ -2397,8 +2391,8 @@ fn put_secret(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
     })
 }
 
-/// `DELETE /admin/secrets/{name}` (E-1.14).
-fn delete_secret(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `DELETE /admin/secrets/{name}`.
+fn delete_secret(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let name = match name_param(&request) {
             Ok(Name::Own) => return own_rejected().into_response(),
@@ -2420,7 +2414,7 @@ fn set_by_environment(field: &str) -> ApiError {
     ApiError::new(
         StatusCode::UNPROCESSABLE_ENTITY,
         ErrorType::InvalidRequest,
-        "set_by_environment",
+        crate::http::error::ErrorCode::SetByEnvironment,
         message,
     )
     .with_errors(vec![ErrorItem::new(
@@ -2436,7 +2430,7 @@ fn secrets_read_error(reason: &str) -> ApiError {
     ApiError::new(
         StatusCode::INTERNAL_SERVER_ERROR,
         ErrorType::Server,
-        "config_read_error",
+        crate::http::error::ErrorCode::ConfigReadError,
         "the settings file cannot be read; the Gateway's log says why",
     )
 }
@@ -2448,7 +2442,7 @@ fn secrets_read_error(reason: &str) -> ApiError {
 /// `PUT` of the web search's key while the settings have no
 /// `[tools.web_search]`.
 async fn stage(
-    gate: &Arc<Gate>,
+    gate: &Arc<AppState>,
     parts: &Parts,
     asked: Asked,
     name: Name,
@@ -2494,7 +2488,7 @@ async fn stage(
                 })
             }
             None => server_error(
-                "config_write_error",
+                crate::http::error::ErrorCode::ConfigWriteError,
                 "a secret change staged without its answer",
                 "the edit was staged; read the secrets again",
             ),
@@ -2516,7 +2510,7 @@ async fn stage(
             imported: None,
         }),
         Ok(Done { .. }) => server_error(
-            "config_write_error",
+            crate::http::error::ErrorCode::ConfigWriteError,
             "a secret change staged without its answer",
             "the edit was staged; read the secrets again",
         ),

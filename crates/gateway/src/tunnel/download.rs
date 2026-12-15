@@ -1,16 +1,16 @@
-//! Downloading `cloudflared` (S-3.21, milestone 18.6): the first time the
+//! Downloading `cloudflared`: the first time the
 //! public address is turned on, the latest of Cloudflare's official
 //! releases (github.com/cloudflare/cloudflared) gives its file for this
 //! computer, which is checked against the SHA-256 Cloudflare publishes for
 //! it in the release's notes (a "SHA256 Checksums" list of `<file name>:
-//! <checksum>` lines; decision 617: the release page was read for the file
+//! <checksum>` lines
 //! names and that list) before it is kept (REQUIREMENTS R-52's rule for
 //! every download). It goes into a `download` folder inside the
 //! Gateway's own `cloudflared` folder and only once it matches is it moved
 //! to its place there; any failure leaves no program behind. The client
 //! and its limits are llama.cpp's (connect 30 s, 60 s of silence), the
 //! address GitHub's API, or `RUNVIL_GITHUB_API_URL` for tests; test builds
-//! never download from off this computer (R-42).
+//! never download from off this computer.
 
 use gateway_platform::{
     DEFAULT_GITHUB_API, GitHubAsset, atomic_save, causes, download_github_asset,
@@ -81,7 +81,7 @@ pub(crate) fn published_sha256(body: &str, name: &str) -> Option<String> {
 
 /// The GitHub API address to use, given `RUNVIL_GITHUB_API_URL` as
 /// `given`. Test builds (`test_build`) use only an address on this
-/// computer and never download otherwise (R-42); other builds use GitHub
+/// computer and never download otherwise; other builds use GitHub
 /// itself unless `given` is on this computer (a stand-in), and any other
 /// address given is not used.
 pub(crate) fn chosen_api(given: Option<&str>, test_build: bool) -> Result<String, String> {

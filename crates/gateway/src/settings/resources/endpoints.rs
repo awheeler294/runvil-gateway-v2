@@ -1,12 +1,12 @@
-//! The endpoint routes' changes (S-16.25 to S-16.28, S-16.32): connecting
+//! The endpoint routes' changes: connecting
 //! a provider or adding models to a connection, and disconnecting one,
 //! each made on the settings as a resource route sees them (E-1.6,
 //! [`super::current`]) and then staged as every staging write is. The
 //! routes themselves are `routes`; how a key will read once applied is
 //! [`keys`]. Reading one connection and changing some of its keys
-//! (E-1.10) are `one` and `change`.
+//! are `one` and `change`.
 //!
-//! - A new model is always named `<id>/<upstream>` (S-16.27; decision 443,
+//! - A new model is always named `<id>/<upstream>` (S-16.27
 //!   provisional); a model item naming its own `name` or `endpoints` is
 //!   refused.
 //! - The address is the body's, else the connection's own, else the
@@ -14,7 +14,7 @@
 //!   449, which replaced decision 444). An entry with no address of its
 //!   own takes the list's, as before.
 //! - A model's missing keys come from the sheet's provider named as the
-//!   connection, its model whose `id` is the upstream name (decision 445);
+//!   connection, its model whose `id` is the upstream name;
 //!   with no sheet yet, only the defaults.
 
 use crate::download::sheet::Sheet;
@@ -27,11 +27,11 @@ use crate::settings::view::Status;
 use serde_json::Map;
 use serde_json::Value;
 use serde_json::json;
-/// The built-in list of providers (S-16.25): `id`, `protocol`, `base_url`.
+/// The built-in list of providers: `id`, `protocol`, `base_url`.
 /// Google Gemini connects in its own format at its own address (the
 /// owner's decision 627); one saved the OpenAI way keeps its own address
-/// and format (decision 449).
-pub(crate) const BUILT_IN: [(&str, &str, &str); 15] = [
+/// and format.
+pub(in crate::settings) const BUILT_IN: [(&str, &str, &str); 15] = [
     ("openai", "openai", "https://api.openai.com/v1"),
     ("anthropic", "anthropic", "https://api.anthropic.com/v1"),
     (
@@ -57,32 +57,32 @@ pub(crate) const BUILT_IN: [(&str, &str, &str); 15] = [
     ("cohere", "openai", "https://api.cohere.ai/compatibility/v1"),
 ];
 
-/// The keys a model item may not give: the route sets them (decision 443).
-pub(crate) const SET_BY_THE_ROUTE: [&str; 2] = ["name", "endpoints"];
+/// The keys a model item may not give: the route sets them.
+pub(in crate::settings) const SET_BY_THE_ROUTE: [&str; 2] = ["name", "endpoints"];
 
-/// One item of `models` (S-16.27): the provider's name for the model, and
+/// One item of `models`: the provider's name for the model, and
 /// the `[[model]]` keys it gives.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct ModelItem {
+pub(in crate::settings) struct ModelItem {
     /// `upstream`.
-    pub(crate) upstream: String,
+    pub(in crate::settings) upstream: String,
     /// The other keys given (none for a plain name).
-    pub(crate) keys: Map<String, Value>,
+    pub(in crate::settings) keys: Map<String, Value>,
 }
 
-/// `POST /admin/endpoints/{id}`'s body (S-16.27).
+/// `POST /admin/endpoints/{id}`'s body.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub(crate) struct Connect {
+pub(in crate::settings) struct Connect {
     /// `api_key`, spaces around it removed; `None` when absent or empty.
-    pub(crate) api_key: Option<String>,
+    pub(in crate::settings) api_key: Option<String>,
     /// `base_url`, as sent.
-    pub(crate) base_url: Option<String>,
+    pub(in crate::settings) base_url: Option<String>,
     /// `models`.
-    pub(crate) models: Vec<ModelItem>,
+    pub(in crate::settings) models: Vec<ModelItem>,
 }
 
-/// The JSON Pointer (RFC 6901) to `parts` in the body (E-1.5).
-pub(crate) fn pointer(parts: &[&str]) -> String {
+/// The JSON Pointer (RFC 6901) to `parts` in the body.
+pub(in crate::settings) fn pointer(parts: &[&str]) -> String {
     parts.iter().fold(String::new(), |mut at, part| {
         at.push('/');
         at.push_str(part);
@@ -91,7 +91,7 @@ pub(crate) fn pointer(parts: &[&str]) -> String {
 }
 
 /// A 400 `malformed_request` about the body at `pointer`.
-pub(crate) fn malformed(pointer: &str, message: impl Into<String>) -> ApiError {
+pub(in crate::settings) fn malformed(pointer: &str, message: impl Into<String>) -> ApiError {
     let message = message.into();
     ApiError::malformed(message.clone()).with_errors(vec![ErrorItem::new(
         pointer.to_owned(),
@@ -101,11 +101,11 @@ pub(crate) fn malformed(pointer: &str, message: impl Into<String>) -> ApiError {
 }
 
 /// A 422 `config_write_rejected` about the body at `pointer`.
-pub(crate) fn rejected(pointer: &str, message: String) -> ApiError {
+pub(in crate::settings) fn rejected(pointer: &str, message: String) -> ApiError {
     ApiError::new(
         axum::http::StatusCode::UNPROCESSABLE_ENTITY,
         crate::http::error::ErrorType::InvalidRequest,
-        "config_write_rejected",
+        crate::http::error::ErrorCode::ConfigWriteRejected,
         message.clone(),
     )
     .with_errors(vec![ErrorItem::new(pointer.to_owned(), message, None)])
@@ -116,7 +116,7 @@ pub(crate) fn rejected(pointer: &str, message: String) -> ApiError {
 /// # Errors
 ///
 /// 400 `malformed_request` when it is not.
-pub(crate) fn check_id(id: &str) -> Result<(), ApiError> {
+pub(in crate::settings) fn check_id(id: &str) -> Result<(), ApiError> {
     let fine = !id.is_empty()
         && id
             .chars()
@@ -134,14 +134,14 @@ pub(crate) fn check_id(id: &str) -> Result<(), ApiError> {
 ///
 /// 400 `malformed_request` for a body of the wrong shape, pointing at the
 /// field.
-pub(crate) fn connect_body(sent: &Map<String, Value>) -> Result<Connect, ApiError> {
+pub(in crate::settings) fn connect_body(sent: &Map<String, Value>) -> Result<Connect, ApiError> {
     let mut body = Connect::default();
     for (key, value) in sent {
         let at = pointer(&[key]);
         match (key.as_str(), value) {
             ("api_key" | "base_url", Value::Null) => {}
             ("api_key", Value::String(text)) => {
-                // `"***"` is no new key: it keeps the current one, if any (decision 448).
+                // `"***"` is no new key: it keeps the current one, if any.
                 body.api_key =
                     Some(text.trim().to_owned()).filter(|key| !key.is_empty() && key != STARS);
             }
@@ -168,7 +168,7 @@ pub(crate) fn connect_body(sent: &Map<String, Value>) -> Result<Connect, ApiErro
 }
 
 /// One item of `models`, at `at` in the body.
-pub(crate) fn model_item(item: &Value, at: &str) -> Result<ModelItem, ApiError> {
+pub(in crate::settings) fn model_item(item: &Value, at: &str) -> Result<ModelItem, ApiError> {
     let upstream = |text: &str, at: &str| {
         let text = text.trim();
         if text.is_empty() {
@@ -212,12 +212,12 @@ pub(crate) fn model_item(item: &Value, at: &str) -> Result<ModelItem, ApiError> 
 /// The current key of a connection, as it will read once applied
 /// ([`keys`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum KeyNow {
+pub(in crate::settings) enum KeyNow {
     /// A key that can be read.
     Set,
     /// None.
     Missing,
-    /// A saved key that cannot be read (S-2.14).
+    /// A saved key that cannot be read.
     Reenter,
 }
 
@@ -233,27 +233,27 @@ impl From<Status> for KeyNow {
 
 /// What a connect changed, for its answer and its refusals' pointers.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct Connected {
+pub(in crate::settings) struct Connected {
     /// The connection's place in `endpoint`.
-    pub(crate) endpoint: usize,
+    pub(in crate::settings) endpoint: usize,
     /// Each new model's place in `model`, with its place in the body's
     /// `models`.
-    pub(crate) models: Vec<(usize, usize)>,
+    pub(in crate::settings) models: Vec<(usize, usize)>,
 }
 
-/// A connection's address without a trailing `/` (S-16.1).
-pub(crate) fn bare(address: &str) -> &str {
+/// A connection's address without a trailing `/`.
+pub(in crate::settings) fn bare(address: &str) -> &str {
     address.trim().trim_end_matches('/')
 }
 
 /// The text of `key` in `object`.
-pub(crate) fn text<'a>(object: &'a Map<String, Value>, key: &str) -> Option<&'a str> {
+pub(in crate::settings) fn text<'a>(object: &'a Map<String, Value>, key: &str) -> Option<&'a str> {
     object.get(key).and_then(Value::as_str)
 }
 
 /// The entries of the list `name`, taken out of `doc` (none when it has
 /// no such list); [`put`] puts them back.
-pub(crate) fn take(doc: &mut Map<String, Value>, name: &str) -> Vec<Value> {
+pub(in crate::settings) fn take(doc: &mut Map<String, Value>, name: &str) -> Vec<Value> {
     match doc.remove(name) {
         Some(Value::Array(items)) => items,
         Some(other) => {
@@ -267,7 +267,7 @@ pub(crate) fn take(doc: &mut Map<String, Value>, name: &str) -> Vec<Value> {
 
 /// Puts `items` back as the list `name` of `doc`; an empty list is left
 /// out, as a file without the section has it.
-pub(crate) fn put(doc: &mut Map<String, Value>, name: &str, items: Vec<Value>) {
+pub(in crate::settings) fn put(doc: &mut Map<String, Value>, name: &str, items: Vec<Value>) {
     if !items.is_empty() {
         doc.insert(name.to_owned(), Value::Array(items));
     }
@@ -276,18 +276,18 @@ pub(crate) fn put(doc: &mut Map<String, Value>, name: &str, items: Vec<Value>) {
 /// What a connect is given beside the body: the connection's `id`, the
 /// file on disk as `GET /admin/config` shows it (for S-16.24's route
 /// rule), the current key's state, and the sheet in use.
-pub(crate) struct Given<'a> {
+pub(in crate::settings) struct Given<'a> {
     /// The connection's `id`.
-    pub(crate) id: &'a str,
+    pub(in crate::settings) id: &'a str,
     /// `gateway.toml` on disk, as `GET /admin/config` shows it.
-    pub(crate) disk: &'a Map<String, Value>,
+    pub(in crate::settings) disk: &'a Map<String, Value>,
     /// The connection's current key, staged or applied.
-    pub(crate) key: KeyNow,
+    pub(in crate::settings) key: KeyNow,
     /// The cloud model sheet in use, when there is one.
-    pub(crate) sheet: Option<&'a Sheet>,
+    pub(in crate::settings) sheet: Option<&'a Sheet>,
     /// Whether the caller may send keys: false for a named key whose
-    /// scope is below `admin` (E-3.5), which connects with no key instead.
-    pub(crate) keys_allowed: bool,
+    /// scope is below `admin`, which connects with no key instead.
+    pub(in crate::settings) keys_allowed: bool,
 }
 
 /// The address and protocol of a connect (S-16.27 step 2): `sent`, with
@@ -295,7 +295,7 @@ pub(crate) struct Given<'a> {
 /// connection's `current` one (the owner's answer to SPEC-QUESTIONS.md row
 /// 40, decision 449); else the list's entry;
 /// checked as S-16.24 says for a route, `disk` being the file on disk.
-pub(crate) fn address_for(
+pub(in crate::settings) fn address_for(
     id: &str,
     sent: Option<&str>,
     current: Option<&(String, String)>,
@@ -331,7 +331,7 @@ pub(crate) fn address_for(
 /// # Errors
 ///
 /// 400 `malformed_request` with S-16.24's reason, pointing at `at`.
-pub(crate) fn check_address(
+pub(in crate::settings) fn check_address(
     id: &str,
     base_url: &str,
     disk: &Map<String, Value>,
@@ -364,7 +364,7 @@ pub(crate) fn check_address(
 
 /// S-16.27 step 3: a new key (`given`), else a current key to keep
 /// (`kept`: an existing connection whose address stays) that can be read.
-pub(crate) fn key_check(
+pub(in crate::settings) fn key_check(
     id: &str,
     given: bool,
     kept: bool,
@@ -386,12 +386,12 @@ pub(crate) fn key_check(
     Err(malformed(&pointer(&["api_key"]), message))
 }
 
-/// Makes `body`'s connect in `doc` (S-16.27, S-16.32).
+/// Makes `body`'s connect in `doc`.
 ///
 /// # Errors
 ///
-/// S-16.27's refusals, each pointing into the body (E-1.5).
-pub(crate) fn connect(
+/// S-16.27's refusals, each pointing into the body.
+pub(in crate::settings) fn connect(
     doc: &mut Map<String, Value>,
     body: Connect,
     given: &Given<'_>,
@@ -495,28 +495,28 @@ use serde::Serialize;
 /// One connection with its headers (values shown as `"***"`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(rename = "EndpointDetail")]
-pub(crate) struct Detail {
+pub(in crate::settings) struct Detail {
     /// The fields of the endpoint list's rows.
     #[serde(flatten)]
-    pub(crate) view: EndpointView,
+    pub(in crate::settings) view: EndpointView,
     /// The headers sent with every request, each value as `"***"`.
-    pub(crate) headers: Map<String, Value>,
+    pub(in crate::settings) headers: Map<String, Value>,
 }
 
 /// One connection as it will be once applied, with how it differs from
-/// what runs (E-1.6).
+/// what runs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(rename = "EndpointItem")]
-pub(crate) struct Item {
+pub(in crate::settings) struct Item {
     /// The connection.
     #[serde(flatten)]
-    pub(crate) detail: Detail,
+    pub(in crate::settings) detail: Detail,
     /// How it differs from what runs: added, changed, removed, or null
     /// when it runs as it is.
-    pub(crate) pending: Option<Pending>,
+    pub(in crate::settings) pending: Option<Pending>,
 }
 
-/// Merges `patch` into the connection `id` of `doc` (E-1.10), `disk` being
+/// Merges `patch` into the connection `id` of `doc`, `disk` being
 /// the file on disk as `GET /admin/config` shows it. Where it is in the
 /// list of connections.
 ///
@@ -524,7 +524,7 @@ pub(crate) struct Item {
 ///
 /// 404 `endpoint_not_found`; 400 `malformed_request` for another `id`
 /// or an address S-16.24 refuses from a route, pointing into the patch.
-pub(crate) fn change(
+pub(in crate::settings) fn change(
     doc: &mut Map<String, Value>,
     id: &str,
     patch: &Map<String, Value>,
@@ -574,7 +574,7 @@ pub(crate) fn change(
 /// what runs to the settings as they will be: added when it does not
 /// run; changed when a row is about one of its keys or the models it
 /// serves differ.
-pub(crate) fn pending_of(
+pub(in crate::settings) fn pending_of(
     id: &str,
     staged: &Detail,
     running: Option<&Detail>,
@@ -596,7 +596,7 @@ pub(crate) fn pending_of(
 
 /// The headers of the connection `id` in `doc` (as `GET /admin/config`
 /// shows them: each value `"***"`); none when it has none.
-pub(crate) fn headers(doc: &Map<String, Value>, id: &str) -> Map<String, Value> {
+pub(in crate::settings) fn headers(doc: &Map<String, Value>, id: &str) -> Map<String, Value> {
     doc.get("endpoint")
         .and_then(Value::as_array)
         .into_iter()
@@ -611,7 +611,11 @@ pub(crate) fn headers(doc: &Map<String, Value>, id: &str) -> Map<String, Value> 
 
 /// The connection `id` of the settings `doc` (as `GET /admin/config`
 /// shows them), its key `key`.
-pub(crate) fn detail(doc: &Map<String, Value>, id: &str, key: (Status, Option<String>)) -> Detail {
+pub(in crate::settings) fn detail(
+    doc: &Map<String, Value>,
+    id: &str,
+    key: (Status, Option<String>),
+) -> Detail {
     Detail {
         view: self::staged_view(doc, id, key),
         headers: headers(doc, id),
@@ -629,8 +633,8 @@ use toml::Table;
 /// saved keys `saved`: its `status` and `hint`, read as S-2.2 orders them
 /// (the file's value, `${NAME}` resolved through `var`, else the saved
 /// key, S-2.14). A blank or unresolved value falls through to the saved
-/// key, as a chat finds it (S-2.2; decision 448).
-pub(crate) fn of(
+/// key, as a chat finds it.
+pub(in crate::settings) fn of(
     table: &Table,
     saved: &Saved,
     id: &str,
@@ -647,7 +651,7 @@ pub(crate) fn of(
 /// # Errors
 ///
 /// Why, when a file cannot be read.
-pub(crate) fn staged(
+pub(in crate::settings) fn staged(
     settings_file: &Path,
     store: &Store,
     id: &str,
@@ -661,8 +665,8 @@ use crate::download::sheet::ModelEntry;
 use crate::download::sheet::ModelKind;
 /// A new `[[model]]` named `name` for the item `item` on the connection
 /// `id`: the item's keys first; then each key the item leaves out from
-/// the sheet's `entry` (S-16.32) where it fits what the item gave
-/// (decision 448): the thinking and effort fields only on a chat model
+/// the sheet's `entry` where it fits what the item gave:
+/// the thinking and effort fields only on a chat model
 /// that can think, `default_effort` only with the sheet's own
 /// `effort_levels`, `max_output` only within the context; then
 /// `kind = "chat"`, `description = ""` and, for a chat model,
@@ -670,8 +674,8 @@ use crate::download::sheet::ModelKind;
 ///
 /// # Errors
 ///
-/// No `context` from the item or the sheet (S-16.27).
-pub(crate) fn filled(
+/// No `context` from the item or the sheet.
+pub(in crate::settings) fn filled(
     name: &str,
     item: &ModelItem,
     entry: Option<&ModelEntry>,
@@ -729,7 +733,7 @@ pub(crate) fn filled(
     Ok(model)
 }
 
-/// Every `[[model]]` key the sheet's `entry` gives (S-16.32); [`filled`]
+/// Every `[[model]]` key the sheet's `entry` gives; [`filled`]
 /// takes those that fit.
 fn from_sheet(entry: &ModelEntry) -> Map<String, Value> {
     let mut model = Map::new();
@@ -774,25 +778,28 @@ fn from_sheet(entry: &ModelEntry) -> Map<String, Value> {
     model
 }
 
-/// What a disconnect removed (S-16.28).
+/// What a disconnect removed.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct Removed {
+pub(in crate::settings) struct Removed {
     /// The connection's `id`.
-    pub(crate) endpoint: String,
+    pub(in crate::settings) endpoint: String,
     /// The models only it served, by name.
-    pub(crate) models: Vec<String>,
+    pub(in crate::settings) models: Vec<String>,
     /// The aliases naming a removed model, by name.
-    pub(crate) aliases: Vec<String>,
+    pub(in crate::settings) aliases: Vec<String>,
 }
 
-/// Removes the connection `id` from `doc` (S-16.28): its entry (its key
+/// Removes the connection `id` from `doc`: its entry (its key
 /// goes with it), every model only it serves (one that names others keeps
 /// them), and every alias naming a removed model.
 ///
 /// # Errors
 ///
 /// 404 `endpoint_not_found` when there is no such connection.
-pub(crate) fn disconnect(doc: &mut Map<String, Value>, id: &str) -> Result<Removed, ApiError> {
+pub(in crate::settings) fn disconnect(
+    doc: &mut Map<String, Value>,
+    id: &str,
+) -> Result<Removed, ApiError> {
     let mut endpoints = take(doc, "endpoint");
     let before = endpoints.len();
     endpoints.retain(|item| item.get("id").and_then(Value::as_str) != Some(id));
@@ -841,12 +848,12 @@ pub(crate) fn disconnect(doc: &mut Map<String, Value>, id: &str) -> Result<Remov
     Ok(removed)
 }
 
-/// 404 `endpoint_not_found` (S-16.28).
-pub(crate) fn not_found(id: &str) -> ApiError {
+/// 404 `endpoint_not_found`.
+pub(in crate::settings) fn not_found(id: &str) -> ApiError {
     ApiError::new(
         axum::http::StatusCode::NOT_FOUND,
         crate::http::error::ErrorType::InvalidRequest,
-        "endpoint_not_found",
+        crate::http::error::ErrorCode::EndpointNotFound,
         format!("no endpoint `{id}`"),
     )
     .structured()
@@ -856,7 +863,7 @@ use self as keys;
 use crate::settings::Settings;
 use crate::settings::resources::resource_dtos;
 use std::collections::BTreeMap;
-/// `POST /admin/endpoints/{id}`'s body (S-16.27), for the OpenAPI
+/// `POST /admin/endpoints/{id}`'s body, for the OpenAPI
 /// document only: the route reads the body itself.
 #[derive(serde::Deserialize, JsonSchema)]
 #[schemars(rename = "EndpointConnect")]
@@ -864,97 +871,99 @@ use std::collections::BTreeMap;
     dead_code,
     reason = "only described in the OpenAPI document; the route reads the body itself"
 )]
-pub(crate) struct ConnectBody {
+pub(in crate::settings) struct ConnectBody {
     /// A new key, saved encrypted; left out to keep the current one.
-    /// Marked `writeOnly` (E-2.1): the Gateway never sends it back.
+    /// Marked `writeOnly`: the Gateway never sends it back.
     #[schemars(extend("writeOnly" = true))]
-    pub(crate) api_key: Option<String>,
+    pub(in crate::settings) api_key: Option<String>,
     /// The connection's address; left out for a listed provider or to keep
     /// the current one.
-    pub(crate) base_url: Option<String>,
+    pub(in crate::settings) base_url: Option<String>,
     /// Models to add: the provider's name for each (text), or an object with
     /// `upstream` and any other `[[model]]` keys.
-    pub(crate) models: Option<Vec<Value>>,
+    pub(in crate::settings) models: Option<Vec<Value>>,
 }
 
 /// One online model of a connection.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(rename = "EndpointModel")]
-pub(crate) struct ModelView {
+pub(in crate::settings) struct ModelView {
     /// Its public name.
-    pub(crate) name: String,
+    pub(in crate::settings) name: String,
     /// The provider's name for it.
-    pub(crate) upstream: String,
+    pub(in crate::settings) upstream: String,
 }
 
-/// One connection (S-16.26), its key only as `status` and `hint`.
+/// One connection, its key only as `status` and `hint`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(rename = "Endpoint")]
-pub(crate) struct EndpointView {
+pub(in crate::settings) struct EndpointView {
     /// `id`.
-    pub(crate) id: String,
+    pub(in crate::settings) id: String,
     /// `openai`, `anthropic` or `gemini`.
-    pub(crate) protocol: String,
+    pub(in crate::settings) protocol: String,
     /// The address, without a trailing `/`.
-    pub(crate) base_url: String,
+    pub(in crate::settings) base_url: String,
     /// The key's state.
-    pub(crate) status: Status,
+    pub(in crate::settings) status: Status,
     /// The key's hint (`sk-…6789`), or null.
-    pub(crate) hint: Option<String>,
+    pub(in crate::settings) hint: Option<String>,
     /// The online models it serves.
-    pub(crate) models: Vec<ModelView>,
+    pub(in crate::settings) models: Vec<ModelView>,
 }
 
-/// `GET /admin/endpoints`' answer (S-16.26, E-1.1).
+/// `GET /admin/endpoints`' answer.
 #[derive(Serialize, JsonSchema)]
 #[schemars(rename = "EndpointList")]
-pub(crate) struct ListAnswer {
-    /// The settings' revision (E-1.1), also in `ETag`.
-    pub(crate) revision: String,
-    /// The built-in list of providers, `id` to `protocol` (S-16.25).
-    pub(crate) supported: BTreeMap<String, String>,
+pub(in crate::settings) struct ListAnswer {
+    /// The settings' revision, also in `ETag`.
+    pub(in crate::settings) revision: String,
+    /// The built-in list of providers, `id` to `protocol`.
+    pub(in crate::settings) supported: BTreeMap<String, String>,
     /// The connections in effect, by `id`.
-    pub(crate) endpoints: Vec<EndpointView>,
+    pub(in crate::settings) endpoints: Vec<EndpointView>,
 }
 
 /// What a disconnect removes.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(rename = "EndpointRemovedItems")]
-pub(crate) struct RemovedView {
+pub(in crate::settings) struct RemovedView {
     /// The connection's `id`.
-    pub(crate) endpoint: String,
+    pub(in crate::settings) endpoint: String,
     /// The models only it served.
-    pub(crate) models: Vec<String>,
+    pub(in crate::settings) models: Vec<String>,
     /// The aliases naming a removed model.
-    pub(crate) aliases: Vec<String>,
+    pub(in crate::settings) aliases: Vec<String>,
 }
 
 resource_dtos! {
-    /// A connect's answer (S-16.27).
-    staged pub(crate) ConnectAnswer("EndpointStaged") {
+    /// A connect's answer.
+    staged pub(in crate::settings) ConnectAnswer("EndpointStaged") {
         /// The connection as it will be once applied.
-        pub(crate) endpoint: EndpointView,
+        pub(in crate::settings) endpoint: EndpointView,
     }
-    /// A disconnect's answer (S-16.28).
-    staged pub(crate) DisconnectAnswer("EndpointRemoved") {
+    /// A disconnect's answer.
+    staged pub(in crate::settings) DisconnectAnswer("EndpointRemoved") {
         /// What the removal takes away.
-        pub(crate) removed: RemovedView,
+        pub(in crate::settings) removed: RemovedView,
     }
     /// A connect's answers, for the OpenAPI document only.
-    result pub(crate) ConnectResult("EndpointConnectResult", /// Staged.
+    result pub(in crate::settings) ConnectResult("EndpointConnectResult", /// Staged.
         Staged(ConnectAnswer));
     /// A disconnect's answers, for the OpenAPI document only.
-    result pub(crate) DisconnectResult("EndpointDisconnectResult", /// Staged.
+    result pub(in crate::settings) DisconnectResult("EndpointDisconnectResult", /// Staged.
         Staged(DisconnectAnswer));
 }
 
 /// The environment, for `${NAME}` keys.
-pub(crate) fn var(name: &str) -> Option<String> {
+pub(in crate::settings) fn var(name: &str) -> Option<String> {
     std::env::var(name).ok()
 }
 
 /// The protocol's name in the settings.
-pub(crate) const fn protocol_name(protocol: crate::settings::online::Protocol) -> &'static str {
+pub(in crate::settings) const fn protocol_name(
+    protocol: crate::settings::online::Protocol,
+) -> &'static str {
     match protocol {
         crate::settings::online::Protocol::OpenAi => "openai",
         crate::settings::online::Protocol::Anthropic => "anthropic",
@@ -962,9 +971,9 @@ pub(crate) const fn protocol_name(protocol: crate::settings::online::Protocol) -
     }
 }
 
-/// The connections in effect in `settings`, by `id` (S-16.26): each with
-/// the models it serves (its first-named connection; decision 446).
-pub(crate) fn in_effect(settings: &Settings) -> Vec<EndpointView> {
+/// The connections in effect in `settings`, by `id`: each with
+/// the models it serves (its first-named connection).
+pub(in crate::settings) fn in_effect(settings: &Settings) -> Vec<EndpointView> {
     let mut endpoints: Vec<EndpointView> = settings
         .online
         .endpoints
@@ -1001,7 +1010,7 @@ pub(crate) fn in_effect(settings: &Settings) -> Vec<EndpointView> {
 
 /// The connection `id` in the settings `doc` as `GET /admin/config` shows
 /// them, as it will be once applied, its key `key`.
-pub(crate) fn staged_view(
+pub(in crate::settings) fn staged_view(
     doc: &Map<String, Value>,
     id: &str,
     key: (Status, Option<String>),
@@ -1054,9 +1063,9 @@ pub(crate) fn staged_view(
     }
 }
 
-use crate::http::Gate;
 use crate::http::body::read_json;
 use crate::http::registry::operation::secret;
+use crate::settings::resources::ResourceState;
 use crate::settings::resources::asked;
 use crate::settings::resources::body_of;
 use crate::settings::resources::current;
@@ -1088,9 +1097,9 @@ use std::sync::Arc;
 use std::sync::OnceLock;
 use std::time::Duration;
 /// How long the read may take, waiting for an edit included.
-pub(crate) const DISK_WAIT: Duration = Duration::from_secs(10);
+pub(in crate::settings) const DISK_WAIT: Duration = Duration::from_secs(10);
 
-/// `PATCH /admin/endpoints/{id}`'s body (E-1.10), for the OpenAPI document
+/// `PATCH /admin/endpoints/{id}`'s body, for the OpenAPI document
 /// only: the route reads the body itself.
 #[derive(Deserialize, JsonSchema)]
 #[schemars(rename = "EndpointPatch")]
@@ -1098,7 +1107,7 @@ pub(crate) const DISK_WAIT: Duration = Duration::from_secs(10);
     dead_code,
     reason = "only described in the OpenAPI document; the route reads the body itself"
 )]
-pub(crate) struct PatchBody {
+pub(in crate::settings) struct PatchBody {
     /// The connection's own id, if sent: it cannot change.
     id: Option<String>,
     /// `openai`, `anthropic` or `gemini`.
@@ -1119,31 +1128,31 @@ pub(crate) struct PatchBody {
 }
 
 resource_dtos! {
-    /// `GET /admin/endpoints/{id}`'s answer (E-1.10).
-    one pub(crate) OneAnswer("EndpointOne") {
+    /// `GET /admin/endpoints/{id}`'s answer.
+    one pub(in crate::settings) OneAnswer("EndpointOne") {
         /// The connection as it will be once applied.
         endpoint: Item,
         /// The connection as in effect now; null when it does not run.
         running: Option<Detail>,
     }
-    /// A patch's answer (E-1.6).
-    staged pub(crate) PatchAnswer("EndpointPatched") {
+    /// A patch's answer.
+    staged pub(in crate::settings) PatchAnswer("EndpointPatched") {
         /// The connection as staged.
         endpoint: Item,
     }
     /// A patch's answers, for the OpenAPI document only.
-    result pub(crate) PatchResult("EndpointPatchResult", /// Staged.
+    result pub(in crate::settings) PatchResult("EndpointPatchResult", /// Staged.
         Staged(PatchAnswer));
 }
 
 /// The revision, and the connection `id` as it will be (with how it runs),
 /// when either has it; why, when a file cannot be read.
-pub(crate) type Read = Result<(String, Option<(Item, Option<Detail>)>), String>;
+pub(in crate::settings) type Read = Result<(String, Option<(Item, Option<Detail>)>), String>;
 
 /// The connection `id` read now, with the profile `running_profile`
 /// running: as it will be once applied (the staged edit, else the file,
 /// its key as it will read), and as it runs.
-pub(crate) fn read(
+pub(in crate::settings) fn read(
     view: &View,
     staging: &Staging,
     running_profile: Option<&str>,
@@ -1188,19 +1197,22 @@ pub(crate) fn read(
     Ok((revision, item.map(|item| (item, running))))
 }
 
-/// `GET /admin/endpoints/{id}` (E-1.10).
-pub(crate) fn get_one(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/endpoints/{id}`.
+pub(in crate::settings) fn get_one<S: ResourceState>(
+    gate: Arc<S>,
+    request: Request,
+) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let id = match id_of(&request) {
             Ok(id) => id,
             Err(error) => return error.into_response(),
         };
         drop(request);
-        let view = Arc::clone(&gate.view);
+        let view = Arc::clone(gate.view());
         let Some(staging) = view.staging().cloned() else {
             return not_set_up();
         };
-        let running_profile = gate.profiles.running().map(str::to_owned);
+        let running_profile = gate.profiles().running().map(str::to_owned);
         let work = {
             let (view, id) = (Arc::clone(&view), id.clone());
             move || {
@@ -1224,8 +1236,11 @@ pub(crate) fn get_one(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, R
     })
 }
 
-/// `PATCH /admin/endpoints/{id}` (E-1.10).
-pub(crate) fn patch_one(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+/// `PATCH /admin/endpoints/{id}`.
+pub(in crate::settings) fn patch_one<S: ResourceState>(
+    gate: Arc<S>,
+    request: Request,
+) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let id = match id_of(&request) {
             Ok(id) => id,
@@ -1286,7 +1301,7 @@ pub(crate) fn patch_one(gate: Arc<Gate>, request: Request) -> BoxFuture<'static,
                 ..
             }) => dry_answer(run, revision),
             Ok(Done { .. }) => server_error(
-                "config_write_error",
+                crate::http::error::ErrorCode::ConfigWriteError,
                 "an endpoint change staged without its answer",
                 "the edit was staged; read the endpoint again",
             ),

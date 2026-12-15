@@ -1,17 +1,16 @@
-//! The computer and its cards: `GET /admin/system` (S-12.10), for the
-//! page's title bar (S-20.8).
+//! The computer and its cards: `GET /admin/system`, for the
+//! page's title bar.
 //!
 //! The processor, memory and drives are read through `windows-sys`
 //! (`machine`); the free disk space is the drive with the least of it
 //! among the program's own folders (`Disk`); the cards come from the
 //! model server program's device list (`cards`), detected again when the
-//! last detection ended over 5 seconds ago or was of another program
-//! (S-12.9).
+//! last detection ended over 5 seconds ago or was of another program.
 //!
 //! A detection runs by itself, apart from the requests: every request
 //! while it runs shares it, a request that is dropped leaves it running,
 //! and a request waits for it at most `WAIT`, so a hung graphics driver
-//! never keeps an answer past Workshop's 30-second limit (C-8.4).
+//! never keeps an answer past Workshop's 30-second limit.
 
 pub(crate) mod cards;
 pub(crate) mod hardware;
@@ -30,7 +29,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 use tokio::sync::watch;
 
-/// How old a card detection may be and still be used (S-12.9).
+/// How old a card detection may be and still be used.
 pub(crate) const FRESH: Duration = Duration::from_secs(5);
 
 /// How long a request waits for a detection under way before it answers
@@ -40,20 +39,20 @@ pub(crate) const WAIT: Duration = Duration::from_secs(6);
 /// `gpu_note` while a detection is still under way after [`WAIT`].
 pub(crate) const STILL_RUNNING: &str = "llama-server --list-devices has not answered yet";
 
-/// The download source in effect (S-18): the MVP downloads only from
+/// The download source in effect: the MVP downloads only from
 /// Hugging Face.
 const HUB: &str = "huggingface";
 
 /// The cards found, and how (S-12.10's `gpu_*` fields).
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Found {
-    /// The model server's build (S-12.1).
+    /// The model server's build.
     backend: &'static str,
     /// The tool that gave the list: `list-devices` or `none`.
     source: &'static str,
     /// Why the tool did not answer, if it did not.
     note: Option<String>,
-    /// The cards (S-12.9).
+    /// The cards.
     cards: Vec<Card>,
 }
 
@@ -72,7 +71,7 @@ struct Detections {
     running: Option<(PathBuf, watch::Receiver<Option<Found>>)>,
 }
 
-/// `GET /admin/system`'s body (S-12.10).
+/// `GET /admin/system`'s body.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 #[schemars(rename = "SystemReport")]
 pub struct Report {
@@ -96,7 +95,7 @@ pub struct System {
 }
 
 /// The space free to this user, in bytes, on the drive of `folder` at
-/// itself or its nearest existing parent (S-18.20), as `GET /admin/system`
+/// itself or its nearest existing parent, as `GET /admin/system`
 /// reads drives; `None` when it cannot be read.
 #[must_use]
 pub fn free_space(folder: &Path) -> Option<u64> {
@@ -110,7 +109,7 @@ pub fn free_space(folder: &Path) -> Option<u64> {
 
 /// The size of the drive holding the folder `folder` (at itself or its
 /// nearest existing parent) and the space free to this user, in bytes, as
-/// [`free_space`] reads drives (S-19.36); `None` when they cannot be read.
+/// [`free_space`] reads drives; `None` when they cannot be read.
 /// The caller judges the folder before it is touched.
 #[must_use]
 pub fn drive_space(folder: &Path) -> Option<(u64, u64)> {
@@ -139,7 +138,7 @@ impl System {
     }
 
     /// Records the model server program in use, once start-up has found
-    /// it (S-13.1), or that there is none.
+    /// it, or that there is none.
     pub fn use_program(&self, program: Option<PathBuf>) {
         *locked(&self.program) = program;
     }
@@ -177,8 +176,8 @@ impl System {
         }
     }
 
-    /// The cards the model server reports (S-12.6), for the embedding
-    /// helper's `auto` device (S-15.37).
+    /// The cards the model server reports, for the embedding
+    /// helper's `auto` device.
     pub async fn card_list(&self) -> Vec<Card> {
         self.cards().await.cards
     }
@@ -262,7 +261,7 @@ fn start(detections: Arc<Mutex<Detections>>, program: PathBuf) -> watch::Receive
 }
 
 /// Detects the cards of the model server program at `program`: its
-/// build, then its device list (S-12.1, S-12.6).
+/// build, then its device list.
 fn detect(program: &Path) -> Found {
     let backend = self::cards::backend(program);
     match self::cards::list_devices(program) {

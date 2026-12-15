@@ -1,6 +1,6 @@
 //! Test-only: replays a scripted take through a whole hypothesis session
-//! on a scripted runtime, and compares what it sends with saved results
-//! (S-23.7, C-9.3). Ported from Vinnie's
+//! on a scripted runtime, and compares what it sends with saved results.
+//! Ported from Vinnie's
 //! `stt/api/src/test_fixtures/replay.rs`, with his 9 `scripted-*` scripts
 //! and their saved results in `replay/fixtures/`, kept unchanged.
 //!

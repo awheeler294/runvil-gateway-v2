@@ -190,7 +190,7 @@ impl fmt::Debug for LoadOptions {
 }
 
 impl LoadOptions {
-    /// Computed CLI arguments after the fixed `-m ... --no-webui` prefix.
+    /// Computed CLI arguments after the fixed `-m... --no-webui` prefix.
     #[must_use]
     pub fn args(&self) -> &[OsString] {
         &self.args
@@ -241,7 +241,7 @@ impl LoadOptions {
     }
 
     /// Whether two `LoadOptions` produce the exact same command line, inline
-    /// template file, and environment variable map (`S-11.3`).
+    /// template file, and environment variable map.
     #[must_use]
     pub fn same_start(&self, other: &Self) -> bool {
         self.args == other.args

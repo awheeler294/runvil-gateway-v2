@@ -1,5 +1,5 @@
-//! Model servers end with the Gateway (S-1.22) and start with no console
-//! window (S-1.7); bounded subprocess execution (`run_with_limit`,
+//! Model servers end with the Gateway and start with no console
+//! window; bounded subprocess execution (`run_with_limit`,
 //! `run_stdout_with_limit`) and detached process/browser launching
 //! (`start_detached`, `open_url_detached`).
 //!
@@ -22,7 +22,7 @@
 //!
 //! Programs that must outlive the Gateway (Workshop from the tray, C-3.9;
 //! the browser that opens the Settings page, C-3.5, C-3.6, C-8.3; the file
-//! manager, S-19.32) are started as Workshop starts the Gateway (C-3.2):
+//! manager, S-19.32) are started as Workshop starts the Gateway:
 //! with no console, in a new process group, with standard input and output
 //! sent to null, and outside the job. Where a job the Gateway was itself
 //! started in forbids breaking away, the program is started inside it, with
@@ -52,14 +52,14 @@ const KEPT: u64 = 1024 * 1024;
 /// How often a running bounded subprocess is looked at.
 const POLL: Duration = Duration::from_millis(25);
 /// How many times a rename or removal is tried again while the system
-/// answers "access denied" or "in use" (S-13.14).
+/// answers "access denied" or "in use".
 const RETRIES: u32 = 8;
 /// The pause between those tries: 8 of them make about 6 seconds.
 const RETRY_PAUSE: Duration = Duration::from_millis(750);
 
-/// Starts `command` with no console window (S-1.7), suspended, places it
-/// in the Gateway's job object (S-1.22) and only then lets it run. When it
-/// cannot be placed, a warning is logged and it runs on (S-1.22); when it
+/// Starts `command` with no console window, suspended, places it
+/// in the Gateway's job object and only then lets it run. When it
+/// cannot be placed, a warning is logged and it runs on; when it
 /// cannot be resumed, it is ended by its handle and the start fails.
 ///
 /// # Errors
@@ -168,7 +168,7 @@ fn join() {
 }
 
 /// Places `child` in the Gateway's job object, made at first use, so it ends
-/// with the Gateway (S-1.22); one already in it (started while the Gateway
+/// with the Gateway; one already in it (started while the Gateway
 /// is in it) is left there.
 #[cfg_attr(
     not(windows),
@@ -436,7 +436,7 @@ fn collect(stream: impl io::Read + Send + 'static, most: u64) -> mpsc::Receiver<
 }
 
 /// Starts a console program without a window of its own: the Gateway may
-/// have no console (C-3.2).
+/// have no console.
 #[cfg(windows)]
 fn no_window(command: &mut Command) {
     use std::os::windows::process::CommandExt as _;
@@ -453,7 +453,7 @@ fn no_window(_: &mut Command) {}
 /// # Errors
 /// Returns [`PlatformError::EmptyDir`] or [`PlatformError::CreateDir`] if
 /// removing or recreating `folder` fails.
-pub fn empty_dir(folder: &Path) -> Result<(), PlatformError> {
+pub(crate) fn empty_dir(folder: &Path) -> Result<(), PlatformError> {
     if folder.exists() {
         fs::remove_dir_all(folder).map_err(|source| PlatformError::EmptyDir {
             path: folder.to_path_buf(),
@@ -511,7 +511,7 @@ pub fn start_detached(program: &Path) -> Result<(), PlatformError> {
 
 /// Starts `program` with `args` and then `raw` (see `detached_command`),
 /// detached from the Gateway and outside its job, as the browser is: the file
-/// manager (S-19.32) stays open whatever happens to the Gateway.
+/// manager stays open whatever happens to the Gateway.
 ///
 /// # Errors
 /// Returns [`PlatformError::DetachedSpawn`] if spawning fails.
@@ -658,7 +658,7 @@ fn detached_command(
 }
 
 /// Windows' start flags: no console, a new process group and, when
-/// `breakaway`, outside the job (C-3.2).
+/// `breakaway`, outside the job.
 #[cfg(windows)]
 fn detached_flags(breakaway: bool) -> u32 {
     use windows_sys::Win32::System::Threading::{

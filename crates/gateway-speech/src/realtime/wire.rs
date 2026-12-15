@@ -1,9 +1,9 @@
-//! The live connection's events (C-9.2, C-9.3, S-23.10), ported from
-//! Vinnie's `stt/api/src/realtime/wire*` (R-95): reading a client event
+//! The live connection's events, ported from
+//! Vinnie's `stt/api/src/realtime/wire*`: reading a client event
 //! (`client`), the words both directions share and the `error` event
 //! (`vocabulary`), the session's settings and the server events
 //! (`server`, `server_events`). A client event is read whole before
-//! anything changes, so a refused one changes nothing (S-23.10).
+//! anything changes, so a refused one changes nothing.
 //!
 //! Left out from the old code: reading server events back (only its tests
 //! did), the `error` server event as a type (errors go out through
@@ -453,13 +453,13 @@ impl EffectiveSession {
         &self.audio.input.transcription.prompt
     }
 
-    /// Whether the session asked for the hypothesis event (S-23.1).
+    /// Whether the session asked for the hypothesis event.
     pub(crate) fn hypothesis(&self) -> bool {
         !self.include.is_empty()
     }
 }
 
-/// A server event (C-9.3); `content_index` is always 0.
+/// A server event; `content_index` is always 0.
 #[derive(Debug, Serialize)]
 #[serde(tag = "type")]
 pub(crate) enum ServerEvent {
@@ -655,7 +655,7 @@ impl ServerEvent {
         }
     }
 
-    /// An item whose transcription failed (S-23.10).
+    /// An item whose transcription failed.
     pub(crate) fn transcription_failed(event_id: String, item_id: String) -> Self {
         Self::failed(
             event_id,
@@ -708,7 +708,7 @@ pub(crate) const MODEL: &str = "realtime-transcribe";
 /// The Runvil extension a session asks for to get the hypothesis event.
 pub(crate) const HYPOTHESIS_INCLUDE: &str = "item.input_audio_transcription.hypothesis";
 
-/// A client event as read (C-9.2), with its `event_id` when it gave one.
+/// A client event as read, with its `event_id` when it gave one.
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub(crate) enum ClientEvent {
     /// `session.update`.
@@ -771,7 +771,7 @@ impl OutgoingEvent {
     }
 }
 
-/// What a refusal says of the refused event's `event_id` (S-23.10).
+/// What a refusal says of the refused event's `event_id`.
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub(crate) enum Correlation {
     /// The event gave none: the error has no `event_id`.
@@ -783,7 +783,7 @@ pub(crate) enum Correlation {
 }
 
 /// A refused client event, or a failure of the Gateway's own, as the
-/// `error` event's `error` object (S-23.10, C-9.3).
+/// `error` event's `error` object.
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub(crate) struct ClientError {
     kind: &'static str,
@@ -874,7 +874,7 @@ impl ClientError {
 }
 
 /// A session's ids for server events, the session and items, each kind
-/// counted on its own from 1, so no two share one (C-9.3).
+/// counted on its own from 1, so no two share one.
 #[derive(Debug, Default)]
 pub(crate) struct IdGenerator {
     events: u64,

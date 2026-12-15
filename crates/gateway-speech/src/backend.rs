@@ -1,4 +1,4 @@
-//! The whisper back end (S-23.2, S-23.3, S-23.7): the decoders the speech
+//! The whisper back end: the decoders the speech
 //! workers ([`crate::engine`]) run, one per role, on the binding
 //! ([`crate::whisper`]), and the Silero detector. Ported from
 //! Vinnie's `stt/backend-whisper` (spec R-95).
@@ -68,7 +68,7 @@ impl WhisperConfig {
         }
     }
 
-    /// The model file `mode`'s worker loads (S-23.3).
+    /// The model file `mode`'s worker loads.
     fn model(&self, mode: DecodeMode) -> &Path {
         match (mode, &self.final_model) {
             (DecodeMode::Final, Some(path)) => path,
@@ -136,7 +136,7 @@ struct WhisperDecoder {
     state: WhisperState,
     profile: RoleProfile,
     /// Whether this role has already warned that the vocabulary was cut:
-    /// once per loaded runtime and role, not on every pass (S-23.2).
+    /// once per loaded runtime and role, not on every pass.
     vocabulary_warned: bool,
 }
 
@@ -637,7 +637,7 @@ fn token_count(context: &WhisperContext, text: &str) -> usize {
 
 /// The glossary of the leading terms of `vocabulary` that fit `budget`
 /// tokens of `context`'s model. A cut is warned of only while `warned`
-/// is false, which it then sets: once per role (S-23.2).
+/// is false, which it then sets: once per role.
 pub(crate) fn fit_glossary(
     context: &WhisperContext,
     vocabulary: &[String],
@@ -653,7 +653,7 @@ pub(crate) fn fit_glossary(
 }
 
 /// [`fit_glossary`], counting tokens with `count`: the trailing terms go
-/// first, with a warning (S-23.2).
+/// first, with a warning.
 fn fit_glossary_counted(
     vocabulary: &[String],
     budget: usize,

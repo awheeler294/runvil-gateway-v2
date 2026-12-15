@@ -1,8 +1,8 @@
 //! Every section and key the settings file may hold: the spec's (S-2.21 to
 //! S-2.31, and the sections each points to) and every key of the existing
-//! format (S-2.32), each with what its value must be and what it means
-//! (decision 513). The sections' keys are in `sections`, a local model's
-//! in `local_model`, the other entries' in `entries`(mod@entries).
+//! format, each with what its value must be and what it means.
+//! The sections' keys are in `sections`, a local model's
+//! in `local_model`, the other entries' in [`entries()`].
 
 use crate::settings::schema::Key;
 use crate::settings::schema::Rule;
@@ -14,7 +14,7 @@ use crate::settings::schema::described;
 const MAX: i64 = 2_147_483_647;
 
 /// The kind problem of a secret, said without a `:` after its name, which
-/// the log reads as a key to hide (S-3.15).
+/// the log reads as a key to hide.
 const SECRET_TEXT: &str = "{at}.{key} must be text";
 
 /// Any whole number.
@@ -28,12 +28,12 @@ const fn at_least_one(name: &'static str) -> Key {
     Key::new(name, Whole(1, i64::MAX)).said("{at}.{key} must be at least 1")
 }
 
-/// A key accepted and kept with no effect (S-2.32), meaning `meaning`.
+/// A key accepted and kept with no effect, meaning `meaning`.
 const fn kept(name: &'static str, rule: Rule, meaning: &'static str) -> Key {
     Key::new(name, rule).unused().means(meaning)
 }
 
-// Every key has its words (decision 513): the build stops otherwise.
+// Every key has its words: the build stops otherwise.
 const _: () = assert!(
     described(self::SERVER)
         && described(self::TIMEOUTS)
@@ -112,7 +112,7 @@ pub(crate) fn shape(name: &str) -> Option<Shape> {
     })
 }
 
-/// What the top-level name `name` means (decision 513), if the spec names
+/// What the top-level name `name` means, if the spec names
 /// it; `config-version` included.
 pub(crate) fn meaning(name: &str) -> Option<&'static str> {
     Some(match name {
@@ -148,7 +148,7 @@ use crate::settings::schema::Rule::TextList;
 
 use crate::settings::values;
 
-/// `[[dominion]]`: accepted with no effect (S-2.32).
+/// `[[dominion]]`: accepted with no effect.
 pub(crate) const DOMINION: &[Key] = &[
     kept(
         "id",
@@ -194,7 +194,7 @@ const DOMINION_KEY: Key = kept(
     "The existing format's dominion; accepted and kept, with no effect.",
 );
 
-/// `[[endpoint]]` (S-16.1, S-16.24, S-16.39).
+/// `[[endpoint]]`.
 pub(crate) const ENDPOINT: &[Key] = &[
     Key::new("id", Text).means(
         "The connection's name, not empty and used by no other connection; online models name it in endpoints.",
@@ -218,7 +218,7 @@ pub(crate) const ENDPOINT: &[Key] = &[
     DOMINION_KEY,
 ];
 
-/// The words of the capability fields (S-16.2), the same in the entry
+/// The words of the capability fields, the same in the entry
 /// and in its `[model.capabilities]` table.
 const MAX_OUTPUT: &str = "The longest reply in tokens, shown in the model list; not above context.";
 const TEMPERATURE: &str =
@@ -234,7 +234,7 @@ const VOICES: &str = "The voices a speech model offers; only speech models have 
 const PROVIDER: &str = "The model's maker, shown in the model list: lower-case letters, digits, \".\", \"_\" and \"-\".";
 
 /// The capability fields of an online model, in its entry or its
-/// `[model.capabilities]` table (S-16.2).
+/// `[model.capabilities]` table.
 const CAPABILITIES: &[Key] = &[
     Key::new("max_output", Whole(1, i64::MAX)).means(MAX_OUTPUT),
     Key::new("default_temperature", NUMBER).means(TEMPERATURE),
@@ -247,7 +247,7 @@ const CAPABILITIES: &[Key] = &[
     Key::new("provider", Custom(values::PROVIDER)).means(PROVIDER),
 ];
 
-/// `[[model]]` (S-16.2).
+/// `[[model]]`.
 pub(crate) const MODEL: &[Key] = &[
     Key::new("name", Text).means("The public name requests use; used by no other model."),
     Key::new(
@@ -293,7 +293,7 @@ pub(crate) const MODEL: &[Key] = &[
     DOMINION_KEY,
 ];
 
-/// `[[alias]]` (S-9.12).
+/// `[[alias]]`.
 pub(crate) const ALIAS: &[Key] = &[
     Key::new("name", Text).means(
         "The extra name: 1 to 64 ASCII letters, digits, '.', '_' or '-', starting with a letter or digit, and not default; at most 100 aliases.",
@@ -302,7 +302,7 @@ pub(crate) const ALIAS: &[Key] = &[
         .means("The model the name stands for, 1 to 512 characters; it need not exist."),
 ];
 
-/// `[[stt_model]]` (S-23.3).
+/// `[[stt_model]]`.
 pub(crate) const STT_MODEL: &[Key] = &[
     Key::new("name", Text).means("The name profiles use; used by no other model."),
     Key::new("role", OneOf(&["interim", "final"]))
@@ -323,7 +323,7 @@ pub(crate) const STT_MODEL: &[Key] = &[
     DOMINION_KEY,
 ];
 
-/// `[[profile]]` (C-7, S-2.5, S-2.9).
+/// `[[profile]]`.
 pub(crate) const PROFILE: &[Key] = &[
     Key::new("name", Text).means(
         "The profile's name: not empty, no spaces around it, not . or .., no path separator, used once.",
@@ -337,7 +337,7 @@ use crate::settings::schema::Rule::Load;
 
 use crate::settings::schema::Rule::TextTable;
 
-/// `[local_model.speculative]` (S-15.14, S-15.21, S-15.30).
+/// `[local_model.speculative]`.
 const SPECULATIVE: &[Key] = &[
     Key::new("type", Text)
         .said("{at}: `{key}` must be a string")
@@ -354,7 +354,7 @@ const SPECULATIVE: &[Key] = &[
     Key::new("sha256", Text).means("The helper file's SHA-256 pin: 64 hexadecimal digits."),
 ];
 
-/// `[local_model.multimodal_projector]` (S-14.34, S-18.37).
+/// `[local_model.multimodal_projector]`.
 const PROJECTOR: &[Key] = &[
     Key::new("source", Text).means(
         "The projector: a GGUF file on this computer, \"auto\" (the projector of the model's Hugging Face repo, for an org/repo:QUANT source), or an https link with its sha256 pin.",
@@ -362,7 +362,7 @@ const PROJECTOR: &[Key] = &[
     Key::new("sha256", Text).means("The projector file's SHA-256 pin: 64 hexadecimal digits."),
 ];
 
-/// A sampling default (S-6.9), with its words.
+/// A sampling default, with its words.
 const fn sampling(
     name: &'static str,
     (low, high): (f64, f64),
@@ -374,7 +374,7 @@ const fn sampling(
         .means(meaning)
 }
 
-/// A load setting the model server decides when it is left out (S-11.1).
+/// A load setting the model server decides when it is left out.
 const fn load(name: &'static str, low: i64, high: i64, meaning: &'static str) -> Key {
     Key::new(name, Load(low, high)).means(meaning)
 }
@@ -570,7 +570,7 @@ pub(crate) const LOCAL_MODEL: &[Key] = &[
     kept("provider", Text, "The existing format's provider; accepted and kept, with no effect."),
 ];
 
-/// `[server]` (S-2.21, S-2.28, S-2.29, S-2.31; ENHANCEMENTS.md E-1, E-3).
+/// `[server]`.
 pub(crate) const SERVER: &[Key] = &[
     Key::new("bind", Text).means(
         "The address and port the Gateway listens on; port 0 takes any free port on this computer.",
@@ -610,7 +610,7 @@ pub(crate) const SERVER: &[Key] = &[
     ),
 ];
 
-/// `[timeouts]` (S-2.22).
+/// `[timeouts]`.
 pub(crate) const TIMEOUTS: &[Key] = &[
     at_least_one("load_stall_seconds")
         .means("A model load fails after this many seconds without progress."),
@@ -625,7 +625,7 @@ pub(crate) const TIMEOUTS: &[Key] = &[
         .means("The longest wait, in seconds, in a model's waiting line; 0 means no limit."),
 ];
 
-/// `[local]` (S-2.23).
+/// `[local]`.
 pub(crate) const LOCAL: &[Key] = &[
     Key::new("cache_dir", Text).means(
         "The cache root; the program's llama.cpp install is in its llama.cpp folder. Default: the .runvil folder in the home folder.",
@@ -677,7 +677,7 @@ pub(crate) const LOCAL: &[Key] = &[
         .means("Where the embedding model runs: auto, cpu or gpu."),
 ];
 
-/// `[downloads]` (S-2.24).
+/// `[downloads]`.
 pub(crate) const DOWNLOADS: &[Key] = &[
     Key::new("hub", OneOf(&["huggingface", "modelscope"]))
         .said("downloads.hub must be huggingface or modelscope")
@@ -692,7 +692,7 @@ pub(crate) const DOWNLOADS: &[Key] = &[
         .means("Download a model a request names (only with [local] load_on_request on)."),
 ];
 
-/// `[hf]` (S-2.25).
+/// `[hf]`.
 pub(crate) const HF: &[Key] = &[
     Key::new("base_url", Text).means("The Hugging Face address; a mirror may be named."),
     Key::new("cache_dir", Text).means(
@@ -703,7 +703,7 @@ pub(crate) const HF: &[Key] = &[
     ),
 ];
 
-/// `[tools.web_search]` (S-23.8).
+/// `[tools.web_search]`.
 pub(crate) const WEB_SEARCH: &[Key] = &[
     Key::new("provider", OneOf(&["brave"]))
         .said("tools.web_search.provider must be brave")
@@ -731,7 +731,7 @@ pub(crate) const WEB_SEARCH: &[Key] = &[
 pub(crate) const TOOLS: &[Key] = &[Key::new("web_search", Table(WEB_SEARCH))
     .means("The web search for programs. Without this table the search route answers 404.")];
 
-/// `[stt]` (S-23.2).
+/// `[stt]`.
 pub(crate) const STT: &[Key] = &[
     at_least_one("window_seconds")
         .means("Seconds of the latest audio transcribed in each pass."),
@@ -744,14 +744,14 @@ pub(crate) const STT: &[Key] = &[
         .means("Which build of the speech runtime to use on Windows x86-64 and Linux x86-64."),
 ];
 
-/// `[ui]` (S-2.30).
+/// `[ui]`.
 pub(crate) const UI: &[Key] = &[Key::new("favorite_models", TextList)
     .said("ui.favorite_models must be a list of model names")
     .means(
         "Models shown first, marked as favourites and in this order, in the Settings page's model lists and pickers. A name that matches no model is kept and skipped.",
     )];
 
-/// `[workshop]`: accepted with no effect (S-2.32).
+/// `[workshop]`: accepted with no effect.
 pub(crate) const WORKSHOP: &[Key] = &[
     Key::new("bind", Text)
         .unused()

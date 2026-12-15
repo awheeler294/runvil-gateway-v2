@@ -1,6 +1,5 @@
-//! Shared take state tracking finalized text, failures, and final outcomes
-//! (S-23.7). Ported from Vinnie's `stt/api/src/take/state.rs`.
-
+//! Shared take state tracking finalized text, failures, and final outcomes.
+//! Ported from Vinnie's `stt/api/src/take/state.rs`.
 use crate::engine::SpeechDetector;
 use crate::engine::SpeechError;
 use crate::segment::ForcedBoundary;

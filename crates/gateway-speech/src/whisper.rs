@@ -1,4 +1,4 @@
-//! The binding to whisper.cpp, the speech runtime (S-23.4, S-23.5): it opens
+//! The binding to whisper.cpp, the speech runtime: it opens
 //! the downloaded library ([`WhisperLibrary`]) and calls it safely: loading
 //! a speech model ([`WhisperContext`]), one decoding pass over 16 kHz audio
 //! ([`WhisperState`], [`FullParams`]), the Silero voice-activity detector

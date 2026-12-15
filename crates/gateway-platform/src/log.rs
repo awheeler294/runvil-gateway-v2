@@ -1,5 +1,5 @@
-//! The Gateway's own log (C-12.5, S-21.1): `<home>/.runvil/logs/gateway.log`
-//! and standard output, with keys hidden from every line (S-3.15).
+//! The Gateway's own log: `<home>/.runvil/logs/gateway.log`
+//! and standard output, with keys hidden from every line.
 //!
 //! Logging starts only once this launch holds the instance lock (S-1.1
 //! step 3, DECISIONS.md D-105): the previous runs' files are rotated
@@ -10,9 +10,9 @@
 //! `RUST_LOG` sets how much is written; when it is not set, `[server]
 //! log_level` does (E-1.23, [`Level`]); the default is `info`.
 //!
-//! The log routes (S-21.2 to S-21.10) read this folder's logs: `sources`
+//! The log routes read this folder's logs: `sources`
 //! lists them, `read` reads one and `export` packs them all, every line
-//! prepared by `lines` (S-21.8).
+//! prepared by `lines`.
 
 pub(crate) mod cursor;
 pub(crate) mod mask;
@@ -30,7 +30,7 @@ use tracing_subscriber::fmt::MakeWriter;
 use tracing_subscriber::layer::SubscriberExt as _;
 use tracing_subscriber::{Layer as _, Registry, reload};
 
-/// How many previous runs' logs are kept (S-21.1).
+/// How many previous runs' logs are kept.
 pub const KEPT_LOGS: usize = 5;
 
 /// Values hidden from every log line by their exact text, such as the
@@ -56,7 +56,7 @@ impl Secrets {
         }
     }
 
-    /// The values hidden, the Gateway's key among them (S-21.28).
+    /// The values hidden, the Gateway's key among them.
     #[must_use]
     pub fn values(&self) -> Vec<String> {
         self.0
@@ -86,8 +86,8 @@ pub struct Sink {
 }
 
 /// How much the log records once the settings are read: `[server]
-/// log_level` (E-1.23), changed while running (at each apply) unless
-/// `RUST_LOG` decides (C-12.5). Clones share it; one not yet tied to a
+/// log_level`, changed while running (at each apply) unless
+/// `RUST_LOG` decides. Clones share it; one not yet tied to a
 /// subscriber changes nothing.
 #[derive(Clone, Default)]
 pub struct Level(Arc<OnceLock<Reload>>);
@@ -128,7 +128,7 @@ impl Level {
         self.clone()
     }
 
-    /// Whether `RUST_LOG` decides how much is logged (C-12.5).
+    /// Whether `RUST_LOG` decides how much is logged.
     #[must_use]
     pub fn by_environment(&self) -> bool {
         self.0.get().is_some_and(|filter| filter.by_environment)
@@ -214,7 +214,7 @@ impl Sink {
         rust_log: Option<&std::ffi::OsStr>,
     ) -> (impl Subscriber + Send + Sync + 'static, Option<String>) {
         let default = || Targets::new().with_default(LevelFilter::INFO);
-        // Its value is never quoted: it may come from `.env` (S-2.12).
+        // Its value is never quoted: it may come from `.env`.
         let (filter, warning) = match rust_log.map(|value| value.to_str().map(str::trim)) {
             None | Some(Some("")) => (default(), None),
             Some(None) => (
@@ -326,7 +326,7 @@ impl Drop for EventWriter {
 }
 
 /// Whether `RUST_LOG`, as the environment holds it (`rust_log`), decides
-/// how much is logged instead of `[server] log_level` (C-12.5, E-1.23):
+/// how much is logged instead of `[server] log_level`:
 /// whenever it is there at all, whatever it holds (14.4 review). Read the
 /// same way at start, in `GET /admin/config` and when staging.
 #[must_use]
@@ -336,8 +336,7 @@ pub fn set_by_environment(rust_log: Option<&std::ffi::OsStr>) -> bool {
 
 /// The subscriber for a run that only prints its lines (the install
 /// command, S-1.6, S-13.16): each message as a plain line on standard
-/// output, with no time, level or source, at `info`; no file is touched
-/// (OVERNIGHT-DECISIONS.md 169).
+/// output, with no time, level or source, at `info`; no file is touched.
 pub fn plain_lines() -> impl Subscriber + Send + Sync + 'static {
     tracing_subscriber::fmt()
         .with_writer(io::stdout)

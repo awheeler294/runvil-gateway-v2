@@ -93,7 +93,7 @@ model's wording. They are skipped unless both variables are set:
    once.
 2. Make one new folder under `%TEMP%` and download into it only:
    `llama-b12503-bin-win-vulkan-x64.zip` from the official `b12503` release
-   of `ggml-org/llama.cpp`, checked against the digest in PLAN.md before it
+   of `ggml-org/llama.cpp`, checked against the digest in `archive/PLAN.md` before it
    is unpacked, and `Qwen3-1.7B-Q4_K_M.gguf` from `ggml-org/Qwen3-1.7B-GGUF`,
    checked against the SHA-256 Hugging Face publishes for it. Never use the
    real Hugging Face cache or an installed llama.cpp.

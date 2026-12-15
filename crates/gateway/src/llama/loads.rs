@@ -1,33 +1,7 @@
-//! Loading and unloading local models while the Gateway runs: the load
-//! route (S-10.5), the unload route (S-10.8) and load progress (S-10.22).
-//! Its routes are in [`routes`]; llama-server's router routes, which load
-//! and unload the same way, in `router` (S-4.13).
-//!
-//! A load route call finds the model ([`crate::library`], S-9.11), waits
-//! for a load of the same model already running (S-10.4), and answers at
-//! once when the model is ready, unless `reload` asks for a fresh start or
-//! the call's settings would start its model server otherwise (S-10.7,
-//! S-11.3): then it is stopped as an unload without `force` does (refused
-//! with 409 `model_busy` while it answers requests) and loaded again; a
-//! load that then fails leaves it stopped (S-10.6). Otherwise, one
-//! decision at a time across all models, it makes room (S-10.11, S-10.12,
-//! `room`): `plan` works out which other models give way, the least
-//! recently used one that is ready and answering nothing first, for
-//! `[local] max_loaded_models` (0 is no limit) and `co_residency`, with the
-//! call's `keep_loaded`; with none left to unload
-//! the call is refused. The start-up profile's loads are not limited
-//! (S-10.32): they make no room.
-//! Then the model's files are downloaded if needed (S-18) and its model
-//! server started, on a thread of its own ([`super::load`]); a call whose
-//! caller goes away leaves its load running, and the page follows it with
-//! the load progress (OVERNIGHT-DECISIONS.md).
-//!
-//! An unload stops a ready model's server, or cancels its load (S-10.9),
-//! refused while it answers requests unless `force` is given (S-10.10).
-//! An unload through the routes deletes the kept saved conversations
-//! (S-10.20, [`saves`]); idle unload is in [`idle`]. While llama.cpp is updated or switched,
-//! new loads are refused (`gate`, S-13.27). A `chat_template` that
-//! cannot be used refuses a load first of all (S-11.21).
+//! Runtime load/unload/validation coordinator for local models: singleflights
+//! concurrent loads, evicts LRU idle models under `max_loaded_models` and
+//! `co_residency`, downloads missing GGUF files, manages conversation slot
+//! saves ([`saves`]), and enforces `llama.cpp` update/switch load holds.
 
 #[cfg(test)]
 mod fake_slots;
@@ -78,22 +52,22 @@ pub(crate) async fn allowed(model: &crate::settings::LocalModel) -> Result<(), A
         ApiError::new(
             StatusCode::BAD_REQUEST,
             ErrorType::InvalidRequest,
-            "invalid_chat_template",
+            crate::http::error::ErrorCode::InvalidChatTemplate,
             message,
         )
     })
 }
 /// Where downloads go and come from, and the Gateway's own Hugging Face
-/// token (S-18.13).
+/// token.
 pub(crate) struct Hub {
     /// The models folder.
     pub(crate) models_dir: PathBuf,
     /// `[hf] base_url`.
     pub(crate) base_url: String,
-    /// The Gateway's own token, for the sign-in cookie only (S-3.8),
-    /// swapped at apply (S-2.25).
+    /// The Gateway's own token, for the sign-in cookie only,
+    /// swapped at apply.
     pub(crate) own_token: gateway_hf::OwnToken,
-    /// The Gateway's own folder of links to Ollama's files (S-19.12).
+    /// The Gateway's own folder of links to Ollama's files.
     pub(crate) ollama_links: PathBuf,
 }
 
@@ -113,80 +87,84 @@ pub(crate) struct Loads {
     library: Arc<Library>,
     hub: Hub,
     /// The model server program, or why there is none, once start-up has
-    /// looked (S-1.4).
+    /// looked.
     program: watch::Sender<Option<Result<PathBuf, String>>>,
-    /// The llama.cpp job: loads wait for no automatic install (S-13.41).
+    /// The llama.cpp job: loads wait for no automatic install.
     job: crate::llama::manage::Job,
-    /// One room decision at a time (S-10.11).
+    /// One room decision at a time.
     room: Arc<Mutex<()>>,
-    /// The `[local]` loading keys in effect (S-2.23).
+    /// The `[local]` loading keys in effect.
     loading: std::sync::Mutex<crate::settings::Loading>,
-    /// `[local] embedding_model` as written, fixed for the run (S-15.36).
+    /// `[local] embedding_model` as written, fixed for the run.
     embedding_model: std::sync::Mutex<Option<String>>,
 }
 
-/// A load route's answer (S-10.5).
+/// A load route's answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Loaded {
     /// The model's name.
     pub(crate) name: String,
     /// The models unloaded to make room, by their public names.
     pub(crate) evicted: Vec<String>,
-    /// The context its model server runs with (S-10.25).
+    /// The context its model server runs with.
     pub(crate) context: Option<u32>,
-    /// Its load report's warning (S-12.37), or `None`.
+    /// Its load report's warning, or `None`.
     pub(crate) memory_warning: Option<String>,
-    /// Why it runs on the processor (S-13.40), or `None`.
+    /// Why it runs on the processor, or `None`.
     pub(crate) cpu_fallback: Option<&'static str>,
 }
 
 /// An error with `status`, `kind`, `code` and `message`.
-fn error(status: StatusCode, kind: ErrorType, code: &'static str, message: String) -> ApiError {
+fn error(
+    status: StatusCode,
+    kind: ErrorType,
+    code: crate::http::error::ErrorCode,
+    message: String,
+) -> ApiError {
     ApiError::new(status, kind, code, message)
 }
 
-/// 409 `model_busy` for `name` answering `count` requests (S-10.8).
+/// 409 `model_busy` for `name` answering `count` requests.
 fn busy(name: &str, count: usize) -> ApiError {
     error(
         StatusCode::CONFLICT,
         ErrorType::InvalidRequest,
-        "model_busy",
+        crate::http::error::ErrorCode::ModelBusy,
         format!("`{name}` is answering {count} request(s); wait, or unload with force"),
     )
 }
 
-/// 502 `model_load_failed` with `reason` (S-10.28).
+/// 502 `model_load_failed` with `reason`.
 fn load_failed(reason: String) -> ApiError {
     error(
         StatusCode::BAD_GATEWAY,
         ErrorType::Server,
-        "model_load_failed",
+        crate::http::error::ErrorCode::ModelLoadFailed,
         reason,
     )
 }
 
-/// 503 `load_cancelled` for `name` (S-10.9).
+/// 503 `load_cancelled` for `name`.
 fn load_cancelled(name: &str) -> ApiError {
     error(
         StatusCode::SERVICE_UNAVAILABLE,
         ErrorType::Server,
-        "load_cancelled",
+        crate::http::error::ErrorCode::LoadCancelled,
         format!("model \"{name}\": loading was cancelled"),
     )
 }
 
-/// 503 `gateway_stopping`: no load begins once the stop sequence has
-/// (S-1.24, S-8.7).
+/// 503 `gateway_stopping`: no load begins once the stop sequence has.
 fn stopping() -> ApiError {
     error(
         StatusCode::SERVICE_UNAVAILABLE,
         ErrorType::Server,
-        "gateway_stopping",
+        crate::http::error::ErrorCode::GatewayStopping,
         "the Gateway is shutting down".to_owned(),
     )
 }
 
-/// Stops `server` off the async threads (S-1.20).
+/// Stops `server` off the async threads.
 async fn stop(server: Arc<Server>) {
     let stopped = tokio::task::spawn_blocking(move || server.stop()).await;
     if let Err(error) = stopped {
@@ -197,7 +175,7 @@ async fn stop(server: Arc<Server>) {
 impl Loads {
     /// The loads, starting models with `loader`, finding them in `library`
     /// and downloading through `hub`, refused during `job`'s automatic
-    /// install (S-13.41).
+    /// install.
     pub(crate) fn new(
         loader: Arc<Loader>,
         library: Arc<Library>,
@@ -276,13 +254,13 @@ impl Loads {
             Ok(Named::NotFound) => Err(error(
                 StatusCode::NOT_FOUND,
                 ErrorType::InvalidRequest,
-                "model_not_found",
+                crate::http::error::ErrorCode::ModelNotFound,
                 format!("The model `{}` does not exist.", given.unwrap_or_default()),
             )),
             Ok(Named::QuantMissing(missing)) => Err(error(
                 StatusCode::NOT_FOUND,
                 ErrorType::InvalidRequest,
-                "model_not_found",
+                crate::http::error::ErrorCode::ModelNotFound,
                 missing.message(),
             )),
             Ok(Named::NotOne) => Err(ApiError::malformed(
@@ -294,24 +272,24 @@ impl Loads {
                 Err(error(
                     StatusCode::INTERNAL_SERVER_ERROR,
                     ErrorType::Server,
-                    "blocking_task_failed",
+                    crate::http::error::ErrorCode::BlockingTaskFailed,
                     message,
                 ))
             }
         }
     }
 
-    /// `name` as a caller is shown it (S-3.9).
+    /// `name` as a caller is shown it.
     pub(crate) fn shown(&self, name: &str, paths: bool) -> String {
         self.library.shown(name, paths)
     }
 
-    /// Loads the model `given` names (S-10.5) with the settings in effect
-    /// (S-10.6); `reload` starts a ready one again (S-10.7); a download
-    /// uses `whose` Hugging Face token (S-3.8, S-10.30, S-18.13). Calls
+    /// Loads the model `given` names with the settings in effect;
+    /// `reload` starts a ready one again; a download
+    /// uses `whose` Hugging Face token. Calls
     /// `began` once this very call has begun the load (not when it waits
     /// on another caller's, S-1.19).
-    pub(crate) async fn load_noting(
+    pub(in crate::llama) async fn load_noting(
         self: &Arc<Self>,
         given: &str,
         (reload, whose): (bool, Whose),
@@ -323,9 +301,9 @@ impl Loads {
 
     /// [`Self::load_noting`] for the load route call numbered `call`, if
     /// any, with `keep_loaded` (S-10.12; a request that loads counts as
-    /// keeping the others, S-10.2): the calls that began after it do not count (S-10.6), and a
+    /// keeping the others, S-10.2): the calls that began after it do not count, and a
     /// ready model the call's settings would start otherwise is started
-    /// again (S-10.7).
+    /// again.
     async fn load_as(
         self: &Arc<Self>,
         given: &str,
@@ -335,10 +313,10 @@ impl Loads {
     ) -> Result<Loaded, ApiError> {
         let models = &self.loader.models;
         let Target { name, model, .. } = self.find(Some(given)).await?;
-        // With what load route calls left behind (S-10.6).
+        // With what load route calls left behind.
         let model = models.in_effect_for(&name, model, call);
         // Before anything is stopped, unloaded or started, and before the
-        // model's state changes (S-11.21).
+        // model's state changes.
         allowed(&model).await?;
         self.refused()?; // S-13.27
         crate::llama::load::notice_if_exited(models, &name); // S-1.17
@@ -356,22 +334,21 @@ impl Loads {
         loop {
             let room = self.room.lock().await;
             // Checked under the lock an update or switch waits for before
-            // it unloads every model (S-13.27).
+            // it unloads every model.
             self.refused()?;
-            // A call an unload ended stops here (the conductor's ruling).
+            // A call an unload ended stops here.
             if call.is_some_and(|number| models.call_cancelled(&name, number)) {
                 return Err(load_cancelled(&name));
             }
             let state = models.state(&name).map(|(state, _)| state);
             match state {
-                // A load of this model is running: wait for it (S-10.4).
+                // A load of this model is running: wait for it.
                 Some(State::Loading | State::Downloading) => {
                     drop(room);
                     self.wait_for_load(&name, &mut changes).await;
                     continue;
                 }
-                // Left running unless the call would start it otherwise
-                // (S-10.7, S-11.3).
+                // Left running unless the call would start it otherwise.
                 Some(State::Ready)
                     if !reload && (call.is_none() || !models.runs_otherwise(&name, &model)) =>
                 {
@@ -385,7 +362,7 @@ impl Loads {
                         evicted,
                     });
                 }
-                // Started again, keeping a processor fallback (S-13.39).
+                // Started again, keeping a processor fallback.
                 Some(State::Ready) => match models.unload_keeping_fallback(&name) {
                     Unload::Busy(count) => return Err(busy(&name, count)),
                     Unload::Stop(server) => stop(server).await,
@@ -394,8 +371,8 @@ impl Loads {
                 _ => {}
             }
             // Its files are looked for under the lock, so a load that
-            // waited behind a removal (S-19.24) fetches them again.
-            // A load failing here forgets a kept fallback (S-13.39).
+            // waited behind a removal fetches them again.
+            // A load failing here forgets a kept fallback.
             let mut target =
                 (self.find(Some(given)).await).inspect_err(|_| models.forget_fallback(&name))?;
             target.model = models.in_effect_for(&name, target.model, call);
@@ -406,7 +383,7 @@ impl Loads {
             // A waiter's fresh load never begins in a stopping Gateway.
             self.not_stopping()?;
             // Checked and begun at once: the start-up profile may begin it
-            // meanwhile (S-10.4). From here it reads `loading` (S-10.1).
+            // meanwhile. From here it reads `loading`.
             let Some(mine) = models.begin_for(&name, State::Loading, call, starter(call)) else {
                 return Err(load_cancelled(&name)); // ended by an unload
             };
@@ -417,20 +394,20 @@ impl Loads {
             }
             began();
             // In S-10.5's order: room is made, then the files are looked
-            // for (S-1.7).
+            // for.
             let made = self.make_room(&name, keep_loaded, &mut evicted).await;
             if models.is_cancelled(&name) {
                 models.cancelled(&name, false);
                 return Err(load_cancelled(&name));
             }
             if let Err(refused) = made {
-                // Back to `unloaded` (S-10.11).
+                // Back to `unloaded`.
                 models.cancelled(&name, false);
                 return Err(refused);
             }
             self.check_files(&target)?;
             // A link's copy is checked against its pin, and fetched again
-            // when it no longer matches (S-18.37).
+            // when it no longer matches.
             if target.needs_download() {
                 models.downloading(&name);
             }
@@ -455,8 +432,8 @@ impl Loads {
         }
     }
 
-    /// Unloads the model `given` names (S-10.8), cancelling its load
-    /// (S-10.9); its name and whether a running model server was stopped,
+    /// Unloads the model `given` names, cancelling its load;
+    /// its name and whether a running model server was stopped,
     /// a half-started one included.
     pub(crate) async fn unload(
         &self,
@@ -466,16 +443,16 @@ impl Loads {
         let name = self.find(Some(given)).await?.name;
         let stopped = self.unload_known(&name, force).await?;
         // Whether or not it was running, and whichever model the kept save
-        // belongs to (S-10.20).
+        // belongs to.
         self.loader.saves.delete();
         Ok((name, stopped))
     }
 
     /// The load progress of the model `given` names, or with no name the
-    /// only one known (S-10.22): its name and progress; a model never
+    /// only one known: its name and progress; a model never
     /// loaded has none. A name the states know is answered without reading
     /// the disk.
-    pub(crate) async fn progress(
+    pub(in crate::llama) async fn progress(
         &self,
         given: Option<&str>,
     ) -> Result<(String, Option<LoadProgress>), ApiError> {
@@ -512,7 +489,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::Map;
 use serde_json::Value;
-/// A load body (S-10.5), for the OpenAPI document only: [`parse`] and
+/// A load body, for the OpenAPI document only: [`parse`] and
 /// [`settings`] read the body themselves, so their refusals keep the
 /// spec's words.
 #[derive(Deserialize, JsonSchema)]
@@ -524,51 +501,51 @@ use serde_json::Value;
     )
 )]
 #[schemars(description = "The model to load (S-10.5), and its load settings for this load.")]
-pub(crate) struct LoadRequest {
+pub(in crate::llama) struct LoadRequest {
     /// The model's name, as list_library gives it.
-    pub(crate) model: String,
+    pub(in crate::llama) model: String,
     /// Load it afresh even when it is loaded.
     #[serde(default)]
-    pub(crate) reload: bool,
+    pub(in crate::llama) reload: bool,
     /// Read and ignored by this version.
     #[serde(default)]
-    pub(crate) keep_loaded: bool,
+    pub(in crate::llama) keep_loaded: bool,
     /// Read and ignored by this version.
     #[serde(default)]
-    pub(crate) allow_partial_fit: bool,
+    pub(in crate::llama) allow_partial_fit: bool,
     /// Layers on the graphics card for this load, whatever the model's
     /// settings say: "auto", null or left out to let the Gateway fit them,
     /// -1 to leave them to llama.cpp, or a whole number from 0 to
     /// 2147483647 (text holding one is read too).
     #[serde(default)]
-    pub(crate) gpu_layers: Option<Layers>,
+    pub(in crate::llama) gpu_layers: Option<Layers>,
     /// Memory format of the conversation memory's keys: f16, bf16, q8_0,
     /// q4_0, q4_1, q5_0, q5_1, iq4_nl or f32 (other text is not passed).
     #[serde(default)]
-    pub(crate) cache_type_k: Option<String>,
+    pub(in crate::llama) cache_type_k: Option<String>,
     /// Memory format of the conversation memory's values, as cache_type_k.
     #[serde(default)]
-    pub(crate) cache_type_v: Option<String>,
+    pub(in crate::llama) cache_type_v: Option<String>,
     /// Batch size, 1 to 65536.
     #[serde(default)]
-    pub(crate) n_batch: Option<u32>,
+    pub(in crate::llama) n_batch: Option<u32>,
     /// Micro-batch size, 1 to 65536.
     #[serde(default)]
-    pub(crate) n_ubatch: Option<u32>,
+    pub(in crate::llama) n_ubatch: Option<u32>,
     /// Conversation checkpoints, 0 (off) to 256.
     #[serde(default)]
-    pub(crate) ctx_checkpoints: Option<u32>,
+    pub(in crate::llama) ctx_checkpoints: Option<u32>,
     /// Prompt cache size in MiB: -1 (no limit), 0 (off) or up to 1048576.
     #[serde(default)]
-    pub(crate) cache_ram: Option<i64>,
+    pub(in crate::llama) cache_ram: Option<i64>,
     /// How the model file is held in memory: auto, none, mmap, mlock,
     /// mmap-mlock or direct-io.
     #[serde(default)]
-    pub(crate) memory_mapping: Option<String>,
+    pub(in crate::llama) memory_mapping: Option<String>,
     /// A chat template as text, at most 524,288 bytes, used in place of
     /// the model's own; blank means not set.
     #[serde(default)]
-    pub(crate) chat_template: Option<String>,
+    pub(in crate::llama) chat_template: Option<String>,
 }
 
 /// `gpu_layers` on the load route, for the OpenAPI document only.
@@ -588,7 +565,7 @@ pub(crate) enum Layers {
     Text(String),
 }
 
-/// An unload body (S-10.8), for the OpenAPI document only, as
+/// An unload body, for the OpenAPI document only, as
 /// [`LoadRequest`].
 #[derive(Deserialize, JsonSchema)]
 #[cfg_attr(
@@ -599,15 +576,15 @@ pub(crate) enum Layers {
     )
 )]
 #[schemars(description = "The model to unload (S-10.8).")]
-pub(crate) struct UnloadRequest {
+pub(in crate::llama) struct UnloadRequest {
     /// The model's name.
-    pub(crate) model: String,
+    pub(in crate::llama) model: String,
     /// Unload it even while chats are using it.
     #[serde(default)]
-    pub(crate) force: bool,
+    pub(in crate::llama) force: bool,
 }
 
-/// A load or unload body (S-10.5, S-10.8): its `model`, and each of
+/// A load or unload body: its `model`, and each of
 /// `flags` (`true` or `false`, `false` when left out). Other fields are
 /// ignored.
 pub(crate) fn parse(bytes: &[u8], flags: &[&str]) -> Result<(String, Vec<bool>), ApiError> {
@@ -649,7 +626,7 @@ pub(crate) fn read(bytes: &[u8], flags: &[&str]) -> Result<Body, ApiError> {
 /// The load settings a load route call gives, as read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Call {
-    /// The layers it decides (S-11.7).
+    /// The layers it decides.
     pub(crate) layers: GpuLayers,
     /// The other settings it sets; `None` when it sets none.
     pub(crate) given: Option<Given>,
@@ -659,7 +636,7 @@ pub(crate) struct Call {
 
 impl Call {
     /// The layers and settings, once the template given has been checked
-    /// by S-11.20 on a blocking task (S-11.21); else 400
+    /// by S-11.20 on a blocking task; else 400
     /// `invalid_load_settings` with every problem, joined by `; `.
     async fn checked(self) -> Result<(GpuLayers, Option<Given>), ApiError> {
         let mut problems = self.problems;
@@ -686,21 +663,21 @@ impl Call {
             Err(ApiError::new(
                 StatusCode::BAD_REQUEST,
                 ErrorType::InvalidRequest,
-                "invalid_load_settings",
+                crate::http::error::ErrorCode::InvalidLoadSettings,
                 problems.join("; "),
             ))
         }
     }
 }
 
-/// The text `gpu_layers` must be on the load route (S-11.7).
+/// The text `gpu_layers` must be on the load route.
 const LAYERS: &str = "`gpu_layers` must be \"auto\" or a whole number from -1 to 2147483647";
 
-/// `memory_mapping`'s values (S-11.2).
+/// `memory_mapping`'s values.
 const MAPPINGS: [&str; 6] = ["auto", "none", "mmap", "mlock", "mmap-mlock", "direct-io"];
 
 /// The load settings `object`, a load body, gives. A setting that is
-/// `null` is not given, nor is a blank `chat_template` (S-11.18).
+/// `null` is not given, nor is a blank `chat_template`.
 pub(crate) fn settings(object: &Map<String, Value>) -> Call {
     let mut problems = Vec::new();
     let field = |key: &str| object.get(key).filter(|value| !value.is_null());
@@ -785,7 +762,7 @@ pub(crate) fn settings(object: &Map<String, Value>) -> Call {
     }
 }
 
-/// `gpu_layers` as the load route reads it (S-11.7, S-10.29): left out,
+/// `gpu_layers` as the load route reads it: left out,
 /// `null` or `"auto"` is fitting; else a whole number read loosely
 /// ([`loose`]) from -1 to 2147483647.
 fn layers(value: Option<&Value>) -> Result<GpuLayers, String> {
@@ -856,16 +833,16 @@ fn loose(text: &str) -> Option<i64> {
 }
 
 impl Loads {
-    /// The load route's load (S-10.5) of the model `given` names, with
+    /// The load route's load of the model `given` names, with
     /// `call`'s settings: in S-10.5's order, the model is found, then the
     /// settings are checked (400 `invalid_load_settings`, S-11.2, with a
     /// template that cannot be used among the problems, S-11.21), before
     /// anything is stopped, loaded or remembered. Then they are kept for
-    /// the model's later loads (S-10.6) and it is loaded with them, on a
+    /// the model's later loads and it is loaded with them, on a
     /// task of its own, so a call whose caller goes away still ends and is
     /// dropped if it fails. Calls for one model load in the order they
     /// began. `keep_loaded` is S-10.12's ask.
-    pub(crate) async fn load_calling(
+    pub(in crate::llama) async fn load_calling(
         self: &Arc<Self>,
         given: &str,
         (reload, whose): (bool, Whose),
@@ -880,7 +857,7 @@ impl Loads {
         let loading = tokio::spawn(async move {
             let models = &loads.loader.models;
             // An earlier call for this model ends first, so this one loads
-            // with what it leaves behind (S-10.4, S-10.6).
+            // with what it leaves behind.
             // An unload ends it while it waits.
             let mut changes = models.changes();
             loop {
@@ -923,13 +900,13 @@ use gateway_hf::check_pinned_path as check_path;
 use gateway_platform::Task;
 use std::path::Path;
 use tokio::sync::oneshot;
-/// 400 `hf_token_rejected` (S-17.7): Hugging Face refused the token, and
+/// 400 `hf_token_rejected`: Hugging Face refused the token, and
 /// the read without it failed too.
 pub(crate) fn token_rejected() -> ApiError {
     ApiError::new(
         StatusCode::BAD_REQUEST,
         ErrorType::InvalidRequest,
-        "hf_token_rejected",
+        crate::http::error::ErrorCode::HfTokenRejected,
         TOKEN_REJECTED.to_owned(),
     )
 }
@@ -981,7 +958,7 @@ impl Loads {
             },
             (Some(file), Source::File) if model.sha256.is_some() => {
                 let pin = model.sha256.as_deref().unwrap_or_default();
-                // An unload stops the check at once (S-18.2).
+                // An unload stops the check at once.
                 let stop = || self.loader.models.is_cancelled(name);
                 match check_path(file, &model.source, pin, &stop) {
                     Ok(()) => Ok((file.clone(), target.projector.clone(), None)),
@@ -1002,7 +979,7 @@ impl Loads {
 
 impl Loads {
     /// The refusal of a load whose files cannot be had: a file on this
-    /// computer that is missing (S-1.7, `failed`).
+    /// computer that is missing.
     pub(crate) fn check_files(&self, target: &Target) -> Result<(), ApiError> {
         let name = &target.name;
         match (&target.source, &target.file) {
@@ -1012,7 +989,7 @@ impl Loads {
                 Err(ApiError::new(
                     StatusCode::BAD_REQUEST,
                     ErrorType::InvalidRequest,
-                    "model_file_missing",
+                    crate::http::error::ErrorCode::ModelFileMissing,
                     reason,
                 ))
             }
@@ -1049,7 +1026,7 @@ impl Loads {
 
     /// [`Loads::run`]'s work, on its thread.
     fn blocking_load(&self, target: &Target, program: &Path, whose: &Whose) -> Outcome {
-        // A version the download manager writes (S-18.21).
+        // A version the download manager writes.
         if let Source::Hub(source) = &target.source
             && let Some(reason) = self.loader.jobs.refuses_load(&self.hub.models_dir, source)
         {
@@ -1084,7 +1061,7 @@ pub(crate) fn updating() -> ApiError {
     ApiError::new(
         StatusCode::SERVICE_UNAVAILABLE,
         ErrorType::Server,
-        "model_busy",
+        crate::http::error::ErrorCode::ModelBusy,
         UPDATING,
     )
     .retry_after()
@@ -1100,7 +1077,7 @@ impl Loads {
         }
     }
 
-    /// The requests in progress on every local model (S-13.25).
+    /// The requests in progress on every local model.
     pub(crate) fn answering(&self) -> usize {
         self.loader.models.answering()
     }
@@ -1109,7 +1086,7 @@ impl Loads {
     /// S-13.33), cutting off replies when `force`, else refused with
     /// `model_busy` at a model answering requests; whether a model server
     /// was stopped. Called once the job refuses loads: a load past that
-    /// check holds the room lock until it has begun (S-10.11), so after
+    /// check holds the room lock until it has begun, so after
     /// waiting for the lock every load has either begun, and is cancelled
     /// here, or will be refused.
     pub(crate) async fn unload_all(&self, force: bool) -> Result<bool, ApiError> {
@@ -1121,8 +1098,8 @@ impl Loads {
         Ok(stopped)
     }
 
-    /// Unloads the known model `name` (S-10.8), cancelling its load
-    /// (S-10.9); whether a running model server was stopped, a
+    /// Unloads the known model `name`, cancelling its load;
+    /// whether a running model server was stopped, a
     /// half-started one included.
     pub(crate) async fn unload_known(&self, name: &str, force: bool) -> Result<bool, ApiError> {
         let models = &self.loader.models;
@@ -1163,10 +1140,10 @@ use tokio::sync::OwnedMutexGuard;
 const TRIES: usize = 3;
 
 impl Loads {
-    /// Unloads the model named exactly `name`, not forced (S-19.24), and
+    /// Unloads the model named exactly `name`, not forced, and
     /// holds back every new load until the guard is dropped, the start-up
     /// profile's included; refused with 409 `model_busy` while it answers
-    /// requests (S-10.28), while it waits for its start-up load (which
+    /// requests, while it waits for its start-up load (which
     /// would fetch its files again at once), or when it is loaded again
     /// each time it is unloaded.
     pub(crate) async fn unloaded_and_held(
@@ -1175,14 +1152,14 @@ impl Loads {
     ) -> Result<OwnedMutexGuard<()>, ApiError> {
         for _ in 0..TRIES {
             self.unload(name, false).await?;
-            // Loads begin only under this lock (S-10.11).
+            // Loads begin only under this lock.
             let room = Arc::clone(&self.room).lock_owned().await;
             let found = self.loader.models.find(name);
             if found.as_ref().is_some_and(|found| found.waiting) {
                 return Err(error(
                     StatusCode::CONFLICT,
                     ErrorType::InvalidRequest,
-                    "model_busy",
+                    crate::http::error::ErrorCode::ModelBusy,
                     format!(
                         "`{name}` is waiting for its start-up load; try again once it has loaded"
                     ),
@@ -1199,25 +1176,25 @@ impl Loads {
         Err(error(
             StatusCode::CONFLICT,
             ErrorType::InvalidRequest,
-            "model_busy",
+            crate::http::error::ErrorCode::ModelBusy,
             format!("`{name}` was loaded again while it was being removed; try again"),
         ))
     }
 
     /// Holds back every new load, the start-up profile's included, until
-    /// the guard is dropped, while the Gateway's own caches are cleared
-    /// (S-19.38): no model server begins to use a file meanwhile. Loads
+    /// the guard is dropped, while the Gateway's own caches are cleared:
+    /// no model server begins to use a file meanwhile. Loads
     /// already begun go on; Clear keeps what they use.
     pub(crate) async fn held(&self) -> OwnedMutexGuard<()> {
         Arc::clone(&self.room).lock_owned().await
     }
 
-    /// The start-up profile's load of `name` begins in `first` (S-1.2),
-    /// under the same lock as the load routes' (S-10.11), so it never
+    /// The start-up profile's load of `name` begins in `first`,
+    /// under the same lock as the load routes', so it never
     /// begins while a model's files are removed; whether it began (a load
     /// route may have begun or ended one first, S-10.4). Waits for that
     /// lock, so it is called off the async threads. While llama.cpp is
-    /// updated or switched it does not begin (S-13.27): the model is left
+    /// updated or switched it does not begin: the model is left
     /// `unloaded`, no longer waiting for its turn.
     pub(crate) fn begin_start_up(&self, name: &str, first: State) -> bool {
         let _room = self.room.blocking_lock();
@@ -1249,12 +1226,12 @@ use crate::llama::help::Help;
 /// S-13.41's words for a load during the automatic install.
 pub(crate) const INSTALLING: &str = "llama.cpp is being installed; try again shortly";
 
-/// The answer to a load during the automatic install (S-13.41, C-11.3).
+/// The answer to a load during the automatic install.
 pub(crate) fn installing() -> ApiError {
     ApiError::new(
         StatusCode::SERVICE_UNAVAILABLE,
         ErrorType::Server,
-        "model_provisioning",
+        crate::http::error::ErrorCode::ModelProvisioning,
         INSTALLING.to_owned(),
     )
     .retry_after()
@@ -1265,7 +1242,7 @@ pub(crate) fn installing() -> ApiError {
 pub(crate) enum NoProgram {
     /// The automatic install is running.
     Installing,
-    /// There is none: the reason (S-1.4).
+    /// There is none: the reason.
     Missing(String),
 }
 
@@ -1273,7 +1250,7 @@ impl Loads {
     /// The help of the model server program in use, read as loads read it
     /// (S-11.13: once per program file, 10-second limit), on a thread that
     /// may block; unread when start-up has found no program or has not yet
-    /// looked (S-11.14). Never waits for start-up or an install.
+    /// looked. Never waits for start-up or an install.
     pub(crate) async fn help_now(&self) -> Arc<Help> {
         let Some(Ok(program)) = self.program.borrow().clone() else {
             return Arc::new(Help::unread());
@@ -1288,14 +1265,14 @@ impl Loads {
         .unwrap_or_else(|_| Arc::new(Help::unread()))
     }
 
-    /// Whether the automatic llama.cpp install is running (S-13.41).
+    /// Whether the automatic llama.cpp install is running.
     pub(crate) fn installing(&self) -> bool {
         self.job.automatic_install_running()
     }
 
     /// The model server program once start-up has looked for it, or why a
-    /// load gets none (S-1.4, S-13.41).
-    pub(crate) async fn program(&self) -> Result<PathBuf, NoProgram> {
+    /// load gets none.
+    pub(in crate::llama) async fn program(&self) -> Result<PathBuf, NoProgram> {
         let mut found = self.program.subscribe();
         let mut job = self.job.changes();
         loop {
@@ -1320,8 +1297,7 @@ impl Loads {
 use crate::llama::server::Limits;
 use std::time::Duration;
 impl Loads {
-    /// Takes the load time limits `stall` and `max` from the next load on
-    /// (S-1.11, S-2.9).
+    /// Takes the load time limits `stall` and `max` from the next load on.
     pub(crate) fn set_load_limits(&self, stall: Duration, max: Duration) {
         *self
             .loader
@@ -1340,8 +1316,8 @@ impl Loads {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = hold;
     }
 
-    /// Unloads `name`, removed by an apply, once it answers nothing
-    /// (S-10.27), then forgets it; stops when an apply adds it back or the
+    /// Unloads `name`, removed by an apply, once it answers nothing,
+    /// then forgets it; stops when an apply adds it back or the
     /// Gateway stops.
     pub(crate) async fn unload_removed(&self, name: &str) {
         let models = &self.loader.models;
@@ -1378,9 +1354,9 @@ impl Loads {
 }
 
 impl Loads {
-    /// Loads `name` for a request (S-1.17, S-10.2), by the rules of any
-    /// load (S-10.5), as asking to keep the other models (S-10.2): it
-    /// joins a load of `name` already running (S-10.4) and starts a fresh
+    /// Loads `name` for a request, by the rules of any
+    /// load, as asking to keep the other models: it
+    /// joins a load of `name` already running and starts a fresh
     /// one if that fails.
     pub(crate) async fn start_for_request(self: &Arc<Self>, name: &str) -> Result<(), ApiError> {
         let turn = Arc::new(Turn::default());
@@ -1409,9 +1385,9 @@ impl Loads {
         })
     }
 
-    /// Whether loading `name` for a request would download files (S-18),
-    /// so that a streamed request is not turned into an early stream
-    /// (S-8.2): its model is downloading already, or its files are not on
+    /// Whether loading `name` for a request would download files,
+    /// so that a streamed request is not turned into an early stream:
+    /// its model is downloading already, or its files are not on
     /// the computer. A model that cannot be found is not (its load answers).
     pub(crate) async fn would_download(&self, name: &str) -> bool {
         if self.loader.models.state(name).map(|(state, _)| state) == Some(State::Downloading) {
@@ -1483,7 +1459,7 @@ impl Loads {
         );
         // An apply that changes keeping, the idle time or `load_on_request`
         // deletes the kept save when afterwards keeping is off, the idle
-        // time is 0 or requests load nothing (S-10.20).
+        // time is 0 or requests load nothing.
         let changed = before.idle_unload_save_slots != loading.idle_unload_save_slots
             || before.idle_unload_seconds != loading.idle_unload_seconds
             || before.load_on_request != loading.load_on_request;
@@ -1507,15 +1483,17 @@ impl Loads {
 use self::idle::Refusal;
 use self::idle::Rules;
 use self::idle::would_unload;
-use self::routes::ok;
-use crate::http::Gate;
 use crate::library::Checked;
 use crate::library::hide::hide_paths;
 use crate::library::hide::public_name;
-use axum::response::Response;
-use futures_util::future::BoxFuture;
 use serde::Serialize;
-/// A validate body (S-9.20), for the OpenAPI document only: the route reads
+
+/// Narrow online-provider lookup decoupling local model load/validation
+/// orchestration from `AppState` and `chat::Relay`.
+pub(crate) trait ProviderLookup {
+    fn has_online_model(&self, name: &str) -> bool;
+}
+/// A validate body, for the OpenAPI document only: the route reads
 /// the body itself.
 #[derive(Deserialize, JsonSchema)]
 #[expect(
@@ -1523,21 +1501,21 @@ use serde::Serialize;
     reason = "for the OpenAPI document only: the route reads the body itself"
 )]
 #[schemars(description = "The model to check (S-9.20).")]
-pub(crate) struct ValidateRequest {
+pub(in crate::llama) struct ValidateRequest {
     /// The model's name, as list_library gives it.
-    pub(crate) model: String,
-    /// Count the load as keeping the other models (S-10.12).
+    pub(in crate::llama) model: String,
+    /// Count the load as keeping the other models.
     #[serde(default)]
-    pub(crate) keep_loaded: bool,
+    pub(in crate::llama) keep_loaded: bool,
     /// Read and ignored by this version.
     #[serde(default)]
-    pub(crate) allow_partial_fit: bool,
+    pub(in crate::llama) allow_partial_fit: bool,
     /// Give the model's built-in chat template in the answer.
     #[serde(default)]
-    pub(crate) return_chat_template: bool,
+    pub(in crate::llama) return_chat_template: bool,
 }
 
-/// `POST /admin/validate-model`'s answer (S-9.21).
+/// `POST /admin/validate-model`'s answer.
 #[derive(Debug, Serialize, JsonSchema)]
 #[expect(
     clippy::struct_excessive_bools,
@@ -1583,7 +1561,7 @@ pub(crate) struct Validated {
 }
 
 impl Loads {
-    /// The answer for the local model `given` names (S-9.20, S-9.21);
+    /// The answer for the local model `given` names;
     /// `keep_loaded` and `template` as the body gives them. `paths`: the
     /// caller may see paths (the sign-in cookie).
     async fn validate(
@@ -1595,9 +1573,19 @@ impl Loads {
         let target = self.find(Some(given)).await?;
         let facts = match self.library.validate_facts(&target, template).await {
             Checked::Facts(facts) => facts,
-            Checked::NotGguf => return Err(unusable("not_gguf", "is not a GGUF file", &target)),
+            Checked::NotGguf => {
+                return Err(unusable(
+                    crate::http::error::ErrorCode::NotGguf,
+                    "is not a GGUF file",
+                    &target,
+                ));
+            }
             Checked::Unreadable => {
-                return Err(unusable("model_unreadable", "cannot be read", &target));
+                return Err(unusable(
+                    crate::http::error::ErrorCode::ModelUnreadable,
+                    "cannot be read",
+                    &target,
+                ));
             }
         };
         if let (Source::File, None) = (&target.source, &target.file) {
@@ -1608,7 +1596,7 @@ impl Loads {
             return Err(error(
                 StatusCode::BAD_REQUEST,
                 ErrorType::InvalidRequest,
-                "model_file_missing",
+                crate::http::error::ErrorCode::ModelFileMissing,
                 if paths { reason } else { hide_paths(&reason) },
             ));
         }
@@ -1653,51 +1641,36 @@ impl Loads {
             busy,
         })
     }
+    pub(in crate::llama) async fn validate_local(
+        &self,
+        model: &str,
+        providers: &impl ProviderLookup,
+        flags: (bool, bool),
+        paths: bool,
+    ) -> Result<Validated, ApiError> {
+        let alias = self.library.alias_model(model);
+        let online = |name: &str| providers.has_online_model(name);
+        if online(model) || alias.as_deref().is_some_and(online) {
+            return Err(ApiError::new(
+                StatusCode::BAD_REQUEST,
+                ErrorType::InvalidRequest,
+                crate::http::error::ErrorCode::ModelNotLocal,
+                format!("`{model}` is an online model; there is nothing to load"),
+            ));
+        }
+        self.validate(model, flags, paths).await
+    }
 }
 
 /// The 400 for a model file that is not usable, naming the model as
 /// shown, never its path.
-fn unusable(code: &'static str, what: &str, target: &Target) -> ApiError {
+fn unusable(code: crate::http::error::ErrorCode, what: &str, target: &Target) -> ApiError {
     error(
         StatusCode::BAD_REQUEST,
         ErrorType::InvalidRequest,
         code,
         format!("The file of `{}` {what}.", public_name(&target.name)),
     )
-}
-
-/// `POST /admin/validate-model` (S-9.20).
-pub(crate) fn validate_model(
-    gate: Arc<Gate>,
-    request: axum::extract::Request,
-) -> BoxFuture<'static, Response> {
-    Box::pin(async move {
-        let validated = async {
-            let (bytes, cookie) = self::routes::read(request).await?;
-            let (model, flags, _) = self::read(
-                &bytes,
-                &["keep_loaded", "allow_partial_fit", "return_chat_template"],
-            )?;
-            let alias = gate.library.alias_model(&model);
-            let online = |name: &str| gate.chat.providers.has(name);
-            if online(&model) || alias.as_deref().is_some_and(online) {
-                return Err(ApiError::new(
-                    StatusCode::BAD_REQUEST,
-                    ErrorType::InvalidRequest,
-                    "model_not_local",
-                    format!("`{model}` is an online model; there is nothing to load"),
-                ));
-            }
-            let flag = |at: usize| flags.get(at).copied().unwrap_or_default();
-            gate.loads
-                .validate(&model, (flag(0), flag(2)), cookie)
-                .await
-        };
-        match validated.await {
-            Ok(body) => ok(&body),
-            Err(error) => error.into_response(),
-        }
-    })
 }
 
 #[cfg(test)]
@@ -2038,7 +2011,7 @@ mod provisioning_inline_tests {
         assert_eq!(error.status(), StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(error.code(), "model_provisioning");
         assert_eq!(error.object()["message"], INSTALLING);
-        // A failed install: loads fail with its reason (S-1.4).
+        // A failed install: loads fail with its reason.
         job(&loads).fail("The automatic llama.cpp install failed.", "no build");
         loads.program_found(Err("no program because".to_owned()));
         assert_eq!(

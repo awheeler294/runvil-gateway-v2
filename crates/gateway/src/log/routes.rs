@@ -1,11 +1,11 @@
-//! The log routes (S-21.2 to S-21.10): `GET /admin/logs/sources`,
+//! The log routes: `GET /admin/logs/sources`,
 //! `GET /admin/logs` and `GET /admin/logs/export`, for this computer only
-//! and for the Settings page's sign-in cookie only (S-21.2), never the key
+//! and for the Settings page's sign-in cookie only, never the key
 //! alone. The file work runs off the request threads within its time
 //! limit: 10 seconds to list or read, 60 to export. Paths are shown as
-//! they are (S-21.2); every line has keys hidden (S-21.8, S-21.28).
+//! they are; every line has keys hidden.
 
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::error::ApiError;
 use crate::http::error::ErrorType;
 use crate::http::error::json;
@@ -36,10 +36,10 @@ use gateway_secrets::query_value;
 use linkme::distributed_slice;
 use std::sync::Arc;
 use std::time::Duration;
-/// How many lines a read gives when `lines` is left out (S-21.6).
+/// How many lines a read gives when `lines` is left out.
 pub(crate) const DEFAULT_LINES: usize = 1000;
 
-/// The most lines a read gives (S-21.6).
+/// The most lines a read gives.
 pub(crate) const MAX_LINES: usize = 2000;
 
 #[distributed_slice(ROUTES)]
@@ -177,8 +177,8 @@ fn ok_json(value: &impl serde::Serialize) -> Response {
     )
 }
 
-/// `GET /admin/logs/sources` (S-21.5).
-fn sources(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/logs/sources`.
+fn sources(gate: Arc<AppState>, _: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         match gate.logs.list_within().await {
             Ok(listed) => ok_json(&listed),
@@ -189,12 +189,12 @@ fn sources(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
     })
 }
 
-/// `GET /admin/logs` (S-21.6, S-21.7, S-21.9).
+/// `GET /admin/logs`.
 #[expect(
     clippy::needless_pass_by_value,
     reason = "the registry's handlers take the request by value"
 )]
-fn read_log(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn read_log(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let query = request.uri().query().unwrap_or_default().to_owned();
     Box::pin(async move {
         let wanted = match query_value(&query, "lines") {
@@ -220,7 +220,7 @@ fn read_log(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
             Ok(None) => ApiError::new(
                 StatusCode::NOT_FOUND,
                 ErrorType::InvalidRequest,
-                "log_source_not_found",
+                crate::http::error::ErrorCode::LogSourceNotFound,
                 "Unknown log source.",
             )
             .into_response(),
@@ -231,17 +231,17 @@ fn read_log(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     })
 }
 
-/// `GET /admin/logs/export` (S-21.10). Once an export starts, its worker
+/// `GET /admin/logs/export`. Once an export starts, its worker
 /// holds the single-export guard until it finishes, even when an earlier
 /// request timed out waiting for it.
-fn export_logs(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+fn export_logs(gate: Arc<AppState>, _: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         match gate.logs.export_within().await {
             Ok(bytes) => zip_answer(bytes),
             Err(error) if error.is_log_export_busy() => ApiError::new(
                 StatusCode::TOO_MANY_REQUESTS,
                 ErrorType::RateLimit,
-                "log_export_running",
+                crate::http::error::ErrorCode::LogExportRunning,
                 "A log export is already running. Wait for it to finish and try again.",
             )
             .into_response(),
@@ -256,7 +256,7 @@ fn failed(reason: &str) -> Response {
     ApiError::new(
         StatusCode::INTERNAL_SERVER_ERROR,
         ErrorType::Server,
-        "log_export_failed",
+        crate::http::error::ErrorCode::LogExportFailed,
         "The log export could not be built.",
     )
     .into_response()
@@ -288,6 +288,7 @@ use crate::http::registry::operation::piece;
 use crate::log::monitor::Entry;
 use crate::log::monitor::Full;
 use crate::log::monitor::Monitor;
+use crate::log::monitor::OutcomeSnapshot;
 use crate::log::monitor::now_seconds;
 use gateway_platform::hide_secret_values as hide_values;
 use schemars::JsonSchema;
@@ -296,7 +297,7 @@ use serde::Serialize;
 const MONITOR_READ_LIMIT: Duration = Duration::from_secs(10);
 
 /// The slots, running requests, waiting requests and free slots of the
-/// loaded local models (S-21.21, decision 574).
+/// loaded local models.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub(crate) struct Queue {
     /// Their request slots.
@@ -309,7 +310,7 @@ pub(crate) struct Queue {
     pub(crate) free: u32,
 }
 
-/// `GET /admin/requests`'s answer (S-21.21).
+/// `GET /admin/requests`'s answer.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub(crate) struct Listed {
     /// `generating` while any row runs, else `ready` with a local model
@@ -327,11 +328,13 @@ pub(crate) struct Listed {
     pub(crate) queue: Option<Queue>,
     /// `[server] request_monitor`.
     pub(crate) enabled: bool,
+    /// Always-on atomic request end-state counters (active even when `enabled` is `false`).
+    pub(crate) outcomes: OutcomeSnapshot,
     /// The rows, newest first, without their full prompt and reply.
     pub(crate) entries: Vec<Entry>,
 }
 
-/// `DELETE /admin/requests`'s answer (S-21.23).
+/// `DELETE /admin/requests`'s answer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub(crate) struct Cleared {
     /// Always true.
@@ -483,14 +486,14 @@ fn too_long() -> Response {
     ApiError::new(
         StatusCode::INTERNAL_SERVER_ERROR,
         ErrorType::Server,
-        "blocking_task_failed",
+        crate::http::error::ErrorCode::BlockingTaskFailed,
         "Reading the request monitor failed or took too long.",
     )
     .into_response()
 }
 
-/// `GET /admin/requests` (S-21.21).
-fn list(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/requests`.
+fn list(gate: Arc<AppState>, _: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let serving = gate.models.serving();
         let monitor = Arc::clone(&gate.monitor);
@@ -543,16 +546,17 @@ fn listed(monitor: &Monitor, serving: &[(String, Option<u32>, u32)]) -> Listed {
         active_requests,
         queue,
         enabled: monitor.enabled(),
+        outcomes: monitor.outcomes(),
         entries: rows.into_iter().map(|(entry, _)| entry).collect(),
     }
 }
 
-/// `GET /admin/requests/{id}` (S-21.22).
+/// `GET /admin/requests/{id}`.
 #[expect(
     clippy::needless_pass_by_value,
     reason = "the registry's handlers take the request by value"
 )]
-fn one(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn one(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let id = request
         .extensions()
         .get::<Params>()
@@ -589,7 +593,7 @@ fn one(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
             Some(None) => ApiError::new(
                 StatusCode::NOT_FOUND,
                 ErrorType::InvalidRequest,
-                "request_not_found",
+                crate::http::error::ErrorCode::RequestNotFound,
                 "Monitor entry not found",
             )
             .into_response(),
@@ -598,12 +602,12 @@ fn one(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     })
 }
 
-/// `DELETE /admin/requests` (S-21.23).
+/// `DELETE /admin/requests`.
 #[expect(
     clippy::needless_pass_by_value,
     reason = "the registry's handlers take the gate by value"
 )]
-fn clear(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+fn clear(gate: Arc<AppState>, _: Request) -> BoxFuture<'static, Response> {
     gate.monitor.clear();
     Box::pin(async move { monitor_ok_json(&Cleared { cleared: true }) })
 }

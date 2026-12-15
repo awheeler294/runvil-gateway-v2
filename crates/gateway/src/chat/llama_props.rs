@@ -1,18 +1,18 @@
-//! `GET /props` and `GET /props/` (S-4.11): the model server's `/props`
+//! `GET /props` and `GET /props/`: the model server's `/props`
 //! for one local model, chosen by S-4.1 from the `model` query parameter
 //! (exact or public name, S-9.11). The model server is asked without the
-//! query string; a model that is not loaded answers as chat does today
-//! (the conductor's ruling 4 of feature 14). A 200 answer that is a JSON
+//! query string; a model that is not loaded answers as chat does today.
+//! A 200 answer that is a JSON
 //! object is changed ([`rewrite`]); any other answer passes on as S-4.2
 //! and S-4.18 say. It takes no request slot.
 
 use crate::chat::Ask;
+use crate::chat::ChatServices;
 use crate::chat::held;
 use crate::chat::llama_routes::local_model;
 use crate::chat::llama_routes::model_asked;
 use crate::chat::relayed;
 use crate::chat::upstream::transport;
-use crate::http::Gate;
 use crate::http::error::ApiError;
 use crate::http::registry::Credential;
 use crate::library::hide::public_name;
@@ -30,7 +30,7 @@ use serde_json::Value;
 const PROPS_LIMIT: usize = 16 * 1024 * 1024;
 
 /// Answers `GET /props`.
-pub(in crate::chat) async fn props(gate: &Gate, request: Request) -> Response {
+pub(in crate::chat) async fn props(gate: &impl ChatServices, request: Request) -> Response {
     let credential = request.extensions().get::<Credential>().copied();
     let query = request.uri().query().unwrap_or_default().to_owned();
     answer(gate, credential, &query)
@@ -40,7 +40,7 @@ pub(in crate::chat) async fn props(gate: &Gate, request: Request) -> Response {
 
 /// The answer for the query `query`, let in by `credential`.
 async fn answer(
-    gate: &Gate,
+    gate: &impl ChatServices,
     credential: Option<Credential>,
     query: &str,
 ) -> Result<Response, ApiError> {
@@ -49,8 +49,8 @@ async fn answer(
         asked.insert("model".to_owned(), Value::String(model));
     }
     let name = local_model(gate, credential, &asked, (Forms::Plain, false))?;
-    // In progress while it runs (S-4.2, S-10.10).
-    let in_progress = gate.models.request(&name);
+    // In progress while it runs.
+    let in_progress = gate.models().request(&name);
     let response = relayed(gate, &name, Ask::Get("/props")).await?;
     let response = changed(gate, &name, response).await?;
     Ok(held(response, in_progress))
@@ -58,7 +58,11 @@ async fn answer(
 
 /// `response` from `name`'s model server, its body changed when it is a
 /// 200 JSON object.
-async fn changed(gate: &Gate, name: &str, response: Response) -> Result<Response, ApiError> {
+async fn changed(
+    gate: &impl ChatServices,
+    name: &str,
+    response: Response,
+) -> Result<Response, ApiError> {
     if response.status() != StatusCode::OK {
         return Ok(response);
     }
@@ -76,7 +80,7 @@ async fn changed(gate: &Gate, name: &str, response: Response) -> Result<Response
         return Ok(Response::from_parts(parts, Body::from(bytes)));
     };
     let (context, slots) = gate
-        .models
+        .models()
         .serving()
         .into_iter()
         .find(|(serving, ..)| serving == name)
@@ -93,7 +97,7 @@ async fn changed(gate: &Gate, name: &str, response: Response) -> Result<Response
 }
 
 /// Changes `props` for the model `name` (its public name), whose model
-/// server runs with `context` and `slots` request slots (S-4.11): never a
+/// server runs with `context` and `slots` request slots: never a
 /// file path, nothing of the model server's own page, its routes as the
 /// Gateway serves them, the context and slots when missing, and the
 /// Gateway's version. Every other field is kept where it was.

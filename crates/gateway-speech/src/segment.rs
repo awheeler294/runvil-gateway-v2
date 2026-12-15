@@ -1,8 +1,8 @@
-//! Splitting a take at silences (S-23.7): a stretch of speech closes after
+//! Splitting a take at silences: a stretch of speech closes after
 //! 2 seconds of silence, sounds under 250 ms are dropped as clicks, and
 //! continuous speech gets a boundary about every 10 seconds whose successor
 //! repeats the 8 seconds before it. Ported from Vinnie's
-//! `stt/api/src/segment.rs`, with his finer rules (PLAN-32.md D8).
+//! `stt/api/src/segment.rs`, with his finer rules.
 //!
 //! [`Segmenter`] classifies a growing take buffer one detector chunk at a
 //! time and reports a completed speech segment each time a run of silence

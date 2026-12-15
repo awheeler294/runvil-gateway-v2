@@ -1,13 +1,13 @@
-//! What `GET /v1/models` lists (S-9.1, S-9.2, S-9.4, S-9.5, C-5.1, C-5.2):
-//! the ready models with a known context, each under its public name
-//! (S-9.9), in the library's order (the `[[local_model]]` entries in the
+//! What `GET /v1/models` lists:
+//! the ready models with a known context, each under its public name,
+//! in the library's order (the `[[local_model]]` entries in the
 //! file's order, then the other local models, S-9.7), with its entry's own
 //! fields and what its file said (`super::fields`); then the online
-//! models in `[[model]]` order (S-9.3, S-16.3); then the ready speech
-//! models (S-9.3); then one entry per alias whose model is listed, a copy
-//! of its model's with `alias_for` (S-9.4).
-//! A Hugging Face repo's preferred quant (S-9.14) is also listed under the
-//! repo's plain name `org/repo`, right after its own entry (S-9.22).
+//! models in `[[model]]` order; then the ready speech
+//! models; then one entry per alias whose model is listed, a copy
+//! of its model's with `alias_for`.
+//! A Hugging Face repo's preferred quant is also listed under the
+//! repo's plain name `org/repo`, right after its own entry.
 //! No two entries share an `id`: only the model a request naming it
 //! reaches keeps it ([`crate::library::names::Matcher`]), and an alias
 //! wins over a file's public name. Nothing is read from disk.
@@ -30,19 +30,19 @@ use serde_json::Value;
 use std::sync::PoisonError;
 use std::sync::atomic::Ordering;
 /// Above this many bytes the list leaves out the fields beyond the
-/// contract's (S-9.5).
+/// contract's.
 const EXTRAS_LIMIT: usize = 48 * 1024;
 
-/// The most Workshop's discovery proof reads of the list (C-2.2, S-9.5).
+/// The most Workshop's discovery proof reads of the list.
 const DISCOVERY_LIMIT: usize = 65_536;
 
 /// One entry of the list, in S-9.2's order.
 #[derive(JsonSchema)]
 #[schemars(rename = "ModelListEntry")]
 #[derive(Serialize)]
-pub(crate) struct ListEntry<'a> {
+pub(in crate::llama) struct ListEntry<'a> {
     /// The model's name, or the public name of a model named by its
-    /// file's location (S-9.9).
+    /// file's location.
     id: &'a str,
     object: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -65,26 +65,26 @@ pub(crate) struct ListEntry<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(with = "f64")]
     default_temperature: Option<f64>,
-    /// Its quant (S-9.16); left out when not known, or in a list over
-    /// 48 KiB (S-9.5).
+    /// Its quant; left out when not known, or in a list over
+    /// 48 KiB.
     #[serde(skip_serializing_if = "Option::is_none")]
     quant: Option<&'a str>,
     /// The context length in its file's header; left out when not known,
-    /// or in a list over 48 KiB (S-9.5).
+    /// or in a list over 48 KiB.
     #[serde(skip_serializing_if = "Option::is_none")]
     native_context: Option<u64>,
-    /// For an alias's entry (S-9.4): the `id` of the model it names, as
-    /// listed; left out of other entries, and in a list over 48 KiB (S-9.5).
+    /// For an alias's entry: the `id` of the model it names, as
+    /// listed; left out of other entries, and in a list over 48 KiB.
     #[serde(skip_serializing_if = "Option::is_none")]
     alias_for: Option<&'a str>,
 }
 
-/// An online model's entry (S-9.3): its `[[model]]` entry's fields, with
+/// An online model's entry: its `[[model]]` entry's fields, with
 /// the capability fields it sets.
 #[derive(JsonSchema)]
 #[schemars(rename = "OnlineModelListEntry")]
 #[derive(Serialize)]
-pub(crate) struct OnlineEntry<'a> {
+pub(in crate::llama) struct OnlineEntry<'a> {
     id: &'a str,
     object: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -103,18 +103,18 @@ pub(crate) struct OnlineEntry<'a> {
     /// `adaptive_thinking`, `voices` and `provider`, those set.
     #[serde(flatten)]
     capabilities: &'a Map<String, Value>,
-    /// For an alias's entry (S-9.4): the online model it names; left out
-    /// of other entries, and in a list over 48 KiB (S-9.5).
+    /// For an alias's entry: the online model it names; left out
+    /// of other entries, and in a list over 48 KiB.
     #[serde(skip_serializing_if = "Option::is_none")]
     alias_for: Option<&'a str>,
 }
 
-/// A live-transcription model's entry (S-9.3, C-5.1): exactly these three
-/// fields, with no `context`, so the Harness client skips it (C-5.2).
+/// A live-transcription model's entry: exactly these three
+/// fields, with no `context`, so the Harness client skips it.
 #[derive(JsonSchema)]
 #[schemars(rename = "SpeechModelListEntry")]
 #[derive(Serialize)]
-pub(crate) struct SpeechEntry<'a> {
+pub(in crate::llama) struct SpeechEntry<'a> {
     id: &'a str,
     object: &'static str,
     /// Always `transcription`.
@@ -127,7 +127,7 @@ pub(crate) struct SpeechEntry<'a> {
 #[schemars(rename = "AnyModelListEntry")]
 #[derive(Serialize)]
 #[serde(untagged)]
-pub(crate) enum AnyListEntry<'a> {
+pub(in crate::llama) enum AnyListEntry<'a> {
     /// A local model.
     Local(ListEntry<'a>),
     /// An online model.
@@ -136,7 +136,7 @@ pub(crate) enum AnyListEntry<'a> {
     Speech(SpeechEntry<'a>),
 }
 
-/// The model list (C-5.1).
+/// The model list.
 #[derive(JsonSchema)]
 #[schemars(rename = "ModelList")]
 #[derive(Serialize)]
@@ -149,11 +149,11 @@ pub(crate) struct List<'a> {
 pub(super) type Shown = (String, u32, Listing);
 
 /// A listed local entry: the model's own name and what is shown. Its `id`
-/// is the model's public name, or, for a repo's plain-name entry (S-9.22),
+/// is the model's public name, or, for a repo's plain-name entry,
 /// `org/repo`.
 pub(super) type ListedRow = (String, Shown);
 
-/// The model entry an alias's entry copies (S-9.4).
+/// The model entry an alias's entry copies.
 enum Of {
     /// A local model's, under its own name, with its context and listing.
     Local(Shown),
@@ -161,7 +161,7 @@ enum Of {
     Online(usize),
 }
 
-/// An alias's entry (S-9.4): the alias's name, the listed `id` of its
+/// An alias's entry: the alias's name, the listed `id` of its
 /// model, and the entry it copies.
 pub(super) struct Aliased {
     pub(super) name: String,
@@ -192,7 +192,7 @@ impl Models {
         ready
     }
 
-    /// What the list holds (S-9.1, S-9.4): each ready model under its
+    /// What the list holds: each ready model under its
     /// public name, in order, one entry per `id`: only the model a request
     /// naming that `id` reaches, not by an alias, keeps it ([`Matcher`],
     /// S-9.10), so a file's public name another model has as its own name,
@@ -277,8 +277,8 @@ impl Models {
         (local, online_names)
     }
 
-    /// What `GET /v1/models` lists now, as `/admin/status` needs it
-    /// (S-10.24), with the library's order `order`, the online models
+    /// What `GET /v1/models` lists now, as `/admin/status` needs it,
+    /// with the library's order `order`, the online models
     /// `online`, the aliases `aliases` and the ready speech models
     /// `speech`: the `id`s of the local models' own entries (not a repo's
     /// plain-name entry, S-9.22, nor an alias's) and of the speech models,
@@ -306,7 +306,7 @@ impl Models {
         (ids, kinds)
     }
 
-    /// Every local model a request could name (S-4.1, S-9.10): the
+    /// Every local model a request could name: the
     /// library's order `order`, then the other models the states know.
     pub(crate) fn known_in(&self, order: &[String]) -> Vec<String> {
         let mut known = order.to_vec();
@@ -332,12 +332,12 @@ impl Models {
             .unwrap_or_default()
     }
 
-    /// The body of `GET /v1/models` (C-5.1, S-9.1 to S-9.4): the local
+    /// The body of `GET /v1/models`: the local
     /// models in the library's order `order`, then the online models
     /// `online`, then the ready speech models `speech` whose `id` no other
-    /// entry has (S-9.3, S-9.4); the extra fields left out when it would be
+    /// entry has; the extra fields left out when it would be
     /// over 48 KiB, and a warning, once per start, when it is still over
-    /// 64 KiB (S-9.5); or why it could not be built.
+    /// 64 KiB; or why it could not be built.
     pub(crate) fn list_with(
         &self,
         online: &[OnlineModel],
@@ -394,8 +394,8 @@ impl Models {
         Ok(small)
     }
 
-    /// A local model's entry under `id` (S-9.2), with its context and
-    /// listing; `extras` keeps the fields beyond the contract's (S-9.5),
+    /// A local model's entry under `id`, with its context and
+    /// listing; `extras` keeps the fields beyond the contract's,
     /// `alias_for` among them.
     fn local_entry<'a>(
         &self,
@@ -414,7 +414,6 @@ impl Models {
             description: &fields.description,
             context,
             thinking: listing.thinking,
-            // Pictures are not built yet (feature 19).
             images: false,
             parallel_tool_calls: fields.parallel_tool_calls(),
             max_output: fields.max_output,
@@ -425,7 +424,7 @@ impl Models {
         })
     }
 
-    /// An online model's entry under `id` (S-9.3), as [`Self::local_entry`].
+    /// An online model's entry under `id`, as [`Self::local_entry`].
     fn online_entry<'a>(
         &self,
         id: &'a str,
@@ -448,7 +447,7 @@ impl Models {
     }
 
     /// Warns that the list is `size` bytes, over what the discovery proof
-    /// reads, unless that was already done since start (S-9.5); whether it
+    /// reads, unless that was already done since start; whether it
     /// warned now.
     pub(crate) fn warn_once(&self, size: usize) -> bool {
         if self.0.warned.swap(true, Ordering::Relaxed) {
@@ -461,7 +460,7 @@ impl Models {
     }
 }
 
-/// The ready speech models of `speech` the list shows (S-9.3): each once,
+/// The ready speech models of `speech` the list shows: each once,
 /// and none whose `id` a local, online or alias entry already has (S-9.4,
 /// C-5.2).
 fn speech_shown<'s>(
@@ -493,7 +492,7 @@ fn place(order: &[String], name: &str) -> usize {
 }
 
 use crate::settings::LocalModel;
-/// What a local model is for (S-9.2): the entry's `kind`, else `chat`.
+/// What a local model is for: the entry's `kind`, else `chat`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum ModelKind {
     /// A chat model.
@@ -534,7 +533,7 @@ impl ModelKind {
 
 pub(crate) use gateway_library::FileFacts;
 
-/// A local model's list fields from its entry (S-9.2).
+/// A local model's list fields from its entry.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Fields {
     /// `kind`.
@@ -543,7 +542,7 @@ pub(crate) struct Fields {
     pub(crate) description: String,
     /// The entry's own `parallel_tool_calls`; `None` when it sets none.
     /// Listed as [`Fields::parallel_tool_calls`] says; a chat with tools
-    /// sends it when the caller does not say (S-5.13).
+    /// sends it when the caller does not say.
     pub(crate) parallel_tool_calls: Option<bool>,
     /// `max_output`, listed only when set.
     pub(crate) max_output: Option<u64>,
@@ -553,7 +552,7 @@ pub(crate) struct Fields {
 
 impl Fields {
     /// The list fields `model`'s entry gives; without a `kind` key, an
-    /// `embedding` model by its file (S-9.16) is listed as one.
+    /// `embedding` model by its file is listed as one.
     pub(crate) fn of(model: &LocalModel, embedding: bool) -> Self {
         let kind = match model.kind.as_deref() {
             None if embedding => ModelKind::Embedding,
@@ -568,8 +567,8 @@ impl Fields {
         }
     }
 
-    /// `parallel_tool_calls` in the list (S-9.2, D-141): the entry's key;
-    /// when not set, `true` for a `chat` model (D-116) and `false` for an
+    /// `parallel_tool_calls` in the list: the entry's key;
+    /// when not set, `true` for a `chat` model and `false` for an
     /// `embedding` or `classifier` model, which makes no tool calls.
     pub(crate) fn parallel_tool_calls(&self) -> bool {
         self.parallel_tool_calls
@@ -577,7 +576,7 @@ impl Fields {
     }
 }
 
-/// `GET /models`'s answer (S-4.13).
+/// `GET /models`'s answer.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(rename = "RouterModelList")]
 pub(crate) struct RouterList {
@@ -587,10 +586,10 @@ pub(crate) struct RouterList {
     data: Vec<RouterModel>,
 }
 
-/// One local model of `GET /models` (S-4.13).
+/// One local model of `GET /models`.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(rename = "RouterModel")]
-pub(crate) struct RouterModel {
+pub(in crate::llama) struct RouterModel {
     /// The model's public name.
     id: String,
     /// Always `model`.
@@ -599,16 +598,16 @@ pub(crate) struct RouterModel {
     status: RouterStatus,
 }
 
-/// A model's state as llama-server's router gives it (S-4.13).
+/// A model's state as llama-server's router gives it.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(rename = "RouterModelStatus")]
-pub(crate) struct RouterStatus {
+pub(in crate::llama) struct RouterStatus {
     /// `loaded` (ready), `loading` (loading or downloading), `failed` or
     /// `unloaded`.
     value: &'static str,
 }
 
-/// The router's word for `state` (S-4.13); a model with no state yet is
+/// The router's word for `state`; a model with no state yet is
 /// `unloaded`.
 fn router_value(state: Option<State>) -> &'static str {
     match state {
@@ -620,14 +619,14 @@ fn router_value(state: Option<State>) -> &'static str {
 }
 
 impl Models {
-    /// `GET /models`'s answer (S-4.13): every local model a request could
+    /// `GET /models`'s answer: every local model a request could
     /// name, in the library's order `order` then the others the states
     /// know, each by its public name with its state. Each name is listed
-    /// once, for the model it reaches, as `GET /v1/models` lists them
-    /// (S-9.9, S-9.10; the conductor's ruling): an exact name first, then
+    /// once, for the model it reaches, as `GET /v1/models` lists them:
+    /// an exact name first, then
     /// of several files with one public name the loaded one, else the
     /// first.
-    pub(crate) fn router_list(&self, order: &[String]) -> RouterList {
+    pub(in crate::llama) fn router_list(&self, order: &[String]) -> RouterList {
         let local = self.known_in(order);
         let loaded = |name: &str| self.is_ready(name);
         let no_code = |_: &str| None;
@@ -653,7 +652,7 @@ impl Models {
         }
     }
 
-    /// `/health`'s `models` (S-4.15), each its public name and its state:
+    /// `/health`'s `models`, each its public name and its state:
     /// the `[[local_model]]` entries `entries`, in the file's order, then
     /// every other local model whose state is not `unloaded`.
     pub(crate) fn health_models(&self, entries: &[String]) -> Vec<(String, &'static str)> {
@@ -677,10 +676,10 @@ impl Models {
 
 use crate::llama::models::Entry;
 /// One model's entry as the Gateway holds it, before names and paths are
-/// hidden from the caller (S-3.9, S-3.10).
+/// hidden from the caller.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Row {
-    /// Its state (S-10.1).
+    /// Its state.
     pub(crate) state: State,
     /// Its last failure.
     pub(crate) error: Option<String>,
@@ -688,29 +687,29 @@ pub(crate) struct Row {
     pub(crate) loaded: bool,
     /// Its model server's process id, once started.
     pub(crate) pid: Option<u32>,
-    /// Requests in progress on it (S-10.10).
+    /// Requests in progress on it.
     pub(crate) in_progress: usize,
-    /// Whole seconds since it was last used (S-10.10).
+    /// Whole seconds since it was last used.
     pub(crate) idle_seconds: u64,
     /// How many times its model server was started again after dying.
     pub(crate) restarts: u32,
-    /// `bytes_loaded` (S-10.22).
+    /// `bytes_loaded`.
     pub(crate) bytes_loaded: u64,
-    /// `bytes_total` (S-10.22).
+    /// `bytes_total`.
     pub(crate) bytes_total: u64,
     /// Its request slots: its `parallel` when it was loaded with one, else
-    /// 1; `None` until its first load (S-8.16).
+    /// 1; `None` until its first load.
     pub(crate) slots: Option<u32>,
     /// The slots in use: the requests in progress, at most the slots,
-    /// until the waiting lines exist (S-8.11 to S-8.13).
+    /// until the waiting lines exist.
     pub(crate) running: Option<usize>,
     /// The requests waiting in its line: none until the lines exist.
     pub(crate) waiting: Option<usize>,
     /// The context its model server runs with, while ready.
     pub(crate) context: Option<u32>,
-    /// The load report's warning (S-12.37).
+    /// The load report's warning.
     pub(crate) memory_warning: Option<String>,
-    /// Why it runs on the processor (S-13.40).
+    /// Why it runs on the processor.
     pub(crate) cpu_fallback: Option<&'static str>,
 }
 
@@ -767,7 +766,7 @@ impl Models {
 
     /// The known models not `unloaded` and not among `entries`, in the
     /// states' order: the models `local_models` lists after the
-    /// `[[local_model]]` entries (S-10.24).
+    /// `[[local_model]]` entries.
     pub(crate) fn not_unloaded_beside(&self, entries: &[String]) -> Vec<String> {
         self.read(|all| {
             all.iter()

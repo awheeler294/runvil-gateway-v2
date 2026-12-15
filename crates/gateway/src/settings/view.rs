@@ -1,10 +1,10 @@
-//! Reading the settings through the Gateway (feature 26, part 26b):
-//! `GET /admin/env` (S-2.3) lists the variables the settings use by name
-//! only, and `GET /admin/config` (S-2.6) answers the settings file as it
+//! Reading the settings through the Gateway:
+//! `GET /admin/env` lists the variables the settings use by name
+//! only, and `GET /admin/config` answers the settings file as it
 //! is on disk (`config`) with every setting's entry (`entries`): the
-//! value in effect, where it comes from (S-2.2), when a change takes effect
-//! and whether it can be changed through the Gateway (S-2.11). Secrets are
-//! shown only as `"***"`, a `status` and a `hint` (S-2.12, `secrets`);
+//! value in effect, where it comes from, when a change takes effect
+//! and whether it can be changed through the Gateway. Secrets are
+//! shown only as `"***"`, a `status` and a `hint`;
 //! the routes are in `view/routes.rs`.
 
 pub(crate) mod entries;
@@ -45,43 +45,42 @@ impl fmt::Debug for Written {
     }
 }
 
-/// What the settings routes read: the settings file in use (C-12.1), and
+/// What the settings routes read: the settings file in use, and
 /// what the settings in effect were at start-up.
 #[derive(Debug)]
 pub(crate) struct View {
-    /// The settings file; `.env` is beside it (S-2.3).
+    /// The settings file; `.env` is beside it.
     settings_file: PathBuf,
-    /// The settings in effect (S-2.6), worked out at start-up and again at
-    /// each apply (S-2.9).
+    /// The settings in effect, worked out at start-up and again at
+    /// each apply.
     report: RwLock<Report>,
     /// What the report is worked out from besides the settings.
     rebuild: Option<self::report::Places>,
-    /// What staging an edit needs (S-2.7); `None` only in tests of other
+    /// What staging an edit needs; `None` only in tests of other
     /// routes.
     staging: Option<Staging>,
-    /// Staging, reviewing, reverting and applying run one at a time
-    /// (S-2.9).
+    /// Staging, reviewing, reverting and applying run one at a time.
     edits: Edits,
-    /// Picked at start, so the revision moves at every start (E-1.1).
+    /// Picked at start, so the revision moves at every start.
     start: Start,
 }
 
 /// What staging, reviewing, reverting and applying an edit read besides
-/// the settings file (S-2.7 to S-2.10).
+/// the settings file.
 #[derive(Debug, Clone)]
 pub(crate) struct Staging {
     /// The saved keys.
     pub(crate) store: Store,
-    /// `gateway.state.toml`, the saved profile selection (C-12.2).
+    /// `gateway.state.toml`, the saved profile selection.
     pub(crate) state_file: PathBuf,
     /// The places as the environment gives them, before any settings (for
     /// S-2.20's overlaps).
     pub(crate) places: Places,
     /// The settings in effect, the file as written among them: what runs.
     pub(crate) live: Arc<crate::settings::live::Live>,
-    /// The log's hidden values: keys applied join them (S-3.15).
+    /// The log's hidden values: keys applied join them.
     pub(crate) secrets: gateway_platform::Secrets,
-    /// The change log (E-1.19).
+    /// The change log.
     pub(crate) change_log: Arc<crate::settings::change_log::ChangeLog>,
 }
 
@@ -127,8 +126,8 @@ impl View {
     }
 
     /// Works the report out again for the settings in effect `settings`
-    /// after an apply (S-2.9), with the scan folders now in use
-    /// `scan_dirs` (S-19.15): what waits for the next start keeps its
+    /// after an apply, with the scan folders now in use
+    /// `scan_dirs`: what waits for the next start keeps its
     /// entry as it was.
     pub(crate) fn applied(
         &self,
@@ -149,7 +148,7 @@ impl View {
         *report = fresh.kept_from(&report);
     }
 
-    /// The configuration's revision now (E-1.1); it reads the files, so
+    /// The configuration's revision now; it reads the files, so
     /// it is called from blocking work.
     pub(crate) fn revision(&self) -> String {
         let store = self.staging.as_ref().map(|staging| &staging.store);
@@ -157,7 +156,7 @@ impl View {
     }
 
     /// Logs a hand edit of the settings file when it differs from the
-    /// change log's newest entry (E-1.19). Called at start and, holding the
+    /// change log's newest entry. Called at start and, holding the
     /// edit lock, by the configuration routes, so an apply's own write is
     /// never taken for one.
     pub(crate) fn notice_hand_edits(&self) {
@@ -168,8 +167,8 @@ impl View {
         }
     }
 
-    /// Logs `action` by `by` with the rows `changes`, at the revision now
-    /// (E-1.19); called holding the edit lock.
+    /// Logs `action` by `by` with the rows `changes`, at the revision now;
+    /// called holding the edit lock.
     pub(crate) fn log_change(
         &self,
         action: crate::settings::change_log::Action,
@@ -189,7 +188,7 @@ impl View {
     }
 
     /// Logs a named key made or revoked (`action`) by `by`, at the
-    /// revision now (E-1.19).
+    /// revision now.
     pub(crate) fn log_key(
         &self,
         action: crate::settings::change_log::Action,
@@ -228,7 +227,7 @@ use serde_json::Map;
 use serde_json::Value;
 use toml::Table;
 use toml::Value as Toml;
-/// The setting of the web search's key (S-23.8).
+/// The setting of the web search's key.
 const SEARCH_KEY: &str = "tools.web_search.api_key";
 
 /// The settings file at `settings_file` as JSON, with `saved` naming the
@@ -267,7 +266,7 @@ pub(crate) fn read_text(settings_file: &Path) -> Result<(String, Table), String>
 }
 
 /// How the values of `[[endpoint]] headers` and a model's `env` are
-/// given (OVERNIGHT-DECISIONS.md 397).
+/// given.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Values {
     /// As keys are shown ([`shown`]): what every answer gives.
@@ -278,7 +277,7 @@ pub(crate) enum Values {
 }
 
 /// Whether `key` holds a table whose values are keys: `[[endpoint]]
-/// headers` and a model's `env` (OVERNIGHT-DECISIONS.md 397), wherever
+/// headers` and a model's `env`, wherever
 /// they are, as with `api_key` and `token`.
 pub(crate) fn holds_keys(key: &str) -> bool {
     matches!(key, "headers" | "env")
@@ -294,7 +293,7 @@ pub(crate) fn object(table: &Table, text: &dyn Fn(&str) -> String) -> Map<String
 
 /// [`object`], with the values of `headers` and `env` given as `values`
 /// says.
-pub(crate) fn object_as(
+pub(in crate::settings) fn object_as(
     table: &Table,
     text: &dyn Fn(&str) -> String,
     values: Values,
@@ -336,7 +335,11 @@ pub(crate) fn json(value: &Toml, text: &dyn Fn(&str) -> String) -> Value {
 
 /// [`json`], with the values of `headers` and `env` given as `values`
 /// says.
-pub(crate) fn json_as(value: &Toml, text: &dyn Fn(&str) -> String, values: Values) -> Value {
+pub(in crate::settings) fn json_as(
+    value: &Toml,
+    text: &dyn Fn(&str) -> String,
+    values: Values,
+) -> Value {
     match value {
         Toml::String(written) => Value::String(text(written)),
         Toml::Integer(number) => Value::from(*number),
@@ -424,14 +427,14 @@ pub(crate) fn add_saved_as(json: &mut Map<String, Value>, saved: &[(String, Stri
 use crate::settings::dot_env;
 use schemars::JsonSchema;
 use serde::Serialize;
-/// One variable (S-2.3).
+/// One variable.
 #[derive(Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub(crate) struct Variable {
     /// The variable's name.
     pub(crate) name: String,
     /// Whether it has a non-empty value now.
     pub(crate) set: bool,
-    /// Its hint (S-2.12): the first 3 characters, `…` and the last 4 of a
+    /// Its hint: the first 3 characters, `…` and the last 4 of a
     /// value longer than 10 characters, else `••••`; null when not set.
     pub(crate) hint: Option<String>,
     /// The settings that refer to it, for example `endpoint.openai.api_key`.
@@ -564,14 +567,14 @@ fn names(text: &str) -> Vec<String> {
 }
 
 use std::ffi::OsString;
-/// The variables that place the cache when the file leaves it out (S-2.2).
+/// The variables that place the cache when the file leaves it out.
 const HUB: &str = "HF_HUB_CACHE";
 /// See [`HUB`].
 const HOME: &str = "HF_HOME";
 
 /// The cache's places, as worked out at start-up.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct HfCachePlaces {
+pub(in crate::settings) struct HfCachePlaces {
     /// The folder above the cache, or the cache itself.
     home_dir: PathBuf,
     /// The cache folder.
@@ -582,7 +585,7 @@ pub(crate) struct HfCachePlaces {
     set_by: Option<&'static str>,
 }
 
-/// The report (S-2.17).
+/// The report.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(rename = "HfCacheReport")]
 pub(crate) struct HfCacheReport {
@@ -694,10 +697,10 @@ pub(crate) fn text(path: &Path) -> String {
 }
 
 /// What `GET /admin/config` shows in place of a secret written as text, or
-/// saved from the Settings page (S-2.6; OVERNIGHT-DECISIONS.md 358).
+/// saved from the Settings page.
 pub(crate) const STARS: &str = "***";
 
-/// A secret's state (S-2.12).
+/// A secret's state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 #[schemars(rename = "SecretStatus")]
@@ -706,12 +709,12 @@ pub(crate) enum Status {
     Set,
     /// It has none.
     Missing,
-    /// A saved key that cannot be read; it must be entered again (S-2.14).
+    /// A saved key that cannot be read; it must be entered again.
     Reenter,
 }
 
 /// Whether `text` is one `${NAME}` reference and nothing else, shown as
-/// written in place of a secret (S-2.6).
+/// written in place of a secret.
 pub(crate) fn is_reference(text: &str) -> bool {
     text.strip_prefix("${")
         .and_then(|rest| rest.strip_suffix('}'))
@@ -719,7 +722,7 @@ pub(crate) fn is_reference(text: &str) -> bool {
 }
 
 /// How the secret `value`, as the settings file holds it, is shown in its
-/// JSON (S-2.6): one `${NAME}` reference as written, an empty text as it
+/// JSON: one `${NAME}` reference as written, an empty text as it
 /// is, anything else as `"***"`.
 pub(crate) fn shown(value: &toml::Value) -> serde_json::Value {
     match value {

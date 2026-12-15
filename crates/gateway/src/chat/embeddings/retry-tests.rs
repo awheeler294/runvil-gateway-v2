@@ -11,7 +11,7 @@ use crate::chat::fake_server::gate_with;
 use crate::chat::fake_server::json_reply;
 use crate::chat::fake_server::model_server;
 use crate::chat::fake_server::text;
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::tests::call;
 use crate::llama::models::Fields;
 use crate::llama::models::FileFacts;
@@ -111,7 +111,7 @@ fn available(n: usize, limit: usize) -> String {
     format!("request ({n} tokens) exceeds the available context size ({limit} tokens)")
 }
 
-fn gate_on(port: u16) -> Arc<Gate> {
+fn gate_on(port: u16) -> Arc<AppState> {
     let gate = gate_with(&[("emb", Some(port))], &[], &[]);
     let listing = Listing {
         context: Some(512),
@@ -133,7 +133,7 @@ fn gate_on(port: u16) -> Arc<Gate> {
     gate
 }
 
-async fn ask(gate: &Arc<Gate>, body: &Value) -> (u16, Value) {
+async fn ask(gate: &Arc<AppState>, body: &Value) -> (u16, Value) {
     let mut body = body.clone();
     body["model"] = json!("emb");
     let request = asked("POST", "/v1/embeddings", Some(&body.to_string()), true);

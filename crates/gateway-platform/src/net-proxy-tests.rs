@@ -62,7 +62,7 @@ fn client(settings: ProxyLookup) -> Client {
 
 #[tokio::test]
 async fn r7_this_computers_addresses_never_go_through_a_proxy() {
-    // The owner's answer, OVERNIGHT-DECISIONS.md 163: a loopback
+    // The owner's answer: a loopback
     // `[hf] base_url` (a local mirror) goes direct, even when the settings
     // name a proxy.
     let (proxy, proxied) = answering("127.0.0.1:0");

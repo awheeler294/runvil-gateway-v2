@@ -1,4 +1,4 @@
-//! Signing in to the page (C-8.3, S-3.3): the Settings URL
+//! Signing in to the page: the Settings URL
 //! `http://127.0.0.1:<port>/auth?key=<key>`, and the sign-in cookie
 //! `runvil-gateway-session` that `GET /auth` sets.
 //!
@@ -23,7 +23,7 @@ pub const COOKIE_NAME: &str = "runvil-gateway-session";
 /// The size of the secret chosen at each start: SHA-256's block.
 const SECRET_BYTES: usize = 64;
 
-/// What a request's `Sec-Fetch-Site` header says (S-3.2, S-3.3).
+/// What a request's `Sec-Fetch-Site` header says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FetchSite {
     /// There is none: not a browser, or an old one.
@@ -99,7 +99,7 @@ impl Session {
         hex_encode(&mac.finalize().into_bytes())
     }
 
-    /// The `Set-Cookie` value for `key` (S-3.3): HttpOnly, `SameSite=Lax`,
+    /// The `Set-Cookie` value for `key`: HttpOnly, `SameSite=Lax`,
     /// the whole site, and no expiry date, so it ends with the browser.
     #[must_use]
     pub fn set_cookie(&self, key: &str) -> String {
@@ -110,7 +110,7 @@ impl Session {
     }
 
     /// Whether `cookie_headers` carry this run's cookie for `key` on a request
-    /// whose `Sec-Fetch-Site` (`fetch_site`) lets it count (S-3.3).
+    /// whose `Sec-Fetch-Site` (`fetch_site`) lets it count.
     #[must_use]
     pub fn admits<'a>(
         &self,
@@ -141,7 +141,7 @@ fn cookies<'a>(
         })
 }
 
-/// The Settings URL (C-8.3) of a Gateway listening on `port` with `key`.
+/// The Settings URL of a Gateway listening on `port` with `key`.
 #[must_use]
 pub fn settings_url(port: u16, key: &str) -> String {
     format!("http://127.0.0.1:{port}/auth?key={}", encode(key))

@@ -1,4 +1,4 @@
-//! The change log (E-1.19): every change to the configuration, who made
+//! The change log: every change to the configuration, who made
 //! it and what changed, without any secret, in
 //! `<home>/.runvil/config-log.jsonl` (a place the test safeguard checks,
 //! R-41.3), one JSON object per line, written by appending; the newest
@@ -9,12 +9,12 @@
 //! goes to `gateway.log`, once.
 //!
 //! Each line also keeps `file`, a digest of `gateway.toml` after its
-//! change (the conductor's decision), never answered: a hand edit is
+//! change, never answered: a hand edit is
 //! noticed when the file's digest differs from the newest entry's, at
 //! start and on the configuration routes ([`ChangeLog::notice`]); with no
 //! entry yet, from the file as it was at start (14.3 review). A hand
-//! edit's `by` is `{kind: file, name: null, via: null}` (decision 412).
-//! Each named key made or revoked (S-3.16) is an entry too, with the key's
+//! edit's `by` is `{kind: file, name: null, via: null}`.
+//! Each named key made or revoked is an entry too, with the key's
 //! id, name and scope and no changes; it keeps no digest, since it changes
 //! no settings file ([`ChangeLog::add_key`]).
 
@@ -58,9 +58,9 @@ pub(crate) enum Action {
     Apply,
     /// A hand edit of `gateway.toml`.
     FileChanged,
-    /// A named key made (S-3.16).
+    /// A named key made.
     ApiKeyCreate,
-    /// A named key revoked (S-3.16).
+    /// A named key revoked.
     ApiKeyRevoke,
 }
 
@@ -82,12 +82,12 @@ pub(crate) struct Author {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 #[schemars(rename = "ConfigLogByKind")]
-pub(crate) enum AuthorKind {
+pub(in crate::settings) enum AuthorKind {
     /// The sign-in cookie.
     Page,
     /// The Gateway's own key.
     GatewayKey,
-    /// A named key (S-3.16), with its name.
+    /// A named key, with its name.
     NamedKey,
     /// A hand edit of `gateway.toml`.
     File,
@@ -122,10 +122,10 @@ pub(crate) struct Entry<'a> {
     /// What it records.
     pub(crate) action: Action,
     /// Who made the change.
-    pub(crate) by: Author,
-    /// The revision after the change (E-1.1).
+    pub(in crate::settings) by: Author,
+    /// The revision after the change.
     pub(crate) revision: String,
-    /// The change set's rows (E-1.15): keys only as `"***"` or null.
+    /// The change set's rows: keys only as `"***"` or null.
     pub(crate) changes: &'a [Change],
     /// For a named key made or revoked, the key (never its text).
     pub(crate) key: Option<KeyFacts>,
@@ -356,7 +356,7 @@ pub(crate) fn digest(settings_file: &Path) -> Option<String> {
     }
 }
 
-/// `?limit=` in `query` (E-1.19): 1 to [`KEPT`], [`DEFAULT_LIMIT`] when
+/// `?limit=` in `query`: 1 to [`KEPT`], [`DEFAULT_LIMIT`] when
 /// absent.
 ///
 /// # Errors

@@ -1,7 +1,7 @@
 //! The chat route records its requests in the monitor (S-21.14, S-21.24,
 //! S-2.21), through the real route table.
 
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::tests::call;
 use crate::http::tests::gate;
 use crate::llama::models::Fields;
@@ -61,7 +61,7 @@ async fn model_server(reply: &'static str) -> u16 {
 }
 
 /// A gate with the local model `m` ready at `port`.
-fn gate_with_model(port: u16) -> Arc<Gate> {
+fn gate_with_model(port: u16) -> Arc<AppState> {
     let models = Models::new(["m".to_owned()], 0);
     let listing = Listing {
         context: Some(4096),
@@ -77,7 +77,7 @@ fn gate_with_model(port: u16) -> Arc<Gate> {
         words: crate::llama::words::Cell::default(),
     };
     assert!(models.ready("m", listing, upstream));
-    Arc::new(Gate {
+    Arc::new(AppState {
         models,
         ..gate(true)
     })

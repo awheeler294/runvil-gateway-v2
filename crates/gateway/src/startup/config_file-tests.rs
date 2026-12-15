@@ -91,7 +91,7 @@ fn c12_1_an_empty_variable_counts_as_not_set() {
 #[test]
 #[cfg(windows)]
 fn s2_18_c12_1_no_place_on_another_computer_is_looked_at_when_choosing() {
-    use std::sync::{Arc, Mutex};
+    use std::sync::Mutex;
 
     use gateway_platform::test_support::FakeDrives;
     let mut fake = FakeDrives::here();

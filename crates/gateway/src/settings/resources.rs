@@ -1,4 +1,4 @@
-//! The rules every resource route shares (E-1.6; feature 37a, part 37a-e):
+//! The rules every resource route shares:
 //! the routes of E-1.7 to E-1.14 each read and change one part of the
 //! settings, and all of them stage the same way.
 //!
@@ -6,33 +6,41 @@
 //!   edit when there is one, else `gateway.toml`, both as
 //!   `GET /admin/config` shows them, keys as `"***"` (which keeps them) and
 //!   references as written ([`current`]); the settings only a hand edit
-//!   changes (S-2.11) are taken from the file on disk, so a write leaving
+//!   changes are taken from the file on disk, so a write leaving
 //!   them out never changes them. The result is staged exactly as
 //!   `PUT /admin/config` stages a document
-//!   (`crate::settings::stage::routes::write`): the revision (E-1.2), the
-//!   dry run (E-1.4), every check of S-2.4 and S-2.5, the hand-edit rule,
-//!   keys and references (S-2.7; decisions 398, 406, 411), who staged it
-//!   (E-1.15) and the change log (E-1.19). A refusal points into the body
-//!   the route took (E-1.5).
+//!   (`crate::settings::stage::routes::write`): the revision, the
+//!   dry run, every check of S-2.4 and S-2.5, the hand-edit rule,
+//!   keys and references, who staged it
+//!   and the change log. A refusal points into the body
+//!   the route took.
 //! - `PATCH` is JSON Merge Patch (RFC 7396, [`merge_patch`]); its body is
 //!   read whatever JSON `Content-Type` it has, or none.
-//! - Keys show only as `{status, hint}` (S-2.12), `"***"` or null.
+//! - Keys show only as `{status, hint}`, `"***"` or null.
 //!
-//! The settings sections are `sections` (E-1.7), the local model
-//! entries [`local_models`] (E-1.8), the online model entries
-//! [`online_models`] (E-1.9), the aliases [`aliases`] (E-1.11) and the
-//! profiles [`profiles`] (E-1.12), these three through [`named`]; one
-//! connection (E-1.10) is in [`endpoints`].
+//! The settings sections are `sections`, the local model
+//! entries [`local_models`], the online model entries
+//! [`online_models`], the aliases [`aliases`] and the
+//! profiles [`profiles`], these three through [`named`]; one
+//! connection is in [`endpoints`].
 
-pub(crate) mod aliases;
+pub(in crate::settings) mod aliases;
 pub(crate) mod endpoints;
-pub(crate) mod local_models;
+pub(in crate::settings) mod local_models;
 pub(crate) mod named;
-pub(crate) mod online_models;
+pub(in crate::settings) mod online_models;
 pub(crate) mod profiles;
 pub(crate) mod routes;
-pub(crate) mod secrets;
-pub(crate) mod stt_models;
+pub(in crate::settings) mod secrets;
+pub(in crate::settings) mod stt_models;
+
+/// Narrow state view for staging and resource handlers, decoupling resource
+/// modules from `AppState`.
+pub(crate) trait ResourceState: Send + Sync + 'static {
+    fn view(&self) -> &std::sync::Arc<crate::settings::view::View>;
+    fn profiles(&self) -> &crate::settings::profiles::Selection;
+    fn library(&self) -> &std::sync::Arc<crate::library::Library>;
+}
 
 use crate::http::error::ApiError;
 use crate::settings::stage as dry_run;
@@ -78,7 +86,7 @@ macro_rules! resource_dtos {
         #[derive(Debug, serde::Serialize, schemars::JsonSchema)]
         #[schemars(rename = $schema)]
         $vis struct $name {
-            /// The settings' revision (E-1.1), also in `ETag`.
+            /// The settings' revision, also in `ETag`.
             $fvis revision: String,
             $(#[$fmeta])*
             $fvis $field: Vec<$item>,
@@ -99,7 +107,7 @@ macro_rules! resource_dtos {
         #[derive(Debug, serde::Serialize, schemars::JsonSchema)]
         #[schemars(rename = $schema)]
         $vis struct $name {
-            /// The settings' revision (E-1.1), also in `ETag`.
+            /// The settings' revision, also in `ETag`.
             $fvis revision: String,
             $(#[$imeta])*
             $fvis $field: $item,
@@ -139,7 +147,7 @@ macro_rules! resource_dtos {
         $vis struct $name {
             /// Each staged file written.
             $fvis staged: Vec<String>,
-            /// The settings' revision after the write (E-1.1).
+            /// The settings' revision after the write.
             $fvis revision: String,
             $(#[$imeta])*
             $fvis $field: $item,
@@ -208,10 +216,10 @@ pub(crate) fn merge_patch(target: &mut Value, patch: &Value) {
     }
 }
 
-/// The settings a resource route changes (E-1.6): the staged edit when
+/// The settings a resource route changes: the staged edit when
 /// there is one, else `settings_file` with the keys saved in `store`, as
 /// `GET /admin/config` shows them; the settings only a hand edit changes
-/// (S-2.11) as the file on disk has them. Why, when a file cannot be read
+/// as the file on disk has them. Why, when a file cannot be read
 /// (for the log; never a value).
 pub(crate) fn current(settings_file: &Path, store: &Store) -> Result<Map<String, Value>, String> {
     let saved: Vec<String> = store
@@ -278,13 +286,13 @@ pub(crate) fn body_of(config: &Map<String, Value>) -> Vec<u8> {
     serde_json::to_vec(&json!({ "config": config })).unwrap_or_default()
 }
 
-/// What a resource write asks for (E-1.2, E-1.4): as `PUT /admin/config`,
-/// but an import is only that route's (E-1.21).
+/// What a resource write asks for: as `PUT /admin/config`,
+/// but an import is only that route's.
 ///
 /// # Errors
 ///
 /// 400 `malformed_request` for any `?import=`, or a flag that is not
-/// `true` or `false`; the revision's refusals (E-1.2).
+/// `true` or `false`; the revision's refusals.
 pub(crate) fn asked(parts: &Parts) -> Result<Asked, ApiError> {
     let query = parts.uri.query().unwrap_or_default();
     if gateway_secrets::query_value(query, "import").is_some() {
@@ -295,7 +303,7 @@ pub(crate) fn asked(parts: &Parts) -> Result<Asked, ApiError> {
     dry_run::asked(parts)
 }
 
-/// The body `bytes` as a JSON object (E-1.6).
+/// The body `bytes` as a JSON object.
 ///
 /// # Errors
 ///
@@ -320,7 +328,7 @@ use axum::http::StatusCode;
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::collections::BTreeMap;
-/// The sections, in S-2.21 to S-2.31's order (E-1.7).
+/// The sections, in S-2.21 to S-2.31's order.
 pub(crate) const SECTIONS: &[&str] = &[
     "server",
     "timeouts",
@@ -336,7 +344,7 @@ pub(crate) const SECTIONS: &[&str] = &[
 ///
 /// # Errors
 ///
-/// 404 `settings_section_not_found`, listing the sections (E-1.7).
+/// 404 `settings_section_not_found`, listing the sections.
 pub(crate) fn known(name: &str) -> Result<&'static str, ApiError> {
     SECTIONS
         .iter()
@@ -346,7 +354,7 @@ pub(crate) fn known(name: &str) -> Result<&'static str, ApiError> {
             ApiError::new(
                 StatusCode::NOT_FOUND,
                 ErrorType::InvalidRequest,
-                "settings_section_not_found",
+                crate::http::error::ErrorCode::SettingsSectionNotFound,
                 format!(
                     "there is no settings section {name:?}: the sections are {}",
                     SECTIONS.join(", ")
@@ -357,7 +365,7 @@ pub(crate) fn known(name: &str) -> Result<&'static str, ApiError> {
 }
 
 /// Where `section` is in a document `PUT /admin/config` takes: the
-/// pointer its problems have there (E-1.5).
+/// pointer its problems have there.
 pub(crate) fn pointer(section: &str) -> String {
     format!("/config/{}", section.replace('.', "/"))
 }
@@ -377,7 +385,7 @@ fn put(doc: &mut Map<String, Value>, section: &str, object: Map<String, Value>, 
 }
 
 /// `doc` with `section` replaced by `sent` (`PUT`, E-1.7): a setting left
-/// out is removed, except those only a hand edit changes (S-2.11), which
+/// out is removed, except those only a hand edit changes, which
 /// keep the value `doc` has.
 pub(crate) fn replace(doc: &mut Map<String, Value>, section: &str, mut sent: Map<String, Value>) {
     let before = at(doc, &path(section)).and_then(Value::as_object).cloned();
@@ -408,12 +416,12 @@ pub(crate) fn patch(doc: &mut Map<String, Value>, section: &str, patch: &Value) 
     }
 }
 
-/// One setting of a section (E-1.7): its entry as `GET /admin/config`
+/// One setting of a section: its entry as `GET /admin/config`
 /// gives it, and its staged value when a staged edit changes it.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(rename = "SectionSetting")]
 pub(crate) struct SectionEntry {
-    /// The entry (S-2.6).
+    /// The entry.
     #[serde(flatten)]
     entry: Entry,
     /// The staged value, present only when a staged edit changes it: null
@@ -426,8 +434,8 @@ pub(crate) struct SectionEntry {
 
 /// The settings of `section` among `settings` (every entry by
 /// `<section>.<key>`), each by its key, with its staged value from the
-/// review's `rows` (S-2.8).
-pub(crate) fn entries(
+/// review's `rows`.
+pub(in crate::settings) fn entries(
     section: &str,
     settings: &BTreeMap<String, Entry>,
     rows: &[Change],

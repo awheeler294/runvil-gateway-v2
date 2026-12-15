@@ -118,8 +118,8 @@ pub(crate) fn folders(places: &Places) -> Folders {
 /// Callback invoked once startup steps 6 and 7 finish resolving `llama-server`.
 pub(crate) type Then = Box<dyn FnOnce(Result<PathBuf, String>) + Send>;
 
-/// Spawns background startup steps 6 and 7 (`S-1.1`): rollback repair, stopping
-/// leftover model servers (`S-1.15`), removing leftover CPU copies (`S-1.16`),
+/// Spawns background startup steps 6 and 7: rollback repair, stopping
+/// leftover model servers, removing leftover CPU copies,
 /// locating `llama-server`, and running the automatic install when needed.
 pub(crate) fn start_up(
     places: &Places,

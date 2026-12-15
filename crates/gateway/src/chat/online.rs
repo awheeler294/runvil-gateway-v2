@@ -1,45 +1,7 @@
-//! `POST /v1/chat/completions` to an online model on an OpenAI-style
-//! connection (S-16.4, S-16.6 to S-16.13, S-16.21).
-//!
-//! After S-16.9's checks (`checks`), the request goes to `<base_url>`
-//! plus `/chat/completions` with `model` replaced by the model's
-//! `upstream` and S-8.17's four fields removed, every other field as sent,
-//! in the caller's order (S-16.8). It carries `Content-Type`, the
-//! endpoint's `headers` and its key as `Authorization: Bearer`, and nothing
-//! of the caller's (S-16.11); no key header when it has no usable key
-//! (S-16.13). Redirects are followed by the Gateway, and once one leaves
-//! the endpoint's place the key and headers are not sent again (S-16.12,
-//! decision 432). The provider's reply is passed on as S-16.7 says, within
-//! the keep-alive and time limits (S-8.1, S-8.2, S-8.5, S-8.6); its error
-//! answer as S-16.21 says, with its `Retry-After` on a 429 or 503 (S-8.31).
-//! No request slot or line is taken (S-16.10).
-//!
-//! On an `anthropic` connection the chat is translated ([`gateway_providers`],
-//! S-16.15 to S-16.17) and sent to `<base_url>/messages` with the key as
-//! `x-api-key` and `anthropic-version` (S-16.1, S-16.6, S-16.14's headers);
-//! the version names the format, so it goes on every hop, while a value from
-//! the endpoint's own `headers` stays inside its place (decision 461).
-//! On a `gemini` connection the chat is translated likewise (S-16.18 to
-//! S-16.20) and sent to `<base_url>/models/<upstream>:generateContent`, or
-//! `:streamGenerateContent?alt=sse` when streamed, with the key as
-//! `x-goog-api-key` (S-16.6).
-//!
-//! Old-style completions and Responses ([`Route::Passed`]) are refused to a
-//! keyless caller first (S-3.7), then on a connection that is not `openai`
-//! (`route_unsupported`, S-16.4) and for a model that is not a chat model
-//! (S-16.5), before anything is sent; otherwise they are passed on to
-//! `<base_url>` plus the route's path without `/v1` exactly as a chat is
-//! (S-16.6), its reply as it comes (S-16.7). A Responses stream ends well at
-//! its own ending event, and an early stream's error is `response.failed`
-//! (S-8.2; [`super::stream::Shape`]).
-//!
-//! Anthropic Messages and their count ([`Route::Native`]) pass the same
-//! checks, wanting an `anthropic` connection, and go to `<base_url>/messages`
-//! or `<base_url>/messages/count_tokens` in Anthropic's own format with
-//! `x-api-key` and `anthropic-version` (S-16.14). The reply comes back as
-//! it came, the count never as an early stream; the provider's own error
-//! body is kept, so one already in Anthropic's shape passes as it came
-//! (S-4.8).
+//! Online provider relay for OpenAI, Anthropic, and Gemini endpoints, delegating
+//! format and SSE stream translation to [`gateway_providers`] while enforcing
+//! same-origin credential stripping on redirects and Gateway timeout/keepalive
+//! limits.
 
 use crate::chat::Relay;
 use crate::chat::limits::Clock;
@@ -78,17 +40,16 @@ use std::sync::PoisonError;
 use std::sync::RwLock;
 use std::time::Duration;
 use tokio::time::Instant;
-/// How long connecting to a provider may take (S-16.6).
+/// How long connecting to a provider may take.
 const CONNECT_LIMIT: Duration = Duration::from_secs(10);
 
 /// The most of a provider's error answer that is read, in bytes.
 const ERROR_BODY_LIMIT: usize = 64 * 1024;
 
-/// Anthropic's API version, sent unless the endpoint's `headers` set one
-/// (S-16.1).
+/// Anthropic's API version, sent unless the endpoint's `headers` set one.
 const ANTHROPIC_VERSION: &str = "2023-06-01";
 
-/// S-8.17's fields, removed before the request is sent (decision 431).
+/// S-8.17's fields, removed before the request is sent.
 const OWN_FIELDS: [&str; 4] = [
     "cancel_token",
     "conversation_id",
@@ -141,9 +102,8 @@ impl Providers {
     }
 }
 
-/// The load routes' refusal of an online model (S-10.5, S-10.8, S-10.28):
-/// `nothing` for the load and unload routes, else the local-only wording
-/// (S-10.22, S-9.17).
+/// The load routes' refusal of an online model:
+/// `nothing` for the load and unload routes, else the local-only wording.
 pub(crate) fn not_local(name: &str, nothing: bool) -> ApiError {
     let rest = if nothing {
         "there is nothing to load or unload"
@@ -153,7 +113,7 @@ pub(crate) fn not_local(name: &str, nothing: bool) -> ApiError {
     ApiError::new(
         StatusCode::BAD_REQUEST,
         ErrorType::InvalidRequest,
-        "model_not_local",
+        crate::http::error::ErrorCode::ModelNotLocal,
         format!("`{name}` is an online model; {rest}"),
     )
 }
@@ -168,7 +128,7 @@ pub(super) enum Route {
     /// with the route's shape.
     Passed(&'static str, Shape),
     /// `/v1/messages` or `/v1/messages/count_tokens` (the path), passed on
-    /// to an `anthropic` connection in its own format (S-16.14).
+    /// to an `anthropic` connection in its own format.
     Native(&'static str),
 }
 
@@ -187,7 +147,7 @@ pub(super) async fn answer(
     let Some((model, endpoint)) = online.find(name) else {
         return Err(self::not_found(name));
     };
-    // The path after `base_url`: the route's own without its `/v1` (S-16.6).
+    // The path after `base_url`: the route's own without its `/v1`.
     let (tail, shape) = match route {
         Route::Chat => {
             self::check(&request, model, keyless)?;
@@ -207,7 +167,7 @@ pub(super) async fn answer(
             )
         }
     };
-    // The count is never streamed (S-16.14).
+    // The count is never streamed.
     let streamed = request.get("stream") == Some(&Value::Bool(true))
         && !matches!(route, Route::Native(path) if path.ends_with("count_tokens"));
     let clock = Clock::start(relay.limits(), started);
@@ -262,7 +222,7 @@ pub(super) async fn answer(
 }
 
 /// The body sent: `model` replaced by `upstream`, S-8.17's fields removed,
-/// the rest in order (S-16.6, S-16.8).
+/// the rest in order.
 fn outgoing(mut request: Map<String, Value>, model: &OnlineModel) -> Map<String, Value> {
     for field in OWN_FIELDS {
         request.shift_remove(field);
@@ -283,7 +243,7 @@ struct Job {
     /// Where it goes: `base_url` and the path, such as `/messages`.
     address: String,
     bytes: Vec<u8>,
-    /// Whether the provider's own error body is kept (S-4.8, S-16.14).
+    /// Whether the provider's own error body is kept.
     keep_error: bool,
 }
 
@@ -333,14 +293,14 @@ async fn fetch(job: Job) -> Result<Fetched, ApiError> {
     ))
 }
 
-/// The headers of one request to `endpoint` (S-16.6, S-16.14), `carry`
-/// when it goes to the endpoint's own place (S-16.12), `body` when it has
+/// The headers of one request to `endpoint`, `carry`
+/// when it goes to the endpoint's own place, `body` when it has
 /// one: `Content-Type`; inside the place, the endpoint's `headers` and its
-/// key in its style, marked sensitive; for Anthropic, `anthropic-version`
-/// (S-16.1). The Gateway's `Content-Type` and the endpoint's key replace a
-/// header of the same name in `headers`, so each goes once (decision 476);
+/// key in its style, marked sensitive; for Anthropic, `anthropic-version`.
+/// The Gateway's `Content-Type` and the endpoint's key replace a
+/// header of the same name in `headers`, so each goes once;
 /// an `anthropic-version` in `headers` replaces the default inside the
-/// place only (decision 461). Gemini's key goes as `x-goog-api-key`.
+/// place only. Gemini's key goes as `x-goog-api-key`.
 fn outgoing_headers(endpoint: &Endpoint, carry: bool, body: bool) -> HeaderMap {
     let mut headers = HeaderMap::new();
     if carry {
@@ -379,10 +339,10 @@ fn outgoing_headers(endpoint: &Endpoint, carry: bool, body: bool) -> HeaderMap {
     headers
 }
 
-/// Whether a provider may redirect to `next` (decision 439): an address
+/// Whether a provider may redirect to `next`: an address
 /// S-16.24 allows, and one on this computer or the home network only on
 /// the server written by hand (`base`'s scheme, host and port). The cloud
-/// sheet's redirects use it too (decision 442).
+/// sheet's redirects use it too.
 pub(crate) fn allowed(base: Option<&Url>, next: &Url) -> bool {
     if address(next.as_str()).is_err() {
         return false;
@@ -395,7 +355,7 @@ pub(crate) fn allowed(base: Option<&Url>, next: &Url) -> bool {
         })
 }
 
-/// `reply`, when 2xx; else the provider's error answer (S-16.21, S-8.31),
+/// `reply`, when 2xx; else the provider's error answer,
 /// its body kept when `keep`.
 async fn checked(reply: reqwest::Response, name: &str, keep: bool) -> Result<Fetched, ApiError> {
     let status = reply.status();
@@ -428,7 +388,7 @@ async fn checked(reply: reqwest::Response, name: &str, keep: bool) -> Result<Fet
 }
 
 /// The 502 for a request that failed: `upstream_connect` when no
-/// connection could be made, else `upstream_transport` (S-16.21).
+/// connection could be made, else `upstream_transport`.
 fn failed(name: &str, error: &reqwest::Error) -> ApiError {
     if error.is_connect() {
         return unreachable(name, &causes(error));
@@ -436,7 +396,7 @@ fn failed(name: &str, error: &reqwest::Error) -> ApiError {
     ApiError::new(
         StatusCode::BAD_GATEWAY,
         ErrorType::Server,
-        "upstream_transport",
+        crate::http::error::ErrorCode::UpstreamTransport,
         format!(
             "could not reach the provider for model {name}: {}",
             causes(error)
@@ -444,12 +404,12 @@ fn failed(name: &str, error: &reqwest::Error) -> ApiError {
     )
 }
 
-/// The 502 `upstream_connect` with `detail` (S-16.21).
+/// The 502 `upstream_connect` with `detail`.
 fn unreachable(name: &str, detail: &str) -> ApiError {
     ApiError::new(
         StatusCode::BAD_GATEWAY,
         ErrorType::Server,
-        "upstream_connect",
+        crate::http::error::ErrorCode::UpstreamConnect,
         format!("could not reach the provider for model {name}: {detail}"),
     )
 }
@@ -462,13 +422,13 @@ use gateway_providers::{Provider, ProviderError, ProviderStream};
 use serde_json::Number;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// The most of a plain reply read for translation (decision 462).
+/// The most of a plain reply read for translation.
 const WHOLE_LIMIT: usize = 16 * 1024 * 1024;
 
-/// The most answers `n` may ask for (S-5.2).
+/// The most answers `n` may ask for.
 const MOST_ANSWERS: i64 = 128;
 
-/// The content part types the Gateway knows (S-5.8).
+/// The content part types the Gateway knows.
 const KNOWN_PARTS: [&str; 8] = [
     "text",
     "image_url",
@@ -569,12 +529,12 @@ async fn read_whole(
     }
 }
 
-/// The 502 `upstream_protocol` with `detail` (S-16.21).
+/// The 502 `upstream_protocol` with `detail`.
 fn unreadable(name: &str, detail: &str) -> ApiError {
     ApiError::new(
         StatusCode::BAD_GATEWAY,
         ErrorType::Server,
-        "upstream_protocol",
+        crate::http::error::ErrorCode::UpstreamProtocol,
         format!("could not read the reply from the provider for model {name}: {detail}"),
     )
 }
@@ -586,17 +546,17 @@ fn now() -> u64 {
         .map_or(0, |since| since.as_secs())
 }
 
-/// The 404 for a model that does not exist (S-4.1).
+/// The 404 for a model that does not exist.
 pub(super) fn not_found(name: &str) -> ApiError {
     ApiError::new(
         StatusCode::NOT_FOUND,
         ErrorType::InvalidRequest,
-        "model_not_found",
+        crate::http::error::ErrorCode::ModelNotFound,
         format!("The model `{name}` does not exist."),
     )
 }
 
-/// Reads `request`'s `n` (S-5.2) and writes it back as a plain whole
+/// Reads `request`'s `n` and writes it back as a plain whole
 /// number; the refusal when it is not one from 1 to 128.
 pub(crate) fn count(request: &mut Map<String, Value>) -> Result<(), ApiError> {
     if let Some(n) = answers(request.get("n"))? {
@@ -644,8 +604,8 @@ pub(super) fn check(
 /// The checks on a request passed on as it is (`path`: old-style
 /// completions and Responses to `openai` connections, Anthropic Messages
 /// and their count to `anthropic` ones, the protocol `wanted`) to `model`
-/// on a connection of `protocol`, in order: the key (S-3.7), the route
-/// (S-16.4) and the model's kind (S-16.5). The key comes first, so a
+/// on a connection of `protocol`, in order: the key, the route
+/// and the model's kind. The key comes first, so a
 /// keyless caller learns nothing more about online models.
 pub(super) fn check_passed(
     path: &str,
@@ -660,7 +620,7 @@ pub(super) fn check_passed(
         return Err(ApiError::new(
             StatusCode::BAD_REQUEST,
             ErrorType::InvalidRequest,
-            "route_unsupported",
+            crate::http::error::ErrorCode::RouteUnsupported,
             format!(
                 "`{path}` is not available for the online model `{}`",
                 model.name
@@ -675,7 +635,7 @@ pub(super) fn check_passed(
     kind(model, wanted)
 }
 
-/// The refusal of a model whose kind is not `wanted` (S-16.5).
+/// The refusal of a model whose kind is not `wanted`.
 fn kind(model: &OnlineModel, wanted: &str) -> Result<(), ApiError> {
     if model.kind == wanted {
         return Ok(());
@@ -683,7 +643,7 @@ fn kind(model: &OnlineModel, wanted: &str) -> Result<(), ApiError> {
     Err(ApiError::new(
         StatusCode::BAD_REQUEST,
         ErrorType::InvalidRequest,
-        "kind_mismatch",
+        crate::http::error::ErrorCode::KindMismatch,
         format!(
             "The model `{}` is a {} model; this route needs a {wanted} model.",
             model.name, model.kind
@@ -691,8 +651,8 @@ fn kind(model: &OnlineModel, wanted: &str) -> Result<(), ApiError> {
     ))
 }
 
-/// The number of answers `n` asks for, `None` when missing or `null`
-/// (S-5.2), read as a whole number as S-5.6 says ([`whole`]).
+/// The number of answers `n` asks for, `None` when missing or `null`,
+/// read as a whole number as S-5.6 says ([`whole`]).
 fn answers(value: Option<&Value>) -> Result<Option<i64>, ApiError> {
     let refused = |reason: &str| Err(ApiError::malformed(format!("n: {reason}")).with_param("n"));
     let n = match value {
@@ -716,13 +676,13 @@ pub(crate) fn needs_the_key() -> ApiError {
     ApiError::new(
         StatusCode::UNAUTHORIZED,
         ErrorType::Authentication,
-        "unauthorized",
+        crate::http::error::ErrorCode::Unauthorized,
         "Online models need the Gateway's API key: send Authorization: Bearer <key>.",
     )
 }
 
 /// The refusal of the first content part, in message order, whose `type`
-/// is a string the Gateway does not know (S-5.8): on an online chat and on
+/// is a string the Gateway does not know: on an online chat and on
 /// a chat's token count.
 pub(crate) fn unknown_parts(request: &Map<String, Value>) -> Result<(), ApiError> {
     match unknown_part(request) {
@@ -735,7 +695,7 @@ pub(crate) fn unknown_parts(request: &Map<String, Value>) -> Result<(), ApiError
 }
 
 /// The first content part, in message order, whose `type` is a string the
-/// Gateway does not know (S-5.8).
+/// Gateway does not know.
 fn unknown_part(request: &Map<String, Value>) -> Option<String> {
     request
         .get("messages")?
@@ -753,7 +713,7 @@ pub(in crate::chat) fn unsupported(message: &str, param: Option<&'static str>) -
     let error = ApiError::new(
         StatusCode::BAD_REQUEST,
         ErrorType::InvalidRequest,
-        "unsupported_parameter",
+        crate::http::error::ErrorCode::UnsupportedParameter,
         message.to_owned(),
     );
     match param {

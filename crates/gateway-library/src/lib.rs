@@ -76,12 +76,12 @@ use std::time::{Duration, Instant, SystemTime};
 pub const WAIT: Duration = Duration::from_secs(10);
 
 /// Default context length used for discovered disk models unless their GGUF
-/// header reports a smaller limit (`S-11.4`).
+/// header reports a smaller limit.
 pub const FOUND_CONTEXT: u64 = 32_768;
 
 const REMEMBERED: usize = 256;
 
-/// Runtime lifecycle state of a local model (`S-10.1`).
+/// Runtime lifecycle state of a local model.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum RuntimeModelState {
     /// Not running.
@@ -117,7 +117,7 @@ impl RuntimeModelState {
     }
 }
 
-/// Summary of global runtime model activity used during cache clearing (`S-19.38`).
+/// Summary of global runtime model activity used during cache clearing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct RuntimeActivity {
     /// Whether any known model is downloading, loading, or ready.
@@ -140,7 +140,7 @@ pub struct RuntimeStatus {
     pub memory_warning: Option<String>,
     /// Whether an apply removed this entry while in-flight requests finish.
     pub is_removed: bool,
-    /// Whether this entry is the default embedding helper (`S-15.37`).
+    /// Whether this entry is the default embedding helper.
     pub is_helper: bool,
     /// Effective load settings (accounting for sticky load-route overrides).
     pub effective_settings: Option<LoadSettings>,
@@ -154,14 +154,14 @@ pub trait RuntimeState: Clone + Send + Sync + 'static {
     fn model_status(&self, name: &str, base: Option<&ConfiguredModel>) -> RuntimeStatus;
 
     /// Returns global model activity flags (`any_active`, `any_loading`) for
-    /// protecting active runtime directories during cache clearing (`S-19.38`).
+    /// protecting active runtime directories during cache clearing.
     fn activity(&self) -> RuntimeActivity;
 
-    /// Returns `(org, repo)` pairs of currently active download jobs (`S-18.21`).
+    /// Returns `(org, repo)` pairs of currently active download jobs.
     fn active_download_repos(&self) -> Vec<(String, String)>;
 
     /// Invoked when a previously discovered disk model `name` is no longer on
-    /// disk (`S-19.2`); stops any idle server and returns `true` only if the
+    /// disk; stops any idle server and returns `true` only if the
     /// model is still busy or starting and must linger.
     fn on_missing_from_disk(&self, name: &str) -> bool;
 }
@@ -225,7 +225,7 @@ pub struct ConfiguredModel {
     pub extra_args: Vec<String>,
 }
 
-/// One `[[alias]]` entry (`S-9.12`).
+/// One `[[alias]]` entry.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AliasEntry {
     /// Alias name (trimmed).
@@ -234,7 +234,7 @@ pub struct AliasEntry {
     pub model: String,
 }
 
-/// Model file facts read at load time (`S-9.2`, `S-9.16`).
+/// Model file facts read at load time.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FileFacts {
     /// Whether the model is an embedding model.
@@ -245,7 +245,7 @@ pub struct FileFacts {
     pub native_context: Option<u64>,
 }
 
-/// One row of `GET /admin/library` (`S-9.7`). All fields are private.
+/// One row of `GET /admin/library`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[expect(
     clippy::struct_excessive_bools,
@@ -271,7 +271,7 @@ pub struct Row {
     memory_warning: Option<String>,
 }
 
-/// `GET /admin/model-info`'s answer (`S-9.17`, `S-9.18`). All fields are private.
+/// `GET /admin/model-info`'s answer.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 #[expect(
     clippy::struct_excessive_bools,
@@ -369,8 +369,8 @@ impl<R: RuntimeState> Library<R> {
         )
     }
 
-    /// Replaces the configured `[[local_model]]` entries at apply (`S-2.9`),
-    /// preserving any active default embedding helper (`S-15.37`).
+    /// Replaces the configured `[[local_model]]` entries at apply,
+    /// preserving any active default embedding helper.
     pub fn set_local_models(&self, mut entries: Vec<ConfiguredModel>) {
         let _guard = self
             .local_models_write
@@ -389,7 +389,7 @@ impl<R: RuntimeState> Library<R> {
             .unwrap_or_else(PoisonError::into_inner) = Arc::new(entries);
     }
 
-    /// Removes the helper entry `name` from the configured list (`S-15.37`).
+    /// Removes the helper entry `name` from the configured list.
     pub fn remove_helper(&self, name: &str) {
         let _guard = self
             .local_models_write
@@ -408,7 +408,7 @@ impl<R: RuntimeState> Library<R> {
     }
 
     /// Appends `helper` to the configured list unless an entry with its name
-    /// already exists (`S-15.37`).
+    /// already exists.
     pub fn add_helper(&self, helper: ConfiguredModel) {
         let _guard = self
             .local_models_write
@@ -426,8 +426,7 @@ impl<R: RuntimeState> Library<R> {
         *list = Arc::new(entries);
     }
 
-    /// Synchronously refreshes the discovered disk models on the calling thread
-    /// (`S-19.2`).
+    /// Synchronously refreshes the discovered disk models on the calling thread.
     pub fn update_now(&self) {
         let _ = self.updated();
     }
@@ -468,7 +467,7 @@ impl<R: RuntimeState> Library<R> {
         self
     }
 
-    /// Per-boot location code signer (`S-3.11`).
+    /// Per-boot location code signer.
     #[must_use]
     pub const fn codes(&self) -> &Codes {
         &self.codes
@@ -685,7 +684,7 @@ impl<R: RuntimeState> Library<R> {
         finished(work, deadline).await.map_err(LibraryError::task)
     }
 
-    /// Reads the built-in GGUF chat template of `given` (`S-9.19`).
+    /// Reads the built-in GGUF chat template of `given`.
     ///
     /// # Errors
     /// Returns [`LibraryError::Task`] if the disk scan worker fails.
@@ -710,8 +709,7 @@ impl<R: RuntimeState> Library<R> {
         }
     }
 
-    /// Reads GGUF delimiter-shaped vocabulary tokens and template for `given`
-    /// (`S-5.23`).
+    /// Reads GGUF delimiter-shaped vocabulary tokens and template for `given`.
     ///
     /// # Errors
     /// Returns [`LibraryError::Task`] if the disk read fails or times out.
@@ -794,7 +792,7 @@ impl<R: RuntimeState> Library<R> {
     }
 }
 
-/// Formats S-11.4's short-context warning with thousands separators (`D-122`).
+/// Formats S-11.4's short-context warning with thousands separators.
 #[must_use]
 pub fn short_context_note(limit: u32) -> String {
     format!(
@@ -927,7 +925,7 @@ fn is_path_or_link(source: &str) -> bool {
         || source.to_ascii_lowercase().ends_with(".gguf")
 }
 
-/// Reads load-time [`FileFacts`] from `file` and `source` (`S-9.2`, `S-9.16`).
+/// Reads load-time [`FileFacts`] from `file` and `source`.
 #[must_use]
 pub fn at_load(source: &str, file: &Path, name_quant: Option<&str>) -> FileFacts {
     let header = gguf::read(file);
@@ -1170,7 +1168,7 @@ pub(crate) fn scan(
     known
 }
 
-/// Effective load settings shown in `GET /admin/model-info` (`S-9.17`).
+/// Effective load settings shown in `GET /admin/model-info`.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct LoadSettings {
     /// Context size in tokens; `null` when chosen automatically.
@@ -1208,7 +1206,7 @@ impl LoadSettings {
     }
 }
 
-/// Parsed `org/repo[:QUANT]` shape (`S-9.18`).
+/// Parsed `org/repo[:QUANT]` shape.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RepoShape {
     /// Owner before `/`.
@@ -1219,7 +1217,7 @@ pub struct RepoShape {
     pub quant: Option<String>,
 }
 
-/// Parses `given` when shaped as `org/repo` or `org/repo:QUANT` (`S-9.18`).
+/// Parses `given` when shaped as `org/repo` or `org/repo:QUANT`.
 #[must_use]
 pub fn repo_shape(given: &str) -> Option<RepoShape> {
     let (repo, quant) = match given.split_once(':') {
@@ -1235,7 +1233,7 @@ pub fn repo_shape(given: &str) -> Option<RepoShape> {
 }
 
 impl Details {
-    /// Builds remote Hugging Face repo [`Details`] (`S-9.18`).
+    /// Builds remote Hugging Face repo [`Details`].
     #[must_use]
     pub fn of_repo(given: String, quant: Option<String>, facts: RepoFacts) -> Self {
         Self {
@@ -1339,12 +1337,12 @@ pub(crate) fn suggested(
     found
 }
 
-/// Model file facts reported by `POST /admin/models/validate` (`S-9.21`).
+/// Model file facts reported by `POST /admin/models/validate`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Facts {
-    /// Whether the model has a multimodal projector (`S-9.16`).
+    /// Whether the model has a multimodal projector.
     pub vision: bool,
-    /// Whether the model is an embedding model (`S-9.16`).
+    /// Whether the model is an embedding model.
     pub embedding: bool,
     /// Native context length from the GGUF header.
     pub native_context: Option<u64>,
@@ -1360,7 +1358,7 @@ pub struct Facts {
     pub downloaded: bool,
 }
 
-/// Outcome of reading a model file for validation (`S-9.21`).
+/// Outcome of reading a model file for validation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Checked {
     /// Valid GGUF file (or not yet downloaded).

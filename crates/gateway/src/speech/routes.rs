@@ -1,14 +1,14 @@
 //! The route live transcription signs up: `GET /v1/realtime` (C-9.1,
 //! S-23.1), with the key or the page's sign-in cookie (the owner's answer,
 //! PLAN-32.md question 3); a request from another website is refused before
-//! it runs (S-3.18). Before the upgrade it answers bare statuses with no
-//! body (S-23.1): a query other than exactly `intent=transcription`, 400;
+//! it runs. Before the upgrade it answers bare statuses with no
+//! body: a query other than exactly `intent=transcription`, 400;
 //! speech not set up or not ready yet, 503; a request that is not a
 //! WebSocket upgrade, 400; 8 sessions already open, 429. A session's messages
 //! may reach 24 MiB, so an append over S-23.10's 15 MiB limit still gets
-//! its error instead of a dropped connection (PLAN-32.md D12).
+//! its error instead of a dropped connection.
 
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::error::bare;
 use crate::http::registry::Access;
 use crate::http::registry::ROUTES;
@@ -71,7 +71,7 @@ static REALTIME: Route = Route {
     },
 };
 
-/// The largest message a session takes (PLAN-32.md D12).
+/// The largest message a session takes.
 const MESSAGE_LIMIT: usize = 24 * 1024 * 1024;
 
 /// `GET /v1/realtime`: the bare refusals, else the upgrade to a session.
@@ -79,7 +79,7 @@ const MESSAGE_LIMIT: usize = 24 * 1024 * 1024;
     clippy::needless_pass_by_value,
     reason = "the registry's handlers take the request by value"
 )]
-fn realtime(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+fn realtime(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Response> {
     let accepted = realtime_query_accepted(request.uri().query());
     let speech = Arc::clone(&gate.speech);
     let (mut parts, _) = request.into_parts();

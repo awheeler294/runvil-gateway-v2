@@ -1,22 +1,22 @@
-//! Remove from disk (S-19.24 to S-19.26), `POST /admin/library/remove`,
-//! and what it would free (S-19.28), `POST /admin/library/remove-preview`.
+//! Remove from disk, `POST /admin/library/remove`,
+//! and what it would free, `POST /admin/library/remove-preview`.
 //! Its routes are in `routes`; the deleting itself in `erase`.
 //!
 //! A version the Gateway downloaded into its models folder, and a GGUF file
-//! put into it by hand with its projector (S-19.43), are removable
+//! put into it by hand with its projector, are removable
 //! (`removable` in the library, S-19.14): their files and download record
-//! are the targets. Every other kind is refused with its own words
-//! (S-19.24): a file a `[[local_model]]` entry names by its path (also
+//! are the targets. Every other kind is refused with its own words:
+//! a file a `[[local_model]]` entry names by its path (also
 //! reached another way), the Hugging Face cache, another app's folders, a
 //! scan folder; so is a target sitting in one of those places inside the
 //! models folder (`kept`, S-19.26). A model is named by its exact name or
-//! its location code (S-3.11), never by a public name. Before anything is
+//! its location code, never by a public name. Before anything is
 //! unloaded or deleted, every target that exists must sit (its folders
 //! resolved, a link at its end taken as the link) in the resolved models
 //! folder; then each is deleted through `erase`, which checks again on
-//! the very file it deletes and never follows a link at the end (S-19.26).
+//! the very file it deletes and never follows a link at the end.
 //! A target another listed model also uses, compared where each really
-//! leads, is kept and not counted (S-19.25); a link, or a file another
+//! leads, is kept and not counted; a link, or a file another
 //! name keeps, frees nothing. Empty folders are left.
 
 use crate as known;
@@ -33,21 +33,20 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
-/// Why a model is not removed, nothing deleted (`S-19.24`).
+/// Why a model is not removed, nothing deleted.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refusal {
     /// No model has that name.
     NotFound,
     /// The model has no files on disk.
     NotOnDisk(String),
-    /// A file a `[[local_model]]` entry names by its path (`S-19.26`).
+    /// A file a `[[local_model]]` entry names by its path.
     SetByPath(String),
-    /// Another app's: LM Studio's, Ollama's or Hermes' (`S-19.26`).
+    /// Another app's: LM Studio's, Ollama's or Hermes'.
     OtherApp(String, &'static str),
-    /// In a folder the owner chose (a scan folder), never deleted from
-    /// (`S-19.26`).
+    /// In a folder the owner chose (a scan folder), never deleted from.
     ChosenFolder(String),
-    /// In the Hugging Face cache, which is never written (`S-19.24`).
+    /// In the Hugging Face cache, which is never written.
     InHfCache(String),
     /// A kind of model Remove from disk does not know: never deleted.
     NotRemovable(String),
@@ -90,7 +89,7 @@ fn targets(models_dir: &Path, known: &Known) -> Vec<PathBuf> {
 }
 
 /// Where the model files of the `[[local_model]]` entries of `known` that
-/// name a file by its path really lead (S-19.26).
+/// name a file by its path really lead.
 fn set_by_path(known: &[Known]) -> HashSet<String> {
     known
         .iter()
@@ -112,8 +111,8 @@ fn model_files(known: &Known) -> &[PathBuf] {
     all.get(..models).unwrap_or_default()
 }
 
-/// Whether `known`, whose targets are `targets`, may be removed at all
-/// (S-19.24, S-19.26, S-19.43), with the places `kept` keeps and the files
+/// Whether `known`, whose targets are `targets`, may be removed at all,
+/// with the places `kept` keeps and the files
 /// `entries` the `[[local_model]]` entries name by their path.
 fn removable(
     known: &Known,
@@ -129,7 +128,7 @@ fn removable(
         // A cache version, or a download (an entry's included) with a file
         // in the cache: S-19.24's cache text comes first.
         ("hf_cache", _) | (_, Some("hf_cache")) => return Err(Refusal::InHfCache(name())),
-        // An entry is removable only as a download it names (S-19.24).
+        // An entry is removable only as a download it names.
         ("config", _) if known.repo.is_none() => return Err(Refusal::SetByPath(name())),
         ("lmstudio", _) => return Err(Refusal::OtherApp(name(), "LM Studio")),
         ("ollama", _) => return Err(Refusal::OtherApp(name(), "Ollama")),
@@ -178,7 +177,7 @@ fn checked(models_dir: &Path, targets: &[PathBuf]) -> Result<PathBuf, Refusal> {
 }
 
 /// Where the files of every listed model in `known` for which `skip` is
-/// false really lead (S-19.25).
+/// false really lead.
 fn used_by_others(known: &[Known], skip: impl Fn(&Known) -> bool) -> HashSet<String> {
     known
         .iter()
@@ -207,14 +206,14 @@ fn plan_of(
     Ok((targets, folder))
 }
 
-/// The check made again on each file where it is opened for deleting
-/// (S-19.26): whether its resolved path sits in a place `kept` keeps, or is
+/// The check made again on each file where it is opened for deleting:
+/// whether its resolved path sits in a place `kept` keeps, or is
 /// a file a `[[local_model]]` entry names by its path (`entries`).
 fn keeper<'a>(kept: &'a Kept, entries: &'a HashSet<String>) -> impl Fn(&Path) -> bool + 'a {
     move |real: &Path| kept.holds(real).is_some() || entries.contains(&compared(real))
 }
 
-/// Removes the model named exactly `name` from `models_dir` (S-19.24),
+/// Removes the model named exactly `name` from `models_dir`,
 /// reading the disk afresh (the other `sources` too, only read, for what
 /// other models use): the bytes freed.
 pub(crate) fn remove_now(
@@ -251,7 +250,7 @@ pub(crate) fn remove_now(
             }
             Err(Refused::Failed(path, error)) => return Err(Failure::Delete(path, error)),
         }
-        // Its unfinished copy too; errors on that are ignored (S-19.24).
+        // Its unfinished copy too; errors on that are ignored.
         if let Err(refused) = delete_inside(&folder, &keep, &part_path(target)) {
             tracing::warn!("an unfinished file was left: {refused:?}");
         }
@@ -262,7 +261,7 @@ pub(crate) fn remove_now(
 
 /// What removing the models of `known` whose repo is `repo` (and, with
 /// `version`, whose quant is it), letter case ignored, would free in
-/// `models_dir` (S-19.28): each removable one's targets, each once, where
+/// `models_dir`: each removable one's targets, each once, where
 /// they really lead, and only when no model outside them uses them.
 pub(crate) fn would_free(
     models_dir: &Path,
@@ -292,7 +291,7 @@ pub(crate) fn would_free(
             continue;
         };
         for target in targets {
-            // Kept when another model uses what it leads to (S-19.25).
+            // Kept when another model uses what it leads to.
             if resolved(&target).is_ok_and(|real| shared.contains(&compared(&real))) {
                 continue;
             }
@@ -312,8 +311,7 @@ pub(crate) fn would_free(
 }
 
 impl<R: crate::RuntimeState> Library<R> {
-    /// Resolves and checks `given` for Remove from disk before unloading
-    /// (`S-19.24`).
+    /// Resolves and checks `given` for Remove from disk before unloading.
     ///
     /// # Errors
     /// Returns [`crate::LibraryError::RemoveRefused`] when disallowed or not
@@ -354,8 +352,8 @@ impl<R: crate::RuntimeState> Library<R> {
         })
     }
 
-    /// Removes the model named `name` from disk while holding `holds`
-    /// (`S-19.24`), returning the bytes freed.
+    /// Removes the model named `name` from disk while holding `holds`,
+    /// returning the bytes freed.
     ///
     /// # Errors
     /// Returns [`crate::LibraryError::Remove`] if refused or if file deletion fails.
@@ -449,7 +447,7 @@ use crate::disk::followable;
 pub(crate) enum Refused {
     /// It sits outside the models folder: where.
     Outside(PathBuf),
-    /// It sits, as opened, where Remove from disk never deletes (S-19.26):
+    /// It sits, as opened, where Remove from disk never deletes:
     /// where.
     Kept(PathBuf),
     /// Deleting it failed: its path and why.
@@ -482,7 +480,7 @@ pub(crate) fn is_inside(folder: &Path, path: &Path) -> bool {
 }
 
 /// Strips Windows `\\?\` / `\\?\UNC\` verbatim prefixes so resolved paths read
-/// and mask like user-written paths (`S-3.10`).
+/// and mask like user-written paths.
 #[must_use]
 pub fn plain(path: &Path) -> String {
     let text = path.to_string_lossy();
@@ -501,8 +499,8 @@ pub(crate) fn resolved(path: &Path) -> io::Result<PathBuf> {
     std::fs::canonicalize(path)
 }
 
-/// An error unless every link on the way to `path` may be followed
-/// (S-2.18, S-2.19), judged from its target's text before any is.
+/// An error unless every link on the way to `path` may be followed,
+/// judged from its target's text before any is.
 fn judged(path: &Path) -> io::Result<()> {
     if followable(path) {
         Ok(())
@@ -596,7 +594,7 @@ pub(crate) fn delete_inside(
     imp::inside(folder, keep, path, true, false).map(|gone| gone.map(|gone| gone.frees))
 }
 
-/// [`measure_inside`] for any entry Clear meets (S-19.38): a link or
+/// [`measure_inside`] for any entry Clear meets: a link or
 /// junction to a folder counts as a link (nothing freed), a folder as
 /// nothing.
 pub(crate) fn measure_entry_inside(
@@ -607,7 +605,7 @@ pub(crate) fn measure_entry_inside(
     imp::inside(folder, keep, path, false, true)
 }
 
-/// [`delete_inside`] for any entry Clear meets (S-19.38): a link or
+/// [`delete_inside`] for any entry Clear meets: a link or
 /// junction to a folder is deleted as the link, never followed; a folder
 /// only when empty (else `Failed` with `DirectoryNotEmpty`), through its
 /// own handle as a file is.
@@ -796,7 +794,7 @@ impl Kept {
     }
 
     /// Every place `sources` names, resolved, also one that is or holds a
-    /// given folder: Clear refuses such a folder whole (S-19.38).
+    /// given folder: Clear refuses such a folder whole.
     pub(crate) fn all(sources: &Sources) -> Self {
         let apps = &sources.apps;
         let places = written(sources)

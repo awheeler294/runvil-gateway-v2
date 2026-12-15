@@ -1,4 +1,4 @@
-//! `extra_args` validation (`S-11.15`, `S-11.16`), managed-flag allowlisting,
+//! `extra_args` validation, managed-flag allowlisting,
 //! Windows command-line length budgeting, and `--reasoning-budget` bounds.
 
 use crate::error::LlamaError;

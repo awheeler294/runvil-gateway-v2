@@ -1,13 +1,13 @@
-//! Loading the model a request names (S-10.2, S-10.3), before the request
+//! Loading the model a request names, before the request
 //! is served: with `[local] load_on_request` on, a model that is not
 //! `ready` is loaded (or its running load joined) and the request waits;
-//! a model whose model server died is started again either way (S-1.17).
+//! a model whose model server died is started again either way.
 //! A streamed request waits inside its early stream (`early`).
-//! What this leaves alone is refused by [`super::ready`] (S-10.3).
+//! What this leaves alone is refused by [`super::ready`].
 
 pub(super) use self::send as send_early;
+use crate::chat::ChatServices;
 use crate::chat::limits::Clock;
-use crate::http::Gate;
 use crate::http::error::ApiError;
 use crate::llama::loads::Loads;
 use crate::llama::models::Found;
@@ -16,10 +16,10 @@ use crate::llama::models::State;
 use std::sync::Arc;
 /// Whether the request must first start `name`, which is `found` (`None`
 /// when the states have not met it) in the library: its model server
-/// `died` (S-1.17), or `load_on_request` is on and it is not ready. The
+/// `died`, or `load_on_request` is on and it is not ready. The
 /// start-up profile's load, and its turn still to come, are never joined or
-/// started by a request (S-10.3); with the setting off a load is never
-/// waited for either (S-10.3).
+/// started by a request; with the setting off a load is never
+/// waited for either.
 fn needs_load(found: Option<&Found>, died: bool, load_on_request: bool) -> bool {
     if died {
         return true;
@@ -38,20 +38,20 @@ fn needs_load(found: Option<&Found>, died: bool, load_on_request: bool) -> bool 
     }
 }
 
-/// Whether the request must first start `name` (S-1.17, S-10.2): a model
+/// Whether the request must first start `name`: a model
 /// server found exited is noticed first.
-pub(super) fn needs(gate: &Gate, name: &str) -> bool {
-    crate::llama::load::notice_if_exited(&gate.models, name);
-    let died = gate.models.has_died(name);
-    let on = gate.loads.loading().load_on_request;
-    needs_load(gate.models.find(name).as_ref(), died, on)
+pub(super) fn needs(gate: &impl ChatServices, name: &str) -> bool {
+    crate::llama::load::notice_if_exited(gate.models(), name);
+    let died = gate.models().has_died(name);
+    let on = gate.loads().loading().load_on_request;
+    needs_load(gate.models().find(name).as_ref(), died, on)
 }
 
-/// Loads `name` for the request by the rules of any load (S-10.2); a failed
-/// load is a failed request (S-10.28). The wait is within the first-word
+/// Loads `name` for the request by the rules of any load; a failed
+/// load is a failed request. The wait is within the first-word
 /// limit counted from the request's start (`clock`, S-8.5): when it runs
 /// out the answer is the 504, and the wait is dropped, so a load only this
-/// request waited for is abandoned (S-1.19).
+/// request waited for is abandoned.
 pub(super) async fn wait(loads: &Arc<Loads>, clock: &Clock, name: &str) -> Result<(), ApiError> {
     let loading = loads.start_for_request(name);
     match clock.first_by() {
@@ -63,7 +63,7 @@ pub(super) async fn wait(loads: &Arc<Loads>, clock: &Clock, name: &str) -> Resul
 }
 
 /// The refusal for a start-up model waiting while llama.cpp is installed
-/// automatically (S-13.41).
+/// automatically.
 pub(super) fn installing(loads: &Loads, models: &Models, name: &str) -> Result<(), ApiError> {
     if loads.installing()
         && models
@@ -183,7 +183,7 @@ pub(in crate::chat) fn sent(
     }
 }
 
-/// The control words of the model `name` for `ask` (S-5.23), only a chat
+/// The control words of the model `name` for `ask`, only a chat
 /// (and a Messages or Responses request, S-5.32) needs them: built on the model's first chat from its file and its
 /// template, then kept with its server. When the file could not be read in
 /// time they are built without it and not kept.
@@ -215,23 +215,23 @@ pub(in crate::chat) async fn words_of(
 }
 
 /// The answer to `held`, which names the model `name` that must first be
-/// loaded: an early stream (S-8.2) whose future loads it and then asks its
+/// loaded: an early stream whose future loads it and then asks its
 /// model server. The first-word clock started at `started`; the wait is
 /// dropped with the stream, so a load only this request waited for is
-/// abandoned (S-1.19).
+/// abandoned.
 pub(in crate::chat) async fn send(
-    gate: &Gate,
+    gate: &impl ChatServices,
     name: &str,
     held: Held,
     started: Instant,
 ) -> Result<Response, ApiError> {
     let shown = public_name(name);
     let reach = format!("llama-server for model {shown}");
-    let clock = Clock::start(gate.chat.limits(), started);
+    let clock = Clock::start(gate.relay().limits(), started);
     let shape = held.ask().shape().unwrap_or(Shape::Chat);
-    let (loads, models): (Arc<Loads>, Models) = (Arc::clone(&gate.loads), gate.models.clone());
-    let library = Arc::clone(&gate.library);
-    let client = gate.chat.client.clone();
+    let (loads, models): (Arc<Loads>, Models) = (Arc::clone(gate.loads()), gate.models().clone());
+    let library = Arc::clone(gate.library());
+    let client = gate.relay().client.clone();
     let (owned, waited) = (name.to_owned(), clock.clone());
     let fetching = async move {
         let fetched = async {

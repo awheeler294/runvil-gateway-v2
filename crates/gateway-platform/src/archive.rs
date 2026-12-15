@@ -1,4 +1,4 @@
-//! Unpacking a downloaded build into the staging folder (S-13.12): a `.zip`
+//! Unpacking a downloaded build into the staging folder: a `.zip`
 //! (the Windows and macOS builds) or a `.tar.gz` (the Linux builds), chosen
 //! by the file name.
 //!
@@ -29,8 +29,7 @@ pub fn unpack(archive: &Path, staging: &Path) -> Result<(), PlatformError> {
 }
 
 /// Unpacks the `.zip` or `.tar.gz` at `archive` into `folder` beside what is
-/// already there, such as NVIDIA's libraries beside a CUDA build's program
-/// (S-13.17).
+/// already there, such as NVIDIA's libraries beside a CUDA build's program.
 ///
 /// # Errors
 /// Returns an `Archive*` [`PlatformError`] if the archive format is

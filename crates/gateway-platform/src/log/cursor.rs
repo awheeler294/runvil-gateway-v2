@@ -1,4 +1,4 @@
-//! The cursor of a log read (S-21.6, S-21.7; decision 573): `c1.` then
+//! The cursor of a log read: `c1.` then
 //! hexadecimal digits of this run's random tag, the file's creation time,
 //! the place in the file and the source id. Callers treat it as opaque.
 //! A cursor another run made (or not a cursor at all) is `cursor_stale`,
@@ -12,7 +12,7 @@ use serde::Serialize;
 /// The start of every cursor.
 const PREFIX: &str = "c1.";
 
-/// Why a read starts again from the end of the log (S-21.6).
+/// Why a read starts again from the end of the log.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Reset {

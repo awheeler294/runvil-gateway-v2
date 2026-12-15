@@ -150,8 +150,8 @@ pub(crate) fn make(
     })
 }
 
-/// Re-reads `tag`'s Ollama manifest (`S-19.46`) and materializes its links in
-/// `links` (`S-19.12`), serialized one tag at a time.
+/// Re-reads `tag`'s Ollama manifest and materializes its links in
+/// `links`, serialized one tag at a time.
 ///
 /// # Errors
 /// Returns [`crate::LibraryError::OllamaLinks`] if the manifest or link folder

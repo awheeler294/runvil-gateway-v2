@@ -5,14 +5,14 @@ use super::Route;
 use super::Table;
 use super::TableError;
 use super::now;
-use crate::http::Gate;
+use crate::http::AppState;
 use crate::http::error::bare;
 use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::response::Response;
 use futures_util::future::BoxFuture;
 use std::sync::Arc;
-fn nothing(_: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+fn nothing(_: Arc<AppState>, _: Request) -> BoxFuture<'static, Response> {
     now(bare(StatusCode::NO_CONTENT))
 }
 
@@ -344,4 +344,25 @@ fn e1_18_e1_4_every_staging_write_but_the_revert_takes_a_dry_run() {
             );
         }
     }
+}
+
+#[test]
+fn params_decoded_preserves_plus_and_decodes_rfc3986_bytes() {
+    let table = table(&[("GET", "/items/{name}")]);
+    let Found::Route(_, params) = table.find("GET", "/items/qwen%2B3%2F4b") else {
+        panic!("expected route match");
+    };
+    assert_eq!(params.get("name"), Some("qwen%2B3%2F4b"));
+    assert_eq!(params.decoded("name").as_deref(), Some("qwen+3/4b"));
+
+    let Found::Route(_, literal_plus) = table.find("GET", "/items/c++20%20model") else {
+        panic!("expected route match");
+    };
+    assert_eq!(literal_plus.decoded("name").as_deref(), Some("c++20 model"));
+
+    let Found::Route(_, bad_utf8) = table.find("GET", "/items/%FF") else {
+        panic!("expected route match");
+    };
+    assert_eq!(bad_utf8.decoded("name"), None);
+    assert_eq!(bad_utf8.decoded("missing"), None);
 }

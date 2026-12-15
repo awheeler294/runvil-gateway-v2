@@ -5,7 +5,7 @@
 //! takes its path from Cargo's own report, so the executable is never stale
 //! or missing and no folder layout is guessed, whether the tests run under
 //! `cargo nextest` or `cargo test`. Cargo does nothing when it is already up
-//! to date. Then it checks the executable has the test safeguard (R-41):
+//! to date. Then it checks the executable has the test safeguard:
 //! started with a home folder outside the temporary folder, it must refuse
 //! with a `test safeguard` message. An executable without it is never used.
 

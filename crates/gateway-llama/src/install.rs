@@ -1,6 +1,6 @@
 //! Digest-verified `llama.cpp` GitHub release installation with remembered
 //! backend fallback, >1 GB confirmation gating, CUDA runtime extraction, and
-//! staged rollback (`S-13.4` to `S-13.20`, `S-13.41`).
+//! staged rollback.
 
 use crate::error::LlamaError;
 use crate::find::{self as record, AUTO, BACKENDS, Choice, Picked, Platform, Record, RecordFields};
@@ -609,7 +609,7 @@ pub(crate) fn check_size(
 }
 
 /// Resolves the `(asset_name, total_download_bytes)` for `backend` (`"auto"` or
-/// one of [`BACKENDS`]) in `release` (`S-13.7`, `S-13.31`).
+/// one of [`BACKENDS`]) in `release`.
 ///
 /// # Errors
 /// Returns [`LlamaError::Install`] if `backend` is unavailable on `hardware` /
@@ -628,7 +628,7 @@ pub fn release_backend_build(
 }
 
 /// Download size in bytes of `installed.backend`'s asset in `release`, when
-/// present (`S-13.24`).
+/// present.
 #[must_use]
 pub fn release_backend_size(
     backend: record::Backend,
@@ -645,7 +645,7 @@ pub fn release_backend_size(
         .map(|picked| download_bytes(&picked))
 }
 
-/// Verifies pre-stop backend switch checks (`S-13.33`), returning `Ok(true)` if
+/// Verifies pre-stop backend switch checks, returning `Ok(true)` if
 /// the selected build asset is already the installed asset, or `Ok(false)` if a
 /// new archive must be downloaded.
 ///

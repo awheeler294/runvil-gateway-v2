@@ -1,4 +1,4 @@
-//! A staged edit's settings file (S-2.7): the JSON document sent, in the
+//! A staged edit's settings file: the JSON document sent, in the
 //! shape `GET /admin/config` gives (sections as objects, arrays of tables
 //! as arrays), written over `gateway.toml` as it is on disk now so its
 //! layout survives (S-2.9 b, E-1.22). A value the edit leaves as it is
@@ -422,11 +422,11 @@ use crate::settings::stage::secrets::address;
 use crate::settings::stage::secrets::address_sent;
 use crate::settings::view::label;
 use toml::Value as Toml;
-/// How to fix a reference a staged write may not write (E-1.5).
+/// How to fix a reference a staged write may not write.
 pub(crate) const HINT: &str =
     "References can only be written by editing gateway.toml by hand; send the key itself instead.";
 
-/// Whether `text` names a variable as the file's values are read (S-2.3):
+/// Whether `text` names a variable as the file's values are read:
 /// a `${` not written `$${`, closed or not.
 pub(crate) fn names_a_variable(text: &str) -> bool {
     resolve(text, &|_| None).is_err()
@@ -679,9 +679,9 @@ pub(super) fn at<'a>(
 }
 
 /// The settings `sent` (the document sent) changes that only a hand edit
-/// may change, each with where it is (E-1.5): those of S-2.11 compared with
+/// may change, each with where it is: those of S-2.11 compared with
 /// `disk` as `GET /admin/config` shows it, then each model's `env` the
-/// staged file `staged` adds, changes or removes (S-11.24).
+/// staged file `staged` adds, changes or removes.
 pub(crate) fn hand_edits(
     sent: &Map<String, serde_json::Value>,
     disk: &toml::Table,
@@ -730,7 +730,7 @@ pub(crate) fn cache_set_by(
 
 /// Whether `sent` (the document sent) changes `[server] log_level` from
 /// `disk` while `RUST_LOG` (read through `var_os`, as it is) is there and
-/// decides it (E-1.23); the value on disk sent back is no change.
+/// decides it; the value on disk sent back is no change.
 pub(crate) fn log_level_set_by(
     sent: &Map<String, serde_json::Value>,
     disk: &toml::Table,
@@ -742,7 +742,7 @@ pub(crate) fn log_level_set_by(
 }
 
 /// Whether `sent` changes `[server] cloud_models_url` from `disk` while
-/// `RUNVIL_MODELS_SHEET_URL` (read through `var_os`) decides it (E-1.23).
+/// `RUNVIL_MODELS_SHEET_URL` (read through `var_os`) decides it.
 pub(crate) fn sheet_address_set_by(
     sent: &Map<String, serde_json::Value>,
     disk: &toml::Table,
@@ -754,10 +754,10 @@ pub(crate) fn sheet_address_set_by(
     decides && at(sent, SHEET_ADDRESS) != at(&shown, SHEET_ADDRESS)
 }
 
-/// The cloud model sheet's address setting (E-1.23).
+/// The cloud model sheet's address setting.
 pub(crate) const SHEET_ADDRESS: &str = "server.cloud_models_url";
 
-/// The log level's setting (E-1.23).
+/// The log level's setting.
 pub(crate) const LOG_LEVEL: &str = "server.log_level";
 
 /// Whether `HF_TOKEN` (read through `var`) decides the Hugging Face token:
@@ -782,7 +782,7 @@ pub(super) fn one(at: Place, message: String) -> Refusal {
 
 /// S-2.7's refusals of a change to a setting an environment variable
 /// decides: `[hf] cache_dir`, the log level and the cloud model sheet's
-/// address (E-1.23).
+/// address.
 pub(super) fn set_by_environment(
     sent: &Map<String, serde_json::Value>,
     disk: &toml::Table,
@@ -811,7 +811,7 @@ pub(super) fn set_by_environment(
     None
 }
 
-/// Whether staging `after` turns the public address on (S-3.21):
+/// Whether staging `after` turns the public address on:
 /// `[server] public_tunnel` is true in it and was not in `before`, the
 /// staged edit so far, else the settings file on disk (a hand edit is the
 /// owner's own).

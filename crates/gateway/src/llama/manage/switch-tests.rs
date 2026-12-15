@@ -266,7 +266,7 @@ async fn s13_34_a_switch_whose_request_ends_before_it_starts_ends_the_job() {
 
 /// A slow hardware look past the overall limit does not replace a good
 /// kept latest release with a failure: only a lookup that ran late is kept
-/// as one (OVERNIGHT-DECISIONS.md 186, 193). A stand-in `nvidia-smi` that
+/// as one. A stand-in `nvidia-smi` that
 /// never ends.
 #[cfg(windows)]
 #[tokio::test]

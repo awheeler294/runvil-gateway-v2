@@ -1,5 +1,5 @@
 //! Running `llama-server` process registry (`gateway.children.json`) and
-//! identity-verified leftover termination on startup (`S-1.14`, `S-1.15`).
+//! identity-verified leftover termination on startup.
 
 use gateway_platform::{RunningProcess, atomic_save, child_started_secs, own_process_identity};
 use serde::{Deserialize, Serialize};

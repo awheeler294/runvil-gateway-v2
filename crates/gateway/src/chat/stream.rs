@@ -1,34 +1,6 @@
-//! Passing a model server's reply body on as it arrives (S-4.2).
-//!
-//! A task of its own reads the model server's body; when the caller goes
-//! away, or a time limit ends the reply, the task drops the model server's
-//! reply, so the model server stops working on it (S-4.2, S-8.6).
-//!
-//! An event stream is split into its events (each ends at a blank line,
-//! `\n\n` or `\r\n\r\n`), and each whole event is passed on as it came, so
-//! the Gateway can add comments between events and replace error events:
-//! - `: keep-alive` after each keep-alive interval without anything from
-//!   the model server, only between events (S-8.1);
-//! - the model server's own error event in the contract's shape, which then
-//!   ends the stream (S-8.8, C-4.3);
-//! - a stream that breaks, or ends without `data: [DONE]` and without an
-//!   error event of its own, ends with the Gateway's `upstream_transport`
-//!   error event (S-8.7, C-4.3);
-//! - a first word that is late, or a stall between pieces, ends it with the
-//!   Gateway's `first_token_timeout` or `stream_stall_timeout` error event
-//!   (S-8.5, S-8.6, S-8.7; [`super::limits`]).
-//!
-//! A plain reply is passed on as it arrives; one that breaks, or runs out
-//! of time the same way, is cut off. A streamed request whose reply is slow
-//! gets an early stream first ([`early()`], S-8.2).
-//!
-//! A provider's stream in another format goes through a [`Translation`]
-//! instead of being split and passed on (S-16.17, S-16.23): its chunks get
-//! the same keep-alives, time limits, caller-gone stop and error events. Any
-//! whole event from the provider carrying `data:` is its first word
-//! (decision 464, S-8.5, D-129); a stream
-//! the translation ends (its ending, or the provider's error event) ends
-//! well, and one that breaks ends with `upstream_transport` (S-8.7).
+//! SSE and plain-body stream relay with keepalive comments, `first_token` and
+//! `stall` deadline enforcement, provider [`Translation`] framing, early-stream
+//! handshakes ([`early`]), and an explicit [`DoneState`] completion machine.
 
 use crate::chat::limits::Clock;
 use crate::chat::limits::Expired;
@@ -57,7 +29,7 @@ pub(super) trait Translation: Send + fmt::Debug {
     fn finished(&self) -> bool;
 }
 
-/// The comment sent while the model server is silent (S-8.1).
+/// The comment sent while the model server is silent.
 const KEEP_ALIVE: &[u8] = b": keep-alive\n\n";
 
 /// How many pieces of the model server's body may wait unread.
@@ -117,7 +89,7 @@ pub(super) fn plain(reply: reqwest::Response, clock: Clock, shape: Shape) -> Bod
 struct Plain {
     pieces: mpsc::Receiver<Piece>,
     clock: Clock,
-    /// The ids changed as it passes, for old-style completions (S-4.4).
+    /// The ids changed as it passes, for old-style completions.
     ids: Option<Ids>,
 }
 
@@ -170,7 +142,7 @@ impl Plain {
 }
 
 /// An event-stream reply's body for the model `model`, within `clock`'s
-/// limits (S-8.1, S-8.5 to S-8.8), through `translation` when given, else
+/// limits, through `translation` when given, else
 /// changed as `shape` says.
 pub(super) fn events(
     reply: reqwest::Response,
@@ -188,6 +160,17 @@ pub(super) fn events(
     Body::from_stream(stream)
 }
 
+/// Explicit completion state machine of a relayed SSE stream.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DoneState {
+    /// Upstream is still active and no terminal `[DONE]` or error event has been queued.
+    Running,
+    /// A terminal `[DONE]` or route-ending event has been queued; draining until EOF.
+    SendingDone,
+    /// Nothing more will be read from upstream; stream ends once `out` drains.
+    Done,
+}
+
 /// The state of a relayed event stream.
 #[derive(Debug)]
 struct Events {
@@ -196,14 +179,12 @@ struct Events {
     model: String,
     splitter: Splitter,
     out: VecDeque<Bytes>,
-    /// Since when nothing came and nothing was said (S-8.1).
+    /// Since when nothing came and nothing was said.
     quiet_since: Instant,
     /// Whether the last bytes passed on ended an event.
     at_boundary: bool,
-    /// Whether `data: [DONE]` or an error event was passed on.
-    ended_well: bool,
-    /// Whether nothing more is to be read.
-    finished: bool,
+    /// Stream completion state.
+    done: DoneState,
     /// The translation the provider's stream goes through, if any.
     translation: Option<Box<dyn Translation>>,
     /// What the route changes in each event, and which end it well.
@@ -220,8 +201,7 @@ impl Events {
             out: VecDeque::new(),
             quiet_since: Instant::now(),
             at_boundary: true,
-            ended_well: false,
-            finished: false,
+            done: DoneState::Running,
             translation: None,
             shape,
         }
@@ -239,7 +219,7 @@ impl Events {
             if let Some(bytes) = self.out.pop_front() {
                 return Some(bytes);
             }
-            if self.finished {
+            if self.done == DoneState::Done {
                 return None;
             }
             let keepalive_at = self.quiet_since.checked_add(self.clock.keepalive());
@@ -263,7 +243,7 @@ impl Events {
                     let now = Instant::now();
                     match limit {
                         Some((at, expired)) if at <= now => self.time_out(expired),
-                        // Silence: a comment, only between events (S-8.1).
+                        // Silence: a comment, only between events.
                         _ => {
                             if self.at_boundary && self.splitter.is_empty() {
                                 self.send(Bytes::from_static(KEEP_ALIVE));
@@ -291,8 +271,7 @@ impl Events {
                     }
                     self.send_all(sent);
                     if over {
-                        self.ended_well = true;
-                        self.finished = true;
+                        self.done = DoneState::Done;
                         self.pieces.close();
                     }
                 }
@@ -307,7 +286,7 @@ impl Events {
             Ok(events) => {
                 for event in events {
                     self.event(event, now);
-                    if self.finished {
+                    if self.done == DoneState::Done {
                         break;
                     }
                 }
@@ -336,23 +315,27 @@ impl Events {
 
     /// Passes on one event from the model server, come at `now`, changed
     /// as the route's shape says; an ending event of the route's own counts
-    /// as `data: [DONE]` does (the conductor's ruling on S-8.7).
+    /// as `data: [DONE]` does.
     fn event(&mut self, event: Vec<u8>, now: Instant) {
         let data = data(&event);
         self.clock.event(&event, now);
         match data.as_deref() {
             Some("[DONE]") => {
-                self.ended_well = true;
+                if self.done == DoneState::Running {
+                    self.done = DoneState::SendingDone;
+                }
                 self.send(Bytes::from(event));
             }
             Some(data) => {
                 if let Some(replaced) = self.shape.error_event(&event, data) {
                     self.send(Bytes::from(replaced));
-                    self.ended_well = true;
-                    self.finished = true;
+                    self.done = DoneState::Done;
+                    self.pieces.close();
                     return;
                 }
-                self.ended_well |= self.shape.ends(&event);
+                if self.done == DoneState::Running && self.shape.ends(&event) {
+                    self.done = DoneState::SendingDone;
+                }
                 if let Some(event) = self.shape.event(event) {
                     self.send(Bytes::from(event));
                 }
@@ -361,27 +344,26 @@ impl Events {
         }
     }
 
-    /// The model server's body broke: the Gateway's error event (S-8.7),
+    /// The model server's body broke: the Gateway's error event,
     /// unless `data: [DONE]` or an error event was already passed on. An
     /// unfinished event was never passed on and is dropped.
     fn broke(&mut self, reason: &str) {
         self.splitter = Splitter::default();
-        if !self.ended_well {
+        if self.done == DoneState::Running {
             self.transport_error(reason);
         }
-        self.finished = true;
+        self.done = DoneState::Done;
     }
 
     /// The model server's body ended: what is left is passed on, then the
-    /// Gateway's error event when it ended without `data: [DONE]` (S-8.7).
+    /// Gateway's error event when it ended without `data: [DONE]`.
     fn end(&mut self) {
         if let Some(translation) = self.translation.as_mut() {
-            // A translated stream's ending is the translation's (S-16.17).
+            // A translated stream's ending is the translation's.
             match translation.end() {
                 Ok(sent) => {
                     self.send_all(sent);
-                    self.ended_well = true;
-                    self.finished = true;
+                    self.done = DoneState::Done;
                 }
                 Err(error) => self.broke(&error.to_string()),
             }
@@ -391,35 +373,35 @@ impl Events {
         if !rest.is_empty() {
             self.event(rest, Instant::now());
         }
-        if !self.ended_well {
+        if self.done == DoneState::Running {
             self.transport_error("its reply ended without data: [DONE]");
         }
-        self.finished = true;
+        self.done = DoneState::Done;
     }
 
     /// A limit ran out: the model server's reply is dropped, and the
-    /// Gateway's error event is sent (S-8.5 to S-8.7), unless `data: [DONE]`
+    /// Gateway's error event is sent, unless `data: [DONE]`
     /// or an error event was already passed on. An unfinished event was
     /// never passed on and is dropped.
     fn time_out(&mut self, expired: Expired) {
         self.pieces.close();
         self.splitter = Splitter::default();
-        if !self.ended_well {
+        if self.done == DoneState::Running {
             let (message, code) = self.clock.message(expired);
             self.error_event(&message, code);
         }
-        self.finished = true;
+        self.done = DoneState::Done;
     }
 
-    /// Queues the `upstream_transport` error event (S-8.7).
+    /// Queues the `upstream_transport` error event.
     fn transport_error(&mut self, detail: &str) {
         let message = format!("could not reach {}: {detail}", self.model);
-        self.error_event(&message, "upstream_transport");
+        self.error_event(&message, ErrorCode::UpstreamTransport);
     }
 
-    /// Queues the Gateway's error event with `message` and `code` (S-8.7),
+    /// Queues the Gateway's error event with `message` and `code`,
     /// after a blank line when the last bytes did not end an event.
-    fn error_event(&mut self, message: &str, code: &str) {
+    fn error_event(&mut self, message: &str, code: ErrorCode) {
         if !self.at_boundary {
             let last_newline = self.out.back().is_some_and(|bytes| bytes.ends_with(b"\n"));
             self.send(Bytes::from_static(if last_newline {
@@ -435,7 +417,7 @@ impl Events {
 
 use crate::chat::upstream::Fetched;
 use crate::chat::upstream::Pending;
-/// Where an early stream is (S-8.2).
+/// Where an early stream is.
 #[derive(Debug)]
 enum Early {
     /// Just started: a keep-alive goes out at once, with the headers.
@@ -450,7 +432,7 @@ enum Early {
     Ending(VecDeque<Bytes>),
 }
 
-/// The body of an early stream (S-8.2) on the route `shape` names, `model`
+/// The body of an early stream on the route `shape` names, `model`
 /// naming what is reached (`llama-server for model <name>`, or the
 /// provider): a keep-alive at once and after each keep-alive interval
 /// while `pending` is on its way; then the reply's stream, relayed as
@@ -513,7 +495,7 @@ pub(in crate::chat) fn early(pending: Pending, clock: Clock, model: &str, shape:
 use serde_json::Map;
 use serde_json::Value;
 /// `event` with its data `data` in the contract's shape, when it is the
-/// model server's error event (S-8.8); `None` otherwise. Its other lines
+/// model server's error event; `None` otherwise. Its other lines
 /// keep their places, and its data becomes one line.
 pub(crate) fn error_event(event: &[u8], data: &str) -> Option<Vec<u8>> {
     let Ok(Value::Object(mut object)) = serde_json::from_str::<Value>(data) else {
@@ -543,8 +525,8 @@ pub(crate) fn error_event(event: &[u8], data: &str) -> Option<Vec<u8>> {
     Some(out.into_bytes())
 }
 
-/// The model server's error object `error` in the contract's shape
-/// (S-8.8): its own message, `type` and `code` by S-4.18's rule read from
+/// The model server's error object `error` in the contract's shape:
+/// its own message, `type` and `code` by S-4.18's rule read from
 /// its numeric `code` (else its `type`), its other fields kept.
 pub(crate) fn contract_error(error: &Value) -> Value {
     let mut object = match error {
@@ -558,13 +540,13 @@ pub(crate) fn contract_error(error: &Value) -> Value {
     let numeric = object.get("code").and_then(Value::as_u64);
     let named = object.get("type").and_then(Value::as_str);
     let (kind, code) = match (numeric, named) {
-        (Some(429), _) => ("rate_limit_error", "upstream_rate_limited"),
-        (Some(401 | 403), _) => ("authentication_error", "upstream_client_error"),
+        (Some(429), _) => ("rate_limit_error", ErrorCode::UpstreamRateLimited),
+        (Some(401 | 403), _) => ("authentication_error", ErrorCode::UpstreamClientError),
         (Some(400..=499), _)
         | (None, Some("invalid_request_error" | "exceed_context_size_error")) => {
-            ("invalid_request_error", "upstream_client_error")
+            ("invalid_request_error", ErrorCode::UpstreamClientError)
         }
-        _ => ("server_error", "upstream_error"),
+        _ => ("server_error", ErrorCode::UpstreamError),
     };
     let message = match object.get("message") {
         Some(Value::String(message)) => message.clone(),
@@ -573,11 +555,11 @@ pub(crate) fn contract_error(error: &Value) -> Value {
     };
     object.insert("message".to_owned(), Value::String(message));
     object.insert("type".to_owned(), Value::String(kind.to_owned()));
-    object.insert("code".to_owned(), Value::String(code.to_owned()));
+    object.insert("code".to_owned(), Value::String(code.as_str().to_owned()));
     Value::Object(object)
 }
 
-use crate::http::error::ApiError;
+use crate::http::error::{ApiError, ErrorCode};
 use serde_json::json;
 /// The route whose reply is relayed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -585,15 +567,15 @@ pub(in crate::chat) enum Shape {
     /// Chat completions, and old-style completions passed on as they come
     /// (an online model's, S-16.7).
     Chat,
-    /// A local model's old-style completions (S-4.4): `usage` when the
+    /// A local model's old-style completions: `usage` when the
     /// request asked for it with `stream_options.include_usage`.
     Completions {
         /// Whether the stream keeps its usage.
         usage: bool,
     },
-    /// OpenAI Responses (S-4.9).
+    /// OpenAI Responses.
     Responses,
-    /// Anthropic Messages (S-4.6): errors as `event: error` (S-4.8).
+    /// Anthropic Messages: errors as `event: error`.
     Messages,
 }
 
@@ -609,12 +591,12 @@ const RESPONSES_ENDINGS: [&str; 3] = [
 /// 19.13).
 const MESSAGES_ENDING: &str = "message_stop";
 
-/// An id the model server writes, and the old-style id it becomes (S-4.4).
+/// An id the model server writes, and the old-style id it becomes.
 const CHAT_IDS: [&[u8]; 2] = [b"\"id\":\"chatcmpl-", b"\"id\": \"chatcmpl-"];
 const OLD_ID: &[u8] = b"\"id\":\"cmpl-";
 
 impl Shape {
-    /// An early stream's one error event for `error` (S-8.2), each piece
+    /// An early stream's one error event for `error`, each piece
     /// with its blank line.
     pub(in crate::chat) fn early_error(self, error: &ApiError) -> Vec<Bytes> {
         let object = error.object();
@@ -665,8 +647,8 @@ impl Shape {
     }
 
     /// `event` (its data `data`) as sent on when it is an error event:
-    /// in the contract's shape (S-8.8), or on `/v1/messages` Anthropic's
-    /// (S-4.8); `None` for any other event.
+    /// in the contract's shape, or on `/v1/messages` Anthropic's;
+    /// `None` for any other event.
     pub(in crate::chat) fn error_event(self, event: &[u8], data: &str) -> Option<Vec<u8>> {
         match self {
             Self::Messages => crate::chat::messages::stream_event(event, data),
@@ -674,9 +656,9 @@ impl Shape {
         }
     }
 
-    /// The Gateway's own error event with `message` and `code` (S-8.7), in
+    /// The Gateway's own error event with `message` and `code`, in
     /// the route's shape, with its blank line.
-    pub(in crate::chat) fn own_error(self, message: &str, code: &str) -> String {
+    pub(in crate::chat) fn own_error(self, message: &str, code: ErrorCode) -> String {
         if self == Self::Messages {
             return crate::chat::messages::own_event(message);
         }
@@ -692,7 +674,7 @@ impl Shape {
         )
     }
 
-    /// `event` as sent on; `None` drops it (S-4.4).
+    /// `event` as sent on; `None` drops it.
     pub(in crate::chat) fn event(self, event: Vec<u8>) -> Option<Vec<u8>> {
         let Self::Completions { usage } = self else {
             return Some(event);
@@ -702,7 +684,7 @@ impl Shape {
     }
 
     /// The shape for a 2xx reply with `status`: old-style completions are
-    /// changed only in a 200 reply (S-4.4); any other passes as it came.
+    /// changed only in a 200 reply; any other passes as it came.
     pub(in crate::chat) fn for_status(self, status: u16) -> Self {
         match self {
             Self::Completions { .. } if status != 200 => Self::Chat,
@@ -718,7 +700,7 @@ impl Shape {
 
 /// `event` with `usage` removed from each `data:` line holding a JSON
 /// object with a `usage` that is not `null`; `None` when such a line's
-/// `choices` is an empty list (S-4.4).
+/// `choices` is an empty list.
 fn without_usage(event: &[u8]) -> Option<Vec<u8>> {
     let text = String::from_utf8_lossy(event);
     let mut changed = false;
@@ -760,7 +742,7 @@ fn without_usage(event: &[u8]) -> Option<Vec<u8>> {
     })
 }
 
-/// `bytes` with every chat id written as an old-style one (S-4.4).
+/// `bytes` with every chat id written as an old-style one.
 pub(in crate::chat) fn old_ids(bytes: &[u8]) -> Vec<u8> {
     let mut ids = Ids::default();
     let mut out = ids.push(bytes);
@@ -769,7 +751,7 @@ pub(in crate::chat) fn old_ids(bytes: &[u8]) -> Vec<u8> {
 }
 
 /// Writes chat ids as old-style ones in a plain body that comes in pieces,
-/// holding back the end of a piece that may begin one (S-4.4).
+/// holding back the end of a piece that may begin one.
 #[derive(Debug, Default)]
 pub(in crate::chat) struct Ids {
     held: Vec<u8>,

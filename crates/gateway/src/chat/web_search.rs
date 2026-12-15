@@ -1,7 +1,7 @@
 //! Web search HTTP client, redirect policy, and route handler for
-//! `POST /v1/tools/web_search` (feature 31; C-6.1, C-6.2, S-23.9), delegating
-//! pure request validation, Brave JSON parsing, HTML/entity cleaning, and
-//! error key redaction to [`gateway_providers`].
+//! `POST /v1/tools/web_search`, delegating request validation, Brave JSON
+//! parsing, HTML/entity cleaning, and error key redaction to
+//! [`gateway_providers`].
 
 use crate::chat::online::allowed;
 use crate::chat::upstream::{own_error, read_bounded};
@@ -33,15 +33,14 @@ const ERROR_BODY_LIMIT: usize = 64 * 1024;
 /// asking for more than 20).
 pub(crate) const PROVIDER_MOST: u32 = 20;
 
-/// How long the whole call may take (S-23.9), so the reply still arrives
-/// within the client's 30 seconds (C-6.1).
+/// How long the whole call may take, so the reply still arrives
+/// within the client's 30 seconds.
 pub(crate) const SEARCH_LIMIT: Duration = Duration::from_secs(25);
 
-/// How long connecting to the provider may take, inside [`SEARCH_LIMIT`]
-/// (decision 489).
+/// How long connecting to the provider may take, inside [`SEARCH_LIMIT`].
 pub(crate) const CONNECT_LIMIT: Duration = Duration::from_secs(10);
 
-/// The most of the provider's answer that is read, in bytes (decision 490).
+/// The most of the provider's answer that is read, in bytes.
 pub(crate) const ANSWER_LIMIT: usize = 8 * 1024 * 1024;
 
 /// The search in effect and the client that asks its provider; one per
@@ -49,11 +48,11 @@ pub(crate) const ANSWER_LIMIT: usize = 8 * 1024 * 1024;
 #[derive(Debug)]
 pub(crate) struct Search {
     /// The client for the provider: the system's proxy settings, no
-    /// compression asked for, connecting within 10 seconds (decision 489),
+    /// compression asked for, connecting within 10 seconds,
     /// redirects followed by [`ask`] itself, by online chat's rule.
     client: reqwest::Client,
     /// The search `[tools.web_search]` sets up, with its key in effect;
-    /// `None` without the section. Replaced whole at apply (S-2.9).
+    /// `None` without the section. Replaced whole at apply.
     in_effect: RwLock<Option<Arc<WebSearch>>>,
 }
 
@@ -136,7 +135,7 @@ pub(crate) fn request(
         ApiError::new(
             StatusCode::SERVICE_UNAVAILABLE,
             ErrorType::Server,
-            "upstream_unavailable",
+            crate::http::error::ErrorCode::UpstreamUnavailable,
             "web_search: the API key for the search provider cannot be sent in a header",
         )
     })?;
@@ -174,7 +173,7 @@ pub(crate) async fn ask(
             ApiError::new(
                 StatusCode::BAD_GATEWAY,
                 ErrorType::Server,
-                "upstream_protocol",
+                crate::http::error::ErrorCode::UpstreamProtocol,
                 error.to_string(),
             )
         })
@@ -190,7 +189,7 @@ pub(crate) async fn ask(
 }
 
 /// Whether a redirect to `next` may carry the key, from a provider at
-/// `base`: inside `base`'s place (S-16.12, decision 489); the 502 when the
+/// `base`: inside `base`'s place; the 502 when the
 /// redirect is not followed at all (an address S-16.24 refuses, or another
 /// server on this computer or the home network, decision 439).
 pub(crate) fn inside(base: Option<&Url>, next: &Url) -> Result<bool, ApiError> {
@@ -247,8 +246,8 @@ async fn follow(
     Err(transport(&format!("more than {MAX_REDIRECTS} redirects")))
 }
 
-/// The provider's own error answer `reply` to a request sent with `key`
-/// (S-4.18), or the 502 when its body breaks off.
+/// The provider's own error answer `reply` to a request sent with `key`,
+/// or the 502 when its body breaks off.
 pub(crate) async fn provider_error(reply: reqwest::Response, key: &str) -> ApiError {
     let status = reply.status();
     match read_bounded(reply, ERROR_BODY_LIMIT).await {
@@ -276,7 +275,7 @@ pub(crate) fn transport(detail: &str) -> ApiError {
     ApiError::new(
         StatusCode::BAD_GATEWAY,
         ErrorType::Server,
-        "upstream_transport",
+        crate::http::error::ErrorCode::UpstreamTransport,
         format!("web_search: {detail}"),
     )
 }
@@ -286,7 +285,7 @@ pub(crate) fn protocol(detail: &str) -> ApiError {
     ApiError::new(
         StatusCode::BAD_GATEWAY,
         ErrorType::Server,
-        "upstream_protocol",
+        crate::http::error::ErrorCode::UpstreamProtocol,
         format!("web_search: {detail}"),
     )
 }
@@ -331,22 +330,22 @@ pub(crate) async fn answer(search: &Search, request: Request) -> Result<SearchRe
     ))
 }
 
-/// The 404 without a `[tools.web_search]` section (C-6.2, C-11.2).
+/// The 404 without a `[tools.web_search]` section.
 fn not_set_up() -> ApiError {
     ApiError::new(
         StatusCode::NOT_FOUND,
         ErrorType::InvalidRequest,
-        "not_found",
+        crate::http::error::ErrorCode::NotFound,
         "web_search: web search is not set up: add a [tools.web_search] section to gateway.toml",
     )
 }
 
-/// The 503 with no key in effect (S-23.9).
+/// The 503 with no key in effect.
 fn no_key() -> ApiError {
     ApiError::new(
         StatusCode::SERVICE_UNAVAILABLE,
         ErrorType::Server,
-        "upstream_unavailable",
+        crate::http::error::ErrorCode::UpstreamUnavailable,
         "web_search: no API key is set for the search provider",
     )
 }
