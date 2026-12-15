@@ -10,10 +10,10 @@
 //! or another version of its repo when this version is not complete on the
 //! computer.
 
-use crate::download::pick::HfSource;
-use crate::download::pick::parse_source;
 use crate::library::found;
 use crate::progress::queue::Slot;
+use gateway_hf::HfSource;
+use gateway_hf::parse_source;
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::Path;
@@ -480,12 +480,20 @@ impl Jobs {
                 job.is_active() && job.parsed.repo_name().eq_ignore_ascii_case(&repo)
             });
             writing.fold((false, false), |(same, other), job| {
-                let this = job.parsed.quant.eq_ignore_ascii_case(&wanted.quant);
+                let this = job.parsed.quant().eq_ignore_ascii_case(wanted.quant());
                 (same || this, other || !this)
             })
         };
-        let complete =
-            || found::version(models_dir, None, &wanted.org, &wanted.repo, &wanted.quant).is_some();
+        let complete = || {
+            found::version(
+                models_dir,
+                None,
+                wanted.org(),
+                wanted.repo(),
+                wanted.quant(),
+            )
+            .is_some()
+        };
         (same || (other && !complete()))
             .then(|| format!("'{repo}' is currently being downloaded by the download manager"))
     }

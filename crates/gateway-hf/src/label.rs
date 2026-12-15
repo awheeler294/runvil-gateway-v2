@@ -1,17 +1,5 @@
-//! Quant labels and the preferred quant (S-9.14), as the version list
-//! (S-17.16, S-17.17), the helper-file rule (S-15.29) and forgiving names
-//! (S-9.13, every library model's label) read them.
-//!
-//! A quant, in any letter case: an optional `UD-`, then one of `MXFP…` or
-//! `NVFP…` (only at the end of the name), `IQ<n>_…`, `TQ<n>_<n>`,
-//! `Q<n>_K_…`, `Q<n>_<n>`, `Q<n>_K`, `BF16`, `F16`, `F32`, with a
-//! bits-per-weight suffix such as `-3.53bpw` kept with it. It starts at the
-//! start of the text or after one of `-`, `_`, `.`, `/`, `\` or a space,
-//! and ends at the end or before one of `-`, `.`, `/` or `\`; `…` is any
-//! run of letters, digits and `_`. "Looks like a quant" is for forgiving
-//! names (S-9.13).
+//! Quantization label extraction and preferred-quant ranking.
 
-/// The preferred quants, best first (S-9.14).
 const RANKING: &[&str] = &[
     "UD-Q4_K_XL",
     "UD-Q4_K_L",
@@ -51,19 +39,14 @@ const RANKING: &[&str] = &[
     "F32",
 ];
 
-/// The full-precision formats, which a label avoids when it can.
 const FLOATS: [&str; 3] = ["BF16", "F16", "F32"];
 
-/// A quant found in a text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Found {
-    /// The quant as the text spells it.
     text: String,
-    /// Whether it is `BF16`, `F16` or `F32` (with or without `UD-`).
     float: bool,
 }
 
-/// The end of `literal` (any letter case) at `at` in `text`.
 fn literal(text: &[u8], at: usize, literal: &str) -> Option<usize> {
     let end = at.checked_add(literal.len())?;
     text.get(at..end)
@@ -71,7 +54,6 @@ fn literal(text: &[u8], at: usize, literal: &str) -> Option<usize> {
         .map(|_| end)
 }
 
-/// The end of one or more digits at `at`.
 fn digits(text: &[u8], at: usize) -> Option<usize> {
     let end = at
         + text[at.min(text.len())..]
@@ -81,7 +63,6 @@ fn digits(text: &[u8], at: usize) -> Option<usize> {
     (end > at).then_some(end)
 }
 
-/// The end of a run of letters, digits and `_` at `at`, empty or not.
 fn rest(text: &[u8], at: usize) -> usize {
     at + text[at.min(text.len())..]
         .iter()
@@ -89,24 +70,19 @@ fn rest(text: &[u8], at: usize) -> usize {
         .count()
 }
 
-/// The end of a run of letters, digits and `_` at `at` that is not empty.
 fn some_rest(text: &[u8], at: usize) -> Option<usize> {
     let end = rest(text, at);
     (end > at).then_some(end)
 }
 
-/// Whether a quant may start at `at`.
 fn starts(text: &[u8], at: usize) -> bool {
     at == 0 || matches!(text[at - 1], b'-' | b'_' | b'.' | b'/' | b'\\' | b' ')
 }
 
-/// Whether a quant may end at `at`.
 fn ends(text: &[u8], at: usize) -> bool {
     at == text.len() || matches!(text[at], b'-' | b'.' | b'/' | b'\\')
 }
 
-/// The end of a bits-per-weight suffix (`-<n>bpw` or `-<n>.<n>bpw`) at
-/// `at`, if there is one.
 fn bpw(text: &[u8], at: usize) -> Option<usize> {
     let mut end = digits(text, literal(text, at, "-")?)?;
     if let Some(dot) = literal(text, end, ".") {
@@ -115,8 +91,6 @@ fn bpw(text: &[u8], at: usize) -> Option<usize> {
     literal(text, end, "bpw")
 }
 
-/// The ends of the quant forms that start at `at` (no `UD-`), longest
-/// forms first, and whether each is a float.
 fn forms(text: &[u8], at: usize) -> Vec<(usize, bool)> {
     let whole = |end: Option<usize>| end.filter(|end| *end == text.len());
     let q = literal(text, at, "q").and_then(|after| digits(text, after));
@@ -163,7 +137,6 @@ fn forms(text: &[u8], at: usize) -> Vec<(usize, bool)> {
     .collect()
 }
 
-/// The quant starting at `at`, with its end.
 fn quant_at(text: &[u8], at: usize) -> Option<(usize, bool)> {
     let core = literal(text, at, "ud-").unwrap_or(at);
     let try_from = |core: usize| {
@@ -175,7 +148,6 @@ fn quant_at(text: &[u8], at: usize) -> Option<(usize, bool)> {
     try_from(core).or_else(|| (core != at).then(|| try_from(at)).flatten())
 }
 
-/// Every quant in `text`, left to right.
 fn quants(text: &str) -> Vec<Found> {
     let bytes = text.as_bytes();
     let mut found = Vec::new();
@@ -196,7 +168,6 @@ fn quants(text: &str) -> Vec<Found> {
     found
 }
 
-/// The first quant in `text`, preferring one that is not a float.
 fn first_quant(text: &str) -> Option<String> {
     let found = quants(text);
     found
@@ -206,20 +177,18 @@ fn first_quant(text: &str) -> Option<String> {
         .map(|quant| quant.text.clone())
 }
 
-/// Whether `text` holds a quant as a whole word, in any letter case.
 pub(crate) fn has_quant(text: &str) -> bool {
     !quants(text).is_empty()
 }
 
-/// Whether `text`, in any letter case, is wholly one quant.
 pub(crate) fn is_quant(text: &str) -> bool {
     quant_at(text.as_bytes(), 0).is_some_and(|(end, _)| end == text.len())
 }
 
-/// Whether `text` looks like a quant (S-9.14), for forgiving names
-/// (S-9.13): after removing a trailing `-<n>bpw` or `-<n>.<n>bpw`, it
-/// holds `/` or `\`, or is wholly one quant.
-pub(crate) fn looks_like_quant(text: &str) -> bool {
+/// Whether `text` looks like a quantization suffix for forgiving model-name
+/// lookup.
+#[must_use]
+pub fn looks_like_quant(text: &str) -> bool {
     let core = text
         .rfind('-')
         .filter(|at| bpw(text.as_bytes(), *at) == Some(text.len()))
@@ -227,8 +196,6 @@ pub(crate) fn looks_like_quant(text: &str) -> bool {
     core.contains(['/', '\\']) || (!core.is_empty() && is_quant(core))
 }
 
-/// A file name without its extension and without a `-NNNNN-of-NNNNN`
-/// part at its end.
 fn stem(name: &str) -> &str {
     let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
     let bytes = stem.as_bytes();
@@ -246,11 +213,9 @@ fn stem(name: &str) -> &str {
     }
 }
 
-/// A file's label (S-9.14), from its path in the repo (with `/`): the first
-/// quant in its name (without the extension and a `-NNNNN-of-NNNNN` part),
-/// preferring one that is not a float; else the same in its folders'
-/// names, nearest first; else the last `-`-separated part of its name.
-pub(crate) fn file_label(path: &str) -> String {
+/// Derives a display quantization label from a repository-relative `/` path.
+#[must_use]
+pub fn file_label(path: &str) -> String {
     let mut parts: Vec<&str> = path.split('/').collect();
     let name = stem(parts.pop().unwrap_or_default());
     first_quant(name)
@@ -258,9 +223,8 @@ pub(crate) fn file_label(path: &str) -> String {
         .unwrap_or_else(|| name.rsplit('-').next().unwrap_or(name).to_owned())
 }
 
-/// Whether `label` may name a version (S-17.16): not empty, no space at
-/// either end, at most 512 characters, no control character, and no empty,
-/// `.` or `..` part between `/` or `\`.
+/// Whether `label` is a valid version label (non-empty, trimmed, <= 512 chars,
+/// no control chars, no empty/`.`/`..` path segments).
 pub(crate) fn valid_version(label: &str) -> bool {
     !label.is_empty()
         && label.trim() == label
@@ -271,11 +235,10 @@ pub(crate) fn valid_version(label: &str) -> bool {
             .all(|part| !part.is_empty() && part != "." && part != "..")
 }
 
-/// The preferred member among `labels` (S-9.14): the first whose label
-/// comes earliest in the ranking (letter case ignored); when that is a
-/// float, the first whose label holds another quant, if any; when no label
-/// is ranked, the first. `None` only when there are none.
-pub(crate) fn preferred<S: AsRef<str>>(labels: &[S]) -> Option<usize> {
+/// Picks the index of the preferred quantization among `labels` (`None` only
+/// when `labels` is empty).
+#[must_use]
+pub fn preferred<S: AsRef<str>>(labels: &[S]) -> Option<usize> {
     let rank = |label: &str| {
         RANKING
             .iter()

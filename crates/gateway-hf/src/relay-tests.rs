@@ -1,11 +1,11 @@
 use super::KEY_BYTES;
-use super::Relay;
 use super::link_host;
 use super::path_allowed;
 use super::rewrite_link;
 use super::tag_of;
 use super::target;
-use crate::download::hub::Hub;
+use super::{Relay, relay_for_tests};
+use crate::hub::Hub;
 use hmac::Hmac;
 use hmac::KeyInit as _;
 use hmac::Mac as _;
@@ -119,7 +119,7 @@ fn s17_12_link_urls_are_rewritten_to_come_back_through_the_relay() {
 
 #[test]
 fn s3_15_the_relay_never_shows_its_key() {
-    let relay = Relay::for_tests(
+    let relay = relay_for_tests(
         [0xab; KEY_BYTES],
         "https://huggingface.co",
         Duration::from_secs(1),
@@ -206,20 +206,4 @@ fn s17_11_an_address_built_outside_the_hugging_face_address_is_refused() {
     ] {
         assert_eq!(target(&hub, path, query), None, "{path} {query:?}");
     }
-}
-
-#[test]
-fn s17_12_the_document_says_the_answer_may_be_any_content_type() {
-    let route = crate::http::registry::ROUTES
-        .iter()
-        .find(|route| route.method == "GET" && route.pattern.starts_with("/admin/hf/relay/"))
-        .unwrap();
-    assert!(matches!(
-        route.doc.answers,
-        [crate::http::registry::operation::Answer {
-            status: 200,
-            content: crate::http::registry::operation::Content::Text { media: "*/*", .. },
-            ..
-        }]
-    ));
 }

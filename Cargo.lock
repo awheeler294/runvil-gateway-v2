@@ -823,6 +823,7 @@ dependencies = [
  "dirs",
  "dotenvy",
  "futures-util",
+ "gateway-hf",
  "gateway-platform",
  "gateway-providers",
  "gateway-secrets",
@@ -885,6 +886,25 @@ dependencies = [
  "thiserror",
  "tokio",
  "zip",
+]
+
+[[package]]
+name = "gateway-hf"
+version = "0.4.0-dev"
+dependencies = [
+ "gateway-platform",
+ "hmac",
+ "rand 0.10.4",
+ "reqwest",
+ "schemars",
+ "serde",
+ "serde_json",
+ "sha2",
+ "subtle",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

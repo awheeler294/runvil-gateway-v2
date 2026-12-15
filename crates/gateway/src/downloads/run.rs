@@ -19,25 +19,17 @@
 //! model.
 
 use crate::download::CANCELLED;
-use crate::download::fetch;
-use crate::download::fetch::part_path;
-use crate::download::hub::Hub;
-use crate::download::hub::Retry;
-use crate::download::list;
-use crate::download::list::Advice;
-use crate::download::list::RepoFile;
-use crate::download::pick;
-use crate::download::pick::HfSource;
-use crate::download::record as mark;
-use crate::download::record;
-use crate::download::record::Copies;
-use crate::download::record::inside;
 use crate::downloads::job::Job;
 use crate::downloads::job::Jobs;
 use crate::downloads::job::Status;
 use crate::library::Library;
 use crate::library::found;
 use crate::settings::LocalModel;
+use gateway_hf::{
+    Advice, Copies, HfSource, Hub, RepoFile, Wanted, fetch_file, inside, list_repo, part_path,
+    projector as pick_projector, remove_download_mark, version_files, write_download_mark,
+    write_download_record,
+};
 use gateway_platform::free_space;
 use std::cell::OnceCell;
 use std::fmt;
@@ -90,8 +82,9 @@ impl Work {
     /// the rest of the download (S-18.14), and a refusal of access ends
     /// with the work's advice (S-18.4).
     fn hub(&self) -> Result<Hub, String> {
-        Ok(Hub::new(&self.base_url, self.token.as_deref())?
-            .retrying(Retry::Download)
+        Ok(Hub::new(&self.base_url, self.token.as_deref())
+            .map_err(|e| e.to_string())?
+            .retrying_for_download()
             .advising(self.advice))
     }
 }
@@ -140,7 +133,7 @@ enum Stopped {
 /// The job's work, on its thread, to its end.
 fn run(job: &Job, work: &Work, jobs: &Jobs) {
     let source = &job.parsed;
-    let repo_dir = work.models_dir.join(&source.org).join(&source.repo);
+    let repo_dir = work.models_dir.join(source.org()).join(source.repo());
     let picked = OnceCell::new();
     let ended = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -172,10 +165,10 @@ fn run(job: &Job, work: &Work, jobs: &Jobs) {
     let cancelled = status == Status::Cancelled || !job.end(status);
     if cancelled {
         let files: &[RepoFile] = picked.get().map_or(&[], Vec::as_slice);
-        mark::write_mark(&repo_dir, &source.repo_name(), &source.quant, files);
+        write_download_mark(&repo_dir, &source.repo_name(), source.quant(), files);
         tracing::info!("download {} of {} was cancelled", job.id, job.source);
     } else {
-        mark::remove(&repo_dir, &source.quant);
+        remove_download_mark(&repo_dir, source.quant());
     }
     job.finished();
     // The new model joins the library at once (S-19.2), after the job
@@ -203,12 +196,12 @@ fn model_name(job: &Job, work: &Work) -> String {
     found::version(
         &work.models_dir,
         None,
-        &source.org,
-        &source.repo,
-        &source.quant,
+        source.org(),
+        source.repo(),
+        source.quant(),
     )
     .map_or_else(
-        || format!("{}:{}", source.repo_name(), source.quant),
+        || format!("{}:{}", source.repo_name(), source.quant()),
         |version| version.name(),
     )
 }
@@ -222,11 +215,11 @@ pub(crate) fn chosen_projector(
 ) -> Result<Option<RepoFile>, String> {
     match mmproj {
         Some(false) => Ok(None),
-        Some(true) => pick::projector(files)
+        Some(true) => pick_projector(files)
             .cloned()
             .map(Some)
             .ok_or_else(|| "mmproj is true but the repo has no mmproj file".to_owned()),
-        None => Ok(pick::projector(files).cloned()),
+        None => Ok(pick_projector(files).cloned()),
     }
 }
 
@@ -266,13 +259,13 @@ async fn fetch_all(
     let source: &HfSource = &job.parsed;
     let repo = source.repo_name();
     let hub = work.hub()?;
-    let listed = list::list(&hub, &source.org, &source.repo)
+    let listed = list_repo(&hub, source.org(), source.repo())
         .await
-        .map_err(|error| error.text(&repo, hub.advice()))?;
-    let version = pick::version_files(&listed, &source.quant)?;
+        .map_err(|error| error.with_advice(hub.advice()))?;
+    let version = version_files(&listed, source.quant()).map_err(|e| e.to_string())?;
     let projector = chosen_projector(&listed, work.mmproj)?;
     let _ = picked.set(version.clone());
-    let repo_dir = work.models_dir.join(&source.org).join(&source.repo);
+    let repo_dir = work.models_dir.join(source.org()).join(source.repo());
     let copies = Copies::read(&repo_dir);
     let files: Vec<&RepoFile> = version.iter().chain(projector.as_ref()).collect();
     // What each file has on the computer: all of it with a counted copy,
@@ -302,7 +295,7 @@ async fn fetch_all(
             return Err(refusal);
         }
     }
-    mark::remove(&repo_dir, &source.quant);
+    remove_download_mark(&repo_dir, source.quant());
     // The commit point (S-18.17) is the placing of the last file fetched:
     // checked, it is placed only if no cancel came first, and from then on
     // a cancel is too late. With nothing to fetch, it is the record.
@@ -331,7 +324,7 @@ async fn fetch_all(
             fs::create_dir_all(folder)
                 .map_err(|error| format!("saving {}: {error}", folder.display()))?;
         }
-        let wanted = fetch::Wanted {
+        let wanted = Wanted {
             repo: &repo,
             file,
             target: &target,
@@ -350,13 +343,14 @@ async fn fetch_all(
                 job.is_running()
             }
         };
-        fetch::fetch(
+        fetch_file(
             &hub,
             wanted,
             &mut |bytes| job.set_done(others.saturating_add(bytes)),
             &place,
         )
-        .await?;
+        .await
+        .map_err(|err| map_fetch_error(&err))?;
         if let Some(slot) = have.get_mut(at) {
             *slot = None;
         }
@@ -365,6 +359,14 @@ async fn fetch_all(
     if !job.commit() {
         return Err(CANCELLED.to_owned());
     }
-    record::write(&repo_dir, &source.quant, &version, projector.as_ref());
+    write_download_record(&repo_dir, source.quant(), &version, projector.as_ref());
     Ok(())
+}
+
+fn map_fetch_error(err: &gateway_hf::HfError) -> String {
+    if err.is_cancelled() {
+        CANCELLED.to_owned()
+    } else {
+        err.to_string()
+    }
 }

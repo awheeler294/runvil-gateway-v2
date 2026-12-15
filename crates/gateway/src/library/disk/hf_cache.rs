@@ -22,15 +22,15 @@
 //! is made). A link, the cache folder itself included, is judged from its
 //! target's text before it is followed (`super::links`).
 
-use crate::download::list::RepoFile;
-use crate::download::pick;
-use crate::download::pick::is_safe_path;
-use crate::download::record::inside;
-use crate::hf::search::grouped;
-use crate::hf::search::repo_part;
 use crate::library::disk::followable;
 use crate::library::disk::is_real_folder;
 use crate::library::disk::plain_below;
+use gateway_hf::RepoFile;
+use gateway_hf::grouped_versions as grouped;
+use gateway_hf::inside;
+use gateway_hf::is_safe_path;
+use gateway_hf::projector as pick_projector;
+use gateway_hf::repo_part;
 use gateway_platform::PathPolicy;
 use std::ffi::OsString;
 use std::fs;
@@ -183,7 +183,7 @@ fn snapshot_versions(org: &str, repo: &str, snapshot: &Path) -> Vec<CacheVersion
     if files.is_empty() {
         return Vec::new();
     }
-    let projector = pick::projector(&files).cloned();
+    let projector = pick_projector(&files).cloned();
     grouped(&files)
         .into_iter()
         .map(|(label, picked)| CacheVersion {

@@ -42,7 +42,7 @@ pub(crate) fn gate(check_host: bool) -> Gate {
         hf: Arc::new(
             crate::hf::Hf::new(
                 "http://127.0.0.1:9".to_owned(),
-                crate::hf::OwnToken::default(),
+                gateway_hf::OwnToken::default(),
                 std::path::PathBuf::new(),
             )
             .unwrap(),

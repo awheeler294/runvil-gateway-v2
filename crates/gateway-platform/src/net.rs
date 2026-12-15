@@ -32,6 +32,10 @@ use std::sync::Arc;
 /// GitHub's official REST API address.
 pub const DEFAULT_GITHUB_API: &str = "https://api.github.com";
 
+/// Maximum redirects followed on outbound manual-redirect requests (`S-17.4`,
+/// `S-16.12`, `S-23.9`).
+pub const MAX_REDIRECTS: usize = 20;
+
 /// Maximum number of redirects followed on GitHub API and asset requests.
 const GITHUB_MAX_REDIRECTS: usize = 5;
 
@@ -347,6 +351,84 @@ async fn fetch_asset_once(
             source,
         })?;
     Ok(hex_encode(&hasher.finalize()))
+}
+
+/// Whether `url` has the same scheme, ASCII-case-insensitive host, and
+/// effective port as `base`, with a path inside `base`'s path on whole-segment
+/// boundaries (`S-17.4`, `S-16.12`).
+#[must_use]
+pub fn same_place(base: &Url, url: &Url) -> bool {
+    let inside = |base_path: &str, path: &str| {
+        let base_path = base_path.trim_end_matches('/');
+        base_path.is_empty()
+            || path == base_path
+            || path
+                .strip_prefix(base_path)
+                .is_some_and(|rest| rest.starts_with('/'))
+    };
+    url.scheme() == base.scheme()
+        && url
+            .host_str()
+            .zip(base.host_str())
+            .is_some_and(|(host, base_host)| host.eq_ignore_ascii_case(base_host))
+        && url.port_or_known_default() == base.port_or_known_default()
+        && inside(base.path(), url.path())
+}
+
+/// Resolves the redirect target of `response` (`301`, `302`, `303`, `307`, `308`
+/// with a valid `Location` header) against `url`.
+#[must_use]
+pub fn follow_redirect(url: &Url, response: &reqwest::Response) -> Option<Url> {
+    let redirecting = matches!(
+        response.status(),
+        StatusCode::MOVED_PERMANENTLY
+            | StatusCode::FOUND
+            | StatusCode::SEE_OTHER
+            | StatusCode::TEMPORARY_REDIRECT
+            | StatusCode::PERMANENT_REDIRECT
+    );
+    if !redirecting {
+        return None;
+    }
+    let location = response
+        .headers()
+        .get(reqwest::header::LOCATION)?
+        .to_str()
+        .ok()?;
+    url.join(location).ok()
+}
+
+/// Decodes an `application/x-www-form-urlencoded` field (`+` -> `' '`, valid
+/// `%XX` hex -> byte, bare `%` preserved); returns `None` when the decoded
+/// bytes are not valid UTF-8.
+#[must_use]
+pub fn form_decode(text: &str) -> Option<String> {
+    let bytes = text.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while let Some(&byte) = bytes.get(at) {
+        let escaped = (byte == b'%')
+            .then(|| bytes.get(at + 1..at + 3))
+            .flatten()
+            .filter(|hex| hex.iter().all(u8::is_ascii_hexdigit))
+            .and_then(|hex| std::str::from_utf8(hex).ok())
+            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+        match (byte, escaped) {
+            (_, Some(value)) => {
+                decoded.push(value);
+                at += 3;
+            }
+            (b'+', None) => {
+                decoded.push(b' ');
+                at += 1;
+            }
+            (other, None) => {
+                decoded.push(other);
+                at += 1;
+            }
+        }
+    }
+    String::from_utf8(decoded).ok()
 }
 
 #[cfg(test)]

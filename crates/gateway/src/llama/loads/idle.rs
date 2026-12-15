@@ -252,10 +252,8 @@ impl Loads {
     }
 }
 
-use crate::download::hub::Hub;
-use crate::download::list;
-use crate::download::pick;
 use crate::http::error::ApiError;
+use gateway_hf::{Advice, Hub, list_repo, parse_source, version_files};
 
 use crate::llama::routes::EmbeddingState;
 use crate::llama::routes::Resolved;
@@ -419,21 +417,21 @@ impl Loads {
     /// when the list cannot be had, a version found on the computer (the
     /// models folder or the Hugging Face cache, S-19) answers.
     async fn plan(&self, names: &Names) -> Result<Resolved, String> {
-        let source = pick::parse_source(&names.download())?;
-        let listed = async {
-            let hub = Hub::new(&self.hub.base_url, None)?;
-            let files = list::list(&hub, &source.org, &source.repo)
+        let source = parse_source(&names.download()).map_err(|e| e.to_string())?;
+        let listed: Result<_, String> = async {
+            let hub = Hub::new(&self.hub.base_url, None).map_err(|e| e.to_string())?;
+            let files = list_repo(&hub, source.org(), source.repo())
                 .await
-                .map_err(|error| error.text(&source.repo_name(), list::Advice::Settings))?;
-            pick::version_files(&files, &source.quant)
+                .map_err(|error| error.with_advice(Advice::Settings))?;
+            version_files(&files, source.quant()).map_err(|e| e.to_string())
         }
         .await;
         match listed {
             Ok(version) => {
-                let folder = self.hub.models_dir.join(&source.org).join(&source.repo);
+                let folder = self.hub.models_dir.join(source.org()).join(source.repo());
                 let on_disk = version
                     .iter()
-                    .all(|file| crate::download::record::has_counted_copy(&folder, file));
+                    .all(|file| gateway_hf::has_counted_copy(&folder, file));
                 let size: u64 = version.iter().map(|file| file.size).sum();
                 Ok(Resolved {
                     model: String::new(),
@@ -452,7 +450,7 @@ impl Loads {
                         repo: None,
                         files: Some(vec![repo_path(
                             &file,
-                            &self.hub.models_dir.join(&source.org).join(&source.repo),
+                            &self.hub.models_dir.join(source.org()).join(source.repo()),
                         )]),
                         on_disk: true,
                         size_bytes: None,
@@ -807,7 +805,7 @@ pub(crate) fn name_problem(name: &str) -> Option<&'static str> {
     } else {
         format!("{name}:{DEFAULT_QUANT}")
     };
-    crate::download::pick::parse_source(&with_quant)
+    gateway_hf::parse_source(&with_quant)
         .is_err()
         .then_some(SHAPE)
 }

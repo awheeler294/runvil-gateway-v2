@@ -340,7 +340,7 @@ async fn s18_37_a_link_s_file_is_found_once_it_is_downloaded() {
     assert_eq!(missing.source, Source::Link);
     assert_eq!(missing.file, None);
     // Once in its place (S-18.37), the library knows its file.
-    let file = crate::download::link::place_of(&models_dir, link);
+    let file = gateway_hf::test_support::link_place_of(&models_dir, link);
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     std::fs::write(&file, b"weights").unwrap();
     let found = target(&library, Some("linked")).await.unwrap();

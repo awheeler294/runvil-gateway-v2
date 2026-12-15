@@ -1614,7 +1614,7 @@ pub(crate) fn name_asked(parts: &Parts) -> Result<Option<String>, ApiError> {
 pub(crate) fn name_in_query(query: &str) -> Result<Option<String>, ApiError> {
     let given = query.split('&').any(|field| {
         let key = field.split_once('=').map_or(field, |(key, _)| key);
-        gateway_secrets::form_decode(key).as_deref() == Some("name")
+        gateway_platform::form_decode(key).as_deref() == Some("name")
     });
     match gateway_secrets::query_value(query, "name") {
         Some(name) => Ok(Some(name)),
@@ -1861,7 +1861,7 @@ pub(crate) fn id_of(request: &Request) -> Result<String, ApiError> {
         .get::<Params>()
         .and_then(|params| params.get("id"))
         .unwrap_or_default();
-    gateway_secrets::form_decode(&raw.replace('+', "%2B"))
+    gateway_platform::form_decode(&raw.replace('+', "%2B"))
         .ok_or_else(|| ApiError::malformed("the id in the path is not valid text").structured())
 }
 
@@ -2338,7 +2338,7 @@ fn name_param(request: &Request) -> Result<Name, ApiError> {
         .get::<Params>()
         .and_then(|params| params.get("name"))
         .unwrap_or_default();
-    let text = gateway_secrets::form_decode(&raw.replace('+', "%2B")).ok_or_else(|| {
+    let text = gateway_platform::form_decode(&raw.replace('+', "%2B")).ok_or_else(|| {
         ApiError::malformed("the name in the path is not valid text").structured()
     })?;
     name_of(&text)

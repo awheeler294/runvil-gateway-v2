@@ -162,6 +162,9 @@ fn encode(text: &str) -> String {
 }
 
 /// The first value of the field `name` in the query string `query`, decoded as
+use gateway_platform::form_decode as decode;
+
+/// `name`'s first value in a `query` string (without `?`), decoded as for
 /// a form (`+` is a space, `%XX` a byte); `None` when there is no such field or
 /// its value is not UTF-8 once decoded.
 #[must_use]
@@ -173,37 +176,6 @@ pub fn query_value(query: &str, name: &str) -> Option<String> {
             (decode(found)? == name).then_some(value)
         })
         .and_then(decode)
-}
-
-/// `text` decoded as a form field; `None` when it is not UTF-8 once decoded.
-#[must_use]
-pub fn decode(text: &str) -> Option<String> {
-    let bytes = text.as_bytes();
-    let mut decoded = Vec::with_capacity(bytes.len());
-    let mut at = 0;
-    while let Some(&byte) = bytes.get(at) {
-        let escaped = (byte == b'%')
-            .then(|| bytes.get(at + 1..at + 3))
-            .flatten()
-            .filter(|hex| hex.iter().all(u8::is_ascii_hexdigit))
-            .and_then(|hex| std::str::from_utf8(hex).ok())
-            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
-        match (byte, escaped) {
-            (_, Some(value)) => {
-                decoded.push(value);
-                at += 3;
-            }
-            (b'+', None) => {
-                decoded.push(b' ');
-                at += 1;
-            }
-            (other, None) => {
-                decoded.push(other);
-                at += 1;
-            }
-        }
-    }
-    String::from_utf8(decoded).ok()
 }
 
 #[cfg(test)]

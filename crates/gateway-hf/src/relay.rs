@@ -1,61 +1,28 @@
-//! The Hugging Face relay (S-17.11, S-17.12): `GET` and `HEAD
-//! /admin/hf/relay/{tag}/{path}`, signed up in `routes`, so the Settings
-//! page can browse a mirror, or gated and private repos with the owner's
-//! token, through the Gateway.
-//!
-//! The relay reaches only the Hugging Face address in use (`[hf] base_url`,
-//! read at start): `<tag>` must be this start's tag of that address
-//! (S-4.15: the first 12 lower-case hexadecimal digits of HMAC-SHA256 of
-//! the address, keyed with 32 random bytes chosen at each start), and no
-//! part of `<path>`, percent-decoded and split at `/` again, may be `.` or
-//! `..` or hold a `\`; an address built outside the Hugging Face address is
-//! refused all the same. Nothing refused is sent. The caller's body is
-//! never read or sent, nor any of its headers but `Accept`; the token of
-//! S-17.5 goes only where S-17.4 allows ([`crate::download::hub`]).
-//!
-//! Hugging Face's answer is streamed back, one piece in memory at a time,
-//! with its status and only S-17.12's headers, plus
-//! `X-Runvil-HF-Upstream: 1` and the Gateway's own protections (`nosniff`,
-//! a sandboxing `Content-Security-Policy`, `X-Frame-Options: DENY`,
-//! `Referrer-Policy: no-referrer`), so nothing relayed runs on the
-//! Gateway's address and no cookie is set there. `Link` is rewritten so
-//! next pages come back through the relay. Limits: 10 seconds to connect,
-//! 30 seconds for each read, at most 20 redirects, and 30 seconds for the
-//! whole answer, as the other Hugging Face browsing calls (S-17.13,
-//! S-17.14); an answer still coming then is cut off.
+//! Per-start HMAC-SHA256 tagged Hugging Face relay (`GET` and `HEAD
+//! /admin/hf/relay/{tag}/{path}`): path validation, `Link` header rewriting,
+//! response-header allowlisting, and bounded redirect/stream forwarding.
 
-use crate::download::hub;
-use axum::http::HeaderMap;
-use axum::http::HeaderName;
-use axum::http::HeaderValue;
-use axum::http::header::LINK;
-use axum::http::header::REFERRER_POLICY;
-use axum::http::header::X_CONTENT_TYPE_OPTIONS;
-use axum::http::header::X_FRAME_OPTIONS;
-use hmac::Hmac;
-use hmac::KeyInit as _;
-use hmac::Mac as _;
+use crate::error::HfError;
+use crate::hub::{self, Hub, Unreached};
+use hmac::{Hmac, KeyInit as _, Mac as _};
 use rand::TryRng as _;
-use reqwest::Client;
-use reqwest::Url;
+use reqwest::header::{
+    HeaderMap, HeaderName, HeaderValue, LINK, REFERRER_POLICY, X_CONTENT_TYPE_OPTIONS,
+    X_FRAME_OPTIONS,
+};
+use reqwest::{Client, Method, Response, Url};
 use sha2::Sha256;
 use std::fmt;
 use std::time::Duration;
 use subtle::ConstantTimeEq as _;
-/// The size of the key chosen at each start (S-4.15).
+
 pub(crate) const KEY_BYTES: usize = 32;
 
-/// How many hexadecimal digits the tag has (S-4.15).
 const TAG_DIGITS: usize = 12;
-
-/// How long making a connection may take (S-17.11).
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
-
-/// How long Hugging Face may stay silent in the middle of an answer
-/// (S-17.11).
 const READ_TIMEOUT: Duration = Duration::from_secs(30);
+const TOTAL_LIMIT: Duration = Duration::from_secs(30);
 
-/// Hugging Face's headers passed on (S-17.12).
 const PASSED: [&str; 10] = [
     "content-type",
     "etag",
@@ -69,21 +36,16 @@ const PASSED: [&str; 10] = [
     "x-total-count",
 ];
 
-/// The policy of every relayed answer: nothing in it runs, and it is its
-/// own origin, never the Gateway's.
 const SANDBOX: &str = "sandbox; default-src 'none'";
 
-/// The relay, one per Gateway: this start's tag, its own HTTP client and
-/// its limits. Its `Debug` shows neither key nor tag.
-pub(crate) struct Relay {
-    pub(in crate::hf) tag: String,
-    pub(in crate::hf) client: Client,
-    /// How long making a connection may take.
+/// Per-start Hugging Face relay handle. All fields are private and `Debug`
+/// hides both the HMAC key and the active tag.
+pub struct Relay {
+    tag: String,
+    client: Client,
     connect: Duration,
-    /// How long Hugging Face may stay silent in the middle of an answer.
     read: Duration,
-    /// How long the whole answer may take.
-    pub(in crate::hf) limit: Duration,
+    limit: Duration,
 }
 
 impl fmt::Debug for Relay {
@@ -97,31 +59,29 @@ impl fmt::Debug for Relay {
 }
 
 impl Relay {
-    /// The relay for the Hugging Face address `address`, keyed with 32
-    /// random bytes chosen now, with S-17.11's limits and S-17.13's 30
-    /// seconds in all; or why it could not be set up.
-    pub(crate) fn new(address: &str) -> Result<Self, String> {
+    /// Creates a new [`Relay`] for `address` keyed with 32 random bytes from
+    /// the OS CSPRNG.
+    ///
+    /// # Errors
+    /// Returns [`HfError::RelayKey`] if OS randomness fails or
+    /// [`HfError::HttpClient`] if the HTTP client cannot be created.
+    pub fn new(address: &str) -> Result<Self, HfError> {
         let mut key = [0; KEY_BYTES];
         rand::rngs::SysRng
             .try_fill_bytes(&mut key)
-            .map_err(|error| format!("cannot choose the relay's key ({error})"))?;
-        Self::with(
-            &key,
-            address,
-            CONNECT_TIMEOUT,
-            READ_TIMEOUT,
-            crate::hf::LIMIT,
-        )
+            .map_err(|error| HfError::RelayKey {
+                reason: error.to_string(),
+            })?;
+        Self::with(&key, address, CONNECT_TIMEOUT, READ_TIMEOUT, TOTAL_LIMIT)
     }
 
-    /// The relay for `address` keyed with `key`, with these limits.
     fn with(
         key: &[u8; KEY_BYTES],
         address: &str,
         connect: Duration,
         read: Duration,
         limit: Duration,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, HfError> {
         Ok(Self {
             tag: tag_of(key, address.trim_end_matches('/')),
             client: hub::client_with(connect, read)?,
@@ -131,32 +91,109 @@ impl Relay {
         })
     }
 
-    /// The relay with `key` and these limits, for tests.
-    #[cfg(test)]
-    pub(crate) fn for_tests(
-        key: [u8; KEY_BYTES],
-        address: &str,
-        connect: Duration,
-        read: Duration,
-        limit: Duration,
-    ) -> Self {
-        Self::with(&key, address, connect, read, limit).unwrap_or_else(|error| panic!("{error}"))
-    }
-
-    /// The relay's path with this start's tag, as `/health` gives it
-    /// (S-4.15).
-    pub(crate) fn path(&self) -> String {
+    /// Relay path prefix `/admin/hf/relay/<tag>` exposed on `/health`.
+    #[must_use]
+    pub fn path(&self) -> String {
         format!("/admin/hf/relay/{}", self.tag)
     }
 
-    /// Whether `tag` is this start's tag, exactly.
-    pub(in crate::hf) fn is_current(&self, tag: &str) -> bool {
+    /// Overall per-request timeout for relayed responses.
+    #[must_use]
+    pub const fn limit(&self) -> Duration {
+        self.limit
+    }
+
+    /// Constant-time check that `tag` matches this start's relay tag.
+    #[must_use]
+    pub fn is_current(&self, tag: &str) -> bool {
         bool::from(tag.as_bytes().ct_eq(self.tag.as_bytes()))
+    }
+
+    /// Builds the `http://<host>/admin/hf/relay/<tag>` prefix used to rewrite
+    /// upstream `Link` headers.
+    #[must_use]
+    pub fn link_prefix(&self, host: &str) -> String {
+        format!("http://{host}/admin/hf/relay/{}", self.tag)
+    }
+
+    /// Resolves `<base_url>/<path>?<query>` for `token`, returning `None` if
+    /// the resulting URL is malformed, carries a fragment, or leaves `base_url`.
+    #[must_use]
+    pub fn resolve_target(
+        &self,
+        base_url: &str,
+        token: Option<&str>,
+        path: &str,
+        query: Option<&str>,
+    ) -> Option<(Hub, Url)> {
+        let hub = Hub::with_client(self.client.clone(), base_url, token);
+        let url = target(&hub, path, query)?;
+        Some((hub, url))
+    }
+
+    /// Sends a validated relay request up to `deadline` and returns the
+    /// upstream response alongside sanitized/rewritten response headers.
+    ///
+    /// # Errors
+    /// Returns [`HfError::RelayUnreached`] if connecting, redirects, or initial
+    /// response headers fail or exceed `deadline`.
+    pub async fn send(
+        hub: &Hub,
+        method: Method,
+        url: Url,
+        accept: &[HeaderValue],
+        link_prefix: Option<&str>,
+        base_path: &str,
+        deadline: tokio::time::Instant,
+    ) -> Result<(Response, HeaderMap), HfError> {
+        let answered =
+            tokio::time::timeout_at(deadline, hub.send_following(method, url, accept)).await;
+        let upstream = match answered {
+            Ok(Ok(upstream)) => upstream,
+            Ok(Err(kind)) => {
+                tracing::warn!(
+                    "relaying from Hugging Face failed: no answer ({})",
+                    kind.kind()
+                );
+                return Err(HfError::RelayUnreached { kind: kind.kind() });
+            }
+            Err(_) => {
+                let kind = Unreached::ReadTimeout.kind();
+                tracing::warn!("relaying from Hugging Face failed: no answer ({kind})");
+                return Err(HfError::RelayUnreached { kind });
+            }
+        };
+        let headers = passed_on(upstream.headers(), link_prefix, base_path, upstream.url());
+        Ok((upstream, headers))
+    }
+
+    /// Classifies an upstream mid-stream read error into its loggable `<kind>`
+    /// label (`connect error`, `read timeout`, `request error`, etc.).
+    #[must_use]
+    pub fn classify_stream_error(error: &reqwest::Error) -> &'static str {
+        Unreached::of(error).kind()
     }
 }
 
-/// The tag of `address` under `key` (S-4.15): the first 12 lower-case
-/// hexadecimal digits of HMAC-SHA256 of the address.
+/// Deterministic [`Relay`] constructor for integration tests.
+///
+/// # Panics
+/// Panics only if `reqwest` cannot initialize a local HTTP client in tests.
+#[cfg(any(test, feature = "test-support"))]
+pub(crate) fn relay_for_tests(
+    key: [u8; KEY_BYTES],
+    address: &str,
+    connect: Duration,
+    read: Duration,
+    limit: Duration,
+) -> Relay {
+    #[expect(
+        clippy::expect_used,
+        reason = "test-only constructor matching existing test setup"
+    )]
+    Relay::with(&key, address, connect, read, limit).expect("build test Relay")
+}
+
 pub(crate) fn tag_of(key: &[u8], address: &str) -> String {
     let Ok(mut mac) = Hmac::<Sha256>::new_from_slice(key) else {
         return String::new();
@@ -167,10 +204,10 @@ pub(crate) fn tag_of(key: &[u8], address: &str) -> String {
     tag
 }
 
-/// Whether `path`, as sent, may be relayed (S-17.11): each `/`-separated
-/// part is percent-decoded and split at `/` again, and none may be `.` or
-/// `..` or hold a `\`.
-pub(crate) fn path_allowed(path: &str) -> bool {
+/// Whether `path` (before and after percent-decoding) is free of `.`, `..`, and
+/// `\` traversal segments.
+#[must_use]
+pub fn path_allowed(path: &str) -> bool {
     path.split('/').all(|part| {
         percent_decoded(part)
             .split(|byte| *byte == b'/')
@@ -178,7 +215,6 @@ pub(crate) fn path_allowed(path: &str) -> bool {
     })
 }
 
-/// `text` with each `%XX` turned into its byte; any other `%` kept.
 fn percent_decoded(text: &str) -> Vec<u8> {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -186,6 +222,7 @@ fn percent_decoded(text: &str) -> Vec<u8> {
     while let Some(&byte) = bytes.get(at) {
         let hex = bytes
             .get(at + 1..at + 3)
+            .filter(|pair| pair.iter().all(u8::is_ascii_hexdigit))
             .and_then(|pair| std::str::from_utf8(pair).ok())
             .and_then(|pair| u8::from_str_radix(pair, 16).ok());
         if let (b'%', Some(decoded)) = (byte, hex) {
@@ -199,10 +236,10 @@ fn percent_decoded(text: &str) -> Vec<u8> {
     out
 }
 
-/// Whether `host`, a request's `Host`, is a plain `host[:port]` that may
-/// go into a `Link` (S-17.12): a name of letters, digits, `-` and `.`, or
-/// an IPv6 address in `[...]`, with at most a port of digits.
-pub(crate) fn link_host(host: &str) -> bool {
+/// Whether a `Host` header value is a plain `host[:port]` safe to interpolate
+/// into a rewritten `Link` header.
+#[must_use]
+pub fn link_host(host: &str) -> bool {
     let port_ok = |port: &str| {
         (1..=5).contains(&port.len())
             && port.bytes().all(|byte| byte.is_ascii_digit())
@@ -226,9 +263,7 @@ pub(crate) fn link_host(host: &str) -> bool {
         && port.is_none_or(port_ok)
 }
 
-/// The address `<address>/<path>?<query>`, path and query exactly as sent;
-/// `None` when it is not an address or leaves the Hugging Face address.
-pub(in crate::hf) fn target(hub: &hub::Hub, path: &str, query: Option<&str>) -> Option<Url> {
+pub(crate) fn target(hub: &Hub, path: &str, query: Option<&str>) -> Option<Url> {
     let mut text = format!("{}/{path}", hub.base());
     if let Some(query) = query {
         text.push('?');
@@ -239,12 +274,6 @@ pub(in crate::hf) fn target(hub: &hub::Hub, path: &str, query: Option<&str>) -> 
         .filter(|url| hub.may_carry_token(url) && url.fragment().is_none())
 }
 
-/// `value`, a `Link` header, with each `<url>` made to come back through the
-/// relay (S-17.12): `<{prefix}<url's path><?query>>`, where a path inside
-/// `base_path` (the Hugging Face address's own path) loses it; `url` is read
-/// from `at`, where the answer came from. A part whose address cannot be
-/// read is dropped; a part without `<...>` is kept as it is; the parts are
-/// joined with `, `.
 pub(crate) fn rewrite_link(value: &str, prefix: &str, base_path: &str, at: &Url) -> String {
     let base_path = base_path.trim_end_matches('/');
     link_parts(value)
@@ -254,8 +283,6 @@ pub(crate) fn rewrite_link(value: &str, prefix: &str, base_path: &str, at: &Url)
         .join(", ")
 }
 
-/// The parts of a `Link` value: split at commas outside `<...>` and quotes,
-/// each trimmed, empty ones left out.
 fn link_parts(value: &str) -> Vec<&str> {
     let mut parts = Vec::new();
     let (mut start, mut in_url, mut in_quotes) = (0, false, false);
@@ -279,8 +306,6 @@ fn link_parts(value: &str) -> Vec<&str> {
         .collect()
 }
 
-/// One part of a `Link` value, rewritten; none when its address cannot be
-/// read.
 fn rewrite_part(part: &str, prefix: &str, base_path: &str, at: &Url) -> Option<String> {
     let Some(open) = part.find('<') else {
         return Some(part.to_owned());
@@ -304,10 +329,7 @@ fn rewrite_part(part: &str, prefix: &str, base_path: &str, at: &Url) -> Option<S
     ))
 }
 
-/// The headers of a relayed answer from `upstream` (S-17.12): only the
-/// passed ones, `Link` rewritten through `link_prefix` (left out without
-/// one), the upstream mark and the Gateway's protections.
-pub(in crate::hf) fn passed_on(
+pub(crate) fn passed_on(
     upstream: &HeaderMap,
     link_prefix: Option<&str>,
     base_path: &str,

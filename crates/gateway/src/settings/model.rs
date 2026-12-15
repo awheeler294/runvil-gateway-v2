@@ -640,8 +640,8 @@ pub(crate) fn refused_now(model: &LocalModel, home: &Path) -> Option<String> {
     None
 }
 
-use crate::download::link::is_link;
 use crate::settings::problem::Place;
+use gateway_hf::is_link;
 /// The tables inside an entry that may hold a `source` and a pin.
 const TABLES: [&str; 2] = ["multimodal_projector", "speculative"];
 

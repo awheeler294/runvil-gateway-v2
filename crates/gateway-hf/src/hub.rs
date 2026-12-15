@@ -1,77 +1,60 @@
-//! Talking to Hugging Face (S-17.4, S-18.1): its address, the token and the
-//! redirects.
+//! Talking to Hugging Face: origin-scoped bearer token forwarding, manual
+//! redirect handling, and anonymous retry state on 401 refusals.
 //!
 //! Every request sends `User-Agent: runvil-gateway/<version>`, allows 15
 //! seconds to connect and 60 seconds for each read, and follows redirects
 //! itself (301, 302, 303, 307 and 308 with a `Location`, at most 20, the
-//! method kept). The token goes only to an address with `[hf] base_url`'s
-//! scheme, host (letter case aside) and port, with a path inside its path
-//! as whole segments; once a redirect leaves that address, the token is not
-//! sent again for that request, so a file host never sees it. A pinned
-//! link's request (S-18.37) follows a redirect only to an `https` address
-//! in the real Gateway, and only to this computer in a test build
-//! ([`Redirects`]); one it refuses is never requested. A load's, a
-//! download's or a version list's reads may be sent again without a token
-//! Hugging Face refuses (`refused`, S-17.6).
+//! method kept). The token goes only to an address matching `[hf] base_url`'s
+//! scheme, host (case-insensitive) and port, with a path inside its path as
+//! whole segments; once a redirect leaves that address, `token_allowed` latches
+//! to `false` for the rest of the redirect chain so external CDN/file hosts
+//! never see the bearer token.
 
-use crate::download::list::Advice;
-use gateway_platform::causes as chain;
-use gateway_platform::outside_client;
-use gateway_platform::user_agent;
-use reqwest::Client;
-use reqwest::Method;
-use reqwest::Response;
-use reqwest::StatusCode;
-use reqwest::Url;
-use reqwest::header::ACCEPT;
-use reqwest::header::AUTHORIZATION;
-use reqwest::header::HeaderValue;
-use reqwest::header::LOCATION;
-use reqwest::header::RANGE;
-use reqwest::header::USER_AGENT;
+use crate::error::HfError;
+use gateway_platform::{
+    MAX_REDIRECTS, causes as chain, follow_redirect as redirect, is_loopback_url as on_loopback,
+    outside_client, same_place, user_agent,
+};
+use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderValue, RANGE, USER_AGENT};
 use reqwest::redirect::Policy;
+use reqwest::{Client, Method, Response, StatusCode, Url};
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
-/// How long making a connection may take (S-18.1).
+
+/// How long making a connection may take.
 pub(crate) const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 
-/// How long Hugging Face may stay silent in the middle of an answer
-/// (S-18.1).
+/// How long Hugging Face may stay silent in the middle of an answer.
 pub(crate) const READ_TIMEOUT: Duration = Duration::from_secs(60);
 
-/// The most redirects one request follows (S-17.4).
-pub(crate) const MAX_REDIRECTS: usize = 20;
+/// Which advice ends a 401/403 access refusal message.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Advice {
+    /// Advise saving a token in Settings or setting `HF_TOKEN`.
+    #[default]
+    Settings,
+    /// Advise sending a token in the `X-Runvil-HF-Token` header.
+    Header,
+}
 
-/// Which redirects a request follows.
+/// Which redirects a request follows (crate-private).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Redirects {
-    /// Any (Hugging Face's own requests).
+    /// Any redirect target (Hugging Face API and repo file downloads).
     Any,
-    /// Only to `https` addresses (a pinned link in the real Gateway).
+    /// Only `https` redirect targets (pinned links in release builds).
     HttpsOnly,
-    /// Only to addresses on this computer (a pinned link in a test build,
-    /// whose stand-in is on loopback).
+    /// Only loopback redirect targets (pinned links in test/debug stand-ins).
     Loopback,
 }
 
-/// Why a request got no answer to use.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum GetError {
-    /// No answer: worth another try.
     NoAnswer(String),
-    /// A redirect the rule does not follow: final.
     Refused(String),
 }
 
-/// Whether `url` is an `http` or `https` address on this computer:
-/// `localhost` or a name ending `.localhost` (any letter case, one closing
-/// `.` allowed), as the page's rule reads them (`web/src/core/card.ts`), or
-/// a loopback address (an IPv4 one written as IPv6 too). A name that only
-/// looks up to a loopback address is not one.
-use gateway_platform::is_loopback_url as on_loopback;
-
-/// Why `rule` does not follow a redirect to `next`, if it does not.
 fn refused(rule: Redirects, next: &Url) -> Option<&'static str> {
     match rule {
         Redirects::Any => None,
@@ -82,18 +65,15 @@ fn refused(rule: Redirects, next: &Url) -> Option<&'static str> {
     }
 }
 
-/// Hugging Face at `[hf] base_url`, with the token a request may carry.
-/// Its `Debug` never shows the token.
+/// Hugging Face client scoped to `[hf] base_url` and an optional bearer token.
+/// All fields are private and `Debug` redacts the token.
 #[derive(Clone)]
-pub(crate) struct Hub {
+pub struct Hub {
     base: String,
     base_url: Option<Url>,
     token: Option<String>,
     client: Client,
-    /// The record of a refused token (S-17.6), for a load's, a download's
-    /// or a version list's reads only.
-    record: Option<Arc<self::Record>>,
-    /// The advice ending a refusal of access (S-18.4).
+    record: Option<Arc<RetryRecord>>,
     advice: Advice,
 }
 
@@ -106,17 +86,17 @@ impl fmt::Debug for Hub {
     }
 }
 
-/// An HTTP client for Hugging Face: 15 seconds to connect, 60 seconds for
-/// each read, redirects followed by [`Hub::get`] itself (S-17.3, S-17.4).
-pub(crate) fn client() -> Result<Client, String> {
+/// Builds an HTTP client for Hugging Face (15s connect, 60s read, manual
+/// redirects, compression disabled so relayed/downloaded bytes and headers stay
+/// exact).
+///
+/// # Errors
+/// Returns [`HfError::HttpClient`] if `reqwest` cannot initialize TLS/client state.
+pub fn client() -> Result<Client, HfError> {
     client_with(CONNECT_TIMEOUT, READ_TIMEOUT)
 }
 
-/// An HTTP client with these limits. It never asks for a compressed answer
-/// nor unpacks one, whatever reqwest's features the workspace turns on, so
-/// files, sizes and relayed answers stay as Hugging Face sent them and
-/// only the headers the spec lists are sent (S-17.11).
-pub(crate) fn client_with(connect: Duration, read: Duration) -> Result<Client, String> {
+pub(crate) fn client_with(connect: Duration, read: Duration) -> Result<Client, HfError> {
     outside_client()
         .no_gzip()
         .no_brotli()
@@ -126,18 +106,22 @@ pub(crate) fn client_with(connect: Duration, read: Duration) -> Result<Client, S
         .read_timeout(read)
         .redirect(Policy::none())
         .build()
-        .map_err(|error| format!("cannot set up the HTTP client ({error})"))
+        .map_err(HfError::HttpClient)
 }
 
 impl Hub {
-    /// Hugging Face at `base` (without a trailing `/`), sending `token`
-    /// only where S-17.4 allows, with a client of its own.
-    pub(crate) fn new(base: &str, token: Option<&str>) -> Result<Self, String> {
+    /// Creates a [`Hub`] at `base` (trimming any trailing `/`) with its own HTTP
+    /// client, sending `token` only to URLs inside `base`.
+    ///
+    /// # Errors
+    /// Returns [`HfError::HttpClient`] if the HTTP client cannot be created.
+    pub fn new(base: &str, token: Option<&str>) -> Result<Self, HfError> {
         Ok(Self::with_client(client()?, base, token))
     }
 
-    /// The same, through `client` (shared between requests).
-    pub(crate) fn with_client(client: Client, base: &str, token: Option<&str>) -> Self {
+    /// Creates a [`Hub`] sharing `client`.
+    #[must_use]
+    pub fn with_client(client: Client, base: &str, token: Option<&str>) -> Self {
         Self {
             base: base.trim_end_matches('/').to_owned(),
             base_url: Url::parse(base).ok(),
@@ -151,48 +135,72 @@ impl Hub {
         }
     }
 
-    /// The same, whose refusals of access end with `advice` (S-18.4: the
-    /// header's, when the token is the caller's own).
+    /// Configures which [`Advice`] suffix ends 401/403 access refusals.
     #[must_use]
-    pub(crate) fn advising(mut self, advice: Advice) -> Self {
+    pub const fn advising(mut self, advice: Advice) -> Self {
         self.advice = advice;
         self
     }
 
-    /// The advice ending a refusal of access (S-17.3, S-18.4).
-    pub(crate) fn advice(&self) -> Advice {
+    /// Returns the configured [`Advice`] suffix for access refusals.
+    #[must_use]
+    pub const fn advice(&self) -> Advice {
         self.advice
     }
 
-    /// The same, whose reads go again without a token Hugging Face refuses
-    /// as S-17.6 says for `mode`, with a record of their own.
+    /// Enables anonymous retry tracking for model loads, version listings, and
+    /// repo capability checks (retries anonymously on 401, re-trying with the
+    /// token only if anonymous access also returns 401).
+    #[must_use]
+    pub fn retrying_for_load(self) -> Self {
+        self.retrying(Retry::Load)
+    }
+
+    /// Enables anonymous retry tracking for download jobs (once Hugging Face
+    /// rejects the token with 401 and anonymous access succeeds, the token is
+    /// never sent again for the rest of the download).
+    #[must_use]
+    pub fn retrying_for_download(self) -> Self {
+        self.retrying(Retry::Download)
+    }
+
     pub(crate) fn retrying(mut self, mode: Retry) -> Self {
-        self.record = Some(Arc::new(self::Record::new(mode)));
+        self.record = Some(Arc::new(RetryRecord::new(mode)));
         self
     }
 
-    /// What the record of a refused token notes (S-17.6).
+    /// Whether a refused-token retry succeeded anonymously (`ReadWithout`).
+    #[must_use]
+    pub fn token_read_without(&self) -> bool {
+        self.noted() == Noted::ReadWithout
+    }
+
+    /// Whether Hugging Face rejected the token (401) and the anonymous retry
+    /// failed as well (`FailedToo`).
+    #[must_use]
+    pub fn token_failed_too(&self) -> bool {
+        self.noted() == Noted::FailedToo
+    }
+
     pub(crate) fn noted(&self) -> Noted {
         self.record
             .as_ref()
             .map_or(Noted::Nothing, |record| record.get())
     }
 
-    /// `[hf] base_url`, without a trailing `/`.
-    pub(crate) fn base(&self) -> &str {
+    /// Configured `[hf] base_url` without a trailing `/`.
+    #[must_use]
+    pub fn base(&self) -> &str {
         &self.base
     }
 
-    /// Whether the token may go to `url` (S-17.4).
+    /// Whether the bearer token is permitted to be sent to `url`.
     pub(crate) fn may_carry_token(&self, url: &Url) -> bool {
         self.base_url
             .as_ref()
             .is_some_and(|base| same_place(base, url))
     }
 
-    /// `GET url`, from byte `from` on when given, following redirects
-    /// itself. The answer, or why there was none (for S-17.3's
-    /// `contacting Hugging Face: <reason>`).
     pub(crate) async fn get(&self, url: &str, from: Option<u64>) -> Result<Response, String> {
         self.get_following(url, from, Redirects::Any)
             .await
@@ -201,8 +209,6 @@ impl Hub {
             })
     }
 
-    /// [`Hub::get`], following only the redirects `rule` allows; a redirect
-    /// it refuses is never requested.
     pub(crate) async fn get_following(
         &self,
         url: &str,
@@ -210,7 +216,7 @@ impl Hub {
         rule: Redirects,
     ) -> Result<Response, GetError> {
         match &self.record {
-            Some(record) if self.token.is_some() => self::get(self, record, url, from, rule).await,
+            Some(record) if self.token.is_some() => get(self, record, url, from, rule).await,
             _ => self
                 .send(url, from, rule, true)
                 .await
@@ -219,10 +225,6 @@ impl Hub {
         }
     }
 
-    /// One read of `url`, with the token where S-17.4 allows it when
-    /// `with_token`, else without any: the answer and whether the request
-    /// that got it carried the token; or why there was none and its kind
-    /// (S-17.6's `timeout`, `connection error` or `request error`).
     async fn send(
         &self,
         url: &str,
@@ -237,6 +239,9 @@ impl Hub {
         })?;
         let mut token_allowed = with_token;
         for _ in 0..=MAX_REDIRECTS {
+            // Once a redirect leaves `[hf] base_url`, `token_allowed` stays
+            // false for every subsequent hop so an external file host never
+            // sees the token even if it redirects back.
             token_allowed = token_allowed && self.may_carry_token(&url);
             let mut request = self
                 .client
@@ -269,9 +274,6 @@ impl Hub {
         Err((GetError::NoAnswer(reason), OTHER))
     }
 
-    /// `method url` with only `accept` (else `*/*`), `User-Agent` and the
-    /// token where S-17.4 allows it, following redirects itself with the
-    /// method kept (the relay, S-17.11). The answer, or why there was none.
     pub(crate) async fn send_following(
         &self,
         method: Method,
@@ -308,25 +310,17 @@ impl Hub {
     }
 }
 
-/// Why a relayed request got no answer: S-17.11's `<kind>`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Unreached {
-    /// No connection could be made.
     ConnectError,
-    /// Making the connection took too long.
     ConnectTimeout,
-    /// The answer did not come in time.
     ReadTimeout,
-    /// More than 20 redirects.
     TooManyRedirects,
-    /// An address that cannot be asked.
     InvalidAddress,
-    /// Anything else.
     RequestError,
 }
 
 impl Unreached {
-    /// The kind of `error`.
     pub(crate) fn of(error: &reqwest::Error) -> Self {
         match (error.is_connect(), error.is_timeout()) {
             (true, true) => Self::ConnectTimeout,
@@ -337,8 +331,7 @@ impl Unreached {
         }
     }
 
-    /// Its words in S-17.11's message.
-    pub(crate) fn kind(self) -> &'static str {
+    pub(crate) const fn kind(self) -> &'static str {
         match self {
             Self::ConnectError => "connect error",
             Self::ConnectTimeout => "connect timeout",
@@ -350,18 +343,12 @@ impl Unreached {
     }
 }
 
-/// An answer's body, read with a limit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Body {
-    /// The whole body.
     Whole(Vec<u8>),
-    /// Its first bytes: the body is longer than the limit, and the rest was
-    /// not read.
     Cut(Vec<u8>),
 }
 
-/// `response`'s body, at most `max` bytes of it, so a huge answer never
-/// fills the memory; or why it broke off.
 pub(crate) async fn read_at_most(mut response: Response, max: usize) -> Result<Body, String> {
     let mut body = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(|error| chain(&error))? {
@@ -375,47 +362,10 @@ pub(crate) async fn read_at_most(mut response: Response, max: usize) -> Result<B
     Ok(Body::Whole(body))
 }
 
-/// Whether `url` is in `base`'s place (S-17.4, S-16.12): the same scheme,
-/// host (letter case aside) and port (the scheme's own when none is
-/// written), with a path inside `base`'s path as whole segments.
-pub(crate) fn same_place(base: &Url, url: &Url) -> bool {
-    let inside = |base_path: &str, path: &str| {
-        let base_path = base_path.trim_end_matches('/');
-        base_path.is_empty()
-            || path == base_path
-            || path
-                .strip_prefix(base_path)
-                .is_some_and(|rest| rest.starts_with('/'))
-    };
-    url.scheme() == base.scheme()
-        && url
-            .host_str()
-            .zip(base.host_str())
-            .is_some_and(|(host, base_host)| host.eq_ignore_ascii_case(base_host))
-        && url.port_or_known_default() == base.port_or_known_default()
-        && inside(base.path(), url.path())
-}
-
-/// Where `response` to a request for `url` redirects to, if it does.
-pub(crate) fn redirect(url: &Url, response: &Response) -> Option<Url> {
-    let redirecting = matches!(
-        response.status(),
-        StatusCode::MOVED_PERMANENTLY
-            | StatusCode::FOUND
-            | StatusCode::SEE_OTHER
-            | StatusCode::TEMPORARY_REDIRECT
-            | StatusCode::PERMANENT_REDIRECT
-    );
-    if !redirecting {
-        return None;
-    }
-    let location = response.headers().get(LOCATION)?.to_str().ok()?;
-    url.join(location).ok()
-}
-
-/// `part` percent-encoded as one path part: every byte but ASCII letters,
-/// digits, `-`, `.`, `_` and `~` written `%XX` (S-17.3).
-pub(crate) fn encode_part(part: &str) -> String {
+/// Percent-encodes `part` as a single URL path segment (every byte outside
+/// ASCII alphanumeric and `-._~` encoded as `%XX`).
+#[must_use]
+pub fn encode_part(part: &str) -> String {
     use std::fmt::Write as _;
     part.bytes().fold(String::new(), |mut text, byte| {
         if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
@@ -427,7 +377,6 @@ pub(crate) fn encode_part(part: &str) -> String {
     })
 }
 
-/// `path` (parts separated by `/`) with each part percent-encoded.
 pub(crate) fn encode_path(path: &str) -> String {
     path.split('/')
         .map(encode_part)
@@ -435,58 +384,42 @@ pub(crate) fn encode_path(path: &str) -> String {
         .join("/")
 }
 
-use std::sync::Mutex;
-use std::sync::PoisonError;
-/// How later reads go once the record notes "read without the token".
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Retry {
-    /// A load, a version list or a repo question: without the token first,
-    /// with it again only after a 401.
     Load,
-    /// A download from the download routes: never with the token again.
     Download,
 }
 
-/// What the record notes (S-17.6).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum Noted {
-    /// Nothing refused yet.
     #[default]
     Nothing,
-    /// "read without the token".
     ReadWithout,
-    /// "refused, and the read without it failed too".
     FailedToo,
 }
 
-/// One load's, download's or version list's record.
 #[derive(Debug)]
-pub(crate) struct Record {
+pub(crate) struct RetryRecord {
     mode: Retry,
     noted: Mutex<Noted>,
 }
 
-impl Record {
-    /// A record that notes nothing yet.
-    pub(crate) fn new(mode: Retry) -> Self {
+impl RetryRecord {
+    pub(crate) const fn new(mode: Retry) -> Self {
         Self {
             mode,
             noted: Mutex::new(Noted::Nothing),
         }
     }
 
-    /// What it notes.
     pub(crate) fn get(&self) -> Noted {
         *self.noted.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Notes `noted`.
     fn set(&self, noted: Noted) {
         *self.noted.lock().unwrap_or_else(PoisonError::into_inner) = noted;
     }
 
-    /// Notes "read without the token", with S-17.6's warning when `warn`;
-    /// a download logs once that it goes on without the token.
     fn read_without(&self, warn: bool) {
         if warn {
             tracing::warn!(
@@ -501,7 +434,6 @@ impl Record {
         self.set(Noted::ReadWithout);
     }
 
-    /// Notes "failed too": the read without the token ended as `kind`.
     fn failed_too(&self, kind: &str) {
         tracing::info!(
             "Hugging Face refused the credential (401); the anonymous retry failed too: {kind}"
@@ -510,7 +442,6 @@ impl Record {
     }
 }
 
-/// Whether `response` is Hugging Face's 404 for a file that is not there.
 fn entry_not_found(response: &Response) -> bool {
     response.status() == StatusCode::NOT_FOUND
         && response
@@ -519,17 +450,16 @@ fn entry_not_found(response: &Response) -> bool {
             .is_some_and(|code| code.as_bytes() == b"EntryNotFound")
 }
 
-/// `GET url` through `hub`, which has a token, with `record`'s rule.
 pub(crate) async fn get(
     hub: &Hub,
-    record: &Record,
+    record: &RetryRecord,
     url: &str,
     from: Option<u64>,
     rule: Redirects,
 ) -> Result<Response, GetError> {
     let send = |with_token: bool| hub.send(url, from, rule, with_token);
     match (record.mode, record.get()) {
-        // Once refused, a download never sends the token again (S-18.14).
+        // Once refused, a download never sends the token again.
         (Retry::Download, Noted::ReadWithout | Noted::FailedToo) => send(false)
             .await
             .map(|(answer, _)| answer)
@@ -578,5 +508,5 @@ pub(crate) async fn get(
 pub(super) mod refused_tests;
 
 #[cfg(test)]
-#[path = "hub-refused-refused-logs-tests.rs"]
+#[path = "hub-refused-logs-tests.rs"]
 mod logs_tests;

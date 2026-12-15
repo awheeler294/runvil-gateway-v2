@@ -1,14 +1,13 @@
-use super::super::What;
-use super::super::fetch::part_path;
-use super::super::hub::Hub;
-use super::super::hub::Redirects;
 use super::Address;
-use super::Pinned;
+use super::PinnedRef as Pinned;
 use super::address;
 use super::check_path;
 use super::file_name;
 use super::place_of;
-use crate::llama::scratch::Scratch;
+use crate::fetch::part_path;
+use crate::hub::Hub;
+use crate::hub::Redirects;
+use crate::scratch::Scratch;
 use gateway_platform::sha256_file as sha256_of;
 use std::fs;
 use std::sync::Arc;
@@ -107,12 +106,22 @@ pub(super) async fn ensure_from(
         url: url.to_owned(),
         redirects: Redirects::Any,
     };
-    super::ensure(hub, models_dir, pinned, &address, progress, &|| false).await
+    super::ensure_at(
+        hub,
+        models_dir,
+        pinned.link,
+        pinned.pin,
+        &address,
+        progress,
+        &|| false,
+    )
+    .await
+    .map_err(|e| e.to_string())
 }
 
 /// [`check_path`], never cancelled.
 fn check(file: &std::path::Path, shown: &str, pin: &str) -> Result<(), String> {
-    check_path(file, shown, pin, &|| false)
+    check_path(file, shown, pin, &|| false).map_err(|e| e.to_string())
 }
 
 #[test]
@@ -173,41 +182,28 @@ fn s18_37_the_file_takes_the_link_s_own_name_when_it_is_usable() {
 }
 
 #[test]
-fn s18_35_a_pinned_link_shows_its_file_name() {
-    let pinned = Pinned {
-        link: "https://h.example/a/Small.gguf",
-        pin: "00",
-    };
-    assert_eq!(What::Link(pinned).shown("my-model"), "Small.gguf");
-    assert_eq!(What::Hub("org/repo:Q4_K_M").shown("my-model"), "my-model");
-}
-
-#[test]
 fn s18_37_r49_the_test_origin_stands_in_only_in_test_builds() {
     let link = "https://files.example/org/repo/resolve/main/model.gguf?download=true";
     // The real Gateway fetches the link itself, whatever is set.
     assert_eq!(
         address(link, Some("http://127.0.0.1:9000"), false)
-            .map(|found| found.url)
-            .as_deref(),
-        Ok(link)
+            .unwrap()
+            .url,
+        link
     );
-    assert_eq!(
-        address(link, None, false).map(|found| found.url).as_deref(),
-        Ok(link)
-    );
+    assert_eq!(address(link, None, false).unwrap().url, link);
     // A test build fetches it only from a loopback stand-in, keeping its path.
     assert_eq!(
         address(link, Some("http://127.0.0.1:9000/"), true)
-            .map(|found| found.url)
-            .as_deref(),
-        Ok("http://127.0.0.1:9000/org/repo/resolve/main/model.gguf?download=true")
+            .unwrap()
+            .url,
+        "http://127.0.0.1:9000/org/repo/resolve/main/model.gguf?download=true"
     );
     assert_eq!(
         address(link, Some("http://localhost:9000"), true)
-            .map(|found| found.url)
-            .as_deref(),
-        Ok("http://localhost:9000/org/repo/resolve/main/model.gguf?download=true")
+            .unwrap()
+            .url,
+        "http://localhost:9000/org/repo/resolve/main/model.gguf?download=true"
     );
     let refused = "test builds fetch a link only from the loopback address in RUNVIL_GATEWAY_TEST_LINK_ORIGIN";
     for origin in [
@@ -219,8 +215,8 @@ fn s18_37_r49_the_test_origin_stands_in_only_in_test_builds() {
         Some("not an address"),
     ] {
         assert_eq!(
-            address(link, origin, true),
-            Err(refused.to_owned()),
+            address(link, origin, true).unwrap_err().to_string(),
+            refused,
             "{origin:?}"
         );
     }

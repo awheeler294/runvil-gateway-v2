@@ -1,17 +1,13 @@
-//! More of S-18.37's pinned links (the 12.11 review): cancelling a check,
-//! one fetch per file, redirects, links in the Gateway's own place, and an
-//! unfinished file begun for another pin. Split from `link-tests.rs` to
-//! keep each file under 500 lines.
+//! More of S-18.37's pinned links: cancelling a check, one fetch per file,
+//! redirects, links in the Gateway's own place, and an unfinished file begun
+//! for another pin.
 
-use super::super::fetch::part_path;
-use super::super::hub::Hub;
-use super::super::hub::Redirects;
 use super::Address;
 use super::FOLDER;
-use super::Pinned;
+use super::PinnedRef as Pinned;
 use super::address;
 use super::check_path;
-use super::ensure;
+use super::ensure_at;
 use super::file_name;
 use super::pin_path;
 use super::place_of;
@@ -20,8 +16,10 @@ use super::tests::bytes;
 use super::tests::ensure_from;
 use super::tests::serving;
 use super::tests::sha256_hex;
-use crate::download::CANCELLED;
-use crate::llama::scratch::Scratch;
+use crate::fetch::part_path;
+use crate::hub::Hub;
+use crate::hub::Redirects;
+use crate::scratch::Scratch;
 use std::cell::Cell;
 use std::fs;
 use std::path::Path;
@@ -54,19 +52,18 @@ async fn s18_2_s18_37_an_unload_stops_the_check_of_a_copy_at_once() {
         redirects: Redirects::Any,
     };
     let (asked, cancel) = cancelled_at(3);
-    let ended = ensure(
+    let ended = ensure_at(
         &hub,
         dir.path(),
-        Pinned {
-            link: LINK,
-            pin: &pin,
-        },
+        LINK,
+        &pin,
         &address,
         &mut |_, _| {},
         &|| cancel(&asked),
     )
-    .await;
-    assert_eq!(ended, Err(CANCELLED.to_owned()));
+    .await
+    .map_err(|e| e.to_string());
+    assert_eq!(ended, Err("the load was cancelled".to_owned()));
     // Stopped at the third question, not after reading all 16 chunks.
     assert_eq!(asked.get(), 3);
     assert_eq!(fs::read(&target).unwrap().len(), BIG);
@@ -79,8 +76,9 @@ fn s18_2_s18_37_an_unload_stops_the_check_of_a_pinned_file_at_once() {
     let big = vec![9u8; BIG];
     fs::write(&file, &big).unwrap();
     let (asked, cancel) = cancelled_at(2);
-    let ended = check_path(&file, "C:/big.gguf", &sha256_hex(&big), &|| cancel(&asked));
-    assert_eq!(ended, Err(CANCELLED.to_owned()));
+    let ended = check_path(&file, "C:/big.gguf", &sha256_hex(&big), &|| cancel(&asked))
+        .map_err(|e| e.to_string());
+    assert_eq!(ended, Err("the load was cancelled".to_owned()));
     assert_eq!(asked.get(), 2);
 }
 
@@ -150,15 +148,17 @@ async fn s18_37_s17_4_a_redirect_that_leaves_https_is_not_followed() {
         url: format!("{from}/model.gguf"),
         redirects: Redirects::HttpsOnly,
     };
-    let ended = ensure(
+    let ended = ensure_at(
         &hub,
         dir.path(),
-        pinned,
+        pinned.link,
+        pinned.pin,
         &https_only,
         &mut |_, _| {},
         &|| false,
     )
-    .await;
+    .await
+    .map_err(|e| e.to_string());
     assert_eq!(
         ended,
         Err(
@@ -174,10 +174,17 @@ async fn s18_37_s17_4_a_redirect_that_leaves_https_is_not_followed() {
         url: format!("{away}/model.gguf"),
         redirects: Redirects::Loopback,
     };
-    let ended = ensure(&hub, dir.path(), pinned, &loopback, &mut |_, _| {}, &|| {
-        false
-    })
-    .await;
+    let ended = ensure_at(
+        &hub,
+        dir.path(),
+        pinned.link,
+        pinned.pin,
+        &loopback,
+        &mut |_, _| {},
+        &|| false,
+    )
+    .await
+    .map_err(|e| e.to_string());
     assert_eq!(
         ended,
         Err("contacting files.example: a redirect off this computer is not followed in a test build".to_owned())
@@ -186,9 +193,15 @@ async fn s18_37_s17_4_a_redirect_that_leaves_https_is_not_followed() {
         url: format!("{from}/model.gguf"),
         redirects: Redirects::Loopback,
     };
-    ensure(&hub, dir.path(), pinned, &loopback, &mut |_, _| {}, &|| {
-        false
-    })
+    ensure_at(
+        &hub,
+        dir.path(),
+        pinned.link,
+        pinned.pin,
+        &loopback,
+        &mut |_, _| {},
+        &|| false,
+    )
     .await
     .unwrap();
     assert_eq!(served.heads().len(), 1);
@@ -200,29 +213,55 @@ fn s18_37_the_real_gateway_fetches_only_https_links_and_keeps_to_https() {
     assert_eq!(found.url, "https://files.example/m.gguf");
     assert_eq!(found.redirects, Redirects::HttpsOnly);
     for link in ["http://files.example/m.gguf", "ftp://files.example/m.gguf"] {
-        assert_eq!(
-            address(link, None, false),
-            Err(format!(
-                "{link} is not an https link; only https links with a sha256 pin may be downloaded"
-            ))
-        );
+        for test_build in [false, true] {
+            assert_eq!(
+                address(link, Some("http://127.0.0.1:9000"), test_build)
+                    .unwrap_err()
+                    .to_string(),
+                format!(
+                    "{link} is not an https link; only https links with a sha256 pin may be downloaded"
+                )
+            );
+        }
     }
+    assert_eq!(
+        super::validate_sha256_pin("   ").unwrap_err().to_string(),
+        "an https source needs a sha256 pin"
+    );
+    assert!(
+        super::validate_sha256_pin("not-hex")
+            .unwrap_err()
+            .to_string()
+            .contains("expected 64 hexadecimal digits")
+    );
+    let valid_pin = "ab".repeat(32);
+    assert_eq!(
+        super::validate_sha256_pin(&format!("  {valid_pin} \n")).unwrap(),
+        valid_pin
+    );
     let found = address(LINK, Some("http://127.0.0.1:9000"), true).unwrap();
     assert_eq!(found.redirects, Redirects::Loopback);
 }
 
-/// Makes the junction `link` leading to the folder `target`.
+/// Makes the junction (or directory symlink on Unix) `link` leading to `target`.
 fn junction(target: &Path, link: &Path) {
-    let status = std::process::Command::new("cmd")
-        .arg("/C")
-        .arg("mklink")
-        .arg("/J")
-        .arg(link)
-        .arg(target)
-        .stdout(std::process::Stdio::null())
-        .status()
-        .unwrap();
-    assert!(status.success(), "mklink /J failed");
+    #[cfg(windows)]
+    {
+        let status = std::process::Command::new("cmd")
+            .arg("/C")
+            .arg("mklink")
+            .arg("/J")
+            .arg(link)
+            .arg(target)
+            .stdout(std::process::Stdio::null())
+            .status()
+            .unwrap();
+        assert!(status.success(), "mklink /J failed");
+    }
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(target, link).unwrap();
+    }
 }
 
 #[tokio::test]
@@ -267,7 +306,10 @@ async fn s18_37_s2_19_a_junction_in_the_link_s_own_place_is_never_followed() {
             fs::read(inside.join(format!("{}.part", file_name(LINK)))).unwrap(),
             b"part"
         );
+        #[cfg(windows)]
         fs::remove_dir(&link).unwrap();
+        #[cfg(unix)]
+        fs::remove_file(&link).unwrap();
         fs::remove_dir_all(&elsewhere).unwrap();
     }
 }

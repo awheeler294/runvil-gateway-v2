@@ -13,15 +13,17 @@
 //! entries of each folder, and [`DEPTH`] folders down inside a repo's
 //! folder. Everything outside the models folder is never read.
 
-use crate::download::list::RepoFile;
-use crate::download::pick;
-use crate::download::record::Record;
-use crate::download::record::RecordFile;
-use crate::download::record::inside;
-use crate::hf::search::grouped;
 use crate::library::disk::hf_cache::cache_copy;
 use crate::library::disk::is_real_folder;
 use crate::library::disk::plain_below;
+use gateway_hf::Record;
+use gateway_hf::RecordFile;
+use gateway_hf::RepoFile;
+use gateway_hf::grouped_versions as grouped;
+use gateway_hf::inside;
+use gateway_hf::{
+    is_model_file, is_projector, parse_source, projector as pick_projector, version_files,
+};
 use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
@@ -85,7 +87,7 @@ fn entries(folder: &Path) -> Vec<String> {
 
 /// Whether `name` is a valid part of a repo's name.
 fn valid_part(name: &str) -> bool {
-    pick::parse_source(&format!("{name}/{name}:Q")).is_ok()
+    parse_source(&format!("{name}/{name}:Q")).is_ok()
 }
 
 /// Whether `path`, a file's path in a repo, is safe to look for inside the
@@ -174,13 +176,7 @@ fn read_small(path: &Path) -> Option<Vec<u8>> {
         .flatten()
 }
 
-/// Whether `quant` of `repo_dir` has a download mark.
-pub(crate) fn marked(repo_dir: &Path, quant: &str) -> bool {
-    let mark = format!(".runvil-{quant}.cancelled").to_ascii_lowercase();
-    entries(repo_dir)
-        .iter()
-        .any(|name| name.to_ascii_lowercase() == mark)
-}
+pub(crate) use gateway_hf::has_download_mark as marked;
 
 /// The version `org/repo:quant` in `models_dir` by its record, when every
 /// file has a copy (there, or in the Hugging Face cache `cache`) and it has
@@ -237,7 +233,7 @@ fn gguf_files(
         let Ok(meta) = fs::symlink_metadata(&place) else {
             continue;
         };
-        let wanted = pick::is_model_file(&path) || (projectors && pick::is_projector(&path));
+        let wanted = is_model_file(&path) || (projectors && is_projector(&path));
         if meta.is_dir() && depth < DEPTH {
             let below = format!("{path}/");
             gguf_files(&place, (&below, depth + 1, projectors), found);
@@ -273,7 +269,7 @@ pub(crate) fn version(
     }
     let mut listed = Vec::new();
     gguf_files(&repo_dir, ("", 0, false), &mut listed);
-    let picked = pick::version_files(&listed, quant).ok()?;
+    let picked = version_files(&listed, quant).ok()?;
     Some(Version {
         org: org.to_owned(),
         repo: repo.to_owned(),
@@ -304,10 +300,10 @@ fn unrecorded(
 ) -> Vec<Version> {
     let mut all = Vec::new();
     gguf_files(repo_dir, ("", 0, true), &mut all);
-    let projector = pick::projector(&all).cloned();
+    let projector = pick_projector(&all).cloned();
     let free: Vec<RepoFile> = all
         .into_iter()
-        .filter(|file| pick::is_model_file(&file.path) && !listed.contains(&file.path))
+        .filter(|file| is_model_file(&file.path) && !listed.contains(&file.path))
         .collect();
     grouped(&free)
         .into_iter()

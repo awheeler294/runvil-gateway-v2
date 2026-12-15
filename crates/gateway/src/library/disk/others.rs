@@ -141,9 +141,9 @@ pub(super) fn found(apps: &OtherApps) -> Vec<Known> {
     found
 }
 
-use crate::download::pick::is_model_file;
 use crate::library::disk::entries;
 use crate::library::disk::files;
+use gateway_hf::is_model_file;
 /// The most entries looked at in each Hermes folder (OVERNIGHT-DECISIONS.md
 /// 346, the owner's answer to 261).
 pub(crate) const HERMES_ENTRIES: usize = 2_000;

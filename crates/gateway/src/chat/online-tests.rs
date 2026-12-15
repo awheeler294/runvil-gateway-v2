@@ -1,8 +1,8 @@
 use super::allowed;
 use super::outgoing_headers;
-use crate::download::hub::same_place;
 use crate::settings::online::Endpoint;
 use crate::settings::online::Protocol;
+use gateway_platform::same_place;
 use reqwest::Url;
 fn endpoint(protocol: Protocol, headers: &[(&str, &str)]) -> Endpoint {
     Endpoint {

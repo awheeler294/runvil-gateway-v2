@@ -1,7 +1,7 @@
 use super::Details;
 use super::Shape;
 use super::shape;
-use crate::hf::RepoFacts;
+use gateway_hf::RepoFacts;
 use serde_json::json;
 #[test]
 fn s9_18_a_repo_name_has_the_shape_org_repo_or_org_repo_quant() {

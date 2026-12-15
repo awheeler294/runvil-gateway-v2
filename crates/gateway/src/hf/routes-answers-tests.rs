@@ -13,11 +13,11 @@ use super::hf_at;
 use super::hf_with;
 use super::relay_path;
 use super::reply;
-use crate::hf::relay::tag_of;
 use crate::http::registry::Credential;
 use axum::http::HeaderName;
 use axum::http::StatusCode;
 use axum::response::Response;
+use gateway_hf::test_support::relay_tag_of as tag_of;
 use std::time::Duration;
 use std::time::Instant;
 /// An address where nothing listens: the discard port, which no test

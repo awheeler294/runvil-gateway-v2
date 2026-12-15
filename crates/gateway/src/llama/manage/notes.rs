@@ -446,7 +446,7 @@ impl Kept {
 }
 
 use crate::http::error::ApiError;
-use gateway_secrets::form_decode as decode;
+use gateway_platform::form_decode as decode;
 use gateway_secrets::query_value;
 /// The most characters a tag in the query may have.
 pub(crate) const MAX_TAG: usize = 200;

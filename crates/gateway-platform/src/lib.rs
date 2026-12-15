@@ -41,8 +41,9 @@ pub use self::log::sources::{
 };
 pub use self::log::{KEPT_LOGS, Level, Secrets, Sink, plain_lines, set_by_environment};
 pub use self::net::{
-    DEFAULT_GITHUB_API, GitHubAsset, download_github_asset, github_redirect_policy,
-    github_token_allowed, is_loopback_url, outside_client, trusted_github_file_url, user_agent,
+    DEFAULT_GITHUB_API, GitHubAsset, MAX_REDIRECTS, download_github_asset, follow_redirect,
+    form_decode, github_redirect_policy, github_token_allowed, is_loopback_url, outside_client,
+    same_place, trusted_github_file_url, user_agent,
 };
 pub use self::owner_only::create_owner_only;
 pub use self::path_safety::{DrivePlace, Drives, PathPolicy};

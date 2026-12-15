@@ -18,9 +18,7 @@
 //! stand-in pins are checked and the stand-in
 //! engine runs instead of the downloaded library.
 
-use crate::download::hub::Hub;
 use crate::download::progress_text;
-use crate::hf::OwnToken;
 use crate::progress::Kind;
 use crate::progress::Progress;
 use crate::settings::Backend;
@@ -32,6 +30,8 @@ use crate::speech::files;
 use crate::speech::files as choice;
 use crate::speech::files::Build;
 use crate::speech::files::VOICE_ACTIVITY_SHA256;
+use gateway_hf::Hub;
+use gateway_hf::OwnToken;
 use gateway_platform::Task;
 use gateway_speech::{Runtime, RuntimeConfig, StartedRuntime};
 use std::fmt;
@@ -217,7 +217,8 @@ impl Speech {
         let opening = |reason: String| (Step::Opening, reason);
         std::fs::create_dir_all(&setup.whisper_dir)
             .map_err(|error| opening(format!("saving {}: {error}", setup.whisper_dir.display())))?;
-        let hub = Hub::new(&setup.hf_base_url, setup.token.get().as_deref()).map_err(opening)?;
+        let hub = Hub::new(&setup.hf_base_url, setup.token.get().as_deref())
+            .map_err(|e| opening(e.to_string()))?;
         let downloads = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()

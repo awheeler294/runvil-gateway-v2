@@ -673,7 +673,7 @@ use self::disk::FolderModel;
 use self::disk::Sources;
 use self::disk::ollama::Tag;
 use self::found::Version;
-use crate::download::pick;
+use gateway_hf::parse_source;
 /// A local model as the library knows it.
 #[derive(Debug, Clone)]
 pub(crate) struct Known {
@@ -779,13 +779,13 @@ pub(crate) fn entry(
         link_folder: None,
         scan_folder: None,
     };
-    if crate::download::link::is_link(source) {
+    if gateway_hf::is_link(source) {
         // Its file once downloaded (S-18.37), in the Gateway's own place
         // for it, where no link or junction is followed. Not removable: an
         // entry names it.
-        known.link_folder = Some(crate::download::link::link_folder(models_dir, source));
+        known.link_folder = Some(gateway_hf::link_folder(models_dir, source));
         if look
-            && let Some(file) = crate::download::link::own_copy(models_dir, source)
+            && let Some(file) = gateway_hf::own_link_copy(models_dir, source)
             && let Ok(meta) = std::fs::symlink_metadata(&file)
         {
             known.size = meta.len();
@@ -811,17 +811,25 @@ pub(crate) fn entry(
         }
         return known;
     }
-    let Ok(parsed) = pick::parse_source(source) else {
+    let Ok(parsed) = parse_source(source) else {
         known.title.clone_from(&model.name);
         return known;
     };
-    known.title.clone_from(&parsed.repo);
-    known.author.clone_from(&parsed.org);
-    known.quant.clone_from(&parsed.quant);
+    parsed.repo().clone_into(&mut known.title);
+    parsed.org().clone_into(&mut known.author);
+    parsed.quant().clone_into(&mut known.quant);
     known.repo = Some(source.to_owned());
-    known.source_quant = Some(parsed.quant.clone());
+    known.source_quant = Some(parsed.quant().to_owned());
     let version = look
-        .then(|| found::version(models_dir, cache, &parsed.org, &parsed.repo, &parsed.quant))
+        .then(|| {
+            found::version(
+                models_dir,
+                cache,
+                parsed.org(),
+                parsed.repo(),
+                parsed.quant(),
+            )
+        })
         .flatten();
     if let Some(version) = version {
         known.size = version.size;
@@ -963,7 +971,7 @@ impl LoadSettings {
 }
 
 use self::names::shaped_part;
-use crate::hf::RepoFacts;
+use gateway_hf::RepoFacts;
 /// A repo name's parts: `org/repo`, with the quant after `:` when given.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Shape {
@@ -1019,7 +1027,7 @@ use self::browse::real_folder;
 use self::browse::same;
 use self::disk::ollama;
 use self::disk::others::downloads_folder;
-use crate::download::pick::is_calibration;
+use gateway_hf::is_calibration;
 use gateway_platform::PathPolicy;
 use std::collections::VecDeque;
 use std::ffi::OsString;

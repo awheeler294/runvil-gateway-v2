@@ -66,7 +66,7 @@ pub(crate) struct Hub {
     pub(crate) base_url: String,
     /// The Gateway's own token, for the sign-in cookie only (S-3.8),
     /// swapped at apply (S-2.25).
-    pub(crate) own_token: crate::hf::OwnToken,
+    pub(crate) own_token: gateway_hf::OwnToken,
     /// The Gateway's own folder of links to Ollama's files (S-19.12).
     pub(crate) ollama_links: PathBuf,
 }
@@ -217,7 +217,7 @@ impl Loads {
         let hub = Hub {
             models_dir: PathBuf::new(),
             base_url: String::new(),
-            own_token: crate::hf::OwnToken::default(),
+            own_token: gateway_hf::OwnToken::default(),
             ollama_links: PathBuf::new(),
         };
         Self::new(
@@ -892,10 +892,9 @@ use crate::download;
 use crate::download::Place;
 use crate::download::TOKEN_REJECTED;
 use crate::download::What;
-use crate::download::link::Pinned;
-use crate::download::link::check_path;
 use crate::library::target::Source;
 use crate::llama::server::CANCELLED;
+use gateway_hf::check_pinned_path as check_path;
 use gateway_platform::Task;
 use std::path::Path;
 use tokio::sync::oneshot;
@@ -949,10 +948,10 @@ impl Loads {
             }
             // A copy on the computer is checked against its pin there.
             (_, Source::Link) => match model.sha256.as_deref() {
-                Some(pin) => fetched(What::Link(Pinned {
+                Some(pin) => fetched(What::Link {
                     link: &model.source,
                     pin,
-                })),
+                }),
                 None => failed("an https source needs a sha256 pin".to_owned()),
             },
             (Some(file), Source::File) if model.sha256.is_some() => {
@@ -961,11 +960,11 @@ impl Loads {
                 let stop = || self.loader.models.is_cancelled(name);
                 match check_path(file, &model.source, pin, &stop) {
                     Ok(()) => Ok((file.clone(), target.projector.clone(), None)),
-                    Err(reason) if reason == CANCELLED => {
+                    Err(err) if err.is_cancelled() => {
                         self.loader.models.cancelled(name, false);
                         Err(Outcome::Cancelled)
                     }
-                    Err(reason) => failed(reason),
+                    Err(err) => failed(err.to_string()),
                 }
             }
             (Some(file), _) => Ok((file.clone(), target.projector.clone(), None)),

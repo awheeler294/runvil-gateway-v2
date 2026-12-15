@@ -1,8 +1,7 @@
-use super::HfSource;
 use super::is_model_file;
 use super::parse_source;
 use super::version_files;
-use crate::download::list::RepoFile;
+use crate::list::RepoFile;
 fn listed(paths: &[&str]) -> Vec<RepoFile> {
     paths
         .iter()
@@ -17,31 +16,33 @@ fn listed(paths: &[&str]) -> Vec<RepoFile> {
 fn picked(paths: &[&str], quant: &str) -> Result<Vec<String>, String> {
     version_files(&listed(paths), quant)
         .map(|files| files.into_iter().map(|file| file.path).collect())
+        .map_err(|err| err.to_string())
 }
 
 #[test]
 fn s18_2_a_source_is_org_repo_quant_split_at_the_last_colon() {
+    let parsed = parse_source("Qwen/Qwen3-4B-GGUF:Q4_K_M").unwrap();
     assert_eq!(
-        parse_source("Qwen/Qwen3-4B-GGUF:Q4_K_M").unwrap(),
-        HfSource {
-            org: "Qwen".to_owned(),
-            repo: "Qwen3-4B-GGUF".to_owned(),
-            quant: "Q4_K_M".to_owned(),
-        }
+        (parsed.org(), parsed.repo(), parsed.quant()),
+        ("Qwen", "Qwen3-4B-GGUF", "Q4_K_M")
     );
     assert_eq!(
-        parse_source("Qwen/Qwen3-4B-GGUF").unwrap_err(),
+        parse_source("Qwen/Qwen3-4B-GGUF").unwrap_err().to_string(),
         "\"Qwen/Qwen3-4B-GGUF\" should look like org/repo:QUANT (for example ggml-org/gemma-3-1b-it-GGUF:Q4_K_M)"
     );
     for repo in ["Qwen", "a/b/c", "a/..", "/b", "a b/c"] {
         assert_eq!(
-            parse_source(&format!("{repo}:Q4_K_M")).unwrap_err(),
+            parse_source(&format!("{repo}:Q4_K_M"))
+                .unwrap_err()
+                .to_string(),
             format!("\"{repo}\" is not a Hugging Face repo name (org/repo)")
         );
     }
     for quant in ["", ".", "Q4 K"] {
         assert_eq!(
-            parse_source(&format!("a/b:{quant}")).unwrap_err(),
+            parse_source(&format!("a/b:{quant}"))
+                .unwrap_err()
+                .to_string(),
             format!("\"{quant}\" is not a quant name (for example Q4_K_M)")
         );
     }

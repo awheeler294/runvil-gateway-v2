@@ -106,7 +106,7 @@ async fn s4_15_hf_relay_is_null_for_hugging_face_s_own_address() {
     gate.hf = Arc::new(
         crate::hf::Hf::new(
             "https://huggingface.co".to_owned(),
-            crate::hf::OwnToken::default(),
+            gateway_hf::OwnToken::default(),
             std::path::PathBuf::new(),
         )
         .unwrap(),

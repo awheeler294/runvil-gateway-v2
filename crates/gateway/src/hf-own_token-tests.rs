@@ -1,7 +1,7 @@
 use super::Hf;
-use super::OwnToken;
 use crate::http::registry::Credential;
 use axum::http::HeaderMap;
+use gateway_hf::OwnToken;
 use std::path::PathBuf;
 #[test]
 fn s2_25_s17_5_every_holder_uses_the_token_swapped_in_at_apply() {

@@ -22,8 +22,7 @@ pub use self::named_keys::{
     Scope,
 };
 pub use self::session::{
-    COOKIE_NAME, FetchSite, Session, classify_fetch_site, decode as form_decode, query_value,
-    settings_url,
+    COOKIE_NAME, FetchSite, Session, classify_fetch_site, query_value, settings_url,
 };
 pub use self::store::{
     HF_TOKEN, NAME as SECRET_KEY_FILE, OWN_KEY, RawSecret, Saved, Secret, SecretStore, Status,

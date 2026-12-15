@@ -7,7 +7,7 @@
 //!   A folder with the mark of a whole unpack naming the build's pin, and
 //!   the library at its root, is used without fetching anything. Otherwise
 //!   the zip comes only from its build's own address, as a pinned link
-//!   ([`crate::download::link::ensure`]) whose place is under
+//!   ([`gateway_hf::ensure_pinned`]) whose place is under
 //!   `<cache_dir>/whisper.cpp`: resumed, retried, checked against its pin,
 //!   and its `.part` file removed when a download fails the pin. It is
 //!   unpacked into the folder, emptied first; the mark is written last, and
@@ -19,10 +19,8 @@
 //! - **A speech model on this computer** is used where it is, checked
 //!   against its pin when it has one.
 
-use crate::download::hub::Hub;
-use crate::download::link;
-use crate::download::list;
 use crate::settings::SpeechModel;
+use gateway_hf::{Hub, Pinned, check_pinned_path, ensure_pinned, is_link, list_repo};
 use gateway_platform::{HardwareTools, NvidiaCard, NvidiaMigSlice, atomic_save, unpack};
 use reqwest::Url;
 use std::fs;
@@ -43,7 +41,7 @@ const MARK: &str = ".runvil-unpacked";
 /// `pin`, is in `whisper_dir`; the path of its library. A folder already
 /// unpacked for `pin` is used without fetching anything; otherwise the zip
 /// is fetched through `hub` (resumed when begun), checked, unpacked and
-/// removed. `progress` and `cancelled` as [`link::ensure`] takes them.
+/// removed. `progress` and `cancelled` as [`ensure_pinned`] takes them.
 pub(crate) async fn runtime(
     hub: &Hub,
     whisper_dir: &Path,
@@ -56,12 +54,10 @@ pub(crate) async fn runtime(
         return Ok(library);
     }
     let address = build.address();
-    let pinned = link::Pinned {
-        link: &address,
-        pin,
-    };
-    let from = link::fetch_address(&address)?;
-    let zip = link::ensure(hub, whisper_dir, pinned, &from, progress, cancelled).await?;
+    let pinned = Pinned::parse(&address, pin).map_err(|e| e.to_string())?;
+    let zip = ensure_pinned(hub, whisper_dir, &pinned, progress, cancelled)
+        .await
+        .map_err(|e| e.to_string())?;
     unpack_checked(&zip, &folder, pin)?;
     unpacked(&folder, build.library, pin)
         .ok_or_else(|| format!("{} has no {}", zip_name(&zip), build.library))
@@ -82,12 +78,10 @@ pub(crate) async fn voice_activity(
     progress: &mut dyn FnMut(u64, u64),
     cancelled: &dyn Fn() -> bool,
 ) -> Result<PathBuf, String> {
-    let pinned = link::Pinned {
-        link: VOICE_ACTIVITY,
-        pin,
-    };
-    let from = link::fetch_address(VOICE_ACTIVITY)?;
-    link::ensure(hub, models_dir, pinned, &from, progress, cancelled).await
+    let pinned = Pinned::parse(VOICE_ACTIVITY, pin).map_err(|e| e.to_string())?;
+    ensure_pinned(hub, models_dir, &pinned, progress, cancelled)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// The file of the speech model `model`: a link's in `models_dir`,
@@ -100,10 +94,11 @@ pub(crate) async fn model(
     progress: &mut dyn FnMut(u64, u64),
     cancelled: &dyn Fn() -> bool,
 ) -> Result<PathBuf, String> {
-    if !link::is_link(&model.source) {
+    if !is_link(&model.source) {
         let file = PathBuf::from(&model.source);
         match &model.sha256 {
-            Some(pin) => link::check_path(&file, &model.source, pin, cancelled)?,
+            Some(pin) => check_pinned_path(&file, &model.source, pin, cancelled)
+                .map_err(|e| e.to_string())?,
             None if file.is_file() => {}
             None => return Err(format!("source ({}): Path does not exist", model.source)),
         }
@@ -113,12 +108,10 @@ pub(crate) async fn model(
         Some(pin) => pin.clone(),
         None => published(hub, model).await?,
     };
-    let pinned = link::Pinned {
-        link: &model.source,
-        pin: &pin,
-    };
-    let from = link::fetch_address(&model.source)?;
-    link::ensure(hub, models_dir, pinned, &from, progress, cancelled).await
+    let pinned = Pinned::parse(&model.source, &pin).map_err(|e| e.to_string())?;
+    ensure_pinned(hub, models_dir, &pinned, progress, cancelled)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// The SHA-256 Hugging Face publishes for the unpinned link of `model`;
@@ -131,9 +124,9 @@ async fn published(hub: &Hub, model: &SpeechModel) -> Result<String, String> {
         )
     })?;
     let name = format!("{org}/{repo}");
-    let files = list::list(hub, &org, &repo)
+    let files = list_repo(hub, &org, &repo)
         .await
-        .map_err(|error| error.text(&name, hub.advice()))?;
+        .map_err(|error| error.with_advice(hub.advice()))?;
     files
         .into_iter()
         .find(|file| file.path == path)

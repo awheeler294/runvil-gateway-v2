@@ -145,7 +145,7 @@ pub(super) type Services = (
     Arc<crate::library::Library>,
     Arc<llama::load::Loader>,
     Arc<llama::loads::Loads>,
-    crate::hf::OwnToken,
+    gateway_hf::OwnToken,
     Arc<crate::downloads::Downloads>,
     Arc<llama::manage::Manage>,
 );
@@ -188,14 +188,14 @@ pub(super) fn services(
         progress,
         (&models, &jobs, fallback),
     );
-    let token = crate::hf::OwnToken::new(hf_token(settings, secrets));
+    let token = gateway_hf::OwnToken::new(hf_token(settings, secrets));
     let downloads = Arc::new(crate::downloads::Downloads::new(
         jobs,
         crate::downloads::run::Work {
             models_dir: places.models_dir.clone(),
             base_url: settings.hf_base_url.clone(),
             token: None,
-            advice: crate::download::list::Advice::Settings,
+            advice: gateway_hf::Advice::Settings,
             mmproj: None,
             local_models: Arc::new(settings.local_models.clone()),
             library: None,
@@ -329,7 +329,7 @@ pub(super) fn tunnel(places: &Places) -> Arc<crate::tunnel::Tunnel> {
 pub(super) fn speech(
     (settings, places): (&settings::Settings, &Places),
     profiles: &settings::profiles::Selection,
-    token: &crate::hf::OwnToken,
+    token: &gateway_hf::OwnToken,
 ) -> Arc<crate::speech::Speech> {
     Arc::new(crate::speech::Speech::with_setup(
         crate::speech::load::Setup {
@@ -364,7 +364,7 @@ pub(super) fn start_up(
     (loader, loads, token, manage): (
         Arc<llama::load::Loader>,
         Arc<llama::loads::Loads>,
-        crate::hf::OwnToken,
+        gateway_hf::OwnToken,
         Arc<llama::manage::Manage>,
     ),
     (system, start_up_models, started): (Arc<System>, Vec<String>, StartedMark),
@@ -404,7 +404,7 @@ pub(super) fn start_up(
 pub(super) fn hf_area(
     places: &Places,
     settings: &settings::Settings,
-    token: crate::hf::OwnToken,
+    token: gateway_hf::OwnToken,
 ) -> Result<Arc<crate::hf::Hf>, StartError> {
     let readable =
         crate::library::disk::hf_cache::readable(&places.hf_cache, &|name| std::env::var_os(name));

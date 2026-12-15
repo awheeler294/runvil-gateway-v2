@@ -3,10 +3,6 @@
 //! answers passed back are in `answers-tests.rs`.
 
 use crate::hf::Hf;
-use crate::hf::OwnToken;
-use crate::hf::relay::KEY_BYTES;
-use crate::hf::relay::Relay;
-use crate::hf::relay::tag_of;
 use crate::http::Gate;
 use crate::http::registry::Credential;
 use crate::http::registry::Found;
@@ -18,6 +14,10 @@ use axum::extract::ConnectInfo;
 use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::response::Response;
+use gateway_hf::OwnToken;
+use gateway_hf::test_support::{
+    RELAY_KEY_BYTES as KEY_BYTES, relay_for_tests, relay_tag_of as tag_of,
+};
 use serde_json::Value;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -142,7 +142,7 @@ pub(super) fn hf_with(address: &str, connect: Duration, read: Duration, limit: D
         std::path::PathBuf::new(),
     )
     .unwrap();
-    hf.relay = Relay::for_tests(KEY, address, connect, read, limit);
+    hf.relay = relay_for_tests(KEY, address, connect, read, limit);
     hf
 }
 
@@ -393,6 +393,22 @@ async fn s17_11_s17_4_s17_5_the_token_is_the_request_s_and_goes_only_to_the_addr
     assert_eq!(off.len(), 1);
     assert!(off[0].starts_with("GET /files/x HTTP/1.1\r\n"));
     assert_eq!(authorization(&off[0]), None);
+}
+
+#[test]
+fn s17_12_the_document_says_the_answer_may_be_any_content_type() {
+    let route = ROUTES
+        .iter()
+        .find(|route| route.method == "GET" && route.pattern.starts_with("/admin/hf/relay/"))
+        .unwrap();
+    assert!(matches!(
+        route.doc.answers,
+        [crate::http::registry::operation::Answer {
+            status: 200,
+            content: crate::http::registry::operation::Content::Text { media: "*/*", .. },
+            ..
+        }]
+    ));
 }
 
 #[path = "routes-answers-tests.rs"]

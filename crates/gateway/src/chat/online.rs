@@ -46,9 +46,6 @@ use crate::chat::limits::Clock;
 use crate::chat::stream::Shape;
 use crate::chat::upstream;
 use crate::chat::upstream::Fetched;
-use crate::download::hub::MAX_REDIRECTS;
-use crate::download::hub::redirect;
-use crate::download::hub::same_place;
 use crate::http::error::ApiError;
 use crate::http::error::ErrorType;
 use crate::settings::online::Endpoint;
@@ -66,7 +63,10 @@ use axum::http::header::AUTHORIZATION;
 use axum::http::header::CONTENT_TYPE;
 use axum::http::header::RETRY_AFTER;
 use axum::response::Response;
+use gateway_platform::MAX_REDIRECTS;
 use gateway_platform::causes;
+use gateway_platform::follow_redirect as redirect;
+use gateway_platform::same_place;
 use gateway_providers::{
     AnthropicStream, GeminiStream, anthropic_request, gemini_address, gemini_request, wants_usage,
 };

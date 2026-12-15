@@ -3,7 +3,7 @@ use super::Checks;
 use super::LIMIT;
 use super::Status;
 use super::WAIT;
-use crate::download::hub;
+use crate::hub;
 use std::net::IpAddr;
 use std::net::Ipv4Addr;
 use std::sync::Arc;

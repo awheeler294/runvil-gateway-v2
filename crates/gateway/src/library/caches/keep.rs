@@ -34,7 +34,6 @@
 //! Every path from text is judged (`may_touch`: another computer, a device,
 //! a drive with no device, links on the way) before it is resolved.
 
-use crate::download::pick::parse_source;
 use crate::library::Known;
 use crate::library::caches::measure::Own;
 use crate::library::disk::Sources;
@@ -50,6 +49,7 @@ use crate::llama::fallback::is_copy_name;
 use crate::llama::fallback::owner;
 use crate::llama::models::Models;
 use crate::llama::models::State;
+use gateway_hf::parse_source;
 use std::collections::HashSet;
 use std::path::Path;
 use std::path::PathBuf;
@@ -277,7 +277,7 @@ fn in_use(inputs: &Inputs<'_>) -> (Vec<PathBuf>, Vec<PathBuf>) {
     let repo_folder = |repo: &str| {
         parse_source(repo)
             .ok()
-            .map(|source| models_dir.join(&source.org).join(&source.repo))
+            .map(|source| models_dir.join(source.org()).join(source.repo()))
     };
     let links = crate::llama::links::folder(&own.runtime);
     let mut places: Vec<PathBuf> = Vec::new();
@@ -292,7 +292,7 @@ fn in_use(inputs: &Inputs<'_>) -> (Vec<PathBuf>, Vec<PathBuf>) {
         }
     }
     for job in sources.jobs.iter().flat_map(crate::downloads::Jobs::active) {
-        places.push(models_dir.join(&job.parsed.org).join(&job.parsed.repo));
+        places.push(models_dir.join(job.parsed.org()).join(job.parsed.repo()));
     }
     // Processor-only copies, judged as S-1.16 judges leftovers.
     let starting = !models.loading_names().is_empty();

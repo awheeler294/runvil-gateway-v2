@@ -4,9 +4,9 @@ use super::record_path;
 use super::remove;
 use super::transport;
 use super::write_mark;
-use crate::download::list::RepoFile;
-use crate::download::record;
-use crate::llama::scratch::Scratch;
+use crate::list::RepoFile;
+use crate::record;
+use crate::scratch::Scratch;
 use serde_json::Value;
 use std::fs;
 fn file(path: &str, size: u64) -> RepoFile {
@@ -115,4 +115,18 @@ fn s18_6_s18_19_the_record_names_the_projector_and_is_written_through_a_new_file
     // Written again over the first: still one file, nothing left over.
     record::write(&repo_dir, "Q4_K_M", &[model], None);
     assert_eq!(names(&repo_dir), [".runvil-Q4_K_M.json"]);
+}
+
+#[test]
+fn has_mark_ignores_macos_metadata_sidecars_before_truncating_at_2000_entries() {
+    let dir = Scratch::new("mark-macos-sidecars");
+    let repo_dir = dir.join("org").join("repo");
+    fs::create_dir_all(&repo_dir).unwrap();
+    fs::write(repo_dir.join(".DS_Store"), b"").unwrap();
+    for idx in 0..2_005 {
+        fs::write(repo_dir.join(format!("._sidecar-{idx:04}")), b"").unwrap();
+    }
+    write_mark(&repo_dir, "org/repo", "Q4_K_M", &[]);
+    assert!(record::has_mark(&repo_dir, "Q4_K_M"));
+    assert!(record::has_mark(&repo_dir, "q4_k_m"));
 }

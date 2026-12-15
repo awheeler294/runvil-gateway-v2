@@ -3,51 +3,29 @@
 //! (S-17.14) and `GET /admin/hf/model/{owner}/{name}/versions` (S-17.17), for this
 //! computer only (C-10.4), with the key or the sign-in cookie (S-3.6).
 
-use crate::download::hub::Hub;
-use crate::download::hub::Retry;
-use crate::download::hub::encode_part;
-use crate::download::list;
-use crate::download::list::Advice;
-use crate::download::list::ListError;
-use crate::download::record::Copies;
-use crate::hf as readme;
-use crate::hf::Hf;
-use crate::hf::TOKEN_PARAMETER;
-use crate::hf::search as names;
-use crate::hf::search;
-use crate::hf::search as versions;
-use crate::hf::search::VersionList;
-use crate::hf::upstream::MAX_BODY;
-use crate::hf::upstream::Purpose;
-use crate::hf::upstream::pass_on;
+use crate::hf::{Hf, TOKEN_PARAMETER, into_protected_response};
 use crate::http::Gate;
-use crate::http::error::ApiError;
-use crate::http::error::ErrorType;
-use crate::http::error::json;
-use crate::http::registry::Access;
-use crate::http::registry::Credential;
-use crate::http::registry::Params;
-use crate::http::registry::ROUTES;
-use crate::http::registry::Route;
-use crate::http::registry::operation::Answer;
-use crate::http::registry::operation::Content;
-use crate::http::registry::operation::Marks;
-use crate::http::registry::operation::Operation;
-use crate::http::registry::operation::Parameter;
-use crate::http::registry::operation::Tag;
-use crate::http::registry::operation::piece;
-use crate::http::registry::operation::schema;
+use crate::http::error::{ApiError, ErrorType, json};
+use crate::http::registry::{
+    Access, Credential, Params, ROUTES, Route,
+    operation::{Answer, Content, Marks, Operation, Parameter, Tag, piece, schema},
+};
 use crate::library::WAIT;
 use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::Response;
 use futures_util::future::BoxFuture;
+use gateway_hf::{
+    Checked, Copies, Hub, MAX_MODEL_CARD, MAX_UPSTREAM_BODY, Relay, RepoFile, VersionList,
+    build_versions, encode_part, fetch_model_card, fetch_upstream_json, hub_query,
+    is_relay_link_host, is_relay_path_allowed, list_repo, validate_model_page,
+    validate_version_list, within_version_bounds,
+};
 use gateway_platform::Outcome;
 use gateway_secrets::Scope;
 use linkme::distributed_slice;
-use serde_json::Map;
-use serde_json::Value;
+use serde_json::{Map, Value};
 use std::sync::Arc;
 /// The words for a Hugging Face repo's path (E-2.2).
 const REPO_PATH: &[Parameter] = &[
@@ -276,7 +254,7 @@ fn owner_and_name(parts: &Parts) -> (String, String) {
 /// `GET /admin/hf/search`: Hugging Face's search, passed back (S-17.13).
 fn hf_search(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
-    let query = search::hub_query(parts.uri.query().unwrap_or_default());
+    let query = hub_query(parts.uri.query().unwrap_or_default()).map_err(ApiError::from);
     let hub = query.and_then(|query| Ok((query, hub_for(&gate.hf, &parts)?)));
     Box::pin(async move {
         let (query, hub) = match hub {
@@ -287,7 +265,8 @@ fn hf_search(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> 
         if !query.is_empty() {
             url = format!("{url}?{query}");
         }
-        pass_on(&hub, &url, gate.hf.limit, MAX_BODY, Purpose::Search).await
+        let outcome = fetch_upstream_json(&hub, &url, gate.hf.limit, MAX_UPSTREAM_BODY).await;
+        into_protected_response("searching Hugging Face", outcome)
     })
 }
 
@@ -296,7 +275,9 @@ fn hf_search(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> 
 fn model_page(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
     let (owner, name) = owner_and_name(&parts);
-    let hub = names::model_page(&owner, &name).and_then(|()| hub_for(&gate.hf, &parts));
+    let hub = validate_model_page(&owner, &name)
+        .map_err(ApiError::from)
+        .and_then(|()| hub_for(&gate.hf, &parts));
     Box::pin(async move {
         let hub = match hub {
             Ok(hub) => hub,
@@ -308,7 +289,8 @@ fn model_page(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
             encode_part(&owner),
             encode_part(&name)
         );
-        pass_on(&hub, &url, gate.hf.limit, MAX_BODY, Purpose::ModelPage).await
+        let outcome = fetch_upstream_json(&hub, &url, gate.hf.limit, MAX_UPSTREAM_BODY).await;
+        into_protected_response("reading a model page from Hugging Face", outcome)
     })
 }
 
@@ -317,7 +299,9 @@ fn model_page(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
 fn model_card(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
     let (owner, name) = owner_and_name(&parts);
-    let hub = names::model_page(&owner, &name).and_then(|()| hub_for(&gate.hf, &parts));
+    let hub = validate_model_page(&owner, &name)
+        .map_err(ApiError::from)
+        .and_then(|()| hub_for(&gate.hf, &parts));
     Box::pin(async move {
         let hub = match hub {
             Ok(hub) => hub,
@@ -329,7 +313,8 @@ fn model_card(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
             encode_part(&owner),
             encode_part(&name)
         );
-        readme::card(&hub, &url, gate.hf.limit, readme::MAX_CARD).await
+        let outcome = fetch_model_card(&hub, &url, gate.hf.limit, MAX_MODEL_CARD).await;
+        into_protected_response("reading a model card from Hugging Face", outcome)
     })
 }
 
@@ -339,9 +324,10 @@ fn version_list(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Respons
     let (parts, _) = request.into_parts();
     let (owner, name) = owner_and_name(&parts);
     // A refused token is read again without it (S-17.6).
-    let hub = names::version_list(&owner, &name)
+    let hub = validate_version_list(&owner, &name)
+        .map_err(ApiError::from)
         .and_then(|()| hub_for(&gate.hf, &parts))
-        .map(|hub| hub.retrying(Retry::Load));
+        .map(Hub::retrying_for_load);
     Box::pin(async move {
         let hub = match hub {
             Ok(hub) => hub,
@@ -349,12 +335,12 @@ fn version_list(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Respons
         };
         let repo = format!("{owner}/{name}");
         // S-17.3's limits: 15 seconds to connect, 60 for each read.
-        let files = match list::list(&hub, &owner, &name).await {
+        let files = match list_repo(&hub, &owner, &name).await {
             Ok(files) => files,
-            Err(error) => return list_refused(&repo, &error).into_response(),
+            Err(error) => return ApiError::from(error).into_response(),
         };
-        if let Err(reason) = versions::within_bounds(&repo, &files) {
-            return lookup_failed(&repo, &reason).into_response();
+        if let Err(error) = within_version_bounds(&repo, &files) {
+            return ApiError::from(error).into_response();
         }
         let repo_dir = gate.hf.models_dir.join(&owner).join(&name);
         let key = (repo.to_ascii_lowercase(), files.clone());
@@ -364,8 +350,20 @@ fn version_list(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Respons
             .hf
             .disk
             .run(key, WAIT, move || {
-                let copies = Copies::read(&repo_dir).with_cache(cache.as_deref(), &owner, &name);
-                versions::versions(&work_repo, &files, &copies)
+                let in_cache = |file: &RepoFile| {
+                    cache.as_deref().is_some_and(|cache| {
+                        crate::library::disk::hf_cache::cache_copy(
+                            cache,
+                            (&owner, &name),
+                            &file.path,
+                            file.size,
+                            file.sha256.as_deref(),
+                        )
+                        .is_some()
+                    })
+                };
+                let copies = Copies::read(&repo_dir).with_cache_lookup(&in_cache);
+                build_versions(&work_repo, &files, &copies)
             })
             .await;
         match outcome {
@@ -385,17 +383,6 @@ fn version_list(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Respons
     })
 }
 
-/// 502 `model_lookup_failed` for `repo` with `reason` (S-17.17).
-fn lookup_failed(repo: &str, reason: &str) -> ApiError {
-    tracing::warn!("Could not list the versions of {repo}: {reason}");
-    ApiError::new(
-        StatusCode::BAD_GATEWAY,
-        ErrorType::Server,
-        "model_lookup_failed",
-        format!("Could not list the versions of {repo}: {reason}"),
-    )
-}
-
 /// 500 `blocking_task_failed`: the models folder could not be looked at.
 fn disk_failed(repo: &str, reason: &str) -> Response {
     ApiError::task_failed(
@@ -405,58 +392,6 @@ fn disk_failed(repo: &str, reason: &str) -> Response {
     .into_response()
 }
 
-/// S-17.17's answer when the file list of `repo` could not be read,
-/// reading Hugging Face's refusal as its own client does.
-pub(super) fn list_refused(repo: &str, error: &ListError) -> ApiError {
-    let ListError::Refused {
-        status,
-        error_code,
-        error_message,
-    } = error
-    else {
-        return lookup_failed(repo, &error.text(repo, Advice::Settings));
-    };
-    let code = error_code.as_deref();
-    let message = format!("Hugging Face answered {} for {repo}", status.as_u16());
-    let not_found = || {
-        ApiError::new(
-            StatusCode::NOT_FOUND,
-            ErrorType::InvalidRequest,
-            "model_not_found",
-            message.clone(),
-        )
-    };
-    let denied = || {
-        ApiError::new(
-            StatusCode::FORBIDDEN,
-            ErrorType::InvalidRequest,
-            "model_access_denied",
-            message.clone(),
-        )
-    };
-    let refused_token =
-        error_message.as_deref() == Some("Invalid credentials in Authorization header");
-    match status.as_u16() {
-        _ if matches!(code, Some("RevisionNotFound" | "EntryNotFound")) => not_found(),
-        _ if code == Some("GatedRepo") => denied(),
-        _ if code == Some("RepoNotFound") => not_found(),
-        401 if !refused_token => not_found(),
-        403 => denied(),
-        client @ 400..=499 => ApiError::new(
-            StatusCode::from_u16(client).unwrap_or(StatusCode::BAD_REQUEST),
-            ErrorType::InvalidRequest,
-            "upstream_client_error",
-            message,
-        ),
-        _ => lookup_failed(repo, &error.text(repo, Advice::Settings)),
-    }
-}
-
-use crate::download::hub::Unreached;
-use crate::hf::relay::link_host;
-use crate::hf::relay::passed_on;
-use crate::hf::relay::path_allowed;
-use crate::hf::relay::target;
 use axum::body::Body;
 use axum::http::HeaderValue;
 use axum::http::header::ACCEPT;
@@ -571,7 +506,7 @@ fn relay(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     // The caller's body is never read, nor sent.
     let (parts, _) = request.into_parts();
     let call = checked(&gate.hf, &parts);
-    let limit = gate.hf.relay.limit;
+    let limit = gate.hf.relay.limit();
     Box::pin(async move {
         match call {
             Ok(call) => forward(call, limit).await,
@@ -598,12 +533,14 @@ fn checked(hf: &Hf, parts: &Parts) -> Result<Call, ApiError> {
         ));
     }
     let path = piece("path");
-    if !path_allowed(path) {
+    if !is_relay_path_allowed(path) {
         return Err(invalid_path());
     }
     let token = hf.token(&parts.headers, parts.extensions.get::<Credential>())?;
-    let hub = Hub::with_client(hf.relay.client.clone(), &hf.base_url, token.as_deref());
-    let url = target(&hub, path, parts.uri.query()).ok_or_else(invalid_path)?;
+    let (hub, url) = hf
+        .relay
+        .resolve_target(&hf.base_url, token.as_deref(), path, parts.uri.query())
+        .ok_or_else(invalid_path)?;
     let method = if parts.method.as_str() == "HEAD" {
         Method::HEAD
     } else {
@@ -615,7 +552,7 @@ fn checked(hf: &Hf, parts: &Parts) -> Result<Call, ApiError> {
         .and_then(|host| host.to_str().ok())
         .map(str::to_owned)
         .or_else(|| parts.uri.authority().map(ToString::to_string))
-        .filter(|host| link_host(host));
+        .filter(|host| is_relay_link_host(host));
     Ok(Call {
         base_path: Url::parse(hub.base())
             .map_or_else(|_| String::new(), |base| base.path().to_owned()),
@@ -623,31 +560,13 @@ fn checked(hf: &Hf, parts: &Parts) -> Result<Call, ApiError> {
         method,
         url,
         accept: parts.headers.get_all(ACCEPT).iter().cloned().collect(),
-        link_prefix: host.map(|host| format!("http://{host}/admin/hf/relay/{}", hf.relay.tag)),
+        link_prefix: host.map(|host| hf.relay.link_prefix(&host)),
     })
 }
 
 /// 400 `malformed_request`, `Invalid path.` (S-17.11).
 fn invalid_path() -> ApiError {
     ApiError::malformed("Invalid path.")
-}
-
-/// 502 `upstream_connect` for `kind` (S-17.11).
-fn unreached(kind: Unreached) -> Response {
-    tracing::warn!(
-        "relaying from Hugging Face failed: no answer ({})",
-        kind.kind()
-    );
-    ApiError::new(
-        StatusCode::BAD_GATEWAY,
-        ErrorType::Server,
-        "upstream_connect",
-        format!(
-            "The Hugging Face address could not be reached ({}).",
-            kind.kind()
-        ),
-    )
-    .into_response()
 }
 
 /// One message from the task reading Hugging Face's answer.
@@ -665,24 +584,22 @@ enum Piece<B> {
 /// in an error, never as a whole one.
 async fn forward(call: Call, limit: Duration) -> Response {
     let deadline = tokio::time::Instant::now() + limit;
-    let answered = tokio::time::timeout_at(
+    let (mut upstream, headers) = match Relay::send(
+        &call.hub,
+        call.method,
+        call.url,
+        &call.accept,
+        call.link_prefix.as_deref(),
+        &call.base_path,
         deadline,
-        call.hub.send_following(call.method, call.url, &call.accept),
     )
-    .await;
-    let mut upstream = match answered {
-        Ok(Ok(upstream)) => upstream,
-        Ok(Err(kind)) => return unreached(kind),
-        Err(_) => return unreached(Unreached::ReadTimeout),
+    .await
+    {
+        Ok(found) => found,
+        Err(error) => return ApiError::from(error).into_response(),
     };
     let status =
         StatusCode::from_u16(upstream.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
-    let headers = passed_on(
-        upstream.headers(),
-        call.link_prefix.as_deref(),
-        &call.base_path,
-        upstream.url(),
-    );
     let (send, receive) = tokio::sync::mpsc::channel(1);
     tokio::spawn(async move {
         let reading = async {
@@ -699,7 +616,7 @@ async fn forward(call: Call, limit: Duration) -> Response {
                         return;
                     }
                     Err(error) => {
-                        let kind = Unreached::of(&error).kind();
+                        let kind = Relay::classify_stream_error(&error);
                         tracing::warn!("a relayed Hugging Face answer was cut off: {kind}");
                         return;
                     }
@@ -1025,7 +942,6 @@ async fn stage(gate: &Arc<Gate>, parts: &Parts, asked: Asked, token: Option<Stri
     }
 }
 
-use crate::hf::validate::Checked;
 use axum::extract::ConnectInfo;
 use std::net::IpAddr;
 use std::net::Ipv6Addr;

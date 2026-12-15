@@ -5,7 +5,6 @@
 
 use crate::chat::online::allowed;
 use crate::chat::upstream::{own_error, read_bounded};
-use crate::download::hub::{MAX_REDIRECTS, redirect, same_place};
 use crate::http::body::read_json;
 use crate::http::error::{ApiError, ErrorType, json};
 use crate::settings::WebSearch;
@@ -13,6 +12,7 @@ use axum::extract::Request;
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::Response;
 use gateway_platform::causes;
+use gateway_platform::{MAX_REDIRECTS, follow_redirect as redirect, same_place};
 use gateway_providers::{
     PreparedSearch, RawSearchHit, SearchReply, build_search_reply, parse_brave_results,
     redact_search_error,

@@ -4,7 +4,6 @@
 //! (S-3.4), with the key or the sign-in cookie (S-3.6). Programs holding
 //! the key see no paths (S-3.9, S-3.10).
 
-use crate::download::pick::parse_source;
 use crate::downloads::Asked;
 use crate::downloads::Row;
 use crate::hf::TOKEN_PARAMETER;
@@ -32,6 +31,7 @@ use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::response::Response;
 use futures_util::future::BoxFuture;
+use gateway_hf::parse_source;
 use gateway_secrets::Scope;
 use linkme::distributed_slice;
 use schemars::JsonSchema;
@@ -326,7 +326,7 @@ fn start_download(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Respo
         let started = async {
             let whose = whose?;
             let sent = parse(&read_json(&parts, body).await?)?;
-            let parsed = parse_source(&sent.source).map_err(ApiError::malformed)?;
+            let parsed = parse_source(&sent.source)?;
             gate.downloads.start(Asked {
                 source: sent.source,
                 parsed,

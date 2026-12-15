@@ -19,6 +19,7 @@ clap.workspace = true
 dirs.workspace = true
 dotenvy.workspace = true
 futures-util.workspace = true
+gateway-hf = { path = "../gateway-hf" }
 gateway-platform = { path = "../gateway-platform" }
 gateway-providers = { path = "../gateway-providers" }
 gateway-secrets = { path = "../gateway-secrets" }
@@ -57,6 +58,7 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 
 [dev-dependencies]
+gateway-hf = { path = "../gateway-hf", features = ["test-support"] }
 gateway-platform = { path = "../gateway-platform", features = ["test-support"] }
 gateway-secrets = { path = "../gateway-secrets", features = ["test-support"] }
 gateway-speech = { path = "../gateway-speech", features = ["test-support"] }

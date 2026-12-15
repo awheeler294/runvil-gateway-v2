@@ -27,8 +27,8 @@ use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::response::Response;
 use futures_util::future::BoxFuture;
+use gateway_platform::form_decode as decode;
 use gateway_secrets::Scope;
-use gateway_secrets::form_decode as decode;
 use linkme::distributed_slice;
 use std::sync::Arc;
 /// The words for one model's path (E-2.2).

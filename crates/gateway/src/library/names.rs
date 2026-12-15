@@ -7,12 +7,12 @@
 //! tried only when the caller gives the library's keys: chat with the key
 //! or the sign-in cookie, and the load routes.
 
-use crate::download::label::preferred;
 use crate::library::Known;
 use crate::library::Library;
 use crate::library::hide::is_location;
 use crate::library::hide::public_name;
 use crate::settings::Alias;
+use gateway_hf::preferred_quant as preferred;
 use std::sync::Arc;
 use std::sync::PoisonError;
 /// Which forms of name a route takes beside exact and public names
@@ -261,11 +261,11 @@ fn has_public_name(name: &str, given: &str) -> bool {
     is_location(name) && public_name(name) == given
 }
 
-use crate::download::label::file_label;
-use crate::download::label::looks_like_quant;
 use crate::library as known;
 use crate::library::file_title;
 use crate::settings::LocalModel;
+use gateway_hf::file_label;
+use gateway_hf::looks_like_quant;
 use std::path::Path;
 /// A library model's keys (S-9.13) and label (S-9.14); keys are compared
 /// text ([`compared`]).

@@ -857,10 +857,10 @@ fn entries(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     })
 }
 
-use crate::hf::search::repo_part;
 use crate::library::hide::hide_paths;
 use crate::library::remove::Failure;
 use crate::library::remove::plain;
+use gateway_hf::repo_part;
 #[distributed_slice(ROUTES)]
 #[expect(
     unsafe_code,

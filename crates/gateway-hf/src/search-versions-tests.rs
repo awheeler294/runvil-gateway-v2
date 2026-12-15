@@ -1,9 +1,9 @@
 use super::MAX_MODEL_FILES;
 use super::versions;
 use super::within_bounds;
-use crate::download::list::RepoFile;
-use crate::download::record::Copies;
-use crate::llama::scratch::Scratch;
+use crate::list::RepoFile;
+use crate::record::Copies;
+use crate::scratch::Scratch;
 use serde_json::Value;
 use serde_json::json;
 use std::fs;
@@ -289,9 +289,9 @@ fn s17_17_a_list_beyond_the_safety_net_is_refused_not_cut() {
         .map(|at| file(&format!("f{at}.gguf"), 1, None))
         .collect();
     assert_eq!(
-        within_bounds("a/b", &files).unwrap_err(),
+        within_bounds("a/b", &files).unwrap_err().to_string(),
         format!(
-            "the file list of a/b has {} GGUF model files, more than the {MAX_MODEL_FILES} the Gateway reads",
+            "Could not list the versions of a/b: the file list of a/b has {} GGUF model files, more than the {MAX_MODEL_FILES} the Gateway reads",
             MAX_MODEL_FILES + 1
         )
     );
@@ -310,7 +310,7 @@ fn s17_18_s17_19_the_version_list_counts_copies_in_the_hugging_face_cache() {
     fs::create_dir_all(&snapshot).unwrap();
     fs::write(snapshot.join("X-Q4_K_M.gguf"), [0u8; 400]).unwrap();
     fs::write(snapshot.join("mmproj-X-f16.gguf"), [0u8; 50]).unwrap();
-    let rows = |copies: &Copies| {
+    let rows = |copies: &Copies<'_>| {
         serde_json::to_value(versions("acme/X-GGUF", &listing(), copies)).unwrap()["versions"]
             .as_array()
             .unwrap()
@@ -330,7 +330,11 @@ fn s17_18_s17_19_the_version_list_counts_copies_in_the_hugging_face_cache() {
             .all(|(_, downloaded)| *downloaded == json!(false)),
         "{without:?}"
     );
-    let with = rows(&Copies::read(&models).with_cache(Some(&cache), "acme", "X-GGUF"));
+    let in_cache = |file: &RepoFile| {
+        fs::metadata(snapshot.join(&file.path))
+            .is_ok_and(|meta| meta.is_file() && meta.len() == file.size)
+    };
+    let with = rows(&Copies::read(&models).with_cache_lookup(&in_cache));
     let downloaded: Vec<&str> = with
         .iter()
         .filter(|(_, downloaded)| *downloaded == json!(true))

@@ -244,7 +244,7 @@ impl Library {
         let (model, source) = if let Some(entry) = entry {
             let source = match &known.repo {
                 Some(repo) => Source::Hub(repo.clone()),
-                None if crate::download::link::is_link(&entry.source) => Source::Link,
+                None if gateway_hf::is_link(&entry.source) => Source::Link,
                 None => Source::File,
             };
             (entry.clone(), source)

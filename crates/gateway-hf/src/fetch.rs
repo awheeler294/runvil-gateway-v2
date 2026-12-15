@@ -1,120 +1,86 @@
-//! Fetching one file over plain HTTP (S-18.3), resuming and retrying it
-//! (S-18.4), and checking it (S-18.5): a Hugging Face file ([`fetch`]) or
-//! the file of a pinned link ([`fetch_job`], S-18.37).
+//! Resumable HTTP file fetching with SHA-256 verification, forward-progress
+//! retry reset, and bounded backoff jitter.
 //!
-//! The data goes to `<target>.part`. An existing `.part` file's length is
-//! where the download picks up (`Range: bytes=<length>-`); one longer than
-//! the known size is deleted first, and an answer 200 (the range ignored)
-//! empties it. A 206 whose `Content-Range` does not start at that length,
-//! or names another total, is not used: the `.part` file is deleted and the
-//! try counts as failed, so the next one starts over. An empty file is
-//! made without fetching anything. A link's size comes from the answer: a
-//! 206's `Content-Range` total, else a 200's `Content-Length`; an answer
-//! giving neither is not used, and no more bytes than that size are ever
-//! written. When the size has arrived, the file is checked: its SHA-256,
-//! when the list or the pin gives one, is worked out from the whole file
-//! and compared letter case aside; otherwise only its length counts. Then it
-//! is renamed into place. At most 4 tries, waiting 0.5, 1.0 and 1.5 seconds
-//! before the second, third and fourth; a dropped connection, a body of the
-//! wrong length and an HTTP error other than 401, 403 and 404 are retried,
-//! a failed checksum is not.
+//! Data is streamed to `<target>.part` and resumed via `Range: bytes=<have>-`.
+//! Consecutive stalled attempts (where `<target>.part` fails to advance its
+//! high-water byte mark by at least `PROGRESS_RESET_STEP` bytes — `64 KiB` on
+//! multi-megabyte files, or smaller for tiny files) are capped at
+//! [`MAX_STALLED_TRIES`] (4 tries). Genuine forward progress resets the stalled
+//! counter with no arbitrary attempt ceiling so multi-ten-gigabyte GGUF
+//! downloads survive dozens of transient drops while 1-byte drips still abort
+//! after 4 stalled tries. If an initial stale `.part` file is discarded or
+//! truncated on the first retry (`416`, mismatched `206`, or `200 OK`),
+//! `high_water` rebases once to the fresh `.part` length so subsequent resumed
+//! chunks count as forward progress.
 
-use crate::download::CANCELLED;
-use crate::download::hub::GetError;
-use crate::download::hub::Hub;
-use crate::download::hub::Redirects;
-use crate::download::hub::encode_path;
-use crate::download::list::Advice;
-use crate::download::list::RepoFile;
-use crate::download::list::no_answer;
-use crate::download::list::status_text;
+use crate::error::{HfError, status_text};
+use crate::hub::{Advice, GetError, Hub, Redirects, encode_path};
+use crate::list::RepoFile;
 use gateway_platform::{causes, retried_io, sha256_file};
+use rand::TryRng as _;
 use reqwest::StatusCode;
 use reqwest::header::CONTENT_RANGE;
-use std::fs;
-use std::fs::File;
-use std::fs::OpenOptions;
-use std::io;
-use std::io::Write as _;
-use std::path::Path;
-use std::path::PathBuf;
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, Write as _};
+use std::path::{Path, PathBuf};
 use std::time::Duration;
-/// The most tries per file (S-18.4).
-pub(crate) const TRIES: usize = 4;
 
-/// The waits before the second, third and fourth try (S-18.4).
-const WAITS: [Duration; TRIES - 1] = [
-    Duration::from_millis(500),
-    Duration::from_millis(1000),
-    Duration::from_millis(1500),
-];
+/// Maximum consecutive attempts without meaningful forward byte progress.
+pub(crate) const MAX_STALLED_TRIES: usize = 4;
 
-/// One file to fetch from Hugging Face.
+/// Minimum bytes of forward progress required to reset the stalled-retry
+/// counter on large files (prevents 1-byte drip loops without capping total
+/// resumes on multi-ten-GB downloads).
+pub(crate) const PROGRESS_RESET_STEP: u64 = 64 * 1024;
+
+/// Base backoff delays before retry 2, 3, and 4+ of a stalled streak.
+const BASE_WAITS_MS: [u64; MAX_STALLED_TRIES - 1] = [500, 1_000, 1_500];
+
+/// One repository file to fetch from Hugging Face.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct Wanted<'a> {
-    /// `org/repo`.
-    pub(crate) repo: &'a str,
-    /// The file, as the list gives it.
-    pub(crate) file: &'a RepoFile,
-    /// Where it goes.
-    pub(crate) target: &'a Path,
+pub struct Wanted<'a> {
+    /// `<org>/<repo>`.
+    pub repo: &'a str,
+    /// Repository file metadata (path, size, optional SHA-256).
+    pub file: &'a RepoFile,
+    /// Final destination path on disk.
+    pub target: &'a Path,
 }
 
-/// Who serves a file, for the words of its failures.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Origin<'a> {
-    /// Hugging Face, for the repo `org/repo` (S-17.3's texts).
-    Hub {
-        /// `org/repo`.
-        repo: &'a str,
-    },
-    /// The host a pinned link names (S-18.37).
-    Link {
-        /// The link's host.
-        host: &'a str,
-    },
+    Hub { repo: &'a str },
+    Link { host: &'a str },
 }
 
-/// One file to fetch from any address.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Job<'a> {
-    /// Where it is fetched from.
     pub(crate) url: &'a str,
-    /// Where it goes.
     pub(crate) target: &'a Path,
-    /// Its name in messages: its path in the repo, or a link's file name.
     pub(crate) shown: &'a str,
-    /// Its size when known beforehand; else the answer gives it.
     pub(crate) size: Option<u64>,
-    /// The SHA-256 it is checked against, when there is one.
     pub(crate) sha256: Option<&'a str>,
-    /// Who serves it.
     pub(crate) origin: Origin<'a>,
-    /// Which redirects it follows.
     pub(crate) redirects: Redirects,
 }
 
 impl Job<'_> {
-    /// The text of an HTTP error `status`, a refusal of access ending
-    /// with `advice`.
     fn status_text(&self, status: StatusCode, advice: Advice) -> String {
         match self.origin {
-            Origin::Hub { repo } => status_text(repo, status, advice),
+            Origin::Hub { repo } => status_text(repo, status.as_u16(), advice),
             Origin::Link { host } => {
                 format!("{host} answered {} for {}", status.as_u16(), self.shown)
             }
         }
     }
 
-    /// The text of no answer, for `reason`.
     fn no_answer(&self, reason: &str) -> String {
         match self.origin {
-            Origin::Hub { .. } => no_answer(reason),
+            Origin::Hub { .. } => format!("contacting Hugging Face: {reason}"),
             Origin::Link { host } => format!("contacting {host}: {reason}"),
         }
     }
 
-    /// Who answered, in messages.
     fn who(&self) -> &str {
         match self.origin {
             Origin::Hub { .. } => "Hugging Face",
@@ -123,38 +89,57 @@ impl Job<'_> {
     }
 }
 
-/// How one try ended when it did not bring the file.
 enum Failure {
-    /// Worth another try.
     Retry(String),
-    /// Final: not retried.
     Final(String),
 }
 
-/// `<target>.part`, the unfinished file (S-18.1).
-pub(crate) fn part_path(target: &Path) -> PathBuf {
+/// Path to the unfinished `<target>.part` file beside `target`.
+#[must_use]
+pub fn part_path(target: &Path) -> PathBuf {
     let mut name = target.as_os_str().to_owned();
     name.push(".part");
     PathBuf::from(name)
 }
 
-/// The length of the file at `path`, 0 when there is none.
 fn length(path: &Path) -> u64 {
     fs::metadata(path).map_or(0, |meta| meta.len())
 }
 
-/// Fetches `wanted` from `hub`, telling `progress` how many of its bytes
-/// are on the computer as they arrive (counted again from the `.part` file
-/// at each try). Once the file has passed its check, `place` says whether
-/// it may still be renamed into place: when it says no (its download was
-/// cancelled meanwhile), the checked `.part` file is kept for next time and
-/// the answer is [`CANCELLED`].
-pub(crate) async fn fetch(
+/// Computes retry wait with +/- 20% random jitter around `BASE_WAITS_MS`.
+pub(crate) fn jittered_wait(stalled_streak: usize) -> Duration {
+    let mut bytes = [0u8; 8];
+    let sample = if rand::rngs::SysRng.try_fill_bytes(&mut bytes).is_ok() {
+        Some(u64::from_le_bytes(bytes))
+    } else {
+        None
+    };
+    jittered_wait_from_sample(stalled_streak, sample)
+}
+
+pub(crate) fn jittered_wait_from_sample(stalled_streak: usize, sample: Option<u64>) -> Duration {
+    let idx = stalled_streak
+        .saturating_sub(1)
+        .min(BASE_WAITS_MS.len() - 1);
+    let base_ms = BASE_WAITS_MS[idx];
+    let spread = base_ms / 5; // 20%
+    let offset = sample.map_or(spread, |raw| raw % (spread * 2 + 1));
+    Duration::from_millis((base_ms - spread) + offset)
+}
+
+/// Fetches `wanted` from `hub`, reporting cumulative bytes on disk to `progress`
+/// and consulting `place` before renaming `<target>.part` to `target`.
+///
+/// # Errors
+/// Returns [`HfError::Cancelled`] if `place()` returns `false`,
+/// [`HfError::DownloadGaveUp`] if retries are exhausted, or
+/// [`HfError::DownloadFailed`] on unrecoverable HTTP/checksum/disk failures.
+pub async fn fetch(
     hub: &Hub,
     wanted: Wanted<'_>,
     progress: &mut dyn FnMut(u64),
     place: &dyn Fn() -> bool,
-) -> Result<(), String> {
+) -> Result<(), HfError> {
     let url = format!(
         "{}/{}/resolve/main/{}",
         hub.base(),
@@ -173,36 +158,88 @@ pub(crate) async fn fetch(
     fetch_job(hub, job, &mut |have, _| progress(have), place).await
 }
 
-/// Fetches `job` through `hub`, which sends its token only where S-17.4
-/// allows, telling `progress` the bytes on the computer and the size once
-/// known; `place` as [`fetch`] says.
 pub(crate) async fn fetch_job(
     hub: &Hub,
     job: Job<'_>,
     progress: &mut dyn FnMut(u64, Option<u64>),
     place: &dyn Fn() -> bool,
-) -> Result<(), String> {
+) -> Result<(), HfError> {
+    fetch_job_with_limits(
+        hub,
+        job,
+        progress,
+        place,
+        MAX_STALLED_TRIES,
+        PROGRESS_RESET_STEP,
+        jittered_wait,
+    )
+    .await
+}
+
+pub(crate) async fn fetch_job_with_limits(
+    hub: &Hub,
+    job: Job<'_>,
+    progress: &mut dyn FnMut(u64, Option<u64>),
+    place: &dyn Fn() -> bool,
+    max_stalled_tries: usize,
+    progress_step: u64,
+    wait_for: fn(usize) -> Duration,
+) -> Result<(), HfError> {
+    let part = part_path(job.target);
+    let initial_len = length(&part);
+    let mut high_water = match job.size {
+        Some(size) if initial_len > size => 0,
+        _ => initial_len,
+    };
+    // Allow rebasing `high_water` downward once if an inherited `.part` file is
+    // legitimately discarded/truncated on the first retry (`416`, mismatched
+    // `206`, or `200 OK` reset), without allowing an oscillating server to
+    // reset `high_water` indefinitely.
+    let mut rebases_left = usize::from(high_water > 0);
+    let min_step = match job.size {
+        Some(size) => progress_step.min((size / 8).max(1)).max(1),
+        None => progress_step.max(1),
+    };
+    let mut stalled_tries = 0usize;
+    let mut total_tries = 0usize;
     let mut last = String::new();
-    for attempt in 0..TRIES {
-        if let Some(wait) = attempt.checked_sub(1).and_then(|i| WAITS.get(i)) {
-            tokio::time::sleep(*wait).await;
+
+    while stalled_tries < max_stalled_tries {
+        if total_tries > 0 {
+            let sleep_streak = stalled_tries.max(1);
+            let delay = wait_for(sleep_streak);
+            if !delay.is_zero() {
+                tokio::time::sleep(delay).await;
+            }
         }
+        total_tries += 1;
         match try_once(hub, job, progress).await {
             Ok(()) => return check_and_place(job, place),
-            Err(Failure::Final(reason)) => return Err(reason),
+            Err(Failure::Final(message)) => return Err(HfError::DownloadFailed { message }),
             Err(Failure::Retry(reason)) => {
                 tracing::warn!("downloading {}: {reason}; trying again", job.shown);
                 last = reason;
+                let now_len = length(&part);
+                if now_len >= high_water.saturating_add(min_step) {
+                    high_water = now_len;
+                    stalled_tries = 0;
+                } else if now_len < high_water && rebases_left > 0 {
+                    rebases_left -= 1;
+                    high_water = now_len;
+                    stalled_tries += 1;
+                } else {
+                    stalled_tries += 1;
+                }
             }
         }
     }
-    Err(format!(
-        "downloading {} gave up after {TRIES} tries: {last}",
-        job.shown
-    ))
+    Err(HfError::DownloadGaveUp {
+        shown: job.shown.to_owned(),
+        tries: total_tries,
+        reason: last,
+    })
 }
 
-/// One try: brings `<target>.part` to the file's size.
 async fn try_once(
     hub: &Hub,
     job: Job<'_>,
@@ -219,7 +256,6 @@ async fn try_once(
         progress(have, Some(size));
         if have == size {
             if size == 0 {
-                // An empty file: nothing to fetch, but a file to place.
                 File::create(&part).map_err(saving)?;
             }
             return Ok(());
@@ -238,7 +274,6 @@ async fn try_once(
     let (out, size) = match status {
         StatusCode::PARTIAL_CONTENT => {
             let Some(size) = continues(&response, have, job.size) else {
-                // Not the rest of the `.part` file: the next try starts over.
                 drop(response);
                 if part.exists() {
                     fs::remove_file(&part).map_err(saving)?;
@@ -268,7 +303,6 @@ async fn try_once(
             (File::create(&part), size)
         }
         StatusCode::RANGE_NOT_SATISFIABLE if job.size.is_none() && have > 0 => {
-            // A link's whole file may already be in the `.part` file.
             if whole_size(&response) == Some(have) {
                 progress(have, Some(have));
                 return Ok(());
@@ -297,7 +331,6 @@ async fn try_once(
         have += take as u64;
         progress(have, Some(size));
         if take < chunk.len() {
-            // Longer than its size: the extra bytes are not kept.
             drop(out);
             let _ = fs::remove_file(&part);
             return Err(Failure::Retry("download ended early".to_owned()));
@@ -311,10 +344,6 @@ async fn try_once(
     }
 }
 
-/// The whole file's size when a 206 `response` continues a `.part` file of
-/// `have` bytes: its `Content-Range` is `bytes <have>-<end>/<total>`, the
-/// total being `size` when that is known (or `*`, the total not given).
-/// `None` when it does not continue it, or no size can be had.
 fn continues(response: &reqwest::Response, have: u64, size: Option<u64>) -> Option<u64> {
     let range = response
         .headers()
@@ -339,8 +368,6 @@ fn continues(response: &reqwest::Response, have: u64, size: Option<u64>) -> Opti
     }
 }
 
-/// The whole file's size a 416 `response` gives (`Content-Range: bytes
-/// */<total>`).
 fn whole_size(response: &reqwest::Response) -> Option<u64> {
     response
         .headers()
@@ -353,27 +380,32 @@ fn whole_size(response: &reqwest::Response) -> Option<u64> {
         .ok()
 }
 
-/// Checks the finished `.part` file (S-18.5) and renames it into place when
-/// `place` allows. A file that fails is deleted: only the `.part` file this
-/// download wrote.
-fn check_and_place(job: Job<'_>, place: &dyn Fn() -> bool) -> Result<(), String> {
+fn check_and_place(job: Job<'_>, place: &dyn Fn() -> bool) -> Result<(), HfError> {
     let part = part_path(job.target);
     if let Some(listed) = job.sha256 {
-        let found =
-            sha256_file(&part).map_err(|error| format!("saving {}: {error}", part.display()))?;
+        let found = sha256_file(&part).map_err(|error| HfError::DownloadFailed {
+            message: format!("saving {}: {error}", part.display()),
+        })?;
         if !found.eq_ignore_ascii_case(listed) {
             let _ = fs::remove_file(&part);
-            return Err(format!(
-                "{} failed its checksum (expected sha256 {listed}, got {found}); the download was discarded",
-                job.shown
-            ));
+            return Err(HfError::DownloadFailed {
+                message: format!(
+                    "{} failed its checksum (expected sha256 {listed}, got {found}); the download was discarded",
+                    job.shown
+                ),
+            });
         }
     }
     if !place() {
-        return Err(CANCELLED.to_owned());
+        return Err(HfError::Cancelled);
     }
-    // An antivirus scan or an indexer may hold the new file for a moment
-    // (S-13.14's retries, as the llama.cpp install does).
-    retried_io(|| fs::rename(&part, job.target))
-        .map_err(|error| format!("saving {}: {error}", job.target.display()))
+    // Windows antivirus scanners and search indexers may hold the newly flushed
+    // `.part` file momentarily; retry transient sharing violations before failing.
+    retried_io(|| fs::rename(&part, job.target)).map_err(|error| HfError::DownloadFailed {
+        message: format!("saving {}: {error}", job.target.display()),
+    })
 }
+
+#[cfg(test)]
+#[path = "fetch-tests.rs"]
+mod tests;

@@ -13,7 +13,6 @@ use super::clear_tests::own;
 use super::clear_tests::row;
 use super::clear_tests::snapshot;
 use super::clear_tests::write;
-use crate::download::pick::parse_source;
 use crate::library::disk::others::OtherApps;
 use crate::library::disk::scan::ScanDir;
 use crate::library::found::tests::download;
@@ -21,6 +20,7 @@ use crate::library::remove::tests::link_folder;
 use crate::llama::models::Models;
 use crate::llama::models::State;
 use crate::llama::scratch::Scratch;
+use gateway_hf::parse_source;
 use serde_json::json;
 use std::fs;
 use std::path::Path;
@@ -281,11 +281,11 @@ async fn s19_38_s18_37_a_link_model_s_download_keeps_its_folder() {
     let scratch = Scratch::new("clear-link-download");
     let own = own(&scratch);
     let link = "https://files.example/org/repo/resolve/main/linked.gguf";
-    let file = crate::download::link::place_of(&own.models, link);
+    let file = gateway_hf::test_support::link_place_of(&own.models, link);
     let folder = file.parent().unwrap().to_path_buf();
     // Its unfinished file and the pin it was begun for.
-    write(&crate::download::fetch::part_path(&file), 9);
-    write(&crate::download::link::pin_path(&file), 64);
+    write(&gateway_hf::part_path(&file), 9);
+    write(&gateway_hf::test_support::pin_path(&file), 64);
     write(&own.models.join("hand.gguf"), 2);
     let models = Models::new(["linked".to_owned()], 0);
     assert!(models.try_begin("linked", State::Downloading));
@@ -299,14 +299,9 @@ async fn s19_38_s18_37_a_link_model_s_download_keeps_its_folder() {
     let results = clear(&library, &["gateway_models"]);
     assert_eq!(results[0]["errors"], json!([in_use(&folder)]));
     assert_eq!(results[0]["freed_bytes"], 2);
+    assert_eq!(fs::read(gateway_hf::part_path(&file)).unwrap().len(), 9);
     assert_eq!(
-        fs::read(crate::download::fetch::part_path(&file))
-            .unwrap()
-            .len(),
-        9
-    );
-    assert_eq!(
-        fs::read(crate::download::link::pin_path(&file))
+        fs::read(gateway_hf::test_support::pin_path(&file))
             .unwrap()
             .len(),
         64

@@ -283,8 +283,8 @@ fn s19_24_s17_18_an_entry_whose_download_is_a_cache_copy_gets_the_cache_text() {
 
 #[tokio::test]
 async fn s19_7_s18_17_a_folder_a_download_is_writing_lists_no_unrecorded_version() {
-    use crate::download::pick::parse_source;
     use crate::downloads::Jobs;
+    use gateway_hf::parse_source;
     let scratch = Scratch::new("sources-busy");
     let models = scratch.join("models");
     // Finished: recorded. Being written: its model file is there, its

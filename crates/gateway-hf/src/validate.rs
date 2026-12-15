@@ -1,55 +1,32 @@
-//! Checking a Hugging Face token (S-17.9, S-17.10): `POST
-//! /admin/hf/token/validate`, signed up in `routes`.
-//!
-//! The token is the request's (S-17.5): the caller's `X-Runvil-HF-Token`;
-//! else, for the owner's page, the Gateway's own; else none, which answers
-//! `missing` without asking anything. Otherwise the Gateway sends `GET
-//! <[hf] base_url>/api/whoami-v2` with `Authorization: Bearer <token>`,
-//! following redirects as S-17.4 says (the token never goes past Hugging
-//! Face's own address), and reads only the status: 2xx `valid`, 401
-//! `invalid`, 429 `rate_limited` (with `Retry-After` read as whole seconds,
-//! at least 1; anything else in it counts as none), anything else, no
-//! answer within 10 seconds or no connection `unavailable`.
-//!
-//! What it remembers and its limits are in `memory`, in memory only: a
-//! kept answer is given first; then a check under way for the same token
-//! and address is waited for (at most 30 seconds, then `unavailable`);
-//! only then is one of the caller's three checks an hour used, and given
-//! back when Hugging Face does not answer (no connection, or nothing
-//! within the limit), since only checks that reach it count. The caller is
-//! the peer's address, its port aside, with every loopback address one
-//! caller. The token is never kept, shown or logged (S-3.15).
+//! Rate-limited, singleflight, SHA-256-keyed Hugging Face token validator
+//! (`POST /admin/hf/token/validate`).
 
-use crate::download::hub::Hub;
+use crate::hub::Hub;
 use reqwest::Client;
-use reqwest::header::HeaderMap;
-use reqwest::header::RETRY_AFTER;
+use reqwest::header::{HeaderMap, RETRY_AFTER};
 use schemars::JsonSchema;
 use serde::Serialize;
-use sha2::Digest as _;
-use sha2::Sha256;
-use std::collections::HashMap;
+use sha2::{Digest as _, Sha256};
+use std::collections::{HashMap, VecDeque};
 use std::fmt;
-use std::net::IpAddr;
-use std::sync::Arc;
-use std::sync::Mutex;
-use std::sync::MutexGuard;
-use std::sync::PoisonError;
-use std::time::Duration;
-use std::time::Instant;
+use std::net::{IpAddr, Ipv4Addr};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 use tokio::sync::watch;
-/// How long the call to Hugging Face may take in all (S-17.9).
-pub(crate) const LIMIT: Duration = Duration::from_secs(10);
 
-/// How long a request waits for a check of the same token under way
-/// (S-17.10).
+pub(crate) const LIMIT: Duration = Duration::from_secs(10);
 pub(crate) const WAIT: Duration = Duration::from_secs(30);
+pub(crate) const HOUR: Duration = Duration::from_secs(3600);
+pub(crate) const SHORT: Duration = Duration::from_secs(15);
+pub(crate) const MAX_KEPT: usize = 4096;
+pub(crate) const CHECKS_PER_HOUR: usize = 3;
+pub(crate) const MAX_CALLERS: usize = 4096;
 
 /// What the check says (S-17.9).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 #[schemars(rename = "HfTokenCheckStatus")]
-pub(crate) enum Status {
+pub enum Status {
     /// No token to check.
     Missing,
     /// Hugging Face accepts it.
@@ -65,16 +42,15 @@ pub(crate) enum Status {
 /// `POST /admin/hf/token/validate`'s answer (S-17.9).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(rename = "HfTokenCheck")]
-pub(crate) struct Checked {
+pub struct Checked {
     /// What the check says.
-    pub(crate) status: Status,
+    pub status: Status,
     /// With `rate_limited` only: the seconds to wait before checking again
     /// (at least 1), or null when not known.
-    pub(crate) retry_after_seconds: Option<u64>,
+    pub retry_after_seconds: Option<u64>,
 }
 
 impl Checked {
-    /// An answer without a wait.
     const fn plain(status: Status) -> Self {
         Self {
             status,
@@ -83,8 +59,6 @@ impl Checked {
     }
 }
 
-/// The checks' state: answers kept, the callers' checks, and the checks
-/// under way by token and address.
 #[derive(Default)]
 struct State {
     kept: Kept,
@@ -92,19 +66,16 @@ struct State {
     running: HashMap<Key, watch::Receiver<Option<Checked>>>,
 }
 
-/// The token check's memory and limits, one per Gateway (S-17.10). Its
-/// `Debug` shows no token and no hash.
-pub(crate) struct Checks {
+/// In-memory cache, singleflight coalescer, and per-caller rate limiter for
+/// Hugging Face token validation. All fields are private and `Debug` omits
+/// tokens and hashes.
+pub struct Checks {
     state: Arc<Mutex<State>>,
-    /// How long the call to Hugging Face may take.
     limit: Duration,
-    /// How long a request waits for a check under way.
     wait: Duration,
-    /// The time now.
     clock: Clock,
 }
 
-/// Where the checks read the time now.
 pub(crate) type Clock = Arc<dyn Fn() -> Instant + Send + Sync>;
 
 impl fmt::Debug for Checks {
@@ -122,13 +93,11 @@ impl Default for Checks {
     }
 }
 
-/// `mutex`'s value, also after a panic elsewhere.
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl Checks {
-    /// Checks with these limits instead of the spec's.
     pub(crate) fn with_limits(limit: Duration, wait: Duration) -> Self {
         Self {
             state: Arc::new(Mutex::new(State::default())),
@@ -138,7 +107,6 @@ impl Checks {
         }
     }
 
-    /// The same, reading the time from `clock`.
     #[cfg(test)]
     #[must_use]
     pub(crate) fn with_clock(mut self, clock: Clock) -> Self {
@@ -146,9 +114,9 @@ impl Checks {
         self
     }
 
-    /// What Hugging Face at `base` says of `token` for `caller`, through
-    /// `client`.
-    pub(crate) async fn check(
+    /// Validates `token` against `<base>/api/whoami-v2` on behalf of `caller`
+    /// using `client`.
+    pub async fn check(
         &self,
         client: &Client,
         base: &str,
@@ -185,13 +153,14 @@ impl Checks {
                     clock: Arc::clone(&self.clock),
                 };
                 let limit = self.limit;
-                // On its own, so a caller that stops waiting leaves it to
-                // answer the others.
+                // Spawned independently so an early-disconnecting caller leaves
+                // the in-flight check running to populate the cache and wake
+                // coalesced waiters.
                 tokio::spawn(async move {
                     let asked = ask(&hub, limit).await;
                     let answer = asked.answer;
                     under_way.done(&asked);
-                    // Nobody may be waiting any more.
+                    // All waiters may have timed out or disconnected meanwhile.
                     let _ = send.send(Some(answer));
                 });
                 receive
@@ -204,20 +173,15 @@ impl Checks {
     }
 }
 
-/// A check under way: when it ends, even by a panic, it is no longer
-/// running; with an answer, the answer is kept.
 struct UnderWay {
     state: Arc<Mutex<State>>,
     key: Key,
-    /// Who asked, and when their check was taken.
     caller: IpAddr,
     made: Instant,
     clock: Clock,
 }
 
 impl UnderWay {
-    /// Keeps what was `asked`; a check Hugging Face never answered is
-    /// given back to its caller.
     fn done(&self, asked: &Asked) {
         let now = (self.clock)();
         let mut state = locked(&self.state);
@@ -237,14 +201,10 @@ impl Drop for UnderWay {
     }
 }
 
-/// The key an answer for `token` at `base` is kept by: the token's SHA-256,
-/// never the token.
 fn key_of(token: &str, base: &str) -> Key {
     (Sha256::digest(token.as_bytes()).into(), base.to_owned())
 }
 
-/// Hugging Face's `Retry-After` in `headers`, read as whole seconds, at
-/// least 1; none when missing or not a number.
 fn retry_after(headers: &HeaderMap) -> Option<u64> {
     headers
         .get(RETRY_AFTER)?
@@ -256,17 +216,13 @@ fn retry_after(headers: &HeaderMap) -> Option<u64> {
         .map(|seconds| seconds.max(1))
 }
 
-/// What asking Hugging Face gave.
 struct Asked {
     answer: Checked,
-    /// Its `Retry-After`, in seconds.
     retry_after: Option<u64>,
-    /// Whether Hugging Face answered at all.
     reached: bool,
 }
 
 impl Asked {
-    /// No answer from Hugging Face.
     const NONE: Self = Self {
         answer: Checked::plain(Status::Unavailable),
         retry_after: None,
@@ -274,7 +230,6 @@ impl Asked {
     };
 }
 
-/// Asks Hugging Face through `hub` within `limit`.
 async fn ask(hub: &Hub, limit: Duration) -> Asked {
     let url = format!("{}/api/whoami-v2", hub.base());
     let response = match tokio::time::timeout(limit, hub.get(&url, None)).await {
@@ -313,29 +268,8 @@ async fn ask(hub: &Hub, limit: Duration) -> Asked {
     }
 }
 
-use std::collections::VecDeque;
-use std::net::Ipv4Addr;
-/// How long `valid` and `invalid` are kept, and the window of the caller
-/// limit.
-pub(crate) const HOUR: Duration = Duration::from_secs(3600);
-
-/// How long the other answers are kept, unless `Retry-After` is longer.
-pub(crate) const SHORT: Duration = Duration::from_secs(15);
-
-/// The most answers kept.
-pub(crate) const MAX_KEPT: usize = 4096;
-
-/// The most checks that reach Hugging Face per caller address in an hour.
-pub(crate) const CHECKS_PER_HOUR: usize = 3;
-
-/// The most caller addresses tracked.
-pub(crate) const MAX_CALLERS: usize = 4096;
-
-/// What an answer is kept by: the SHA-256 of the token and the Hugging Face
-/// address.
 pub(crate) type Key = ([u8; 32], String);
 
-/// An answer kept: until when, and until when Hugging Face asked to wait.
 #[derive(Clone, Copy)]
 struct Entry {
     answer: Checked,
@@ -343,7 +277,6 @@ struct Entry {
     wait_until: Option<Instant>,
 }
 
-/// Answers kept, each until it expires.
 #[derive(Default)]
 pub(crate) struct Kept {
     answers: HashMap<Key, Entry>,
@@ -358,7 +291,6 @@ impl fmt::Debug for Kept {
 }
 
 impl Kept {
-    /// The answer kept for `key` at `now`, if it has not expired.
     pub(crate) fn get(&self, key: &Key, now: Instant) -> Option<Checked> {
         let entry = self.answers.get(key).filter(|entry| now < entry.until)?;
         let mut answer = entry.answer;
@@ -370,11 +302,7 @@ impl Kept {
         Some(answer)
     }
 
-    /// Keeps `answer` for `key` from `now` for `kept_for`: expired answers
-    /// are dropped first when full, and when it is still full it is not
-    /// kept.
     pub(crate) fn keep(&mut self, key: Key, answer: Checked, kept_for: Duration, now: Instant) {
-        // A time past what the clock can hold is not kept.
         let Some(until) = now.checked_add(kept_for) else {
             return;
         };
@@ -398,8 +326,6 @@ impl Kept {
     }
 }
 
-/// How long `answer` is kept, given Hugging Face's `Retry-After` in
-/// seconds (S-17.10).
 pub(crate) fn kept_for(answer: &Checked, retry_after: Option<u64>) -> Duration {
     match answer.status {
         Status::Valid | Status::Invalid => HOUR,
@@ -407,7 +333,6 @@ pub(crate) fn kept_for(answer: &Checked, retry_after: Option<u64>) -> Duration {
     }
 }
 
-/// The checks each caller address made in the last hour.
 #[derive(Default)]
 pub(crate) struct Callers {
     seen: HashMap<IpAddr, VecDeque<Instant>>,
@@ -422,9 +347,6 @@ impl fmt::Debug for Callers {
 }
 
 impl Callers {
-    /// Uses one of `caller`'s checks at `now`; else the seconds it must
-    /// wait: until the oldest of its three is an hour old, plus 1, or 3600
-    /// when no more addresses can be tracked.
     pub(crate) fn take(&mut self, caller: IpAddr, now: Instant) -> Result<(), u64> {
         let caller = one_for_loopback(caller);
         if !self.seen.contains_key(&caller) && self.seen.len() >= MAX_CALLERS {
@@ -447,8 +369,6 @@ impl Callers {
         Ok(())
     }
 
-    /// Gives back the check `caller` took at `made`: it never reached
-    /// Hugging Face.
     pub(crate) fn give_back(&mut self, caller: IpAddr, made: Instant) {
         let caller = one_for_loopback(caller);
         if let Some(checks) = self.seen.get_mut(&caller)
@@ -459,7 +379,6 @@ impl Callers {
     }
 }
 
-/// `caller`, with every loopback address counted as `127.0.0.1`.
 fn one_for_loopback(caller: IpAddr) -> IpAddr {
     let caller = caller.to_canonical();
     if caller.is_loopback() {
@@ -469,8 +388,6 @@ fn one_for_loopback(caller: IpAddr) -> IpAddr {
     }
 }
 
-/// Drops the checks in `checks` (oldest first) that are an hour old at
-/// `now`.
 fn drop_old(checks: &mut VecDeque<Instant>, now: Instant) {
     while checks
         .front()

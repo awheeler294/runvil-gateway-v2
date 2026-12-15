@@ -19,14 +19,14 @@
 //! leads, is kept and not counted (S-19.25); a link, or a file another
 //! name keeps, frees nothing. Empty folders are left.
 
-use crate::download::fetch::part_path;
-use crate::download::pick::parse_source;
 use crate::library as known;
 use crate::library::Known;
 use crate::library::Library;
 use crate::library::disk::Sources;
 use crate::library::found::record_file;
 use crate::library::hide::is_location;
+use gateway_hf::parse_source;
+use gateway_hf::part_path;
 use std::collections::HashSet;
 use std::io;
 use std::path::Path;
@@ -84,7 +84,7 @@ fn targets(models_dir: &Path, known: &Known) -> Vec<PathBuf> {
         .repo
         .as_deref()
         .and_then(|repo| parse_source(repo).ok())
-        .and_then(|source| record_file(models_dir, &source.org, &source.repo, &source.quant));
+        .and_then(|source| record_file(models_dir, source.org(), source.repo(), source.quant()));
     targets.extend(record);
     targets
 }
@@ -281,7 +281,7 @@ pub(crate) fn would_free(
             .and_then(|repo| parse_source(repo).ok());
         source.is_some_and(|source| {
             source.repo_name().eq_ignore_ascii_case(repo)
-                && version.is_none_or(|version| source.quant.eq_ignore_ascii_case(version))
+                && version.is_none_or(|version| source.quant().eq_ignore_ascii_case(version))
         })
     };
     let shared = used_by_others(known, matches);
