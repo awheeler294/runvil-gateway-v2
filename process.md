@@ -10,7 +10,9 @@ sprint plans live in [archive/](archive/).
 ## Checks before a change is done
 
 Run each of these from the repository root, one at a time. All must pass
-before every push (there is no CI for the MVP):
+before every push (CI in `.github/workflows/ci.yml` runs the same checks on
+GitHub Actions, except `xtask`'s `../gateway-spec` ID check and the switched-off
+browser tests):
 
 ```sh
 cargo nextest run --locked --workspace --all-features
@@ -278,7 +280,9 @@ above, then the page's checks.
   no longer checks the Security log per run.
 - llama.cpp only from github.com/ggml-org/llama.cpp official releases; every
   download is checked against its published checksum.
-- There is no CI for the MVP. Before every push, the checks in
+- `.github/workflows/ci.yml` runs the non-browser checks on push, pull request,
+  and `workflow_dispatch` (skipping only `xtask`'s `../gateway-spec` ID check).
+  Before every push, the full local checks in
   [Checks before a change is done](#checks-before-a-change-is-done) pass on
   this laptop.
 
