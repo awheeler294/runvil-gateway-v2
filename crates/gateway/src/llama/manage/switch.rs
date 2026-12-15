@@ -14,15 +14,13 @@
 //! `switch_run` (S-13.33).
 
 use crate::http::error::ApiError;
-use crate::llama as size;
-use crate::llama as remember;
 use crate::llama::find as record;
-use crate::llama::find as choose;
 use crate::llama::find::Platform;
 use crate::llama::find::Record;
 use crate::llama::find::Source;
-use crate::llama::find::pick;
+use crate::llama::find::automatic_release_backend;
 use crate::llama::github::Release;
+use crate::llama::install::release_backend_build;
 use crate::llama::manage::Manage;
 use crate::llama::manage::Operation;
 use crate::llama::manage::Start;
@@ -179,18 +177,14 @@ pub(crate) fn build_refusal(
     platform: Platform,
     record: Option<&Record>,
 ) -> Option<Refusal> {
-    let picked = choose::choose(Some(backend), None, hardware, platform)
-        .and_then(|choice| pick(release, choice, hardware, platform));
-    if picked.is_err() {
+    if release_backend_build(backend, release, hardware, platform).is_err() {
         return Some(Refusal::error(
             "llama_backend_unavailable",
             format!("No {backend} llama.cpp build is available for this machine."),
         ));
     }
-    let automatic = choose::automatic(hardware, platform);
-    let automatic_build = pick(release, automatic, hardware, platform)
-        .ok()
-        .map(|picked| picked.backend);
+    let automatic_build =
+        automatic_release_backend(release, hardware, platform).map(gateway_llama::Backend::as_str);
     let chosen = record.is_some_and(|_| remembered(record) == backend);
     (chosen && applied(record, automatic_build)).then(|| Refusal {
         reason: "llama_backend_selected",
@@ -293,7 +287,6 @@ impl Manage {
     }
 }
 
-use crate::llama::find::AUTO;
 use crate::llama::install;
 use crate::llama::install::Request;
 use crate::llama::loads::Loads;
@@ -323,11 +316,10 @@ pub(crate) fn now_running(backend: &str, reload: bool) -> String {
 
 /// `record` with the choice `backend` remembered and available (S-13.33).
 pub(crate) fn rechosen(record: &Record, backend: &str) -> Record {
-    Record {
-        backend_choice: Some(backend.to_owned()),
-        backend_choice_unavailable: false,
-        ..record.clone()
-    }
+    let mut updated = record.clone();
+    updated.backend_choice = Some(backend.to_owned());
+    updated.backend_choice_unavailable = false;
+    updated
 }
 
 /// What the checks before stopping models found.
@@ -387,22 +379,24 @@ impl Manage {
                 )
             })
         } else {
-            let request = Request {
-                tag: Some(&checked.record.tag),
-                backend: Some(backend),
-                large_allowed: asked.confirm_large,
-                confirm_with: CONFIRM_LARGE,
-                job: Some(&self.job),
-                hold: Some(&self.hold),
+            let sink = |phase: &str, message: String, fraction: f64| {
+                self.job.step(phase, message, fraction);
             };
-            let installed = install::blocking(&self.folders, &self.environment, progress, request);
-            installed.map(|_| ())
+            let request = Request::new(CONFIRM_LARGE)
+                .with_tag(Some(&checked.record.tag))
+                .with_backend(Some(backend))
+                .with_large_allowed(asked.confirm_large)
+                .with_hold(&self.hold)
+                .with_step_sink(&sink);
+            let installed =
+                install::blocking(&self.folders, &self.environment, progress.inner(), request);
+            installed.map(|_| ()).map_err(|error| error.to_string())
         };
         self.latest.forget();
         match (switched, record::read(&self.folders.install)) {
             (Ok(()), Some(record)) => {
                 self.look_again(found);
-                let message = now_running(&record.backend, stopped);
+                let message = now_running(record.backend.as_str(), stopped);
                 self.job.succeed(&record.tag, stopped, message);
             }
             (Ok(()), None) => self
@@ -418,26 +412,23 @@ impl Manage {
         let platform = Platform::this();
         let installed = record::read(&self.folders.install)
             .ok_or("the Gateway's llama.cpp install has no record")?;
-        let lookups = Request {
-            hold: Some(&self.hold),
-            ..Request::default()
-        };
-        let github = install::github(&self.environment, &lookups)?;
-        let release = github.chosen_release(Some(&installed.tag)).await?;
-        let decided = remember::decide(Some(backend), Some(&installed), hardware, platform)?;
-        let (picked, unavailable) = remember::pick(&release, &decided, hardware, platform)?;
-        if unavailable
-            || decided.backend_choice != backend
-            || (backend != AUTO && picked.backend != backend)
-        {
-            return Err(format!(
-                "No {backend} llama.cpp build is available for this machine."
-            ));
-        }
-        let same = picked.build.name == installed.asset && release.tag_name == installed.tag;
-        if !same {
-            size::check(&picked, asked.confirm_large, CONFIRM_LARGE)?;
-        }
+        let lookups = Request::new("").with_hold(&self.hold);
+        let github =
+            install::github_for(&self.environment, &lookups).map_err(|error| error.to_string())?;
+        let release = github
+            .chosen_release(Some(&installed.tag))
+            .await
+            .map_err(|error| error.to_string())?;
+        let same = install::check_switch_release_build(
+            backend,
+            &installed,
+            &release,
+            hardware,
+            platform,
+            asked.confirm_large,
+            CONFIRM_LARGE,
+        )
+        .map_err(|error| error.to_string())?;
         Ok(Checked {
             record: installed,
             same,

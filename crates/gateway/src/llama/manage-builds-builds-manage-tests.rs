@@ -93,9 +93,9 @@ async fn s13_31_the_gateways_own_install_and_its_options() {
     let mut manage = with_release();
     manage.folders.install = scratch.join("llama.cpp");
     std::fs::create_dir_all(&manage.folders.install).unwrap();
-    let installed = Record {
+    let installed = Record::new(gateway_llama::test_support::RecordFields {
         tag: "b6".to_owned(),
-        backend: "cpu".to_owned(),
+        backend: gateway_llama::Backend::Cpu,
         asset: "a.zip".to_owned(),
         sha256: "00".to_owned(),
         size_bytes: 1,
@@ -105,7 +105,8 @@ async fn s13_31_the_gateways_own_install_and_its_options() {
         backend_choice_unavailable: false,
         runtime_asset: None,
         runtime_sha256: None,
-    };
+    })
+    .unwrap();
     record::write(&manage.folders.install, &installed).unwrap();
     manage.found(Some(Source::Own));
     let builds = manage.builds().await;

@@ -37,6 +37,11 @@ impl Progress {
         Self::default()
     }
 
+    /// Underlying platform progress summary handle.
+    pub(crate) const fn inner(&self) -> &gateway_platform::Progress {
+        &self.summary
+    }
+
     /// The summary now.
     pub(crate) fn snapshot(&self) -> Summary {
         self.summary.snapshot()

@@ -15,7 +15,6 @@
 //! latest release is dropped (S-13.23).
 
 use crate::http::error::ApiError;
-use crate::llama as size;
 use crate::llama::find as record;
 use crate::llama::find::AUTO;
 use crate::llama::find::Source;
@@ -169,15 +168,16 @@ impl Manage {
         found: impl FnOnce(Result<PathBuf, String>),
     ) {
         let loaded_at_start = loaded();
-        let request = Request {
-            tag: None,
-            backend: Some(&asked.backend),
-            large_allowed: asked.confirm_large,
-            confirm_with: CONFIRM_LARGE,
-            job: Some(&self.job),
-            hold: Some(&self.hold),
+        let sink = |phase: &str, message: String, fraction: f64| {
+            self.job.step(phase, message, fraction);
         };
-        let installed = install::blocking(&self.folders, &self.environment, progress, request);
+        let request = Request::new(CONFIRM_LARGE)
+            .with_backend(Some(&asked.backend))
+            .with_large_allowed(asked.confirm_large)
+            .with_hold(&self.hold)
+            .with_step_sink(&sink);
+        let installed =
+            install::blocking(&self.folders, &self.environment, progress.inner(), request);
         self.latest.forget();
         match (installed, record::read(&self.folders.install)) {
             (Ok(_), Some(record)) => {
@@ -189,10 +189,11 @@ impl Manage {
                 );
             }
             (Ok(_), None) => self.job.fail(FAILED, "the new install has no record"),
-            (Err(reason), _) if size::is_too_large(&reason, CONFIRM_LARGE) => {
+            (Err(error), _) if error.is_large_unconfirmed() => {
+                let reason = error.to_string();
                 self.job.fail(&reason, &reason);
             }
-            (Err(reason), _) => self.job.fail(FAILED, &reason),
+            (Err(error), _) => self.job.fail(FAILED, &error.to_string()),
         }
     }
 }

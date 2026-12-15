@@ -208,14 +208,8 @@ impl Models {
         let ready = self.ready_in(order);
         let (local, online_names) = self.names_in(order, online, &ready);
         let loaded = |name: &str| self.is_ready(name);
-        let matcher = Matcher {
-            local: &local,
-            online: &online_names,
-            aliases,
-            loaded: &loaded,
-            code: &|_| None,
-            forgiving: None,
-        };
+        let no_code = |_: &str| None;
+        let matcher = Matcher::new(&local, &online_names, aliases, &loaded, &no_code);
         let mut shown: Vec<ListedRow> = Vec::new();
         let reaches = |id: &str, name: &str, shown: &[ListedRow]| {
             matcher.alias(id).is_none()
@@ -538,18 +532,7 @@ impl ModelKind {
     }
 }
 
-/// What a load read of a model's file for the list (S-9.2, S-9.16,
-/// decision 506), so the list never reads a file (S-9.1).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct FileFacts {
-    /// Whether S-9.16's rules make it an embedding model by its file and
-    /// names (its entry's `kind`, when set, comes first: [`Fields::of`]).
-    pub(crate) embedding: bool,
-    /// Its quant, when known.
-    pub(crate) quant: Option<String>,
-    /// The context length in its file's header, when above 0.
-    pub(crate) native_context: Option<u64>,
-}
+pub(crate) use gateway_library::FileFacts;
 
 /// A local model's list fields from its entry (S-9.2).
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -647,14 +630,8 @@ impl Models {
     pub(crate) fn router_list(&self, order: &[String]) -> RouterList {
         let local = self.known_in(order);
         let loaded = |name: &str| self.is_ready(name);
-        let matcher = Matcher {
-            local: &local,
-            online: &[],
-            aliases: &[],
-            loaded: &loaded,
-            code: &|_| None,
-            forgiving: None,
-        };
+        let no_code = |_: &str| None;
+        let matcher = Matcher::new(&local, &[], &[], &loaded, &no_code);
         let mut data: Vec<RouterModel> = Vec::new();
         for name in &local {
             let id = public_name(name);

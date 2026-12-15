@@ -57,9 +57,9 @@ fn release() -> Release {
 
 /// An installed `b6` build of `backend`, remembering `choice`.
 fn record(backend: &str, choice: &str) -> Record {
-    Record {
+    Record::new(gateway_llama::test_support::RecordFields {
         tag: "b6".to_owned(),
-        backend: backend.to_owned(),
+        backend: gateway_llama::Backend::parse(backend).unwrap(),
         asset: format!("llama-b6-bin-win-{backend}-x64.zip"),
         sha256: "00".to_owned(),
         size_bytes: 1,
@@ -69,7 +69,8 @@ fn record(backend: &str, choice: &str) -> Record {
         backend_choice_unavailable: false,
         runtime_asset: None,
         runtime_sha256: None,
-    }
+    })
+    .unwrap()
 }
 
 /// A Gateway with its own install `installed` in `scratch`, GitHub at a

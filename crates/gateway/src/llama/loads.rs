@@ -48,15 +48,41 @@ use crate::llama::load::Outcome;
 use crate::llama::models::LoadProgress;
 use crate::llama::models::State;
 use crate::llama::models::Unload;
-use crate::llama::options::template_used;
 use crate::llama::server::Server;
-use crate::llama::template_check::allowed;
 use axum::http::StatusCode;
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::sync::Mutex;
 use tokio::sync::watch;
+
+fn template_used(model: &crate::settings::LocalModel) -> Option<&str> {
+    gateway_llama::effective_chat_template(model.chat_template(), &model.extra_args)
+}
+
+pub(crate) fn before_load(model: &crate::settings::LocalModel) -> Result<(), String> {
+    gateway_llama::validate_model_template(&model.name, model.chat_template(), &model.extra_args)
+        .map_err(|error| error.to_string())
+}
+
+pub(crate) async fn allowed(model: &crate::settings::LocalModel) -> Result<(), ApiError> {
+    if template_used(model).is_none() {
+        return Ok(());
+    }
+    let model = model.clone();
+    let checked = tokio::task::spawn_blocking(move || before_load(&model))
+        .await
+        .map_err(|error| format!("the chat template could not be checked ({error})"))
+        .and_then(|checked| checked);
+    checked.map_err(|message| {
+        ApiError::new(
+            StatusCode::BAD_REQUEST,
+            ErrorType::InvalidRequest,
+            "invalid_chat_template",
+            message,
+        )
+    })
+}
 /// Where downloads go and come from, and the Gateway's own Hugging Face
 /// token (S-18.13).
 pub(crate) struct Hub {
@@ -645,12 +671,11 @@ impl Call {
                 _ => None,
             });
         if let Some(template) = template {
-            let checked =
-                tokio::task::spawn_blocking(move || crate::llama::template_check::check(&template))
-                    .await
-                    .unwrap_or_else(|error| {
-                        Err(format!("the template could not be checked ({error})"))
-                    });
+            let checked = tokio::task::spawn_blocking(move || {
+                gateway_llama::validate_chat_template(&template).map_err(|error| error.to_string())
+            })
+            .await
+            .unwrap_or_else(|error| Err(format!("the template could not be checked ({error})")));
             if let Err(problem) = checked {
                 problems.push(format!("Chat template can't be used: {problem}"));
             }
@@ -1793,11 +1818,11 @@ mod gate_inline_tests {
 mod hold_inline_tests {
     use super::*;
     use crate::library::Library;
-    use crate::library::found::tests::download;
     use crate::llama::models::{Models, State};
     use crate::llama::scratch::Scratch;
     use crate::settings::LocalModel;
     use axum::http::StatusCode;
+    use gateway_library::test_support::write_download as download;
     use std::fs;
     use std::net::TcpListener;
 
@@ -1808,7 +1833,7 @@ mod hold_inline_tests {
     async fn s19_24_loads_wait_while_a_model_is_removed() {
         let scratch = Scratch::new("hold-loads");
         let models_dir = scratch.join("models");
-        download(
+        let _ = download(
             &models_dir,
             ("acme", "Tiny-GGUF", "Q8_0"),
             &[("Tiny-Q8_0.gguf", b"weights")],
@@ -1836,7 +1861,7 @@ mod hold_inline_tests {
     async fn s19_24_a_start_up_load_waits_while_a_model_is_removed() {
         let scratch = Scratch::new("hold-start-up");
         let models_dir = scratch.join("models");
-        download(
+        let _ = download(
             &models_dir,
             ("acme", "Tiny-GGUF", "Q8_0"),
             &[("Tiny-Q8_0.gguf", b"weights")],
@@ -1880,7 +1905,7 @@ mod hold_inline_tests {
     async fn s19_24_a_model_waiting_for_its_start_up_load_is_not_removed() {
         let scratch = Scratch::new("hold-start-up-waiting");
         let models_dir = scratch.join("models");
-        download(
+        let _ = download(
             &models_dir,
             ("acme", "Tiny-GGUF", "Q8_0"),
             &[("Tiny-Q8_0.gguf", b"weights")],
@@ -2048,3 +2073,7 @@ mod restart_tests;
 #[cfg(test)]
 #[path = "loads-settings-tests.rs"]
 mod settings_tests;
+
+#[cfg(test)]
+#[path = "template_check-at_load-tests.rs"]
+mod at_load_tests;

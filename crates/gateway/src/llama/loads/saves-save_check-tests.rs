@@ -12,13 +12,12 @@ fn args(words: &[&str]) -> Vec<OsString> {
 /// A header of 2 layers, 64 wide, 4 heads, 2 of them for the cache: 32
 /// numbers per layer and token for each of keys and values.
 fn header() -> Header {
-    Header {
-        block_count: Some(2),
-        embedding_length: Some(64),
-        head_count: Some(4),
-        head_count_kv: Some(2),
-        ..Header::default()
-    }
+    let mut header = Header::default();
+    header.block_count = Some(2);
+    header.embedding_length = Some(64);
+    header.head_count = Some(4);
+    header.head_count_kv = Some(2);
+    header
 }
 
 #[test]

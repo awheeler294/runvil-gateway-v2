@@ -523,13 +523,12 @@ pub(crate) fn reached(
     forms: Forms,
 ) -> Result<Chosen, ApiError> {
     let loaded = |name: &str| models.is_ready(name);
-    let matcher = Matcher {
-        local,
-        online,
-        aliases,
-        loaded: &loaded,
-        code: &|_| None,
-        forgiving,
+    let no_code = |_: &str| None;
+    let matcher = match forgiving {
+        Some(keyed) => {
+            Matcher::new(local, online, aliases, &loaded, &no_code).with_forgiving(keyed)
+        }
+        None => Matcher::new(local, online, aliases, &loaded, &no_code),
     };
     let reached = matcher.reach(name, forms);
     let chosen = match &reached {

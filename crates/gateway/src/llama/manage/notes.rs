@@ -194,7 +194,8 @@ impl Manage {
         let github = GitHub::new(
             self.environment.github_api.as_deref(),
             self.environment.token.as_deref(),
-        )?
+        )
+        .map_err(|error| error.to_string())?
         .with_hold(self.hold.clone());
         let mut found = Vec::new();
         let walk = read::between(&github, installed, latest, read::READ_LIMIT, &mut found);
@@ -576,14 +577,16 @@ pub(crate) async fn between(
 /// Page `page` of the release list, and whether another page follows
 /// (GitHub's `Link` header's `rel="next"`).
 async fn list_page(github: &GitHub, page: u32) -> Result<(Vec<NoteRelease>, bool), String> {
-    let request = github.list_request_of(PER_PAGE, page)?;
+    let request = github
+        .list_request_of(PER_PAGE, page)
+        .map_err(|error| error.to_string())?;
     let response = github
         .client()
         .execute(request)
         .await
         .map_err(|error| format!("cannot reach GitHub ({})", chain(&error)))?;
     if !response.status().is_success() {
-        return Err(github.refusal(response).await);
+        return Err(github.refusal(response).await.to_string());
     }
     let more = response
         .headers()

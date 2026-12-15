@@ -66,6 +66,7 @@ pub(crate) use self::first_run::Speech;
 pub(crate) use self::first_run::first_run_state_text;
 #[cfg(test)]
 pub(crate) use self::first_run::first_run_text;
+#[cfg(test)]
 pub(crate) use self::first_run::new_key;
 pub(crate) use self::first_run::own_key;
 pub(crate) use self::first_run::unsaved_key;
@@ -80,12 +81,9 @@ pub(crate) use self::model::LocalModel;
 pub(crate) use self::model::TemplateFile;
 pub(crate) use self::model::Written;
 pub(crate) use self::model::refused_now as template_refused_now;
-pub(crate) use self::model::same_variable;
-pub(crate) use self::model::template_path;
 use self::problem::Place;
 use self::problem::Problems;
 pub(crate) use self::values::TEMPLATE_LIMIT;
-pub(crate) use self::values::budget_problem;
 use gateway_platform::PathPolicy;
 use serde::Deserialize;
 use std::fmt;
@@ -473,17 +471,9 @@ pub(crate) fn parse_against(
     }
 }
 
+pub(crate) use gateway_library::AliasEntry as Alias;
 use toml::Table;
 use toml::Value;
-/// One `[[alias]]` entry.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct Alias {
-    /// The extra name, trimmed.
-    pub(crate) name: String,
-    /// The model it names, trimmed (S-9.10 looks it up by exact and
-    /// public names only).
-    pub(crate) model: String,
-}
 
 /// The aliases `entries` give, in the file's order.
 pub(crate) fn of(entries: &[Table]) -> Vec<Alias> {

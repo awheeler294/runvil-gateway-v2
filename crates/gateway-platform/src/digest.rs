@@ -82,3 +82,19 @@ pub fn sha256_file_unless(
     }
     Ok(Some(hex_encode(&hasher.finalize())))
 }
+
+/// Generates 32 random bytes from the OS CSPRNG and encodes them as 64
+/// lower-case hexadecimal digits.
+///
+/// # Errors
+/// Returns [`PlatformError::Random`] if the OS random source fails.
+pub fn random_hex_key() -> Result<String, PlatformError> {
+    use rand::TryRng as _;
+    let mut bytes = [0u8; 32];
+    rand::rngs::SysRng
+        .try_fill_bytes(&mut bytes)
+        .map_err(|error| PlatformError::Random {
+            reason: error.to_string(),
+        })?;
+    Ok(hex_encode(&bytes))
+}

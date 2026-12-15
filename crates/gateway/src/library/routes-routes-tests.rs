@@ -231,3 +231,129 @@ fn typed_answers_send_the_bytes_the_json_answers_sent() {
         );
     }
 }
+
+#[test]
+fn s19_22_each_refusal_s_status_type_code_and_message() {
+    use axum::http::StatusCode;
+    use gateway_library::BrowseRefusal as Refusal;
+    let answer = |refusal: Refusal| {
+        let error = super::browse_refused(refusal);
+        let object = error.object();
+        (
+            error.status(),
+            object["type"].as_str().unwrap_or_default().to_owned(),
+            error.code(),
+            object["message"].as_str().unwrap_or_default().to_owned(),
+        )
+    };
+    let forbidden = |message: &str| {
+        (
+            StatusCode::FORBIDDEN,
+            "authentication_error".to_owned(),
+            "folder_not_browsable",
+            message.to_owned(),
+        )
+    };
+    assert_eq!(
+        answer(Refusal::Network),
+        forbidden(
+            "A network or device path can't be browsed: only folders on this computer's drives may be (Windows would contact the computer it names)."
+        )
+    );
+    assert_eq!(
+        answer(Refusal::Private("P".to_owned())),
+        forbidden(
+            "path (P) is inside another app's private folder, which the Gateway never reads or writes."
+        )
+    );
+    assert_eq!(
+        answer(Refusal::NotAllowed),
+        forbidden(
+            "Path is not in the browseable allowlist. Add it as a scan folder first, or pick a folder under your home folder."
+        )
+    );
+    assert_eq!(
+        answer(Refusal::Credential),
+        forbidden("Credential or configuration directories are not browseable.")
+    );
+    assert_eq!(
+        answer(Refusal::System),
+        forbidden("System directories are not browseable.")
+    );
+    assert_eq!(
+        answer(Refusal::Denied("P".to_owned())),
+        forbidden("Permission denied reading P")
+    );
+    assert_eq!(
+        answer(Refusal::Missing("P".to_owned())),
+        (
+            StatusCode::NOT_FOUND,
+            "invalid_request_error".to_owned(),
+            "folder_not_found",
+            "Path does not exist: P".to_owned()
+        )
+    );
+    assert_eq!(
+        answer(Refusal::NotFolder("P".to_owned())),
+        (
+            StatusCode::BAD_REQUEST,
+            "invalid_request_error".to_owned(),
+            "invalid_folder",
+            "Not a directory: P".to_owned()
+        )
+    );
+    assert_eq!(
+        answer(Refusal::Unreadable("P".to_owned())),
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "server_error".to_owned(),
+            "folder_read_error",
+            "Could not read P".to_owned()
+        )
+    );
+    assert_eq!(
+        answer(Refusal::Task("late".to_owned())).2,
+        "blocking_task_failed"
+    );
+}
+
+#[test]
+fn s19_22_show_hidden_takes_only_its_words() {
+    use axum::http::StatusCode;
+    for (given, value) in [
+        (None, false),
+        (Some("true"), true),
+        (Some("TRUE"), true),
+        (Some("1"), true),
+        (Some("false"), false),
+        (Some("False"), false),
+        (Some("0"), false),
+    ] {
+        assert_eq!(super::show_hidden(given).ok(), Some(value), "{given:?}");
+    }
+    for given in ["yes", "", "2", " true"] {
+        let error = super::show_hidden(Some(given)).unwrap_err();
+        assert_eq!(error.status(), StatusCode::BAD_REQUEST, "{given}");
+        assert_eq!(error.code(), "malformed_request");
+    }
+}
+
+#[test]
+fn s19_31_bodies_and_e2_2_the_documented_example() {
+    use axum::http::StatusCode;
+    use gateway_library::RevealAsked as Asked;
+    let example = include_str!("examples/reveal_model-request.json");
+    let typed: super::RevealRequest = serde_json::from_str(example).unwrap();
+    let read = super::asked(example.as_bytes()).unwrap();
+    assert_eq!(typed.path, None);
+    assert_eq!(read, Asked::Repo(typed.model.unwrap()));
+    assert_eq!(
+        super::asked(br#"{"path": "C:\\m.gguf", "model": "m"}"#).unwrap(),
+        Asked::File(r"C:\m.gguf".to_owned(), Some("m".to_owned()))
+    );
+    for body in [&b"nope"[..], b"[]", b"{}", br#"{"path": 1}"#] {
+        let error = super::asked(body).unwrap_err();
+        assert_eq!(error.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(error.code(), "malformed_request");
+    }
+}

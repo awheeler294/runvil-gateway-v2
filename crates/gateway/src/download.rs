@@ -107,7 +107,7 @@ pub(crate) fn start_up_models(start: &StartUp, program: &Result<PathBuf, String>
                 continue;
             }
         };
-        if let Err(refused) = crate::llama::template_check::before_load(model) {
+        if let Err(refused) = crate::llama::loads::before_load(model) {
             tracing::error!("{refused}");
             loader.models.not_waiting(name);
             continue;

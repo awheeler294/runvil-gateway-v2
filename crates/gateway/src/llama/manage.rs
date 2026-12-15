@@ -1,7 +1,7 @@
 //! The program's own llama.cpp while the Gateway runs (section 13): where
 //! the program in use came from (S-13.22), the llama.cpp job (`job`,
 //! S-13.26), the latest release kept for a day (`cache`, S-13.23),
-//! GitHub's rate-limit hold ([`hold`], S-13.9), the update check
+//! GitHub's rate-limit hold ([`Hold`], S-13.9), the update check
 //! (`update_check`, `GET /admin/llama/update`, S-13.24), the build list
 //! (`builds`, `GET /admin/llama/backend`, S-13.31), the install route
 //! ([`install_route`], `POST /admin/llama/install`, S-13.42), the update
@@ -17,25 +17,23 @@ mod routes;
 pub(crate) mod switch;
 pub(crate) mod update;
 
-use self as hold;
 use crate::http::error::ApiError;
 use crate::http::error::ErrorType;
-use crate::llama as size;
 use crate::llama::Environment;
 use crate::llama::fallback::SharedSource;
 use crate::llama::find as record;
-use crate::llama::find as choose;
 use crate::llama::find::BACKENDS;
-use crate::llama::find::Choice;
 use crate::llama::find::Platform;
 use crate::llama::find::Record;
 use crate::llama::find::Source;
-use crate::llama::find::pick;
+use crate::llama::find::{automatic_backend, automatic_release_backend};
 use crate::llama::github::GitHub;
 use crate::llama::github::REPO;
 use crate::llama::github::Release;
+use crate::llama::install::{release_backend_build, release_backend_size};
 use crate::llama::place::Folders;
 use axum::http::StatusCode;
+pub(crate) use gateway_llama::Hold;
 use gateway_platform::Hardware;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -236,7 +234,7 @@ impl Manage {
         if let Some(record) = &installed {
             update.installed_tag = Some(record.tag.clone());
             update.installed_at = Some(record.installed_at.clone());
-            update.backend = Some(record.backend.clone());
+            update.backend = Some(record.backend.as_str().to_owned());
             let today = time::OffsetDateTime::from(SystemTime::now()).date();
             update.age_days = self::age_days(&record.installed_at, today);
         }
@@ -284,30 +282,18 @@ impl Manage {
         let github = GitHub::new(
             self.environment.github_api.as_deref(),
             self.environment.token.as_deref(),
-        )?
+        )
+        .map_err(|error| error.to_string())?
         .with_hold(self.hold.clone());
-        github.latest().await
+        github.latest().await.map_err(|error| error.to_string())
     }
 
-    /// The download size of the build S-13.7 picks from `release` for the
-    /// backend `record` names; `None` when there is none. The hardware look
-    /// is the one kept for this run (`hardware::once`, OVERNIGHT-DECISIONS.md
-    /// 188).
     async fn size_for(&self, release: &Release, record: &Record) -> Option<u64> {
-        let backend = BACKENDS
-            .into_iter()
-            .find(|backend| *backend == record.backend)?;
         let tools = self.environment.tools.clone();
         let hardware = tokio::task::spawn_blocking(move || tools.probe_once())
             .await
             .ok()?;
-        let choice = Choice {
-            backend,
-            automatic: false,
-        };
-        pick(release, choice, &hardware, Platform::this())
-            .ok()
-            .map(|picked| size::download_bytes(&picked))
+        release_backend_size(record.backend, release, &hardware, Platform::this())
     }
 }
 
@@ -360,7 +346,7 @@ pub(crate) fn flag(object: &Map<String, Value>, name: &str) -> Result<bool, ApiE
 pub(crate) fn backend(object: &Map<String, Value>) -> Result<Option<String>, ApiError> {
     match object.get("backend") {
         None => Ok(None),
-        Some(Value::String(backend)) => choose::check_name(backend)
+        Some(Value::String(backend)) => record::check_name(backend)
             .map(Some)
             .map_err(ApiError::malformed),
         Some(_) => Err(ApiError::malformed("`backend` must be a string")),
@@ -432,17 +418,11 @@ pub(crate) fn options(
     BACKENDS
         .into_iter()
         .map(|backend| {
-            let picked = choose::choose(Some(backend), None, hardware, platform)
-                .and_then(|choice| pick(release, choice, hardware, platform));
-            let (available, unavailable_reason, asset, download_size_bytes) = match picked {
-                Ok(picked) => (
-                    true,
-                    None,
-                    Some(picked.build.name.clone()),
-                    Some(size::download_bytes(&picked)),
-                ),
-                Err(reason) => (false, Some(reason), None, None),
-            };
+            let (available, unavailable_reason, asset, download_size_bytes) =
+                match release_backend_build(backend, release, hardware, platform) {
+                    Ok((name, bytes)) => (true, None, Some(name), Some(bytes)),
+                    Err(reason) => (false, Some(reason.to_string()), None, None),
+                };
             BuildOption {
                 backend,
                 available,
@@ -455,9 +435,6 @@ pub(crate) fn options(
         .collect()
 }
 
-/// The choice `record` remembers (S-13.19): its `backend_choice`, else,
-/// in an old record, the backend it records (S-13.20); `auto` without a
-/// record.
 pub(crate) fn remembered(record: Option<&Record>) -> String {
     record.map_or_else(
         || AUTO.to_owned(),
@@ -465,15 +442,11 @@ pub(crate) fn remembered(record: Option<&Record>) -> String {
             record
                 .backend_choice
                 .clone()
-                .unwrap_or_else(|| record.backend.clone())
+                .unwrap_or_else(|| record.backend.as_str().to_owned())
         },
     )
 }
 
-/// `backend_choice_applied` (S-13.31): true without a record; for a
-/// backend, when it is the installed one; for `auto`, when the automatic
-/// choice against the latest release (`automatic_build`, `None` when that
-/// release cannot be read) is the installed one.
 pub(crate) fn applied(record: Option<&Record>, automatic_build: Option<&str>) -> bool {
     let Some(installed) = record else {
         return true;
@@ -482,7 +455,7 @@ pub(crate) fn applied(record: Option<&Record>, automatic_build: Option<&str>) ->
     if choice == AUTO {
         automatic_build == Some(installed.backend.as_str())
     } else {
-        choice == installed.backend
+        choice == installed.backend.as_str()
     }
 }
 
@@ -523,13 +496,15 @@ impl Manage {
             None => (Hardware::default(), Some(Err(self.too_late()))),
         });
         let platform = Platform::this();
-        let automatic = choose::automatic(&hardware, platform);
+        let automatic = automatic_backend(&hardware, platform);
         let mut builds = Builds {
             supported: reason.is_none(),
             reason,
             source: source_name(source),
-            backend: installed.as_ref().map(|record| record.backend.clone()),
-            automatic: automatic.backend,
+            backend: installed
+                .as_ref()
+                .map(|record| record.backend.as_str().to_owned()),
+            automatic: automatic.as_str(),
             installed_tag: installed.as_ref().map(|record| record.tag.clone()),
             backend_choice: remembered(installed.as_ref()),
             backend_choice_applied: applied(installed.as_ref(), None),
@@ -540,9 +515,8 @@ impl Manage {
         match latest {
             None => {}
             Some(Ok(release)) => {
-                let automatic_build = pick(&release, automatic, &hardware, platform)
-                    .ok()
-                    .map(|picked| picked.backend);
+                let automatic_build = automatic_release_backend(&release, &hardware, platform)
+                    .map(gateway_llama::Backend::as_str);
                 builds.backend_choice_applied = applied(installed.as_ref(), automatic_build);
                 builds.options = options(&release, &hardware, platform);
             }
@@ -627,7 +601,7 @@ impl Latest {
         match (kept, hold_left) {
             (Some(answer), _) if !force => answer,
             (Some(Ok(release)), Some(_)) => Ok(release),
-            (_, Some(left)) => self.keep(Err(hold::text(left))),
+            (_, Some(left)) => self.keep(Err(gateway_llama::hold_text(left))),
             (_, None) => {
                 let answer = ask().await;
                 self.keep(answer)
@@ -636,114 +610,18 @@ impl Latest {
     }
 }
 
-use reqwest::header::HeaderMap;
-/// The longest hold.
-pub(crate) const LONGEST: Duration = Duration::from_hours(1);
-
-/// The hold when no header says how long.
-pub(crate) const DEFAULT: Duration = Duration::from_mins(15);
-
-/// How much of a 403's body is read for the words.
-pub(crate) const BODY_START: usize = 2048;
-
-/// The hold; clones share it.
-#[derive(Debug, Clone, Default)]
-pub(crate) struct Hold(Arc<Mutex<Option<Instant>>>);
-
-impl Hold {
-    /// Starts a hold of `length` from now.
-    pub(crate) fn start(&self, length: Duration) {
-        self.start_at(Instant::now(), length);
-    }
-
-    /// Starts a hold of `length` (at most [`LONGEST`]) from `now`; a hold
-    /// already lasting longer is kept.
-    pub(crate) fn start_at(&self, now: Instant, length: Duration) {
-        let until = now + length.min(LONGEST);
-        let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if held.is_none_or(|before| before < until) {
-            *held = Some(until);
-        }
-    }
-
-    /// How long the hold still lasts, if one does.
-    pub(crate) fn remaining(&self) -> Option<Duration> {
-        self.remaining_at(Instant::now())
-    }
-
-    /// How long the hold lasts after `now`, if it does.
-    pub(crate) fn remaining_at(&self, now: Instant) -> Option<Duration> {
-        let held = *self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        held.and_then(|until| until.checked_duration_since(now))
-            .filter(|left| !left.is_zero())
-    }
-}
-
-/// The lookup's error during a hold that lasts `left` more.
-pub(crate) fn text(left: Duration) -> String {
-    let seconds = left.as_secs() + u64::from(left.subsec_nanos() > 0);
-    format!("GitHub is rate limiting the Gateway's requests; asking again in {seconds} s")
-}
-
-/// The hold a GitHub answer `status` with `headers` and the start of its
-/// body starts, when it is a rate limit; `now` is the Unix time in seconds.
-pub(crate) fn rate_limit(
-    status: u16,
-    headers: &HeaderMap,
-    body_start: &[u8],
-    now: u64,
-) -> Option<Duration> {
-    if !matches!(status, 403 | 429) {
-        return None;
-    }
-    let header = |name: &str| {
-        headers
-            .get(name)
-            .map(|value| value.to_str().unwrap_or_default().trim().to_owned())
-    };
-    let retry_after = header("retry-after");
-    let remaining_zero = header("x-ratelimit-remaining").as_deref() == Some("0");
-    let words = || {
-        let start = &body_start[..body_start.len().min(BODY_START)];
-        let start = String::from_utf8_lossy(start).to_lowercase();
-        start.contains("rate limit") || start.contains("abuse detection")
-    };
-    if !(status == 429 || retry_after.is_some() || remaining_zero || words()) {
-        return None;
-    }
-    let length = if let Some(retry_after) = retry_after {
-        retry_after
-            .parse::<u64>()
-            .map_or(DEFAULT, Duration::from_secs)
-    } else if let Some(reset) = header("x-ratelimit-reset") {
-        reset.parse::<u64>().map_or(DEFAULT, |reset| {
-            Duration::from_secs(reset.saturating_sub(now))
-        })
-    } else {
-        DEFAULT
-    };
-    Some(length.min(LONGEST))
-}
-
 use crate::llama::find::utc_seconds;
+#[cfg(test)]
+pub(crate) use gateway_llama::downloading_progress as downloading;
 use tokio::sync::watch;
-/// The progress while unpacking.
+#[cfg(test)]
 pub(crate) const UNPACKING: f64 = 0.9;
-/// The progress while trying the new build.
+#[cfg(test)]
 pub(crate) const TRYING: f64 = 0.95;
-/// The progress while putting it in place.
+#[cfg(test)]
 pub(crate) const PLACING: f64 = 0.98;
 /// The progress once done.
 pub(crate) const DONE: f64 = 1.0;
-
-/// The progress while downloading: 0 to 0.9 by `done` bytes of `total`.
-pub(crate) fn downloading(done: u64, total: u64) -> f64 {
-    if total == 0 {
-        return 0.0;
-    }
-    let permille = u128::from(done.min(total)) * 900 / u128::from(total);
-    f64::from(u32::try_from(permille).unwrap_or(900)) / 1000.0
-}
 
 /// The job's state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, JsonSchema)]
@@ -1236,10 +1114,6 @@ mod builds_tests;
 #[cfg(test)]
 #[path = "manage-builds-builds-manage-tests.rs"]
 mod builds_manage_tests;
-
-#[cfg(test)]
-#[path = "manage-hold-tests.rs"]
-mod hold_tests;
 
 #[cfg(test)]
 #[path = "manage-job-tests.rs"]

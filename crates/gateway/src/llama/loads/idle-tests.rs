@@ -8,7 +8,6 @@ use super::idle_time;
 use super::starter;
 use super::wait_for;
 use crate::library::Library;
-use crate::library::gguf::tests::Builder;
 use crate::llama::loads::Loads;
 use crate::llama::models::Fields;
 use crate::llama::models::FileFacts;
@@ -24,6 +23,7 @@ use crate::llama::scratch::Scratch;
 use crate::llama::template_check::Thinking;
 use crate::settings::Loading;
 use crate::settings::LocalModel;
+use gateway_library::test_support::GgufBuilder as Builder;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
@@ -144,16 +144,17 @@ pub(super) fn ready_as(
     fs::write(&file, header).unwrap();
     let slots = scratch.join("slots");
     fs::create_dir_all(&slots).unwrap();
-    let options = LoadOptions {
-        args: vec!["--slot-save-path".into(), slots.into_os_string()],
-        ..LoadOptions::default()
-    };
     let model = LocalModel::default();
+    let inputs = Inputs {
+        slots: Some(slots),
+        ..Inputs::default()
+    };
+    let options = inputs.options(&model.args_spec());
     models.launched_as(
         name,
         Launched::new(
             &model,
-            Inputs::default(),
+            inputs,
             options,
             (&file, &scratch.join("llama-server")),
         ),

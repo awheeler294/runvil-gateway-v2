@@ -121,16 +121,10 @@ pub(crate) struct LocalModel {
 #[serde(from = "AnyTable")]
 pub(crate) struct ModelEnv(Vec<(String, String)>);
 
+#[cfg(test)]
 impl ModelEnv {
-    /// Its variables and values, in name order.
     pub(crate) fn iter(&self) -> std::slice::Iter<'_, (String, String)> {
         self.0.iter()
-    }
-
-    /// Whether it sets the variable `name` (in any letter case on
-    /// Windows, where variable names are read so).
-    pub(crate) fn sets(&self, name: &str) -> bool {
-        self.0.iter().any(|(set, _)| same_variable(set, name))
     }
 }
 
@@ -140,16 +134,6 @@ impl fmt::Debug for ModelEnv {
             .debug_map()
             .entries(self.0.iter().map(|(name, _)| (name, "***")))
             .finish()
-    }
-}
-
-/// Whether the environment variable names `one` and `other` are the same
-/// variable: in any letter case on Windows, exactly elsewhere.
-pub(crate) fn same_variable(one: &str, other: &str) -> bool {
-    if cfg!(windows) {
-        one.eq_ignore_ascii_case(other)
-    } else {
-        one == other
     }
 }
 
@@ -207,51 +191,9 @@ where
     })
 }
 
-/// `gpu_layers` as read (S-11.1, S-11.6).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
-#[serde(from = "LayersValue")]
-pub(crate) enum GpuLayers {
-    /// `"auto"` or left out: section 12's fitting places the model.
-    #[default]
-    Auto,
-    /// `-1`: llama.cpp places the model alone (S-10.29).
-    LlamaCpp,
-    /// A whole number from 0 up: layers chosen by hand.
-    Layers(u32),
-}
-
-impl GpuLayers {
-    /// The setting as S-13.35's rule reads it: `None` for `"auto"`, else
-    /// the number.
-    pub(crate) fn setting(self) -> Option<i64> {
-        match self {
-            Self::Auto => None,
-            Self::LlamaCpp => Some(-1),
-            Self::Layers(layers) => Some(i64::from(layers)),
-        }
-    }
-}
-
-/// `gpu_layers` as written, once [`super::values::gpu_layers`] has checked
-/// it: `"auto"`, or a whole number from -1 to 2147483647.
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum LayersValue {
-    /// A number.
-    Number(i64),
-    /// Text: `"auto"`.
-    Text(IgnoredAny),
-}
-
-impl From<LayersValue> for GpuLayers {
-    fn from(value: LayersValue) -> Self {
-        match value {
-            LayersValue::Number(-1) => Self::LlamaCpp,
-            LayersValue::Number(layers) => u32::try_from(layers).map_or(Self::Auto, Self::Layers),
-            LayersValue::Text(_) => Self::Auto,
-        }
-    }
-}
+pub(crate) use gateway_llama::{
+    GpuLayers, MemoryHold as Hold, TemplateSource as TemplateFile, template_path,
+};
 
 /// A value written where text belongs: the text, or something else, which
 /// is a problem of S-2.4 rather than a file that cannot be read (S-11.2).
@@ -325,24 +267,26 @@ impl LocalModel {
             .into_iter()
             .find(|mapping| *mapping == text.as_str())
     }
-}
-
-/// How `[local]` says model files are held in memory (S-2.23, S-11.10).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Hold {
-    /// `[local] pin_in_memory`: keep models in memory.
-    pub(crate) pin_in_memory: bool,
-    /// `[local] reserve_ram`: whether a model file may be locked into the
-    /// computer's memory.
-    pub(crate) reserve_ram: bool,
-}
-
-impl Default for Hold {
-    /// Both left out: not pinned, and memory may be reserved.
-    fn default() -> Self {
-        Self {
-            pin_in_memory: false,
-            reserve_ram: true,
+    /// Borrowed CLI/environment view handed to `gateway_llama` option building.
+    pub(crate) fn args_spec(&self) -> gateway_llama::ModelArgsSpec<'_> {
+        gateway_llama::ModelArgsSpec {
+            name: &self.name,
+            context: self.context,
+            parallel: self.parallel,
+            gpu_layers: self.gpu_layers,
+            flash_attention: self.flash_attention(),
+            key_format: self.key_format(),
+            value_format: self.value_format(),
+            n_batch: self.n_batch,
+            n_ubatch: self.n_ubatch,
+            ctx_checkpoints: self.ctx_checkpoints,
+            cache_ram: self.cache_ram,
+            n_predict: self.n_predict,
+            memory_mapping: self.memory_mapping(),
+            chat_template: self.chat_template(),
+            template_file: self.template_file(),
+            extra_args: &self.extra_args,
+            env: &self.env.0,
         }
     }
 }
@@ -367,8 +311,6 @@ where
     Ok(text.map(|text| text.trim().to_owned()))
 }
 
-use crate::llama::extra_args;
-use crate::llama::template_check;
 use crate::settings::problem::Kept;
 use crate::settings::problem::Problems;
 use toml::Table;
@@ -415,8 +357,10 @@ pub(super) fn check(
         let disk_entry = on_disk.map(|disk| named(disk, name));
         if let Some(list) = edits_text_list(entry.get("extra_args")) {
             let checked = match disk_entry {
-                Some(disk) if changed(entry, disk, "extra_args") => extra_args::check(&list),
-                _ => extra_args::check_files(&list),
+                Some(disk) if changed(entry, disk, "extra_args") => {
+                    gateway_llama::validate_extra_args(&list)
+                }
+                _ => gateway_llama::validate_extra_arg_files(&list),
             };
             if let Err(problem) = checked {
                 problems.at(
@@ -428,7 +372,7 @@ pub(super) fn check(
         if let Some(disk) = disk_entry
             && changed(entry, disk, "chat_template")
             && let Some(template) = set_template(entry.get("chat_template"))
-            && let Err(problem) = template_check::check(template)
+            && let Err(problem) = gateway_llama::validate_chat_template(template)
         {
             problems.at(
                 at("chat_template"),
@@ -479,17 +423,6 @@ use std::path::PathBuf;
 /// The start of the existing Gateway's names for its bundled templates.
 const BUILTIN: &str = "builtin:";
 
-/// What an entry's `chat_template_file` says.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum TemplateFile<'a> {
-    /// Left out, blank, or not text (a problem of S-2.4 already).
-    NotSet,
-    /// A `builtin:` name: accepted, with no effect.
-    Builtin,
-    /// A path, exactly as written.
-    Path(&'a str),
-}
-
 impl LocalModel {
     /// The entry's `chat_template_file` (S-11.19).
     pub(crate) fn template_file(&self) -> TemplateFile<'_> {
@@ -516,19 +449,6 @@ impl Settings {
                 TemplateFile::NotSet | TemplateFile::Builtin => None,
             })
             .collect()
-    }
-}
-
-/// The template file written `path` as the model server is given it
-/// (S-11.19, DECISIONS.md D-143): exactly as written, except that a leading
-/// `~` (alone, or before a `/` or `\`) is the home folder `home`.
-pub(crate) fn template_path(path: &str, home: &Path) -> PathBuf {
-    match path.strip_prefix('~') {
-        Some("") => home.to_path_buf(),
-        Some(rest) if rest.starts_with(['/', '\\']) => {
-            home.join(rest.trim_start_matches(['/', '\\']))
-        }
-        _ => PathBuf::from(path),
     }
 }
 

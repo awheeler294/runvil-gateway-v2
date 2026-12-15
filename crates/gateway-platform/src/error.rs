@@ -305,6 +305,21 @@ pub enum PlatformError {
     /// Reading or writing bytes during log export failed.
     #[error("{0}")]
     LogExportIo(#[source] io::Error),
+    /// Generating random bytes from the OS CSPRNG failed.
+    #[error("{reason}")]
+    Random {
+        /// Underlying RNG error description.
+        reason: String,
+    },
+    /// Locating the Windows directory (`explorer.exe`) failed.
+    #[error("cannot find the Windows folder: {0}")]
+    WindowsDirIo(#[source] io::Error),
+    /// Windows' `GetSystemWindowsDirectoryW` kept reporting a growing buffer length.
+    #[error("cannot find the Windows folder: its name keeps growing")]
+    WindowsDirGrowing,
+    /// Windows Explorer was requested on a non-Windows platform.
+    #[error("Explorer is only on Windows")]
+    ExplorerUnsupportedOs,
 }
 
 impl PlatformError {

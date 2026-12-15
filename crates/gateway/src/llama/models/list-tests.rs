@@ -230,7 +230,11 @@ fn s9_2_s6_21_a_model_found_to_be_an_embedding_model_by_its_file_is_listed_so() 
         native_context: None,
     };
     let fields = Fields::of(&crate::settings::LocalModel::default(), file.embedding);
-    let thinking = Thinking::of(fields.kind, None, Some("{{ enable_thinking }}"));
+    let thinking = Thinking::of(
+        fields.kind.never_thinks(),
+        None,
+        Some("{{ enable_thinking }}"),
+    );
     models.ready(
         "vectors",
         Listing {
@@ -252,7 +256,7 @@ fn s9_2_s6_21_a_model_found_to_be_an_embedding_model_by_its_file_is_listed_so() 
         "told",
         Listing {
             context: Some(2048),
-            thinking: Thinking::of(fields.kind, None, None),
+            thinking: Thinking::of(fields.kind.never_thinks(), None, None),
             own_limit: None,
             fields,
             file,

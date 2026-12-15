@@ -678,6 +678,181 @@ fn refused_breakaway(error: &io::Error) -> bool {
     cfg!(windows) && error.raw_os_error() == Some(5)
 }
 
+/// Whether environment variable names `one` and `other` refer to the same OS
+/// environment variable (case-insensitive on Windows, exact elsewhere).
+#[must_use]
+pub fn same_env_var(one: &str, other: &str) -> bool {
+    if cfg!(windows) {
+        one.eq_ignore_ascii_case(other)
+    } else {
+        one == other
+    }
+}
+
+/// Returns `(pid, started_epoch_secs)` for the current process (`0` when OS
+/// start time is unavailable).
+#[must_use]
+pub fn own_process_identity() -> (u32, u64) {
+    #[cfg(windows)]
+    let started = windows::own_started();
+    #[cfg(not(windows))]
+    let started = 0;
+    (std::process::id(), started)
+}
+
+/// Returns the Unix-epoch start timestamp in seconds for `child` (`0` on
+/// non-Windows platforms or when unavailable).
+#[must_use]
+pub fn child_started_secs(child: &Child) -> u64 {
+    #[cfg(windows)]
+    {
+        windows::child_started(child)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = child;
+        0
+    }
+}
+
+/// Returns the resident working-set memory of `child` in bytes, when readable.
+#[must_use]
+pub fn child_resident_bytes(child: &Child) -> Option<u64> {
+    #[cfg(windows)]
+    {
+        windows::child_resident(child)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = child;
+        None
+    }
+}
+
+/// Whether a process with `pid` is currently running (`true` conservatively on
+/// platforms without handle-based inspection or on `ERROR_ACCESS_DENIED`).
+#[must_use]
+pub fn is_pid_running(pid: u32) -> bool {
+    #[cfg(windows)]
+    {
+        windows::is_pid_running(pid)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = pid;
+        true
+    }
+}
+
+/// Open OS handle to a running process for identity-checked leftover cleanup.
+/// All fields are private and the underlying OS handle closes on drop.
+#[derive(Debug)]
+pub struct RunningProcess {
+    #[cfg(windows)]
+    raw: usize,
+    _private: (),
+}
+
+impl RunningProcess {
+    /// Opens `pid` for inspection (and termination when `to_end` is `true`) if
+    /// it is currently running.
+    #[must_use]
+    pub fn open(pid: u32, to_end: bool) -> Option<Self> {
+        #[cfg(windows)]
+        {
+            windows::open_running(pid, to_end).map(|raw| Self { raw, _private: () })
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = (pid, to_end);
+            None
+        }
+    }
+
+    /// Unix-epoch start timestamp in seconds (`0` when unknown).
+    #[must_use]
+    pub fn started(&self) -> u64 {
+        #[cfg(windows)]
+        {
+            windows::handle_started(self.raw)
+        }
+        #[cfg(not(windows))]
+        {
+            0
+        }
+    }
+
+    /// Full executable image path of the open process, when readable.
+    #[must_use]
+    pub fn program(&self) -> Option<PathBuf> {
+        #[cfg(windows)]
+        {
+            windows::handle_program(self.raw)
+        }
+        #[cfg(not(windows))]
+        {
+            None
+        }
+    }
+
+    /// Whether the process has exited.
+    #[must_use]
+    pub fn has_exited(&self) -> bool {
+        #[cfg(windows)]
+        {
+            windows::handle_exited(self.raw)
+        }
+        #[cfg(not(windows))]
+        {
+            true
+        }
+    }
+
+    /// Terminates the process through its held OS handle.
+    pub fn end(&self) {
+        #[cfg(windows)]
+        windows::handle_end(self.raw);
+    }
+
+    /// Polls until the process exits or `deadline` passes.
+    #[must_use]
+    pub fn wait_until(&self, deadline: Instant) -> bool {
+        loop {
+            if self.has_exited() {
+                return true;
+            }
+            if Instant::now() >= deadline {
+                return false;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
+#[cfg(windows)]
+impl Drop for RunningProcess {
+    fn drop(&mut self) {
+        windows::handle_close(self.raw);
+    }
+}
+
+/// Resolves `<WindowsDir>\explorer.exe` via `GetSystemWindowsDirectoryW` on
+/// Windows.
+///
+/// # Errors
+/// Returns [`PlatformError`] if the Windows directory cannot be queried or on
+/// non-Windows platforms.
+pub fn windows_explorer_path() -> Result<PathBuf, PlatformError> {
+    #[cfg(windows)]
+    {
+        windows::explorer_path()
+    }
+    #[cfg(not(windows))]
+    {
+        Err(PlatformError::ExplorerUnsupportedOs)
+    }
+}
+
 #[cfg(windows)]
 #[path = "process_windows.rs"]
 mod windows;

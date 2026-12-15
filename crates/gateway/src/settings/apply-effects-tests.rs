@@ -70,3 +70,23 @@ fn s2_25_s2_2_after_an_apply_the_token_is_the_file_s_then_hf_token_then_the_save
     assert_eq!(own_hf_token(&nothing, &unset), None);
     drop(scratch);
 }
+
+#[tokio::test]
+async fn s2_23_stats_interval_seconds_read_and_changed_at_once_by_an_apply() {
+    use crate::settings::apply::take_effect;
+    use crate::settings::live::Live;
+    let read = |text: &str| crate::settings::parse(std::path::Path::new("g.toml"), text).unwrap();
+    let head = "config-version = 0\n[server]\napi_key = \"the-key\"\n";
+    let default = read(head);
+    assert_eq!(default.stats_interval_seconds, 10);
+    let off = read(&format!("{head}[local]\nstats_interval_seconds = 0\n"));
+    assert_eq!(off.stats_interval_seconds, 0);
+    let gate = crate::http::tests::gate(true);
+    assert_eq!(gate.speed.seconds(), 10);
+    let live = Live::new(default);
+    take_effect(&gate, &live, off, &gateway_platform::Secrets::default());
+    assert_eq!(gate.speed.seconds(), 0);
+    let three = read(&format!("{head}[local]\nstats_interval_seconds = 3\n"));
+    take_effect(&gate, &live, three, &gateway_platform::Secrets::default());
+    assert_eq!(gate.speed.seconds(), 3);
+}

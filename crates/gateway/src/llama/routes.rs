@@ -492,12 +492,11 @@ pub(crate) async fn checked(bytes: &[u8]) -> Result<Checked, ApiError> {
             "Chat template exceeds the 524288-byte limit.",
         ));
     }
-    let result =
-        tokio::task::spawn_blocking(move || crate::llama::template_check::check(&template))
-            .await
-            .map_err(|error| {
-                ApiError::task_failed("checking the chat template", &error.to_string())
-            })?;
+    let result = tokio::task::spawn_blocking(move || {
+        gateway_llama::validate_chat_template(&template).map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| ApiError::task_failed("checking the chat template", &error.to_string()))?;
     Ok(Checked {
         valid: result.is_ok(),
         error: result.err(),

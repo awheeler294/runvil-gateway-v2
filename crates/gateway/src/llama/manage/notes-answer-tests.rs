@@ -18,9 +18,9 @@ fn release(tag: &str) -> Release {
 fn installed(scratch: &Scratch, manage: &mut Manage, tag: &str) {
     manage.folders.install = scratch.join("llama.cpp");
     std::fs::create_dir_all(&manage.folders.install).unwrap();
-    let record = Record {
+    let record = Record::new(gateway_llama::test_support::RecordFields {
         tag: tag.to_owned(),
-        backend: "cpu".to_owned(),
+        backend: gateway_llama::Backend::Cpu,
         asset: "a.zip".to_owned(),
         sha256: "00".to_owned(),
         size_bytes: 1,
@@ -30,7 +30,8 @@ fn installed(scratch: &Scratch, manage: &mut Manage, tag: &str) {
         backend_choice_unavailable: false,
         runtime_asset: None,
         runtime_sha256: None,
-    };
+    })
+    .unwrap();
     record::write(&manage.folders.install, &record).unwrap();
     manage.found(Some(Source::Own));
 }

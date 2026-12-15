@@ -71,12 +71,12 @@ Paths are under `crates/gateway/src`. Every writer replaces whole-then-rename
 | `settings/profiles.rs` | Writes or deletes `gateway.state.toml` (the profile selection; a switch to no profile deletes it), by `Selection::switch` | `Selection`'s own `writing` mutex |
 | `settings/change_log.rs` | The settings change log | `ChangeLog`'s state mutex |
 | `download/sheet.rs` | The local copy of the cloud model sheet | One download at a time (`running`) |
-| `llama/server.rs` | A model's chat template file, before it loads | A process-wide owner registry in the same file (one lock). Each start of a model numbers itself and becomes the file's owner as it writes; a stop or let-go deletes the file only while it is still the owner. A slow stop of an old server therefore never deletes the file a newer start of the same model wrote, in either order (fixed in 23.2) |
 
 (`api-keys.toml` is owned by `crates/gateway-secrets::NamedKeys` behind its
 private `writer` mutex; `gateway.secrets.toml` and `secret.key` are written
 through `SecretStore` solely from the Table B startup / `Edits`-locked callers
-above.)
+above; inline model chat-template files are owned by `crates/gateway-llama`'s
+process-wide owner registry in `crates/gateway-llama/src/server.rs`.)
 
 ## Apply and switching profiles
 

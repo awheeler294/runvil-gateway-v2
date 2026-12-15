@@ -1,6 +1,5 @@
 use super::Loads;
 use crate::library::Library;
-use crate::library::found::tests::download;
 use crate::llama::models::DIED;
 use crate::llama::models::Fields;
 use crate::llama::models::Listing;
@@ -10,6 +9,7 @@ use crate::llama::models::Upstream;
 use crate::llama::scratch::Scratch;
 use crate::llama::server::Server;
 use crate::llama::template_check::Thinking;
+use gateway_library::test_support::write_download as download;
 use std::future::Future;
 use std::process::Command;
 use std::process::Stdio;
@@ -25,7 +25,7 @@ const NAME: &str = "acme/Tiny-GGUF:Q8_0";
 /// program exists, so a load that gets that far fails.
 fn died_beside_a_ready_model(scratch: &Scratch) -> (Arc<Loads>, Models) {
     let models_dir = scratch.join("models");
-    download(
+    let _ = download(
         &models_dir,
         ("acme", "Tiny-GGUF", "Q8_0"),
         &[("Tiny-Q8_0.gguf", b"weights")],

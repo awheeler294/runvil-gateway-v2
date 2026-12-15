@@ -29,9 +29,9 @@ fn release(tag: &str, names: &[(&str, u64)]) -> Release {
 }
 
 fn record(backend: &str, choice: Option<&str>) -> Record {
-    Record {
+    Record::new(gateway_llama::test_support::RecordFields {
         tag: "b1".to_owned(),
-        backend: backend.to_owned(),
+        backend: gateway_llama::Backend::parse(backend).unwrap(),
         asset: "a.zip".to_owned(),
         sha256: "00".to_owned(),
         size_bytes: 1,
@@ -41,7 +41,8 @@ fn record(backend: &str, choice: Option<&str>) -> Record {
         backend_choice_unavailable: false,
         runtime_asset: None,
         runtime_sha256: None,
-    }
+    })
+    .unwrap()
 }
 
 #[test]

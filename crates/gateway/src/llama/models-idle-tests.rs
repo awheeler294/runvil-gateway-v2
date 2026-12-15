@@ -186,7 +186,7 @@ fn s10_18_what_saving_needs_is_the_server_the_file_and_the_command_line() {
     assert!(models.save_facts("a").is_none(), "not started by a load");
     let model = LocalModel::default();
     let inputs = Inputs::default();
-    let options = inputs.options(&model);
+    let options = inputs.options(&model.args_spec());
     let launched = Launched::new(
         &model,
         inputs,
@@ -199,5 +199,5 @@ fn s10_18_what_saving_needs_is_the_server_the_file_and_the_command_line() {
     assert_eq!(facts.context, Some(4096));
     assert_eq!(facts.file, Path::new("m.gguf"));
     assert_eq!(facts.program, Path::new("llama-server"));
-    assert_eq!(facts.args, options.args);
+    assert_eq!(facts.args, options.args());
 }

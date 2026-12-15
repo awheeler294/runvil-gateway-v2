@@ -47,7 +47,7 @@ dotenvy = { version = "=0.15.7", default-features = false }
 # own tokenizer, so the check's limits split a template exactly as its
 # parser does (the pin keeps that API from changing). That feature is exempt
 # from semver: any minijinja upgrade must pass the template check's tests
-# (crates/gateway/src/llama/template_check*) and get a fresh review. No
+# (crates/gateway-llama/src/template_check*) and get a fresh review. No
 # libraries of its own.
 minijinja = { version = "=3.1.0", default-features = false, features = ["loop_controls", "macros", "multi_template", "unstable_machinery"] }
 # MIT OR Apache-2.0. The Gateway's command line (PLAN.md list; spec R-7:

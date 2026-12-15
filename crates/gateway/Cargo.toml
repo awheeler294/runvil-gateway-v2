@@ -14,24 +14,23 @@ path = "src/main.rs"
 
 [dependencies]
 axum.workspace = true
-base64.workspace = true
 clap.workspace = true
 dirs.workspace = true
 dotenvy.workspace = true
 futures-util.workspace = true
 gateway-hf = { path = "../gateway-hf" }
+gateway-library = { path = "../gateway-library" }
+gateway-llama = { path = "../gateway-llama" }
 gateway-platform = { path = "../gateway-platform" }
 gateway-providers = { path = "../gateway-providers" }
 gateway-secrets = { path = "../gateway-secrets" }
 gateway-speech = { path = "../gateway-speech" }
-hmac.workspace = true
 hyper.workspace = true
 # `client-proxy` and `client-proxy-system`: the computer's proxy settings,
 # read as reqwest's `system-proxy` reads them (already on through it), so
 # this computer's addresses can go direct (OVERNIGHT-DECISIONS.md 163).
 hyper-util = { workspace = true, features = ["client-proxy", "client-proxy-system"] }
 linkme.workspace = true
-minijinja.workspace = true
 # Downloads the llama.cpp build from GitHub (S-13) and talks to Hugging
 # Face; https through rustls with the operating system's trust store
 # (rustls-platform-verifier), and `system-proxy` (spec R-7): Windows'
@@ -58,7 +57,10 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 
 [dev-dependencies]
+base64.workspace = true
 gateway-hf = { path = "../gateway-hf", features = ["test-support"] }
+gateway-library = { path = "../gateway-library", features = ["test-support"] }
+gateway-llama = { path = "../gateway-llama", features = ["test-support"] }
 gateway-platform = { path = "../gateway-platform", features = ["test-support"] }
 gateway-secrets = { path = "../gateway-secrets", features = ["test-support"] }
 gateway-speech = { path = "../gateway-speech", features = ["test-support"] }

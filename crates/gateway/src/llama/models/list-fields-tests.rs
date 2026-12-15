@@ -22,7 +22,7 @@ fn listed(model: &LocalModel) -> Value {
     let fields = Fields::of(model, false);
     let listing = Listing {
         context: Some(8192),
-        thinking: Thinking::of(fields.kind, model.thinking.as_deref(), None),
+        thinking: Thinking::of(fields.kind.never_thinks(), model.thinking.as_deref(), None),
         own_limit: None,
         fields,
         file: crate::llama::models::FileFacts::default(),

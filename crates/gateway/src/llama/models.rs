@@ -731,7 +731,7 @@ impl Models {
                 port: upstream.port,
                 key: upstream.key.clone(),
                 context: entry.listing.as_ref().and_then(|listing| listing.context),
-                args: options.args.clone(),
+                args: options.args().to_vec(),
                 file: file.to_path_buf(),
                 program: program.to_path_buf(),
             })
@@ -796,7 +796,11 @@ impl Launched {
     /// Whether a load of `now` would start the model server otherwise:
     /// another file, command line or environment (S-11.3).
     fn differs(&self, now: &LocalModel) -> bool {
-        now.source != self.model.source || !self.inputs.options(now).same_start(&self.options)
+        now.source != self.model.source
+            || !self
+                .inputs
+                .options(&now.args_spec())
+                .same_start(&self.options)
     }
 }
 
@@ -855,7 +859,7 @@ impl Models {
     #[cfg(test)]
     pub(crate) fn launched(&self, name: &str, model: &LocalModel) {
         let inputs = Inputs::default();
-        let options = inputs.options(model);
+        let options = inputs.options(&model.args_spec());
         let nowhere = Path::new("");
         let launched = Launched::new(model, inputs, options, (nowhere, nowhere));
         self.launched_as(name, launched);
@@ -905,7 +909,7 @@ impl Models {
             let fields = Fields::of(model, embedding);
             let template = entry.upstream.as_ref().and_then(|up| up.template.as_ref());
             let thinking = Thinking::of_kind(
-                fields.kind,
+                fields.kind.never_thinks(),
                 model.thinking.as_deref(),
                 template.map(|template| template.kind),
             );
@@ -979,14 +983,8 @@ impl Models {
         let (rows, copies) = self.shown(order, online, aliases);
         let (local, online_names) = self.names_in(order, online, &self.ready_in(order));
         let loaded = |name: &str| self.is_ready(name);
-        let matcher = Matcher {
-            local: &local,
-            online: &online_names,
-            aliases,
-            loaded: &loaded,
-            code: &|_| None,
-            forgiving: None,
-        };
+        let no_code = |_: &str| None;
+        let matcher = Matcher::new(&local, &online_names, aliases, &loaded, &no_code);
         let reached = matcher.reach(given, Forms::Aliases);
         let exact = local.iter().chain(&online_names).any(|name| name == given);
         let alias = matcher.alias(given).filter(|_| !exact);
@@ -1388,8 +1386,8 @@ impl Models {
     }
 }
 
-#[cfg(test)]
-use crate::llama::server::Gate;
+#[cfg(all(test, windows))]
+use gateway_llama::test_support::StopGate as Gate;
 use std::sync::Condvar;
 /// How long the stop sequence waits for the starts under way to reach
 /// their models: only starting a process, recording it (S-1.14) and
@@ -1404,7 +1402,7 @@ pub(crate) struct Starts {
     /// Told when one ends.
     ended: Condvar,
     /// For tests: holds a start once its process is running.
-    #[cfg(test)]
+    #[cfg(all(test, windows))]
     hold: Mutex<Option<Arc<Gate>>>,
 }
 
@@ -1492,7 +1490,7 @@ impl Models {
 
     /// For tests: every start from now on waits at `gate` once its process
     /// is running and recorded, before its model knows of it.
-    #[cfg(test)]
+    #[cfg(all(test, windows))]
     pub(crate) fn hold_starts(&self, gate: Arc<Gate>) {
         *self
             .0
@@ -1504,7 +1502,7 @@ impl Models {
 
     /// For tests: a start whose process is running waits here when
     /// [`Models::hold_starts`] asked for it.
-    #[cfg(test)]
+    #[cfg(all(test, windows))]
     pub(crate) fn held_start(&self) {
         let gate = self
             .0
@@ -1906,6 +1904,46 @@ impl Models {
     }
 }
 
+impl gateway_llama::LaunchObserver for Models {
+    fn begin_spawn(&self) -> Option<gateway_llama::StartPermit> {
+        self.start_under_way().map(gateway_llama::StartPermit::new)
+    }
+
+    fn on_started(&self, name: &str, server: &Arc<Server>) {
+        self.started(name, server);
+    }
+
+    fn is_stopping(&self) -> bool {
+        self.is_stopping()
+    }
+
+    fn is_cancelled(&self, name: &str) -> bool {
+        self.is_cancelled(name)
+    }
+
+    fn on_loaded_bytes(&self, name: &str, bytes: u64) {
+        self.loaded_bytes(name, bytes);
+    }
+
+    fn kept_fallback(&self, name: &str) -> Option<Reason> {
+        self.kept_fallback(name)
+    }
+
+    fn on_fell_back(&self, name: &str, reason: Reason) {
+        self.fell_back(name, reason);
+    }
+
+    fn on_forget_fallback(&self, name: &str) {
+        self.forget_fallback(name);
+    }
+
+    #[cfg(test)]
+    fn on_spawn_recorded_for_test(&self) {
+        #[cfg(windows)]
+        self.held_start();
+    }
+}
+
 /// [`Models::try_begin`] on `entry`: whether it began.
 fn begin_entry(entry: &mut Entry, state: State, starter: self::Starter) -> bool {
     if matches!(
@@ -1948,7 +1986,7 @@ impl Models {
         servers
             .iter()
             .filter(|server| server.exited().is_none())
-            .filter_map(|server| server.output().path())
+            .filter_map(|server| server.log_path())
             .collect()
     }
 }

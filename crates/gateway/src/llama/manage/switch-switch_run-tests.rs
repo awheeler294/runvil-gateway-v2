@@ -22,9 +22,9 @@ use crate::progress::Progress;
 use std::path::PathBuf;
 use std::sync::Arc;
 fn installed() -> Record {
-    Record {
+    Record::new(gateway_llama::test_support::RecordFields {
         tag: "b6".to_owned(),
-        backend: "cpu".to_owned(),
+        backend: gateway_llama::Backend::Cpu,
         asset: "llama-b6-bin-win-cpu-x64.zip".to_owned(),
         sha256: "00".to_owned(),
         size_bytes: 1,
@@ -34,7 +34,8 @@ fn installed() -> Record {
         backend_choice_unavailable: true,
         runtime_asset: None,
         runtime_sha256: None,
-    }
+    })
+    .unwrap()
 }
 
 #[test]
@@ -60,14 +61,10 @@ fn s13_33_s13_19_same_build_rewrites_only_the_choice() {
     let rewritten = rechosen(&record, "cpu");
     assert_eq!(rewritten.backend_choice.as_deref(), Some("cpu"));
     assert!(!rewritten.backend_choice_unavailable);
-    assert_eq!(
-        Record {
-            backend_choice: record.backend_choice.clone(),
-            backend_choice_unavailable: true,
-            ..rewritten
-        },
-        record
-    );
+    let mut back = rewritten;
+    back.backend_choice.clone_from(&record.backend_choice);
+    back.backend_choice_unavailable = true;
+    assert_eq!(back, record);
 }
 
 #[test]

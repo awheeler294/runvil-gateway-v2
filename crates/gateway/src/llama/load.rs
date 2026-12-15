@@ -21,7 +21,6 @@ use crate::llama::options;
 use crate::llama::server::Launch;
 use crate::llama::server::Limits;
 use crate::llama::server::Ports;
-use crate::llama::server::STOPPING;
 use crate::llama::server::Server;
 use crate::llama::template_check::Template;
 use crate::llama::template_check::Thinking;
@@ -99,39 +98,7 @@ pub(crate) enum Outcome {
     TokenRejected,
 }
 
-/// A split model's first file name `<prefix>-00001-of-<NNNNN>.gguf` (any
-/// letter case of `.gguf`): its prefix, `<NNNNN>` and `.gguf` as written.
-fn first_part(name: &str) -> Option<(&str, &str, &str)> {
-    let stem = name.get(..name.len().checked_sub(".gguf".len())?)?;
-    let extension = name.get(stem.len()..)?;
-    let (rest, count) = stem.rsplit_once("-of-")?;
-    let prefix = rest.strip_suffix("-00001")?;
-    (extension.eq_ignore_ascii_case(".gguf")
-        && count.len() == 5
-        && count.bytes().all(|byte| byte.is_ascii_digit()))
-    .then_some((prefix, count, extension))
-}
-
-/// The bytes a load of `file` loads (S-10.22): its size, or for a split
-/// model named `<prefix>-00001-of-<NNNNN>.gguf` the sizes of all its parts
-/// in the same folder, plus `projector`'s; a file that cannot be read
-/// counts as 0.
-pub(crate) fn bytes_total(file: &Path, projector: Option<&Path>) -> u64 {
-    let size = |path: &Path| std::fs::metadata(path).map_or(0, |meta| meta.len());
-    let name = file
-        .file_name()
-        .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
-    let models = match first_part(&name) {
-        Some((prefix, count, extension)) => (1..=count.parse::<u32>().unwrap_or(1))
-            .map(|part| {
-                let part_name = format!("{prefix}-{part:05}-of-{count}{extension}");
-                size(&file.with_file_name(part_name))
-            })
-            .fold(0u64, u64::saturating_add),
-        None => size(file),
-    };
-    models.saturating_add(projector.map_or(0, size))
-}
+pub(crate) use gateway_llama::model_bytes_total as bytes_total;
 
 impl Loader {
     /// Loads `model` from `file` with the model server `program`, on this
@@ -179,31 +146,32 @@ impl Loader {
         let facts = crate::library::at_load(model, file, quant);
         let fields = Fields::of(model, facts.embedding);
         let inputs = self.inputs(help, fields.kind, name);
-        let options = inputs.options(model);
-        let launch = Launch {
+        let options = inputs.options(&model.args_spec());
+        let limits = *self
+            .limits
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let launch = Launch::new(
             program,
             name,
             file,
-            options: &options,
-            gpu_layers: model.gpu_layers.setting(),
-            logs_dir: &self.logs_dir,
-            secrets: &self.secrets,
-            ports: &self.ports,
-            limits: *self
-                .limits
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner),
+            &options,
+            model.gpu_layers.setting(),
+            &self.logs_dir,
+            &self.secrets,
+            &self.ports,
+            limits,
             bytes_total,
-            task: &task,
-            record: &self.record,
-            card: None,
-            copy: None,
-        };
+            &task,
+            &self.record,
+        );
         let started = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
-            .map_err(|error| {
-                format!("model \"{name}\": cannot start the load's async runtime ({error})")
+            .map_err(|error| gateway_llama::LlamaError::Setup {
+                message: format!(
+                    "model \"{name}\": cannot start the load's async runtime ({error})"
+                ),
             })
             .and_then(|runtime| runtime.block_on(self.fallback.start(&launch, &self.models)));
         match started {
@@ -211,7 +179,7 @@ impl Loader {
                 let listing = Listing {
                     context: started.context.or(model.context),
                     thinking: Thinking::of(
-                        fields.kind,
+                        fields.kind.never_thinks(),
                         model.thinking.as_deref(),
                         started.template.as_deref(),
                     ),
@@ -224,14 +192,15 @@ impl Loader {
                         "model \"{name}\": its context is unknown, so /v1/models does not list it"
                     );
                 }
+                let key = started.key().to_owned();
                 let upstream = Upstream {
                     port: started.port,
-                    key: started.key.clone(),
+                    key: key.clone(),
                     template: started.template.as_deref().map(Template::read),
                     words: crate::llama::words::Cell::default(),
                 };
                 let launched = Launched::new(model, inputs, options.clone(), (file, program));
-                self.restore_and_record(name, launched, (started.port, &started.key));
+                self.restore_and_record(name, launched, (started.port, &key));
                 if self.models.ready(name, listing, upstream) {
                     watch(self.models.clone(), name.to_owned(), started.server);
                     Outcome::Ready
@@ -241,13 +210,14 @@ impl Loader {
                     Outcome::Cancelled
                 }
             }
-            Err(reason) if reason == STOPPING => Outcome::Stopping,
+            Err(error) if error.is_stopping() => Outcome::Stopping,
             Err(_) if self.models.is_cancelled(name) => {
                 // A half-started model server was stopped if one was started.
                 self.models.cancelled(name, self.models.has_server(name));
                 Outcome::Cancelled
             }
-            Err(reason) => {
+            Err(error) => {
+                let reason = error.to_string();
                 self.fail(name, &reason);
                 Outcome::Failed(reason)
             }
@@ -265,7 +235,7 @@ impl Loader {
     ) {
         let (file, program, options) = launched.run();
         self.saves.restore_blocking(
-            (name, file, program, &options.args),
+            (name, file, program, options.args()),
             (port, key),
             self.models.helper_layers(name).is_some(),
         );
@@ -347,7 +317,7 @@ fn noticed(models: &Models, name: &str, server: &Arc<Server>, status: ExitStatus
     server.remove_template();
     let mut text =
         format!("model \"{name}\": llama-server exited unexpectedly ({status}). Last output:");
-    for line in server.output().last(DIED_LINES) {
+    for line in server.last_output(DIED_LINES) {
         text.push('\n');
         text.push_str(&line);
     }

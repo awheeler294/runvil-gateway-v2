@@ -203,3 +203,89 @@ fn s11_3_s10_7_settings_that_start_the_model_server_the_same_way_are_the_same() 
     };
     assert!(models.reload_required("m", Some(&by_hand)));
 }
+
+#[test]
+#[cfg(windows)]
+fn s1_20_s1_24_the_stop_sequence_waits_for_a_model_server_start_under_way() {
+    use std::path::Path;
+    use std::sync::{Arc, mpsc};
+    use std::time::Duration;
+
+    use crate::llama::models::{Models, State};
+    use crate::llama::scratch::Scratch;
+    use crate::progress::Progress;
+    use gateway_llama::test_support::StopGate as Gate;
+    use gateway_llama::{
+        ChildrenRecord as Record, LaunchSpec, LoadLimits as Limits, LoadOptions, Ports, STOPPING,
+        start_server as start,
+    };
+
+    let scratch = Scratch::new("server-start-under-way");
+    let file = scratch.join("m.gguf");
+    std::fs::write(&file, b"GGUF").unwrap();
+    let record = Record::in_folder(&scratch.join("run"));
+    let models = Models::new(["m".to_owned()], 0);
+    models.try_begin("m", State::Loading);
+    let gate = Arc::new(Gate::default());
+    models.hold_starts(Arc::clone(&gate));
+    let loading = std::thread::spawn({
+        let (models, record, logs) = (models.clone(), record.clone(), scratch.join("logs"));
+        move || {
+            let (ports, progress, options) =
+                (Ports::default(), Progress::new(), LoadOptions::default());
+            let task = progress.begin("Starting m");
+            let launch = LaunchSpec::new(
+                Path::new("ping"),
+                "m",
+                &file,
+                &options,
+                None,
+                &logs,
+                &gateway_platform::Secrets::default(),
+                &ports,
+                Limits {
+                    stall: Duration::from_secs(30),
+                    max: Duration::from_secs(30),
+                },
+                0,
+                &task,
+                &record,
+            );
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(start(&launch, &models))
+                .map(|_| ())
+                .map_err(|error| error.to_string())
+        }
+    });
+    let recorded_children = || -> usize {
+        let text = std::fs::read_to_string(scratch.join("run").join("gateway.children.json"))
+            .unwrap_or_else(|_| "[]".to_owned());
+        let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+        value.as_array().map_or_else(
+            || value["children"].as_array().unwrap().len(),
+            std::vec::Vec::len,
+        )
+    };
+    gate.wait_reached();
+    assert_eq!(recorded_children(), 1);
+    let (sender, returned) = mpsc::channel();
+    let stopping = std::thread::spawn({
+        let models = models.clone();
+        move || {
+            models.stop_all();
+            let _ = sender.send(());
+        }
+    });
+    assert!(
+        returned.recv_timeout(Duration::from_millis(500)).is_err(),
+        "the stop sequence returned while a model server start was under way"
+    );
+    gate.release();
+    returned.recv_timeout(Duration::from_secs(10)).unwrap();
+    stopping.join().unwrap();
+    assert_eq!(recorded_children(), 0);
+    assert_eq!(loading.join().unwrap(), Err(STOPPING.to_owned()));
+}

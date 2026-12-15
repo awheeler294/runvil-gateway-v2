@@ -235,20 +235,7 @@ pub(super) fn memory_mapping(value: &Value) -> Option<String> {
 
 /// `reasoning_budget` (S-6.18): a whole number from -1 to 2147483647.
 pub(super) fn reasoning_budget(value: &Value) -> Option<String> {
-    budget_problem(value.as_integer()).map(|problem| format!("{{at}}: {problem}"))
-}
-
-/// S-6.18's problem with the thinking budget `budget` (`None` when it is
-/// not a whole number), if any; also for `--reasoning-budget` in a checked
-/// `extra_args` list (S-11.15, step 5).
-pub(crate) fn budget_problem(budget: Option<i64>) -> Option<String> {
-    let start = "llama-server --reasoning-budget requires";
-    match budget {
-        None => Some(format!("{start} an integer value")),
-        Some(..-1) => Some(format!("{start} a value of at least -1")),
-        Some(2_147_483_648..) => Some(format!("{start} a value of at most 2147483647")),
-        Some(_) => None,
-    }
+    gateway_llama::budget_problem(value.as_integer()).map(|problem| format!("{{at}}: {problem}"))
 }
 
 /// The largest `chat_template`, in bytes of UTF-8 (S-11.18).

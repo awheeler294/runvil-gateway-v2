@@ -1,8 +1,7 @@
 use super::automatic_install_refusal;
-use super::find::RECORD_FILE;
 use super::place::Folders;
-use super::place::Repair;
 use super::scratch::Scratch;
+use gateway_llama::test_support::INSTALL_RECORD_FILE as RECORD_FILE;
 use std::fs;
 use std::path::Path;
 const RECORD: &str = r#"{"tag":"b1","backend":"vulkan","asset":"a.zip","sha256":"00","size_bytes":1,"binary":"llama-server.exe","installed_at":"2026-11-18T08:00:00Z"}"#;
@@ -20,11 +19,11 @@ fn folders(root: &Path) -> Folders {
 fn s13_41_installs_automatically_only_into_a_missing_or_empty_folder() {
     let dir = Scratch::new("auto-empty");
     let folders = folders(dir.path());
-    assert_eq!(automatic_install_refusal(&folders, &Repair::Nothing), None);
+    assert_eq!(automatic_install_refusal(&folders, false), None);
     fs::create_dir(&folders.install).unwrap();
-    assert_eq!(automatic_install_refusal(&folders, &Repair::Nothing), None);
+    assert_eq!(automatic_install_refusal(&folders, false), None);
     fs::write(folders.install.join("other.txt"), b"x").unwrap();
-    let refusal = automatic_install_refusal(&folders, &Repair::Nothing).unwrap();
+    let refusal = automatic_install_refusal(&folders, false).unwrap();
     assert!(
         refusal.contains("holds files that are not the Gateway's own llama.cpp install"),
         "{refusal}"
@@ -37,7 +36,7 @@ fn s13_41_an_install_whose_program_is_missing_is_not_called_someone_elses() {
     let folders = folders(dir.path());
     fs::create_dir(&folders.install).unwrap();
     fs::write(folders.install.join(RECORD_FILE), RECORD).unwrap();
-    let refusal = automatic_install_refusal(&folders, &Repair::Nothing).unwrap();
+    let refusal = automatic_install_refusal(&folders, false).unwrap();
     assert!(
         refusal.contains("its record names a program that is not there"),
         "{refusal}"
@@ -49,12 +48,11 @@ fn s13_41_an_install_whose_program_is_missing_is_not_called_someone_elses() {
 fn s13_15_s13_41_a_failed_repair_or_a_kept_rollback_stops_the_automatic_install() {
     let dir = Scratch::new("auto-rollback");
     let folders = folders(dir.path());
-    let failed = Repair::Failed("in use".to_owned());
-    let refusal = automatic_install_refusal(&folders, &failed).unwrap();
+    let refusal = automatic_install_refusal(&folders, true).unwrap();
     assert!(refusal.contains("could not be put back"), "{refusal}");
     fs::create_dir(&folders.rollback).unwrap();
     fs::write(folders.rollback.join(RECORD_FILE), RECORD).unwrap();
-    let refusal = automatic_install_refusal(&folders, &Repair::Nothing).unwrap();
+    let refusal = automatic_install_refusal(&folders, false).unwrap();
     assert!(refusal.contains("could not be put back"), "{refusal}");
 }
 
@@ -73,7 +71,7 @@ fn s13_2_s13_41_a_record_naming_another_backend_is_not_the_gateways_own() {
     .unwrap();
     fs::write(folders.install.join("llama-server.exe"), b"x").unwrap();
     assert!(super::find::read(&folders.install).is_none());
-    let refusal = automatic_install_refusal(&folders, &Repair::Nothing).unwrap();
+    let refusal = automatic_install_refusal(&folders, false).unwrap();
     assert!(
         refusal.contains("holds files that are not the Gateway's own llama.cpp install"),
         "{refusal}"

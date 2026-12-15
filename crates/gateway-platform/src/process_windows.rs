@@ -243,3 +243,169 @@ pub(super) fn limit_flags() -> io::Result<u32> {
     }
     Ok(limits.BasicLimitInformation.LimitFlags)
 }
+
+/// Seconds between 1601-01-01 (Windows file times) and 1970-01-01.
+const EPOCH_GAP: u64 = 11_644_473_600;
+
+pub(super) fn own_started() -> u64 {
+    // SAFETY: the pseudo handle of the current process needs no closing.
+    start_of(unsafe { GetCurrentProcess() })
+}
+
+pub(super) fn child_started(child: &Child) -> u64 {
+    start_of(child.as_raw_handle())
+}
+
+pub(super) fn start_of(handle: HANDLE) -> u64 {
+    use windows_sys::Win32::Foundation::FILETIME;
+    use windows_sys::Win32::System::Threading::GetProcessTimes;
+    let zero = FILETIME {
+        dwLowDateTime: 0,
+        dwHighDateTime: 0,
+    };
+    let (mut created, mut exited, mut kernel, mut user) = (zero, zero, zero, zero);
+    // SAFETY: `handle` is open for the call; the four times are ours.
+    let read = unsafe {
+        GetProcessTimes(
+            handle,
+            &raw mut created,
+            &raw mut exited,
+            &raw mut kernel,
+            &raw mut user,
+        )
+    };
+    if read == 0 {
+        return 0;
+    }
+    let ticks = (u64::from(created.dwHighDateTime) << 32) | u64::from(created.dwLowDateTime);
+    (ticks / 10_000_000).saturating_sub(EPOCH_GAP)
+}
+
+pub(super) fn is_pid_running(pid: u32) -> bool {
+    use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, GetLastError};
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
+    };
+    let rights = PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SYNCHRONIZE;
+    // SAFETY: a plain call; a null handle means it failed.
+    let handle = unsafe { OpenProcess(rights, 0, pid) };
+    if handle.is_null() {
+        // SAFETY: a plain call, right after the failed open.
+        return unsafe { GetLastError() } == ERROR_ACCESS_DENIED;
+    }
+    let exited = has_exited(handle);
+    // SAFETY: `handle` is valid and owned by this call.
+    unsafe { CloseHandle(handle) };
+    !exited
+}
+
+pub(super) fn open_running(pid: u32, to_end: bool) -> Option<usize> {
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
+    };
+    let mut rights = PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SYNCHRONIZE;
+    if to_end {
+        rights |= PROCESS_TERMINATE;
+    }
+    // SAFETY: a plain call; a null handle means it failed.
+    let handle = unsafe { OpenProcess(rights, 0, pid) };
+    if handle.is_null() {
+        return None;
+    }
+    if has_exited(handle) {
+        // SAFETY: `handle` is valid and closed on early exit.
+        unsafe { CloseHandle(handle) };
+        return None;
+    }
+    Some(handle.expose_provenance())
+}
+
+pub(super) fn handle_started(raw: usize) -> u64 {
+    start_of(std::ptr::with_exposed_provenance_mut(raw))
+}
+
+pub(super) fn handle_program(raw: usize) -> Option<std::path::PathBuf> {
+    use std::os::windows::ffi::OsStringExt as _;
+    use windows_sys::Win32::System::Threading::{PROCESS_NAME_WIN32, QueryFullProcessImageNameW};
+    let handle: HANDLE = std::ptr::with_exposed_provenance_mut(raw);
+    let mut buffer = vec![0u16; 32_768];
+    let mut size = u32::try_from(buffer.len()).ok()?;
+    // SAFETY: the handle is open; `buffer` holds `size` characters.
+    let read = unsafe {
+        QueryFullProcessImageNameW(
+            handle,
+            PROCESS_NAME_WIN32,
+            buffer.as_mut_ptr(),
+            &raw mut size,
+        )
+    };
+    if read == 0 {
+        return None;
+    }
+    buffer.truncate(usize::try_from(size).ok()?);
+    Some(std::path::PathBuf::from(std::ffi::OsString::from_wide(
+        &buffer,
+    )))
+}
+
+pub(super) fn has_exited(handle: HANDLE) -> bool {
+    use windows_sys::Win32::Foundation::WAIT_TIMEOUT;
+    use windows_sys::Win32::System::Threading::WaitForSingleObject;
+    // SAFETY: the handle is open; a zero wait only looks.
+    unsafe { WaitForSingleObject(handle, 0) != WAIT_TIMEOUT }
+}
+
+pub(super) fn handle_exited(raw: usize) -> bool {
+    has_exited(std::ptr::with_exposed_provenance_mut(raw))
+}
+
+pub(super) fn handle_end(raw: usize) {
+    use windows_sys::Win32::System::Threading::TerminateProcess;
+    let handle: HANDLE = std::ptr::with_exposed_provenance_mut(raw);
+    // SAFETY: the handle is open with the right to end the process.
+    unsafe { TerminateProcess(handle, 1) };
+}
+
+pub(super) fn handle_close(raw: usize) {
+    let handle: HANDLE = std::ptr::with_exposed_provenance_mut(raw);
+    // SAFETY: the handle is owned by `RunningProcess` and closed once on drop.
+    unsafe { CloseHandle(handle) };
+}
+
+pub(super) fn child_resident(child: &Child) -> Option<u64> {
+    use windows_sys::Win32::System::ProcessStatus::{
+        K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS,
+    };
+    let size = u32::try_from(size_of::<PROCESS_MEMORY_COUNTERS>()).ok()?;
+    let mut counters = PROCESS_MEMORY_COUNTERS {
+        cb: size,
+        ..PROCESS_MEMORY_COUNTERS::default()
+    };
+    // SAFETY: `child` owns its process handle for the duration of the call.
+    let read = unsafe { K32GetProcessMemoryInfo(child.as_raw_handle(), &raw mut counters, size) };
+    (read != 0).then(|| u64::try_from(counters.WorkingSetSize).unwrap_or(u64::MAX))
+}
+
+pub(super) fn explorer_path() -> Result<std::path::PathBuf, PlatformError> {
+    use std::os::windows::ffi::OsStringExt as _;
+    use windows_sys::Win32::System::SystemInformation::GetSystemWindowsDirectoryW;
+    let mut buffer = vec![0_u16; 260];
+    for _ in 0..2 {
+        let size = u32::try_from(buffer.len()).unwrap_or(u32::MAX);
+        // SAFETY: `buffer` holds `size` UTF-16 units.
+        let written = unsafe { GetSystemWindowsDirectoryW(buffer.as_mut_ptr(), size) };
+        let written = usize::try_from(written).unwrap_or(0);
+        if written == 0 {
+            return Err(PlatformError::WindowsDirIo(io::Error::last_os_error()));
+        }
+        if written < buffer.len() {
+            buffer.truncate(written);
+            return Ok(
+                std::path::PathBuf::from(std::ffi::OsString::from_wide(&buffer))
+                    .join("explorer.exe"),
+            );
+        }
+        buffer.resize(written, 0);
+    }
+    Err(PlatformError::WindowsDirGrowing)
+}

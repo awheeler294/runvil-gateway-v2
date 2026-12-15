@@ -80,12 +80,12 @@ fn library(
 fn caches(places: &Places, settings: &settings::Settings) -> crate::library::caches::Setup {
     use crate::library::caches::Setup;
     use crate::library::caches::measure as rows;
-    Setup {
-        home: places.home.clone(),
-        temp: std::env::temp_dir(),
-        hf_cache: places.hf_cache.clone(),
-        hf_setting: settings.folders.hf_cache.is_some(),
-        own: rows::Own {
+    Setup::new(
+        places.home.clone(),
+        std::env::temp_dir(),
+        places.hf_cache.clone(),
+        settings.folders.hf_cache.is_some(),
+        rows::Own {
             state: places.state_dir.clone(),
             runtime: places.runtime_dir.clone(),
             models: places.models_dir.clone(),
@@ -93,15 +93,13 @@ fn caches(places: &Places, settings: &settings::Settings) -> crate::library::cac
             logs: places.logs_dir.clone(),
             settings: places.settings_file.clone(),
         },
-        var: Arc::new(|name: &str| std::env::var_os(name)),
-        // pip and npm run in the temporary folder, never the working folder.
-        ask: crate::library::caches::system(
-            std::env::var_os("PATH"),
-            Drives::system(),
-            std::env::temp_dir(),
-        ),
-        os: rows::Os::current(),
-    }
+    )
+    .with_env_reader(|name: &str| std::env::var_os(name))
+    .with_system_package_caches(
+        std::env::var_os("PATH"),
+        Drives::system(),
+        std::env::temp_dir(),
+    )
 }
 
 /// The scan folders (S-19.15): `[local] scan_dirs` with their `subfolders`
@@ -123,7 +121,9 @@ fn scan_dirs(
     );
     for (text, leads) in places.command_line_scan_dirs() {
         let checked = leads.and_then(|path| {
-            crate::library::disk::scan::checked_on_disk(&text, &path, var).map(|_| path)
+            crate::library::disk::scan::checked_on_disk(&text, &path, var)
+                .map(|_| path)
+                .map_err(|error| error.to_string())
         });
         match checked {
             Err(reason) => tracing::warn!("--scan-dir folder skipped: {reason}"),
@@ -293,7 +293,20 @@ pub(super) fn speed(
     stop: &crate::startup::stop::Stop,
 ) -> llama::speed::Speed {
     let speed = llama::speed::Speed::new(settings.stats_interval_seconds);
-    speed.start(models, stop.clone());
+    let models = models.clone();
+    speed.start_with(
+        move || {
+            models
+                .running()
+                .into_iter()
+                .filter_map(|name| {
+                    let upstream = models.find(&name)?.upstream?;
+                    Some((name, upstream.port, upstream.key))
+                })
+                .collect()
+        },
+        stop.watch(),
+    );
     speed
 }
 
@@ -406,8 +419,9 @@ pub(super) fn hf_area(
     settings: &settings::Settings,
     token: gateway_hf::OwnToken,
 ) -> Result<Arc<crate::hf::Hf>, StartError> {
-    let readable =
-        crate::library::disk::hf_cache::readable(&places.hf_cache, &|name| std::env::var_os(name));
+    let readable = crate::library::disk::hf_cache::readable(&places.hf_cache, |name: &str| {
+        std::env::var_os(name)
+    });
     crate::hf::Hf::new(
         settings.hf_base_url.clone(),
         token,
@@ -437,7 +451,7 @@ fn hf_token(settings: &settings::Settings, secrets: &Secrets) -> Option<String> 
 /// (S-19.32).
 #[cfg(debug_assertions)]
 fn test_opener(library: crate::library::Library, places: &Places) -> crate::library::Library {
-    library.with_opener(crate::library::reveal::Opener::Record(places.revealed()))
+    library.with_recorded_reveals(places.revealed())
 }
 
 /// Release builds start the file manager (S-19.32): `library` as it is.

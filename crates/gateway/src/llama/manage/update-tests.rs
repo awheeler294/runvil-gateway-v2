@@ -35,9 +35,9 @@ fn asked(force: bool) -> Asked {
 
 /// The record of an installed processor build `b6`.
 fn record() -> Record {
-    Record {
+    Record::new(gateway_llama::test_support::RecordFields {
         tag: "b6".to_owned(),
-        backend: "cpu".to_owned(),
+        backend: gateway_llama::Backend::Cpu,
         asset: "llama-b6-bin-win-cpu-x64.zip".to_owned(),
         sha256: "00".to_owned(),
         size_bytes: 1,
@@ -47,7 +47,8 @@ fn record() -> Record {
         backend_choice_unavailable: false,
         runtime_asset: None,
         runtime_sha256: None,
-    }
+    })
+    .unwrap()
 }
 
 /// A Gateway with its own install in `scratch`, GitHub out of reach.

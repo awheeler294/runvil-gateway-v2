@@ -1103,6 +1103,398 @@ pub(crate) fn read_judged(path: &Path, most: u64) -> Option<Vec<u8>> {
     (u64::try_from(bytes.len()).ok()? <= most).then_some(bytes)
 }
 
+/// Whether `name` is a filesystem path location (`/` or `\` prefix, or drive
+/// prefix `C:\` / `C:/`, `S-9.8`).
+#[must_use]
+pub fn is_location_name(name: &str) -> bool {
+    let bytes = name.as_bytes();
+    name.starts_with(['/', '\\'])
+        || (bytes.first().is_some_and(u8::is_ascii_alphabetic)
+            && bytes.get(1) == Some(&b':')
+            && matches!(bytes.get(2), Some(b'\\' | b'/')))
+}
+
+/// Derives the public model name (`S-9.9`) for `name`: non-location names pass
+/// through unchanged, Hugging Face cache snapshot paths become `owner/repo`,
+/// and local `.gguf` paths become the file stem.
+#[must_use]
+pub fn public_model_name(name: &str) -> String {
+    if !is_location_name(name) {
+        return name.to_owned();
+    }
+    let slashed = name.replace('\\', "/");
+    let parts: Vec<&str> = slashed.split('/').collect();
+    for pair in parts.windows(2) {
+        if let [first, "snapshots"] = pair
+            && let Some(rest) = first.strip_prefix("models--")
+        {
+            return rest.replace("--", "/");
+        }
+    }
+    let last = slashed
+        .trim_end_matches('/')
+        .rsplit('/')
+        .next()
+        .unwrap_or_default();
+    let stem = match last.len().checked_sub(5) {
+        Some(at)
+            if last
+                .get(at..)
+                .is_some_and(|end| end.eq_ignore_ascii_case(".gguf")) =>
+        {
+            last.get(..at).unwrap_or_default()
+        }
+        _ => last,
+    };
+    if stem.is_empty() {
+        name.to_owned()
+    } else {
+        stem.to_owned()
+    }
+}
+
+/// Unique `(device_or_volume, file_index_or_inode)` identity of `path` without
+/// locking the file.
+#[must_use]
+pub fn file_identity(path: &Path) -> Option<(u64, u64)> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt as _;
+        use std::os::windows::io::AsRawHandle as _;
+        use windows_sys::Win32::Storage::FileSystem::{
+            BY_HANDLE_FILE_INFORMATION, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
+            FILE_SHARE_WRITE, GetFileInformationByHandle,
+        };
+        let file = fs::OpenOptions::new()
+            .access_mode(FILE_READ_ATTRIBUTES)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+            .open(path)
+            .ok()?;
+        let mut info = BY_HANDLE_FILE_INFORMATION::default();
+        #[expect(
+            unsafe_code,
+            reason = "a file's identity is read only through the Windows API (windows-sys)"
+        )]
+        // SAFETY: `file` is open for the call and `info` lives through it.
+        let read = unsafe { GetFileInformationByHandle(file.as_raw_handle(), &raw mut info) };
+        (read != 0).then(|| {
+            let index = (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow);
+            (u64::from(info.dwVolumeSerialNumber), index)
+        })
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        let meta = fs::metadata(path).ok()?;
+        Some((meta.dev(), meta.ino()))
+    }
+    #[cfg(not(any(windows, unix)))]
+    {
+        let _ = path;
+        None
+    }
+}
+
+/// Expands Windows 8.3 short path components via `GetLongPathNameW` (no-op on
+/// non-Windows platforms or when expansion fails).
+#[must_use]
+pub fn long_path_name(path: &Path) -> PathBuf {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::{OsStrExt as _, OsStringExt as _};
+        use windows_sys::Win32::Storage::FileSystem::GetLongPathNameW;
+        let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+        let mut buffer = vec![0u16; 1024];
+        for _ in 0..2 {
+            let Ok(capacity) = u32::try_from(buffer.len()) else {
+                break;
+            };
+            #[expect(
+                unsafe_code,
+                reason = "a file's long name is read only through the Windows API (windows-sys)"
+            )]
+            // SAFETY: `wide` is NUL-terminated and `buffer` holds `capacity` UTF-16 units.
+            let written = unsafe { GetLongPathNameW(wide.as_ptr(), buffer.as_mut_ptr(), capacity) };
+            let Ok(written) = usize::try_from(written) else {
+                break;
+            };
+            if written == 0 || written > 32_768 {
+                break;
+            }
+            if written < buffer.len() {
+                buffer.truncate(written);
+                return PathBuf::from(OsString::from_wide(&buffer));
+            }
+            buffer = vec![0u16; written + 1];
+        }
+        path.to_path_buf()
+    }
+    #[cfg(not(windows))]
+    {
+        path.to_path_buf()
+    }
+}
+
+/// Attributes, size, link count, and `(volume, index)` read directly from an
+/// open Windows file handle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HandleFileFacts {
+    /// Raw `dwFileAttributes` on Windows (`0` elsewhere).
+    pub attributes: u32,
+    /// Whether the handle refers to a reparse point (symlink or junction).
+    pub is_reparse_point: bool,
+    /// Whether the handle refers to a directory.
+    pub is_directory: bool,
+    /// File size in bytes.
+    pub size: u64,
+    /// Number of hard-link names (`nNumberOfLinks` on Windows, `nlink` on Unix).
+    pub link_count: u64,
+    /// `(volume_or_dev, file_index_or_inode)`.
+    pub identity: (u64, u64),
+}
+
+/// Opens `path` on Windows without following a final reparse point
+/// (`FILE_FLAG_OPEN_REPARSE_POINT`, plus `FILE_FLAG_BACKUP_SEMANTICS` when
+/// `allow_directory` and `DELETE` access when `delete`).
+///
+/// # Errors
+/// Returns an [`io::Error`] if opening fails or on non-Windows platforms.
+pub fn open_reparse_entry(
+    path: &Path,
+    delete: bool,
+    allow_directory: bool,
+) -> io::Result<fs::File> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt as _;
+        use windows_sys::Win32::Storage::FileSystem::{
+            DELETE, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES,
+            FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, SYNCHRONIZE,
+        };
+        let access = if delete {
+            DELETE | FILE_READ_ATTRIBUTES | SYNCHRONIZE
+        } else {
+            FILE_READ_ATTRIBUTES | SYNCHRONIZE
+        };
+        let flags = if allow_directory {
+            FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS
+        } else {
+            FILE_FLAG_OPEN_REPARSE_POINT
+        };
+        fs::OpenOptions::new()
+            .access_mode(access)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+            .custom_flags(flags)
+            .open(path)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (path, delete, allow_directory);
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "open_reparse_entry is only supported on Windows",
+        ))
+    }
+}
+
+/// Resolves the normalized final path of an open `File` handle on Windows via
+/// `GetFinalPathNameByHandleW`.
+///
+/// # Errors
+/// Returns an [`io::Error`] if the handle cannot be queried or on non-Windows.
+pub fn final_handle_path(file: &fs::File) -> io::Result<PathBuf> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStringExt as _;
+        use std::os::windows::io::AsRawHandle as _;
+        use windows_sys::Win32::Storage::FileSystem::{
+            FILE_NAME_NORMALIZED, GetFinalPathNameByHandleW,
+        };
+        let mut buffer = vec![0u16; 512];
+        loop {
+            let capacity = u32::try_from(buffer.len()).map_err(io::Error::other)?;
+            #[expect(
+                unsafe_code,
+                reason = "an open file's own path is read only through the Windows API (windows-sys)"
+            )]
+            // SAFETY: `file` is open for the call and `buffer` holds `capacity` UTF-16 units.
+            let written = unsafe {
+                GetFinalPathNameByHandleW(
+                    file.as_raw_handle(),
+                    buffer.as_mut_ptr(),
+                    capacity,
+                    FILE_NAME_NORMALIZED,
+                )
+            };
+            let written = usize::try_from(written).map_err(io::Error::other)?;
+            if written == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            if written < buffer.len() {
+                buffer.truncate(written);
+                return Ok(PathBuf::from(OsString::from_wide(&buffer)));
+            }
+            if written > 32_768 {
+                return Err(io::Error::other("final path exceeds 32768 UTF-16 units"));
+            }
+            buffer = vec![0u16; written + 1];
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = file;
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "final_handle_path is only supported on Windows",
+        ))
+    }
+}
+
+/// Reads [`HandleFileFacts`] directly from an open `File` handle.
+///
+/// # Errors
+/// Returns an [`io::Error`] if querying the handle metadata fails.
+pub fn handle_file_facts(file: &fs::File) -> io::Result<HandleFileFacts> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsRawHandle as _;
+        use windows_sys::Win32::Storage::FileSystem::{
+            BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
+            GetFileInformationByHandle,
+        };
+        let mut info = BY_HANDLE_FILE_INFORMATION::default();
+        #[expect(
+            unsafe_code,
+            reason = "a file's number of names is read only through the Windows API (windows-sys)"
+        )]
+        // SAFETY: `file` is open for the call and `info` lives through it.
+        let read = unsafe { GetFileInformationByHandle(file.as_raw_handle(), &raw mut info) };
+        if read == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let size = (u64::from(info.nFileSizeHigh) << 32) | u64::from(info.nFileSizeLow);
+        let index = (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow);
+        Ok(HandleFileFacts {
+            attributes: info.dwFileAttributes,
+            is_reparse_point: info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT != 0,
+            is_directory: info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY != 0,
+            size,
+            link_count: u64::from(info.nNumberOfLinks),
+            identity: (u64::from(info.dwVolumeSerialNumber), index),
+        })
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        let meta = file.metadata()?;
+        Ok(HandleFileFacts {
+            attributes: 0,
+            is_reparse_point: meta.file_type().is_symlink(),
+            is_directory: meta.is_dir(),
+            size: meta.len(),
+            link_count: meta.nlink(),
+            identity: (meta.dev(), meta.ino()),
+        })
+    }
+    #[cfg(not(any(windows, unix)))]
+    {
+        let meta = file.metadata()?;
+        Ok(HandleFileFacts {
+            attributes: 0,
+            is_reparse_point: meta.file_type().is_symlink(),
+            is_directory: meta.is_dir(),
+            size: meta.len(),
+            link_count: 1,
+            identity: (0, 0),
+        })
+    }
+}
+
+/// Marks an open Windows `File` handle (opened with `DELETE` access) for
+/// deletion via `SetFileInformationByHandle(..., FileDispositionInfo, ...)`.
+///
+/// # Errors
+/// Returns an [`io::Error`] if Windows rejects the disposition or on
+/// non-Windows platforms.
+pub fn mark_handle_deleted(file: &fs::File) -> io::Result<()> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsRawHandle as _;
+        use windows_sys::Win32::Storage::FileSystem::{
+            FILE_DISPOSITION_INFO, FileDispositionInfo, SetFileInformationByHandle,
+        };
+        let info = FILE_DISPOSITION_INFO { DeleteFile: true };
+        let size = u32::try_from(size_of::<FILE_DISPOSITION_INFO>()).map_err(io::Error::other)?;
+        #[expect(
+            unsafe_code,
+            reason = "a file is deleted through its own handle only through the Windows API (windows-sys)"
+        )]
+        // SAFETY: `file` is open with DELETE access and `info` lives through the call.
+        let done = unsafe {
+            SetFileInformationByHandle(
+                file.as_raw_handle(),
+                FileDispositionInfo,
+                (&raw const info).cast(),
+                size,
+            )
+        };
+        if done == 0 {
+            Err(io::Error::last_os_error())
+        } else {
+            Ok(())
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = file;
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "mark_handle_deleted is only supported on Windows",
+        ))
+    }
+}
+
+/// Owner PID marker filename inside `llama-cpu-<16-hex>` runtime folders (`S-1.16`).
+pub const CPU_COPY_OWNER_FILE: &str = "runvil-gateway-owner.pid";
+
+/// Directory name prefix for processor-only `llama.cpp` copies (`S-1.16`).
+pub const CPU_COPY_PREFIX: &str = "llama-cpu-";
+
+/// Whether `name` has the CPU fallback copy folder shape `llama-cpu-<16-hex>`.
+#[must_use]
+pub fn is_cpu_copy_name(name: &str) -> bool {
+    name.strip_prefix(CPU_COPY_PREFIX)
+        .is_some_and(|hex| hex.len() == 16 && hex.bytes().all(|byte| byte.is_ascii_hexdigit()))
+}
+
+/// Reads the owner PID from `<folder>/runvil-gateway-owner.pid` (up to 64 bytes).
+#[must_use]
+pub fn cpu_copy_owner(folder: &Path) -> Option<u32> {
+    let mut text = String::new();
+    fs::File::open(folder.join(CPU_COPY_OWNER_FILE))
+        .ok()?
+        .take(64)
+        .read_to_string(&mut text)
+        .ok()?;
+    text.trim().parse().ok()
+}
+
+/// Returns an unmapped Windows drive letter in `D..=Z` for unit tests (`None`
+/// on non-Windows platforms).
+#[cfg(any(test, feature = "test-support"))]
+#[doc(hidden)]
+#[must_use]
+pub fn unused_drive_letter() -> Option<char> {
+    if !cfg!(windows) {
+        return None;
+    }
+    let used = SystemDriveTable.letters();
+    (b'D'..=b'Z')
+        .rev()
+        .map(char::from)
+        .find(|letter| !used.contains(letter))
+}
+
 /// Crate-internal fake drive table backing [`FakeDrives`] in tests.
 #[cfg(any(test, feature = "test-support"))]
 #[derive(Debug, Default)]
