@@ -3,8 +3,10 @@
 //! the old file in one step ([`atomic_replace`]), so a crash or a power cut
 //! leaves the old file or the new one, never half of one. A failed write or
 //! rename leaves the old file and no temporary file. On Windows the rename is
-//! `MoveFileExW` with replace and write-through; on Linux and macOS the
-//! folder is synced after it, so the rename itself is on disk.
+//! `MoveFileExW` with replace and write-through, falling back to a
+//! `FileRenameInfoEx` POSIX rename when another handle holds the target open
+//! with delete sharing; on Linux and macOS the folder is synced after it, so
+//! the rename itself is on disk.
 //!
 //! The temporary file's name ends in 16 random hexadecimal digits from the
 //! system's random source, so no other program can guess it ahead, and it
@@ -106,7 +108,8 @@ pub(crate) fn retrying_in_use(mut step: impl FnMut() -> io::Result<()>) -> io::R
 }
 
 /// Windows: `MoveFileExW` replacing any file at `to`, returning only once the
-/// move is on disk.
+/// move is on disk. When another handle has `to` open with delete sharing,
+/// `MoveFileExW` still refuses; a POSIX-semantics rename replaces it instead.
 #[cfg(windows)]
 fn system_rename(from: &Path, to: &Path) -> io::Result<()> {
     use std::os::windows::ffi::OsStrExt as _;
@@ -132,12 +135,83 @@ fn system_rename(from: &Path, to: &Path) -> io::Result<()> {
         return Ok(());
     }
     let error = io::Error::last_os_error();
-    // MoveFileExW refuses to replace a file another handle holds open, even
-    // with delete sharing; `fs::rename` then retries with POSIX semantics.
-    if error.raw_os_error() == Some(5) {
-        return fs::rename(from, to);
+    if error.raw_os_error() == Some(5) && posix_rename(from, to).is_ok() {
+        return Ok(());
     }
+    // Keep the original error when the fallback fails too, so the caller's
+    // retry loop still sees the in-use condition.
     Err(error)
+}
+
+/// Windows: replaces `to` with `from` with POSIX semantics
+/// (`FileRenameInfoEx`), so a reader holding `to` open with delete sharing
+/// keeps the old file while the name points at the new one. The file's bytes
+/// were synced before the rename; the flush after it is best effort.
+#[cfg(windows)]
+fn posix_rename(from: &Path, to: &Path) -> io::Result<()> {
+    use std::os::windows::ffi::OsStrExt as _;
+    use std::os::windows::fs::OpenOptionsExt as _;
+    use std::os::windows::io::AsRawHandle as _;
+    use std::ptr;
+    use windows_sys::Win32::Foundation::GENERIC_WRITE;
+    use windows_sys::Win32::Storage::FileSystem::{
+        DELETE, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_RENAME_INFO,
+        FileRenameInfoEx, FlushFileBuffers, SetFileInformationByHandle,
+    };
+    use windows_sys::Win32::System::WindowsProgramming::{
+        FILE_RENAME_FLAG_POSIX_SEMANTICS, FILE_RENAME_FLAG_REPLACE_IF_EXISTS,
+    };
+    let file = fs::OpenOptions::new()
+        .access_mode(GENERIC_WRITE | DELETE)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS)
+        .open(from)?;
+    let name: Vec<u16> = to.as_os_str().encode_wide().chain(Some(0)).collect();
+    let offset = std::mem::offset_of!(FILE_RENAME_INFO, FileName);
+    let name_bytes = name.len() * 2;
+    let size = offset + name_bytes;
+    let buffer_len = size.div_ceil(8);
+    let size = u32::try_from(size)
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "destination path is too long"))?;
+    let name_len = u32::try_from(name_bytes - 2)
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "destination path is too long"))?;
+    let mut buffer = vec![0_u64; buffer_len];
+    #[expect(
+        unsafe_code,
+        reason = "FileRenameInfoEx carries a variable-length name and renames with POSIX semantics"
+    )]
+    // SAFETY: `buffer` is 8-byte aligned and large enough for a
+    // `FILE_RENAME_INFO` followed by `name` (nul included); `name` lives
+    // through the call. `file` is open for delete and write.
+    unsafe {
+        let info = buffer.as_mut_ptr().cast::<FILE_RENAME_INFO>();
+        (*info).Anonymous.Flags =
+            FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS;
+        (*info).RootDirectory = ptr::null_mut();
+        (*info).FileNameLength = name_len;
+        ptr::copy_nonoverlapping(
+            name.as_ptr(),
+            ptr::addr_of_mut!((*info).FileName).cast::<u16>(),
+            name.len(),
+        );
+        if SetFileInformationByHandle(
+            file.as_raw_handle(),
+            FileRenameInfoEx,
+            buffer.as_ptr().cast(),
+            size,
+        ) == 0
+        {
+            return Err(io::Error::last_os_error());
+        }
+        // The rename is already committed; a flush failure does not undo it.
+        if FlushFileBuffers(file.as_raw_handle()) == 0 {
+            tracing::warn!(
+                "cannot flush {} after replacing it while open: {}",
+                to.display(),
+                io::Error::last_os_error()
+            );
+        }
+    }
+    Ok(())
 }
 
 /// Linux and macOS: the rename, then the folder synced so it is on disk.
