@@ -21,6 +21,10 @@ if defined SWAP_TEST_TIMEOUT set "GET_TIMEOUT=%SWAP_TEST_TIMEOUT%"
 set "OLD=%INSTALL%\runvil-gateway.exe"
 set "KEPT=%INSTALL%\runvil-gateway.exe.original"
 setlocal EnableDelayedExpansion
+rem Windows PowerShell 5.1 inherits PowerShell 7's module path when started
+rem from pwsh, and then loads its incompatible Expand-Archive. Clearing the
+rem variable makes Windows PowerShell build its own default module path.
+set "PSModulePath="
 
 echo.
 echo Get the new Gateway
