@@ -57,6 +57,11 @@ jobs:
       - name: Cache cargo
         uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
 
+      # The xtask structural tests run `cargo tree --target all --locked
+      # --offline`, so fetch every locked crate before the tests.
+      - name: Fetch crates
+        run: cargo fetch --locked
+
       - name: Test (concurrent via nextest)
         run: cargo nextest run --locked --workspace --all-features
 

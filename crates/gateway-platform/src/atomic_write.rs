@@ -115,7 +115,7 @@ fn system_rename(from: &Path, to: &Path) -> io::Result<()> {
     };
     let wide =
         |path: &Path| -> Vec<u16> { path.as_os_str().encode_wide().chain(Some(0)).collect() };
-    let (from, to) = (wide(from), wide(to));
+    let (wide_from, wide_to) = (wide(from), wide(to));
     #[expect(
         unsafe_code,
         reason = "MoveFileExW renames the finished file over the old one"
@@ -123,16 +123,21 @@ fn system_rename(from: &Path, to: &Path) -> io::Result<()> {
     // SAFETY: both names end with a nul and live through the call.
     let moved = unsafe {
         MoveFileExW(
-            from.as_ptr(),
-            to.as_ptr(),
+            wide_from.as_ptr(),
+            wide_to.as_ptr(),
             MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
         )
     };
-    if moved == 0 {
-        Err(io::Error::last_os_error())
-    } else {
-        Ok(())
+    if moved != 0 {
+        return Ok(());
     }
+    let error = io::Error::last_os_error();
+    // MoveFileExW refuses to replace a file another handle holds open, even
+    // with delete sharing; `fs::rename` then retries with POSIX semantics.
+    if error.raw_os_error() == Some(5) {
+        return fs::rename(from, to);
+    }
+    Err(error)
 }
 
 /// Linux and macOS: the rename, then the folder synced so it is on disk.

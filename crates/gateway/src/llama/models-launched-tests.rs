@@ -234,6 +234,7 @@ fn s1_20_s1_24_the_stop_sequence_waits_for_a_model_server_start_under_way() {
             let (ports, progress, options) =
                 (Ports::default(), Progress::new(), LoadOptions::default());
             let task = progress.begin("Starting m");
+            let secrets = gateway_platform::Secrets::default();
             let launch = LaunchSpec::new(
                 Path::new("ping"),
                 "m",
@@ -241,7 +242,7 @@ fn s1_20_s1_24_the_stop_sequence_waits_for_a_model_server_start_under_way() {
                 &options,
                 None,
                 &logs,
-                &gateway_platform::Secrets::default(),
+                &secrets,
                 &ports,
                 Limits {
                     stall: Duration::from_secs(30),
@@ -265,7 +266,7 @@ fn s1_20_s1_24_the_stop_sequence_waits_for_a_model_server_start_under_way() {
             .unwrap_or_else(|_| "[]".to_owned());
         let value: serde_json::Value = serde_json::from_str(&text).unwrap();
         value.as_array().map_or_else(
-            || value["children"].as_array().unwrap().len(),
+            || value["model_servers"].as_array().unwrap().len(),
             std::vec::Vec::len,
         )
     };
