@@ -857,7 +857,10 @@ pub fn windows_explorer_path() -> Result<PathBuf, PlatformError> {
 #[path = "process_windows.rs"]
 mod windows;
 
-#[cfg(all(test, windows))]
+// Separate attributes so clippy's `allow-unwrap-in-tests` recognises the
+// module as a test module (it does not look inside `all(test, ...)`).
+#[cfg(test)]
+#[cfg(windows)]
 #[path = "process-job-tests.rs"]
 mod job_tests;
 
@@ -865,6 +868,7 @@ mod job_tests;
 #[path = "process-place-tests.rs"]
 mod place_tests;
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
+#[cfg(windows)]
 #[path = "process-detached-tests.rs"]
 mod detached_tests;
