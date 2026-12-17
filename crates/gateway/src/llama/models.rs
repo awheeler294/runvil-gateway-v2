@@ -1388,7 +1388,8 @@ impl Models {
     }
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
+#[cfg(windows)]
 use gateway_llama::test_support::StopGate as Gate;
 use std::sync::Condvar;
 /// How long the stop sequence waits for the starts under way to reach
@@ -1404,7 +1405,8 @@ pub(crate) struct Starts {
     /// Told when one ends.
     ended: Condvar,
     /// For tests: holds a start once its process is running.
-    #[cfg(all(test, windows))]
+    #[cfg(test)]
+    #[cfg(windows)]
     hold: Mutex<Option<Arc<Gate>>>,
 }
 
@@ -1492,7 +1494,8 @@ impl Models {
 
     /// For tests: every start from now on waits at `gate` once its process
     /// is running and recorded, before its model knows of it.
-    #[cfg(all(test, windows))]
+    #[cfg(test)]
+    #[cfg(windows)]
     pub(crate) fn hold_starts(&self, gate: Arc<Gate>) {
         *self
             .0
@@ -1504,7 +1507,8 @@ impl Models {
 
     /// For tests: a start whose process is running waits here when
     /// [`Models::hold_starts`] asked for it.
-    #[cfg(all(test, windows))]
+    #[cfg(test)]
+    #[cfg(windows)]
     pub(crate) fn held_start(&self) {
         let gate = self
             .0

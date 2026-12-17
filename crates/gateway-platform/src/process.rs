@@ -210,13 +210,15 @@ fn resume(child: &Child) -> Result<(), PlatformError> {
 }
 
 /// Whether `child` is in the Gateway's job object.
-#[cfg(all(test, windows))]
+#[cfg(test)]
+#[cfg(windows)]
 pub(crate) fn in_job(child: &Child) -> io::Result<bool> {
     windows::in_job(child)
 }
 
 /// The limit flags of the Gateway's job object.
-#[cfg(all(test, windows))]
+#[cfg(test)]
+#[cfg(windows)]
 pub(crate) fn limit_flags() -> io::Result<u32> {
     windows::limit_flags()
 }

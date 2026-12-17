@@ -715,7 +715,8 @@ pub(crate) struct Stopping {
 }
 
 impl Stopping {
-    #[cfg(all(test, windows))]
+    #[cfg(test)]
+    #[cfg(windows)]
     pub(crate) fn gated(gate: Arc<StopGate>) -> Self {
         Self {
             gate: Some(gate),

@@ -10,9 +10,23 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::PoisonError;
 /// The key holding the login entries, under the current user.
+#[cfg_attr(
+    all(not(windows), not(test)),
+    expect(
+        dead_code,
+        reason = "Launch at Login uses the registry only on Windows"
+    )
+)]
 pub(in crate::startup) const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 
 /// The Gateway's login entry's value name.
+#[cfg_attr(
+    all(not(windows), not(test)),
+    expect(
+        dead_code,
+        reason = "Launch at Login uses the registry only on Windows"
+    )
+)]
 pub(in crate::startup) const RUN_VALUE: &str = "RunvilGateway";
 
 /// The key the Windows installer records its choices in, under the
@@ -24,6 +38,13 @@ pub(in crate::startup) const INSTALL_STT: &str = "InstallSTT";
 
 /// A registry value, as far as the Gateway cares.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(
+    all(not(windows), not(test)),
+    expect(
+        dead_code,
+        reason = "the Windows registry is the only registry until Linux support lands"
+    )
+)]
 pub(in crate::startup) enum Value {
     /// Text (`REG_SZ` or `REG_EXPAND_SZ`).
     Text(String),
@@ -39,8 +60,22 @@ pub(in crate::startup) trait Registry: Send + Sync {
     /// not there.
     fn get(&self, key: &str, name: &str) -> io::Result<Option<Value>>;
     /// Writes the text value `name` under `key`, making the key if needed.
+    #[cfg_attr(
+        all(not(windows), not(test)),
+        expect(
+            dead_code,
+            reason = "Launch at Login uses the registry only on Windows"
+        )
+    )]
     fn set_text(&self, key: &str, name: &str, text: &str) -> io::Result<()>;
     /// Removes the value `name` under `key`; one not there is fine.
+    #[cfg_attr(
+        all(not(windows), not(test)),
+        expect(
+            dead_code,
+            reason = "Launch at Login uses the registry only on Windows"
+        )
+    )]
     fn remove(&self, key: &str, name: &str) -> io::Result<()>;
 }
 
@@ -112,12 +147,26 @@ fn system() -> Arc<dyn Registry> {
 }
 
 /// The login entry's text for the Gateway at `program`.
+#[cfg_attr(
+    all(not(windows), not(test)),
+    expect(
+        dead_code,
+        reason = "Launch at Login uses the registry only on Windows"
+    )
+)]
 pub(in crate::startup) fn login_entry(program: &Path) -> String {
     format!("\"{}\" --login", program.display())
 }
 
 /// Whether the Gateway's login entry is there. One that cannot be
 /// read counts as not there, with a warning.
+#[cfg_attr(
+    all(not(windows), not(test)),
+    expect(
+        dead_code,
+        reason = "Launch at Login uses the registry only on Windows"
+    )
+)]
 pub(in crate::startup) fn launches_at_login(registry: &dyn Registry) -> bool {
     match registry.get(RUN_KEY, RUN_VALUE) {
         Ok(value) => value.is_some(),
@@ -129,6 +178,13 @@ pub(in crate::startup) fn launches_at_login(registry: &dyn Registry) -> bool {
 }
 
 /// Writes (`on`) or removes the login entry for the Gateway at `program`.
+#[cfg_attr(
+    all(not(windows), not(test)),
+    expect(
+        dead_code,
+        reason = "Launch at Login uses the registry only on Windows"
+    )
+)]
 pub(in crate::startup) fn set_launch_at_login(
     registry: &dyn Registry,
     program: &Path,

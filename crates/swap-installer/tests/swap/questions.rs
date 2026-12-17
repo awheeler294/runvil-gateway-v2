@@ -4,7 +4,6 @@
 //! Tests never open a window: they answer with stand-ins.
 
 use std::fs;
-use std::io;
 
 use swap_installer::Outcome;
 use swap_installer::ask::{self, Answer, Buttons, Topic};
@@ -190,6 +189,8 @@ fn an_undo_that_fails_says_to_run_this_file_again() {
 #[cfg(windows)]
 #[test]
 fn a_drive_without_file_links_is_said_in_plain_words() {
+    use std::io;
+
     // ERROR_INVALID_FUNCTION and ERROR_NOT_SUPPORTED, what Windows says
     // when a drive (FAT32, exFAT, some network drives) cannot make links.
     for code in [1, 50] {
