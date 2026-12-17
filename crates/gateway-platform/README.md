@@ -10,9 +10,13 @@ dependencies and a single flat root facade (`PlatformError`):
 - Single-instance lock and `gateway.json` discovery file publishing and health
   probing (`InstanceGuard`, `InstanceLock`, `Published`, `Live`,
   `take_instance_lock`, `publish`, `withdraw`, `live_elsewhere`).
-- Windows Job Objects, bounded subprocess execution, and detached process and
-  browser spawning (`Tree`, `spawn_tied`, `spawn_tree`, `run_with_limit`,
-  `run_stdout_with_limit`, `start_detached`, `open_url_detached`).
+- Windows Job Objects, Linux `PR_SET_PDEATHSIG` parent-death binding, and Unix
+  process groups, bounded subprocess execution, graceful stop (`stop_child`,
+  `stop_child_budget`), and detached process and browser spawning (`Tree`,
+  `spawn_tied`, `spawn_tree`, `run_with_limit`, `run_stdout_with_limit`,
+  `start_detached`, `open_url_detached`), plus Linux `/proc` process identity
+  and resident-memory readings (`RunningProcess`, `child_started_secs`,
+  `child_resident_bytes`, `is_pid_running`).
 - Outbound HTTP client builder with system-proxy and loopback bypass, canonical
   loopback URL detection, GitHub host-allowlist policy, and digest-verified
   release-asset downloading (`outside_client`, `is_loopback_url`,

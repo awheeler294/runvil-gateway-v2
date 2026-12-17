@@ -2,7 +2,10 @@
 //! ([`from_console`]), `POST /shutdown` and the tray's Quit (C-3.9,
 //! S-1.26) all ask here, so
 //! all run the same stop sequence; open event streams watch it to
-//! end when the stop begins.
+//! end when the stop begins. The Unix `SIGTERM` stream is registered ahead of
+//! time in [`Signals`], before `gateway.json` is published, so a signal
+//! arriving right after publication still runs the stop sequence instead of
+//! ending the process by the default handler.
 
 mod routes;
 
@@ -44,14 +47,45 @@ impl Stop {
     }
 }
 
+/// Console stop signals registered ahead of `gateway.json` publication.
+pub(crate) struct Signals {
+    /// The `SIGTERM` stream, registered in [`Signals::new`] (Unix only).
+    #[cfg(unix)]
+    sigterm: Option<tokio::signal::unix::Signal>,
+}
+
+impl Signals {
+    /// Registers the console signals that can be registered ahead of time: a
+    /// signal that cannot be listened for is logged and never comes.
+    pub(crate) fn new() -> Self {
+        #[cfg(unix)]
+        {
+            let sigterm =
+                match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+                    Ok(stream) => Some(stream),
+                    Err(error) => {
+                        tracing::warn!("cannot listen for SIGTERM: {error}");
+                        None
+                    }
+                };
+            Self { sigterm }
+        }
+        #[cfg(not(unix))]
+        {
+            Self {}
+        }
+    }
+}
+
 /// Waits until the console asks the Gateway to stop: Ctrl+C (S-1.24,
-/// C-3.6) or, on Windows, its console window being closed (ROADMAP-MENU.md
-/// feature 6). Windows ends a process a few
+/// C-3.6), `SIGTERM` on Unix (S-1.24), or, on Windows, its console window
+/// being closed (ROADMAP-MENU.md feature 6). Windows ends a process a few
 /// seconds after its window closes, so the stop sequence may be cut short
 /// there. A signal that cannot be listened for is logged and never comes.
-pub(crate) async fn from_console() {
+pub(crate) async fn from_console(signals: &mut Signals) {
     tokio::select! {
         () = ctrl_c() => tracing::info!("Ctrl+C asked the Gateway to stop"),
+        () = terminate(signals) => tracing::info!("SIGTERM asked the Gateway to stop"),
         () = window_closed() => tracing::info!("closing the console window asked the Gateway to stop"),
     }
 }
@@ -62,6 +96,20 @@ async fn ctrl_c() {
         tracing::warn!("cannot listen for Ctrl+C: {error}");
         std::future::pending::<()>().await;
     }
+}
+
+/// Waits for `SIGTERM` (Unix only) on the stream registered in
+/// [`Signals::new`]. A closed stream (`None`) means no signal came.
+async fn terminate(signals: &mut Signals) {
+    #[cfg(unix)]
+    if let Some(sigterm) = signals.sigterm.as_mut()
+        && sigterm.recv().await.is_some()
+    {
+        return;
+    }
+    #[cfg(not(unix))]
+    let _ = signals;
+    std::future::pending::<()>().await;
 }
 
 /// Waits for the console window to be closed (Windows only).
@@ -84,10 +132,11 @@ async fn window_closed() {
 /// downloads are cancelled and get up to 5 seconds to write their marks,
 /// the speech load is cancelled and the speech engine ends
 /// within `grace`, and every model server is stopped, ones still loading
-/// included, each waited for up to 5 seconds, which also ends the
-/// start-up loads, and the saves of when named keys were last used get up
-/// to `grace`. Every wait has its limit, so the stop always goes
-/// on.
+/// included, each waited for up to 5 seconds on Windows and up to 10
+/// seconds on Unix (5 seconds after `SIGTERM`, then 5 after `SIGKILL`),
+/// which also ends the start-up loads, and the saves of when named keys
+/// were last used get up to `grace`. Every wait has its limit, so the stop
+/// always goes on.
 pub(super) async fn stop_work(
     state: &crate::http::AppState,
     close: watch::Sender<bool>,

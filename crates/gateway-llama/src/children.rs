@@ -184,5 +184,6 @@ fn write(path: &Path, entries: &[Entry]) {
 mod tests;
 
 #[cfg(test)]
+#[cfg(any(windows, target_os = "linux"))]
 #[path = "children-identity-tests.rs"]
 mod identity_tests;

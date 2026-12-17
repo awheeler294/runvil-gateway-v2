@@ -7,7 +7,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gateway_conformance::TestHome;
 use gateway_conformance::http::{post, post_shutdown};
@@ -139,18 +139,28 @@ fn s1_14_s10_8_unloading_a_model_removes_its_entry() {
 /// A process the test starts, running for a minute unless ended: a
 /// stand-in for a model server.
 fn sleeper() -> Child {
-    Command::new(ping_program())
-        .args(["-n", "60", "127.0.0.1"])
+    let mut command = Command::new(sleeper_program());
+    if cfg!(windows) {
+        command.args(["-n", "60", "127.0.0.1"]);
+    } else {
+        command.arg("60");
+    }
+    command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
+        .stderr(Stdio::null())
         .spawn()
         .unwrap()
 }
 
-/// The sleeper's program.
-fn ping_program() -> PathBuf {
-    let root = std::env::var_os("SystemRoot").unwrap();
-    PathBuf::from(root).join("System32").join("PING.EXE")
+/// The sleeper's program: `PING.EXE` on Windows, `/bin/sleep` elsewhere.
+fn sleeper_program() -> PathBuf {
+    if cfg!(windows) {
+        let root = std::env::var_os("SystemRoot").unwrap();
+        PathBuf::from(root).join("System32").join("PING.EXE")
+    } else {
+        PathBuf::from("/bin/sleep")
+    }
 }
 
 /// A record entry for the process `pid`, started at `started`, running
@@ -177,11 +187,27 @@ fn still_running(mut child: Child) -> bool {
     running
 }
 
+/// Whether `child` ends within `limit`; it is ended either way.
+fn stops_within(mut child: Child, limit: Duration) -> bool {
+    let deadline = Instant::now() + limit;
+    loop {
+        if child.try_wait().unwrap().is_some() {
+            return true;
+        }
+        if Instant::now() >= deadline {
+            child.kill().unwrap();
+            child.wait().unwrap();
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 #[test]
 fn s1_15_s1_1_a_start_stops_only_provable_leftovers_of_gateways_no_longer_running() {
     // No local models at all: the leftovers are still looked at.
     let setup = setup("leftover_model_servers", &Control::default(), &[], "");
-    let ping = ping_program();
+    let sleep = sleeper_program();
     let (ours, recycled, unknown, stranger) = (sleeper(), sleeper(), sleeper(), sleeper());
     let (other_gateway, its_server) = (sleeper(), sleeper());
     let all = [
@@ -202,13 +228,13 @@ fn s1_15_s1_1_a_start_stops_only_provable_leftovers_of_gateways_no_longer_runnin
         "gateway_started": started[4],
         "pid": ids[5],
         "started": started[5],
-        "program": ping,
+        "program": sleep,
     });
     let record = json!({"model_servers": [
-        leftover(ids[0], started[0], &ping),
+        leftover(ids[0], started[0], &sleep),
         // Its process id given to another process.
-        leftover(ids[1], started[1] - 5, &ping),
-        leftover(ids[2], 0, &ping),
+        leftover(ids[1], started[1] - 5, &sleep),
+        leftover(ids[2], 0, &sleep),
         // Another program.
         leftover(ids[3], started[3], &setup.program),
         kept,
@@ -223,7 +249,7 @@ fn s1_15_s1_1_a_start_stops_only_provable_leftovers_of_gateways_no_longer_runnin
     wait_until("the record rewritten", || {
         (entries(&setup.home) == vec![kept.clone()]).then_some(())
     });
-    assert!(!still_running(ours));
+    assert!(stops_within(ours, Duration::from_secs(5)));
     assert!(still_running(recycled));
     assert!(still_running(unknown));
     assert!(still_running(stranger));

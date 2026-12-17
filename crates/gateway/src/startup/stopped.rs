@@ -5,10 +5,10 @@
 //! `Error - serving stopped`, a second disabled line right below it gives
 //! the reason in one short plain line ([`reason`], such as `Port 52011 is
 //! in use`, never a path or a key), Settings is greyed, and the full reason
-//! with its causes goes to the log. It stays until Quit, or Ctrl+C or the
-//! console closing, and then exits with a non-zero status ([`hold`]). A
-//! Gateway without a tray (`--no-tray`, `--print-url`) logs the reason and
-//! exits at once, non-zero.
+//! with its causes goes to the log. It stays until Quit, or Ctrl+C,
+//! `SIGTERM` on Unix or the console closing, and then exits with a non-zero
+//! status ([`hold`]). A Gateway without a tray (`--no-tray`, `--print-url`)
+//! logs the reason and exits at once, non-zero.
 //!
 //! While it stays it holds nothing a fresh Gateway needs: the
 //! stop's work stops its model servers and downloads, then [`let_go`]
@@ -21,10 +21,10 @@
 //! proposed decision; easy to drop). Then it looks at the lock every
 //! [`LOOK_EVERY`] ([`taken_elsewhere`]), letting go again at once, and as
 //! soon as another process holds it, it leaves the tray and exits by
-//! itself, non-zero, so at most one Gateway icon shows. Quit, Ctrl+C or the
-//! console closing end the stay at any point, the wait for the llama.cpp
-//! job included. The stay itself has no time limit; every wait in
-//! it has one.
+//! itself, non-zero, so at most one Gateway icon shows. Quit, Ctrl+C,
+//! `SIGTERM` on Unix or the console closing end the stay at any point, the
+//! wait for the llama.cpp job included. The stay itself has no time limit;
+//! every wait in it has one.
 
 use crate::llama::manage::Job;
 use crate::llama::manage::JobState;
@@ -65,7 +65,7 @@ pub(in crate::startup) fn reason(error: &StartError) -> String {
 /// How the stay in the tray ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::startup) enum Ended {
-    /// Quit, Ctrl+C or the console closing.
+    /// Quit, Ctrl+C, `SIGTERM` on Unix or the console closing.
     Asked,
     /// Another Gateway took the instance lock.
     AnotherGateway,
@@ -83,9 +83,9 @@ pub(in crate::startup) const LLAMA_JOB_WAIT: Duration = Duration::from_mins(10);
 /// Serving stopped on `error` with `tray` shown: logs the full reason,
 /// shows the status line and the reason line (and greys Settings), runs
 /// the stop's `work`, then `let_go` (D-135, [`let_go`]), then stays until
-/// `asked` ends, which is the owner choosing Quit, or Ctrl+C or the console
-/// closing, or until `taken` ends, which is another Gateway taking the
-/// instance lock ([`taken_elsewhere`]). `asked` also ends the wait for
+/// `asked` ends, which is the owner choosing Quit, or Ctrl+C, `SIGTERM` on
+/// Unix or the console closing, or until `taken` ends, which is another
+/// Gateway taking the instance lock ([`taken_elsewhere`]). `asked` also ends the wait for
 /// `let_go`. No time limit ends the stay, but an icon whose thread has
 /// ended (it could not be shown, so no Quit can come) ends it at once.
 pub(in crate::startup) async fn hold(
@@ -210,7 +210,8 @@ pub(in crate::startup) async fn taken_elsewhere(path: &Path, every: Duration) {
 
 /// S-1.1 step 5's listener could not be bound (`error`): with the tray, as
 /// `launch` asks, it is shown with the error and the Gateway stays in it
-/// ([`hold`]); the tray, once shown, is put in `shown`, for the exit to
+/// ([`hold`]) until Quit, Ctrl+C, `SIGTERM` on Unix or the console closing;
+/// the tray, once shown, is put in `shown`, for the exit to
 /// remove; the instance lock in `lock` is let go meanwhile ([`let_go`]).
 /// Without one, nothing waits. Either way `error` is given back, so the
 /// process exits with a non-zero status. Nothing was served, so there is
@@ -220,7 +221,11 @@ pub(super) async fn bind_failed(
     launch: Launch,
     places: &Places,
     registry: Arc<dyn Registry>,
-    (shown, lock): (&mut Option<Tray>, &mut Option<InstanceGuard>),
+    (shown, lock, signals): (
+        &mut Option<Tray>,
+        &mut Option<InstanceGuard>,
+        &mut crate::startup::stop::Signals,
+    ),
 ) -> Result<(), StartError> {
     if !tray::shows_tray(launch) {
         return Err(error);
@@ -231,7 +236,7 @@ pub(super) async fn bind_failed(
     if let Some(tray) = tray::show(launch, &feed, gateway) {
         let gone = let_go(places, lock, None);
         let another = taken_elsewhere(&places.instance_lock, LOOK_EVERY);
-        let asked = crate::startup::stop_asked(&stop);
+        let asked = crate::startup::stop_asked(&stop, signals);
         hold(&tray, &error, (async {}, gone), (asked, another)).await;
         *shown = Some(tray);
     }

@@ -21,18 +21,18 @@ S-1.1  partly built: a request that would start a model server waiting for step 
 S-1.2  partly built: local sources that are a link
 S-1.3  partly built: loading it again later (no load route yet, S-10)
 S-1.7  partly built: the projector (`--mmproj`, S-14); the load options of S-11.10's and S-11.12's branches for a model wholly on a card of its own, and those of sections 6, 12, 14 and 15
-S-1.11  partly built: the resident memory on Linux and macOS (read on Windows only)
+S-1.11  partly built: the resident memory on macOS (read on Windows and Linux only)
 S-1.13  partly built: sending a request once more when it could not connect at all is built but has no test (no fake model server refuses connections while alive)
-S-1.14  partly built: Linux and macOS (start times are not read there yet, so they are recorded as 0)
-S-1.15  partly built: Linux and macOS (with start times unknown, no leftover is ever stopped there)
-S-1.16  partly built: Linux and macOS (nothing removed there yet)
+S-1.14  partly built: macOS (start times are not read there yet, so they are recorded as 0)
+S-1.15  partly built: macOS (with start times unknown, no leftover is ever stopped there)
+S-1.16  partly built: macOS: untested, and zombie owners still count as running under kill(pid, 0)
 S-1.17  partly built: the other routes that use a model (chat, `/tokenize`, `/detokenize`, `/props` and `POST /models/load` are built)
 S-1.18  partly built: the `failed` state and its error on the Settings page
 S-1.19  partly built: the load's abandoning by a request that gave up on it while another still waits; an abandoned load resetting the numbers is built
 S-1.20  partly built: the warning when one does not exit within 5 seconds is built but has no test
-S-1.21
-S-1.23
-S-1.24  partly built: the `gateway_stopping` error event for a stream still open after 10 seconds (S-8.7); stopping model servers on Linux and macOS (S-1.21)
+S-1.21  partly built: macOS (SIGTERM then SIGKILL is untested there)
+S-1.23  partly built: macOS (tested on Linux only; leftover clean-up there waits on S-1.15)
+S-1.24  partly built: the `gateway_stopping` error event for a stream still open after 10 seconds (S-8.7); stopping model servers on macOS is untested (S-1.21)
 S-2.4  partly built: the checks when an edit is applied (S-2.9); the path checks of S-2.18 and S-2.19 for the paths still listed there; S-12's other card checks
 S-2.6  partly built: `server.lan_access`'s `addresses` (S-2.28), entries for local models' settings other than `env`
 S-2.7  partly built: the page's new entry for a model found on disk (S-20.30) comes with the page
@@ -165,7 +165,7 @@ S-10.8  partly built: with `force`, cut-off replies get S-8.7's `model_unloaded`
 S-10.10  partly built: only chat requests are counted; in a line or holding a slot (S-8.11, S-8.12), the routes that take no slot, embeddings and several answers come with those
 S-10.12  partly built: steps 3 to 6, `allow_partial_fit` and the graphics card's part, which need S-12's estimate (feature 13)
 S-10.21  partly built: the size of the conversation memory is worked out from the model file's header alone (layers, cache width, context, memory formats), not by S-12's estimate, which comes with feature 13
-S-10.22  partly built: the resident memory on Linux and macOS (S-1.11); an abandoned load resetting the numbers (S-1.19)
+S-10.22  partly built: the resident memory on macOS (S-1.11); an abandoned load resetting the numbers (S-1.19)
 S-10.24  partly built: `vram_gb` is 0 until memory is planned (S-12, feature 13); the Settings page's fields
 S-10.25  partly built: `recommended_sampling` (S-6.11) and `max_context` and the load report's fields of sections 12 to 15 are null (feature 13 and later); `slots`, `running` and `waiting` count no waiting line until S-8.11 to S-8.13
 S-10.28  partly built: the refusals of cards, `co_residency` and engines (S-12, S-10.12, S-22.14)

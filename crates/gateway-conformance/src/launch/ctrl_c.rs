@@ -48,8 +48,24 @@ impl RunningGateway {
     /// When the Gateway was not started through the helper, or the helper
     /// cannot be told.
     pub fn ctrl_c(&mut self) -> Result<(), HarnessError> {
+        self.request(b"ctrl-c\n", "ask to send Ctrl+C through")
+    }
+
+    /// Asks the `ctrl-c` helper to send this Gateway `SIGTERM` (Unix only).
+    ///
+    /// # Errors
+    ///
+    /// When the Gateway was not started through the helper, or the helper
+    /// cannot be told.
+    #[cfg(unix)]
+    pub fn sigterm(&mut self) -> Result<(), HarnessError> {
+        self.request(b"sigterm\n", "ask to send SIGTERM through")
+    }
+
+    /// Sends one request line to the `ctrl-c` helper.
+    fn request(&mut self, line: &[u8], action: &'static str) -> Result<(), HarnessError> {
         let io = |source| HarnessError::Io {
-            action: "ask to send Ctrl+C through",
+            action,
             path: "the ctrl-c helper".into(),
             source,
         };
@@ -60,7 +76,7 @@ impl RunningGateway {
             ))
         })?;
         stdin
-            .write_all(b"ctrl-c\n")
+            .write_all(line)
             .and_then(|()| stdin.flush())
             .map_err(io)
     }

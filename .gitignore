@@ -8,3 +8,4 @@
 # renamed CHROME-ALARM-<date>.txt.
 /web/CHROME-ALARM*.txt
 /web/CHROME-RUN-UNCHECKED.txt
+.claude

@@ -76,6 +76,8 @@ aws-lc-rs = { version = "1.19.0", default-features = false, features = ["aws-lc-
 hyper-util = { version = "0.1.21", default-features = false, features = ["tokio", "server", "service", "http1"] }
 # MIT OR Apache-2.0. Base64 encoding/decoding for proxy auth, embeddings, and audio payloads.
 base64 = { version = "0.23.1", default-features = false, features = ["alloc"] }
+# MIT OR Apache-2.0. POSIX process control (signals, process groups, parent-death signal, and process identity) on Unix.
+libc = "0.2.191"
 # MIT OR Apache-2.0. Win32 bindings for Job Objects, owner-only DACLs, process/GPU/disk inspection, and tray window subclassing.
 windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_ProcessStatus", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 # MIT OR Apache-2.0. Windows system tray icon and menu (`muda`).

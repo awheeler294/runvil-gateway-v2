@@ -72,11 +72,48 @@ fn s9_2_s6_21_the_context_and_template_are_read_from_props() {
     assert_eq!(read_props(b"{}"), (None, None));
 }
 
-#[cfg(windows)]
+/// A command that runs for `seconds` without output: `ping` on Windows,
+/// `sleep` elsewhere.
+fn sleeper(seconds: u32) -> std::process::Command {
+    let mut command = if cfg!(windows) {
+        let mut command = std::process::Command::new("ping");
+        command.args(["-n", &seconds.to_string(), "127.0.0.1"]);
+        command
+    } else {
+        let mut command = std::process::Command::new("sleep");
+        command.arg(seconds.to_string());
+        command
+    };
+    command
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    command
+}
+
+/// A command that exits at once with `code`: `cmd /c exit` on Windows,
+/// `sh -c exit` elsewhere.
+fn exit_with(code: i32) -> std::process::Command {
+    let mut command = if cfg!(windows) {
+        let mut command = std::process::Command::new("cmd");
+        command.args(["/c", &format!("exit {code}")]);
+        command
+    } else {
+        let mut command = std::process::Command::new("sh");
+        command.args(["-c", &format!("exit {code}")]);
+        command
+    };
+    command
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    command
+}
+
 #[test]
 fn s1_20_a_model_server_let_go_of_without_stopping_is_ended() {
     use std::io::Read as _;
-    use std::process::{Command, Stdio};
+    use std::process::Stdio;
     use std::sync::Mutex;
     use std::time::Duration;
 
@@ -84,13 +121,7 @@ fn s1_20_a_model_server_let_go_of_without_stopping_is_ended() {
     use super::Stopping;
     use crate::output::Output;
 
-    let mut child = Command::new("ping")
-        .args(["-n", "60", "127.0.0.1"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
+    let mut child = sleeper(60).stdout(Stdio::piped()).spawn().unwrap();
     let mut stdout = child.stdout.take().unwrap();
     let server = Server {
         name: "m".to_owned(),
@@ -113,7 +144,6 @@ fn s1_20_a_model_server_let_go_of_without_stopping_is_ended() {
 }
 
 /// A [`super::Server`] named `m` for `child`.
-#[cfg(windows)]
 fn server_of(child: std::process::Child) -> super::Server {
     super::Server {
         name: "m".to_owned(),
@@ -127,9 +157,7 @@ fn server_of(child: std::process::Child) -> super::Server {
 }
 
 #[test]
-#[cfg(windows)]
 fn s1_20_s1_24_a_second_stop_waits_for_the_stop_under_way_to_end() {
-    use std::process::{Command, Stdio};
     use std::sync::{Arc, mpsc};
     use std::time::Duration;
 
@@ -142,12 +170,7 @@ fn s1_20_s1_24_a_second_stop_waits_for_the_stop_under_way_to_end() {
     // too.
     let scratch = Scratch::new("server-second-stop");
     let record = Record::in_folder(scratch.path());
-    let child = Command::new("ping")
-        .args(["-n", "60", "127.0.0.1"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .spawn()
-        .unwrap();
+    let child = sleeper(60).spawn().unwrap();
     let entry = Entry::of(&child, Path::new("ping"));
     record.add(&entry);
     let gate = Arc::new(Gate::default());
@@ -205,11 +228,9 @@ fn s1_20_a_second_stop_waits_no_longer_than_its_limit() {
 }
 
 /// What the log got, shared with the subscriber that writes it.
-#[cfg(windows)]
 #[derive(Clone, Default)]
 struct Logs(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
 
-#[cfg(windows)]
 impl std::io::Write for Logs {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
         self.0.lock().unwrap().extend_from_slice(bytes);
@@ -221,18 +242,14 @@ impl std::io::Write for Logs {
     }
 }
 
-#[cfg(windows)]
 impl Logs {
     fn text(&self) -> String {
         String::from_utf8_lossy(&self.0.lock().unwrap()).into_owned()
     }
 }
 
-#[cfg(windows)]
 #[test]
 fn s1_20_stopping_one_that_already_exited_or_stopping_twice_does_nothing_more() {
-    use std::process::{Command, Stdio};
-
     let logs = Logs::default();
     let writer = logs.clone();
     let subscriber = tracing_subscriber::fmt()
@@ -241,13 +258,7 @@ fn s1_20_stopping_one_that_already_exited_or_stopping_twice_does_nothing_more() 
         .finish();
     let _default = tracing::subscriber::set_default(subscriber);
     // One that already exited is left alone: not reported as stopped.
-    let mut child = Command::new("cmd")
-        .args(["/c", "exit 0"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
+    let mut child = exit_with(0).spawn().unwrap();
     child.wait().unwrap();
     let server = server_of(child);
     server.stop();
@@ -258,13 +269,7 @@ fn s1_20_stopping_one_that_already_exited_or_stopping_twice_does_nothing_more() 
         logs.text()
     );
     // A second stop does nothing: it is reported stopped once.
-    let child = Command::new("ping")
-        .args(["-n", "60", "127.0.0.1"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
+    let child = sleeper(60).spawn().unwrap();
     let server = server_of(child);
     server.stop();
     assert!(server.exited().is_some());
@@ -344,23 +349,14 @@ fn s10_23_s10_22_s1_11_memory_loaded_shows_as_the_bytes_and_the_percent_below_th
 }
 
 #[test]
-#[cfg(windows)]
 fn s1_14_s1_20_a_stopped_or_let_go_model_server_leaves_the_record() {
     use crate::children::{Entry, Record};
     use crate::scratch::Scratch;
-    use std::process::{Command, Stdio};
 
     let scratch = Scratch::new("server-record");
     let record = Record::in_folder(scratch.path());
     let program = Path::new("ping");
-    let start = || {
-        Command::new("ping")
-            .args(["-n", "60", "127.0.0.1"])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .spawn()
-            .unwrap()
-    };
+    let start = || sleeper(60).spawn().unwrap();
     let (first, second) = (start(), start());
     let (first_entry, second_entry) = (Entry::of(&first, program), Entry::of(&second, program));
     record.add(&first_entry);
@@ -376,20 +372,58 @@ fn s1_14_s1_20_a_stopped_or_let_go_model_server_leaves_the_record() {
 }
 
 #[test]
-#[cfg(windows)]
+fn s1_14_s1_20_drop_removes_the_template_and_only_forgets_an_exited_child() {
+    use crate::children::{Entry, Record};
+    use crate::scratch::Scratch;
+
+    let scratch = Scratch::new("server-drop-record");
+    let record = Record::in_folder(scratch.path());
+    let template = scratch.join("override-m-62c66a7a.jinja");
+    let child = sleeper(60).spawn().unwrap();
+    let entry = Entry::of(&child, Path::new("sleep"));
+    record.add(&entry);
+    let mut server =
+        super::Server::for_tests_with_template("m", child, &template, "{{ messages }}");
+    server.recorded = Some((record.clone(), entry));
+    assert!(template.exists());
+    drop(server);
+    assert!(!template.exists(), "Drop should remove the template file");
+    assert_eq!(
+        record.entries(),
+        Vec::new(),
+        "Drop should forget an exited child's entry"
+    );
+
+    // A stop that could not confirm exit leaves the entry for the next start.
+    let template = scratch.join("override-m-1684f02a.jinja");
+    let child = sleeper(60).spawn().unwrap();
+    let entry = Entry::of(&child, Path::new("sleep"));
+    record.add(&entry);
+    let mut server =
+        super::Server::for_tests_with_template("m", child, &template, "{{ messages }}");
+    server.recorded = Some((record.clone(), entry.clone()));
+    assert!(template.exists());
+    server.release(|_| false);
+    assert!(
+        !template.exists(),
+        "releasing should remove the template file"
+    );
+    assert_eq!(
+        record.entries(),
+        vec![entry],
+        "an unconfirmed exit must keep its entry"
+    );
+    server.stop();
+}
+
+#[test]
 fn s1_14_s1_20_a_model_server_that_did_not_exit_keeps_its_entry_for_the_next_start() {
     use crate::children::{Entry, Record};
     use crate::scratch::Scratch;
-    use std::process::{Command, Stdio};
 
     let scratch = Scratch::new("server-record-stuck");
     let record = Record::in_folder(scratch.path());
-    let child = Command::new("ping")
-        .args(["-n", "60", "127.0.0.1"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .spawn()
-        .unwrap();
+    let child = sleeper(60).spawn().unwrap();
     let entry = Entry::of(&child, Path::new("ping"));
     record.add(&entry);
     let mut server = server_of(child);

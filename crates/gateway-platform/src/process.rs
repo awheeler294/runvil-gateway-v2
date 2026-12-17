@@ -20,6 +20,19 @@
 //! Gateway ([`start_detached`], [`open_url_detached`], C-3.9); model servers
 //! never ask.
 //!
+//! On Linux every model server started through [`spawn_tied`] sets a
+//! parent-death signal (`SIGKILL`) in the child before `exec` (from an
+//! immortal spawner thread), so the kernel ends it whenever the Gateway dies,
+//! however it dies (`S-1.23`); macOS has no parent-death kernel setting and
+//! relies on the next start's leftover cleanup (`S-1.15`). On Unix
+//! [`spawn_tree`] puts the child in its own process group so [`Tree::end`]
+//! stops everything it started, and [`stop_child`] sends `SIGTERM` and waits
+//! `grace`, then `SIGKILL` and waits `grace` again ([`stop_child_budget`]). On
+//! Linux process identity and start times come from `/proc`
+//! ([`RunningProcess`], [`child_started_secs`]), resident memory from
+//! `/proc/<pid>/status` ([`child_resident_bytes`]), and "is it running" from
+//! `/proc/<pid>/stat` ([`is_pid_running`]).
+//!
 //! Programs that must outlive the Gateway (Workshop from the tray, C-3.9;
 //! the browser that opens the Settings page, C-3.5, C-3.6, C-8.3; the file
 //! manager, S-19.32) are started as Workshop starts the Gateway:
@@ -43,6 +56,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -57,10 +71,8 @@ const RETRIES: u32 = 8;
 /// The pause between those tries: 8 of them make about 6 seconds.
 const RETRY_PAUSE: Duration = Duration::from_millis(750);
 
-/// Starts `command` with no console window, suspended, places it
-/// in the Gateway's job object and only then lets it run. When it
-/// cannot be placed, a warning is logged and it runs on; when it
-/// cannot be resumed, it is ended by its handle and the start fails.
+/// Starts `command` tied to the Gateway's lifetime (Windows job object; Linux
+/// `PR_SET_PDEATHSIG`). Do not reuse `command` if this returns an error.
 ///
 /// # Errors
 /// Returns [`PlatformError::SpawnStart`] if spawning fails, or
@@ -83,7 +95,11 @@ pub(crate) fn spawn_with<E: std::fmt::Display>(
         use windows_sys::Win32::System::Threading::{CREATE_NO_WINDOW, CREATE_SUSPENDED};
         command.creation_flags(CREATE_NO_WINDOW | CREATE_SUSPENDED);
     }
-    let child = command.spawn().map_err(PlatformError::SpawnStart)?;
+    #[cfg(unix)]
+    {
+        linux::prepare_tied(command);
+    }
+    let child = spawn_command(command, false).map_err(PlatformError::SpawnStart)?;
     let ended = |mut child: Child, error: PlatformError| {
         let _ = child.kill();
         let _ = child.wait();
@@ -98,16 +114,23 @@ pub(crate) fn spawn_with<E: std::fmt::Display>(
     Ok(child)
 }
 
-/// A job object of its own for one short-lived program and every process
-/// it starts, set to end them all when it closes: dropping it, or
-/// [`Tree::end`], stops the whole tree, not only the program (a `.cmd`
-/// file's `cmd.exe` and the `node` or `python` it started). Elsewhere it
-/// holds nothing.
+/// A job object (Windows) or process group (Unix) of its own for one
+/// short-lived program and every process it starts, set to end them all
+/// when it closes: dropping it, or [`Tree::end`], stops the whole tree, not
+/// only the program (a `.cmd` file's `cmd.exe` and the `node` or `python` it
+/// started). Elsewhere it holds nothing.
 #[derive(Debug)]
 pub struct Tree {
     /// The job's handle, as its address.
     #[cfg(windows)]
     job: usize,
+    /// The process group guard, verifying the unreaped group leader (and its
+    /// `/proc` start ticks on Linux) before signalling.
+    #[cfg(unix)]
+    guard: linux::TreeGuard,
+    /// Set once [`Tree::try_wait`] has reaped the leader, so later polls
+    /// return the cached status instead of querying its reusable numeric pid.
+    reaped: AtomicBool,
 }
 
 impl Tree {
@@ -115,6 +138,35 @@ impl Tree {
     pub fn end(&self) {
         #[cfg(windows)]
         windows::end_tree(self.job);
+        #[cfg(unix)]
+        self.guard.end();
+    }
+
+    /// Polls `child` (the tree's leader) for exit without reaping it before
+    /// [`Tree::end`] has terminated any remaining descendants in its group;
+    /// repeated calls after reaping through [`Tree::try_wait`] return the
+    /// cached [`ExitStatus`]. Callers using [`Tree::try_wait`] should reap the
+    /// leader through it rather than calling [`Child::try_wait`] directly.
+    ///
+    /// # Errors
+    /// Returns any underlying [`Child::try_wait`] error.
+    pub fn try_wait(&self, child: &mut Child) -> io::Result<Option<ExitStatus>> {
+        if self.reaped.load(Ordering::Acquire) {
+            return child.try_wait();
+        }
+        #[cfg(unix)]
+        match linux::unreaped_state(child.id()) {
+            linux::UnreapedState::Running => return Ok(None),
+            linux::UnreapedState::Exited => self.end(),
+            linux::UnreapedState::ReapedOrUnknown => {}
+        }
+        let status = child.try_wait()?;
+        if status.is_some() {
+            self.reaped.store(true, Ordering::Release);
+            #[cfg(not(unix))]
+            self.end();
+        }
+        Ok(status)
     }
 }
 
@@ -122,13 +174,15 @@ impl Drop for Tree {
     fn drop(&mut self) {
         #[cfg(windows)]
         windows::close_tree(self.job);
+        #[cfg(unix)]
+        self.guard.end();
     }
 }
 
 /// Starts `command` as `spawn_with` does, placed in a new [`Tree`] before
 /// it runs, so every process it starts is in the tree too. When the tree
 /// cannot be made or the program placed in it, it is ended and the start
-/// fails.
+/// fails. Do not reuse `command` if this returns an error.
 ///
 /// # Errors
 /// Returns `Spawn*` [`PlatformError`] variants on failure.
@@ -139,7 +193,10 @@ pub fn spawn_tree(command: &mut Command) -> Result<(Child, Tree), PlatformError>
         use windows_sys::Win32::System::Threading::{CREATE_NO_WINDOW, CREATE_SUSPENDED};
         join();
         let job = windows::new_tree().map_err(PlatformError::SpawnJob)?;
-        let tree = Tree { job };
+        let tree = Tree {
+            job,
+            reaped: AtomicBool::new(false),
+        };
         command.creation_flags(CREATE_NO_WINDOW | CREATE_SUSPENDED);
         let mut child = command.spawn().map_err(PlatformError::SpawnStart)?;
         // Placed while still suspended, so nothing it starts is outside.
@@ -153,9 +210,44 @@ pub fn spawn_tree(command: &mut Command) -> Result<(Child, Tree), PlatformError>
         }
         Ok((child, tree))
     }
-    #[cfg(not(windows))]
+    #[cfg(unix)]
     {
-        Ok((spawn_with(command, |_| Ok::<(), io::Error>(()))?, Tree {}))
+        use std::os::unix::process::CommandExt as _;
+        command.process_group(0);
+        linux::prepare_tied(command);
+        let child = spawn_command(command, true).map_err(PlatformError::SpawnStart)?;
+        let guard = linux::TreeGuard::adopt(child.id());
+        Ok((
+            child,
+            Tree {
+                guard,
+                reaped: AtomicBool::new(false),
+            },
+        ))
+    }
+    #[cfg(not(any(windows, unix)))]
+    {
+        Ok((
+            spawn_with(command, |_| Ok::<(), io::Error>(()))?,
+            Tree {
+                reaped: AtomicBool::new(false),
+            },
+        ))
+    }
+}
+
+/// Spawns `command`: on Linux through the immortal spawner thread so its
+/// parent-death signal is tied to a thread that lives as long as the
+/// Gateway; elsewhere directly.
+fn spawn_command(command: &mut Command, kill_group: bool) -> io::Result<Child> {
+    #[cfg(target_os = "linux")]
+    {
+        linux::spawn_via_immortal(command, kill_group)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = kill_group;
+        command.spawn()
     }
 }
 
@@ -359,7 +451,11 @@ pub(crate) fn run_stopping(
     // wait for it to end and the wait for its output.
     let mut deadline = None;
     let outcome = loop {
-        match child.try_wait() {
+        let polled = match tree.as_ref() {
+            Some(tree) => tree.try_wait(&mut child),
+            None => child.try_wait(),
+        };
+        match polled {
             Ok(Some(status)) => break WaitOutcome::Exited(status),
             Ok(None) if started.elapsed() >= bounds.limit => {
                 let until = Instant::now() + bounds.grace;
@@ -418,6 +514,45 @@ pub(crate) fn wait_within(child: &mut Child, within: Duration) -> Option<ExitSta
             Ok(None) if Instant::now() < deadline => thread::sleep(POLL),
             Ok(None) | Err(_) => return None,
         }
+    }
+}
+
+/// How long [`stop_child`] may take with `grace`: on Unix `SIGTERM` and then
+/// `SIGKILL` each get `grace`, so twice it; on Windows the child is ended
+/// at once and waited for up to `grace`.
+#[must_use]
+pub const fn stop_child_budget(grace: Duration) -> Duration {
+    #[cfg(unix)]
+    {
+        grace.saturating_mul(2)
+    }
+    #[cfg(not(unix))]
+    {
+        grace
+    }
+}
+
+/// Stops `child` and waits up to `grace` for it to exit, returning whether
+/// it exited.
+///
+/// On Unix the child is sent `SIGTERM` and given `grace` to exit; if it is
+/// still running, `SIGKILL` is sent and it gets `grace` more
+/// ([`stop_child_budget`]). On Windows it is ended at once and waited for up
+/// to `grace`. A child that has already exited is left alone.
+pub fn stop_child(child: &mut Child, grace: Duration) -> bool {
+    match child.try_wait() {
+        Ok(Some(_)) => return true,
+        Ok(None) => {}
+        Err(_) => return false,
+    }
+    #[cfg(unix)]
+    {
+        linux::stop_child(child, grace)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = child.kill();
+        wait_within(child, grace).is_some()
     }
 }
 
@@ -692,25 +827,32 @@ pub fn same_env_var(one: &str, other: &str) -> bool {
 }
 
 /// Returns `(pid, started_epoch_secs)` for the current process (`0` when OS
-/// start time is unavailable).
+/// start time is unavailable). On Linux the start time comes from
+/// `/proc/<pid>/stat` and `/proc/stat`.
 #[must_use]
 pub fn own_process_identity() -> (u32, u64) {
     #[cfg(windows)]
     let started = windows::own_started();
-    #[cfg(not(windows))]
+    #[cfg(unix)]
+    let started = linux::own_started();
+    #[cfg(not(any(windows, unix)))]
     let started = 0;
     (std::process::id(), started)
 }
 
-/// Returns the Unix-epoch start timestamp in seconds for `child` (`0` on
-/// non-Windows platforms or when unavailable).
+/// Returns the Unix-epoch start timestamp in seconds for `child` (`0` when
+/// unavailable). Read from `/proc/<pid>/stat` on Linux.
 #[must_use]
 pub fn child_started_secs(child: &Child) -> u64 {
     #[cfg(windows)]
     {
         windows::child_started(child)
     }
-    #[cfg(not(windows))]
+    #[cfg(unix)]
+    {
+        linux::child_started(child)
+    }
+    #[cfg(not(any(windows, unix)))]
     {
         let _ = child;
         0
@@ -718,28 +860,38 @@ pub fn child_started_secs(child: &Child) -> u64 {
 }
 
 /// Returns the resident working-set memory of `child` in bytes, when readable.
+/// Read from `/proc/<pid>/status` (with `/proc/<pid>/statm` fallback) on Linux.
 #[must_use]
 pub fn child_resident_bytes(child: &Child) -> Option<u64> {
     #[cfg(windows)]
     {
         windows::child_resident(child)
     }
-    #[cfg(not(windows))]
+    #[cfg(unix)]
+    {
+        linux::child_resident(child)
+    }
+    #[cfg(not(any(windows, unix)))]
     {
         let _ = child;
         None
     }
 }
 
-/// Whether a process with `pid` is currently running (`true` conservatively on
-/// platforms without handle-based inspection or on `ERROR_ACCESS_DENIED`).
+/// Whether a process with `pid` is currently running (a zombie counts as not
+/// running on Linux; falls back to `kill(pid, 0)` when `/proc` is unreadable,
+/// and conservatively `true` on platforms without inspection).
 #[must_use]
 pub fn is_pid_running(pid: u32) -> bool {
     #[cfg(windows)]
     {
         windows::is_pid_running(pid)
     }
-    #[cfg(not(windows))]
+    #[cfg(unix)]
+    {
+        linux::is_pid_running(pid)
+    }
+    #[cfg(not(any(windows, unix)))]
     {
         let _ = pid;
         true
@@ -747,11 +899,23 @@ pub fn is_pid_running(pid: u32) -> bool {
 }
 
 /// Open OS handle to a running process for identity-checked leftover cleanup.
-/// All fields are private and the underlying OS handle closes on drop.
+/// All fields are private and the underlying OS handle (a pidfd on Linux)
+/// closes on drop.
 #[derive(Debug)]
 pub struct RunningProcess {
     #[cfg(windows)]
     raw: usize,
+    #[cfg(target_os = "linux")]
+    pid: u32,
+    #[cfg(target_os = "linux")]
+    pidfd: i32,
+    #[cfg(target_os = "linux")]
+    start_ticks: u64,
+    #[cfg(target_os = "linux")]
+    started_secs: u64,
+    #[cfg(target_os = "linux")]
+    can_end: bool,
+    #[cfg(not(any(windows, target_os = "linux")))]
     _private: (),
 }
 
@@ -762,9 +926,19 @@ impl RunningProcess {
     pub fn open(pid: u32, to_end: bool) -> Option<Self> {
         #[cfg(windows)]
         {
-            windows::open_running(pid, to_end).map(|raw| Self { raw, _private: () })
+            windows::open_running(pid, to_end).map(|raw| Self { raw })
         }
-        #[cfg(not(windows))]
+        #[cfg(target_os = "linux")]
+        {
+            linux::open_running(pid).map(|handle| Self {
+                pid: handle.pid,
+                pidfd: handle.pidfd,
+                start_ticks: handle.start_ticks,
+                started_secs: handle.started,
+                can_end: to_end,
+            })
+        }
+        #[cfg(not(any(windows, target_os = "linux")))]
         {
             let _ = (pid, to_end);
             None
@@ -778,8 +952,13 @@ impl RunningProcess {
         {
             windows::handle_started(self.raw)
         }
-        #[cfg(not(windows))]
+        #[cfg(target_os = "linux")]
         {
+            self.started_secs
+        }
+        #[cfg(not(any(windows, target_os = "linux")))]
+        {
+            let _ = self;
             0
         }
     }
@@ -791,8 +970,13 @@ impl RunningProcess {
         {
             windows::handle_program(self.raw)
         }
-        #[cfg(not(windows))]
+        #[cfg(target_os = "linux")]
         {
+            linux::program(self.pid, self.start_ticks)
+        }
+        #[cfg(not(any(windows, target_os = "linux")))]
+        {
+            let _ = self;
             None
         }
     }
@@ -804,16 +988,28 @@ impl RunningProcess {
         {
             windows::handle_exited(self.raw)
         }
-        #[cfg(not(windows))]
+        #[cfg(target_os = "linux")]
         {
+            linux::has_exited(self.pid, self.start_ticks, self.pidfd)
+        }
+        #[cfg(not(any(windows, target_os = "linux")))]
+        {
+            let _ = self;
             true
         }
     }
 
-    /// Terminates the process through its held OS handle.
+    /// Terminates the process through its held OS handle (a pidfd on Linux)
+    /// when opened with `to_end = true`.
     pub fn end(&self) {
         #[cfg(windows)]
         windows::handle_end(self.raw);
+        #[cfg(target_os = "linux")]
+        if self.can_end {
+            linux::end_pidfd(self.pidfd);
+        }
+        #[cfg(not(any(windows, target_os = "linux")))]
+        let _ = self;
     }
 
     /// Polls until the process exits or `deadline` passes.
@@ -831,10 +1027,14 @@ impl RunningProcess {
     }
 }
 
-#[cfg(windows)]
 impl Drop for RunningProcess {
     fn drop(&mut self) {
+        #[cfg(windows)]
         windows::handle_close(self.raw);
+        #[cfg(target_os = "linux")]
+        linux::close_pidfd(self.pidfd);
+        #[cfg(not(any(windows, target_os = "linux")))]
+        let _ = self;
     }
 }
 
@@ -855,14 +1055,17 @@ pub fn windows_explorer_path() -> Result<PathBuf, PlatformError> {
     }
 }
 
+#[cfg(unix)]
+mod linux;
+
+mod procfs;
+
 #[cfg(windows)]
-#[path = "process_windows.rs"]
 mod windows;
 
 // Separate attributes so clippy's `allow-unwrap-in-tests` recognises the
 // module as a test module (it does not look inside `all(test, ...)`).
 #[cfg(test)]
-#[cfg(windows)]
 #[path = "process-job-tests.rs"]
 mod job_tests;
 

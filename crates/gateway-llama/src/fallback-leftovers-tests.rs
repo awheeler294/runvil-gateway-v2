@@ -71,12 +71,17 @@ fn s1_16_a_partly_removed_copy_keeps_its_owner_file_for_the_next_start() {
 }
 
 #[test]
-#[cfg(windows)]
 fn s1_16_a_process_that_ended_is_not_running() {
-    let mut ended = std::process::Command::new("cmd")
-        .args(["/c", "exit"])
-        .spawn()
-        .unwrap();
+    let mut command = if cfg!(windows) {
+        let mut command = std::process::Command::new("cmd");
+        command.args(["/c", "exit"]);
+        command
+    } else {
+        let mut command = std::process::Command::new("sh");
+        command.args(["-c", "exit 0"]);
+        command
+    };
+    let mut ended = command.spawn().unwrap();
     let pid = ended.id();
     ended.wait().unwrap();
     assert!(!gateway_platform::is_pid_running(pid));

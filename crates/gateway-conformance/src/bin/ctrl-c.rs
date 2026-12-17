@@ -1,7 +1,8 @@
 //! A helper for the tests of the clean stop:
 //! `ctrl-c <program> [arguments]` starts the program (a test's Gateway) and
 //! sends it Ctrl+C, as a person pressing Ctrl+C in its console would, when
-//! the line `ctrl-c` arrives on standard input. Once the program has
+//! the line `ctrl-c` arrives on standard input, or sends `SIGTERM` on Unix
+//! when the line `sigterm` arrives. Once the program has
 //! started, it writes `ctrl-c: started process <id>` on standard error, the
 //! program's own output going to the same streams. It exits with the
 //! program's exit status (1 when there is none to give); 2 for a wrong
@@ -30,6 +31,15 @@ use std::time::Duration;
 /// The start of the standard-error line naming the program's process id,
 /// written once it has started (the harness reads it).
 const STARTED: &str = "ctrl-c: started process ";
+
+/// Which stop signal the helper is asked to send.
+#[derive(Debug, Clone, Copy)]
+enum Request {
+    /// A console Ctrl+C on Windows, `SIGINT` elsewhere.
+    CtrlC,
+    /// `SIGTERM` on Unix.
+    Terminate,
+}
 
 /// Program entry point.
 fn main() -> ExitCode {
@@ -69,7 +79,12 @@ fn main() -> ExitCode {
         }
         match asked.try_recv() {
             Ok(line) if line.trim() == "ctrl-c" => {
-                if let Err(error) = platform::send(child.id()) {
+                if let Err(error) = platform::send(child.id(), Request::CtrlC) {
+                    return stop(&mut child, &error);
+                }
+            }
+            Ok(line) if line.trim() == "sigterm" => {
+                if let Err(error) = platform::send(child.id(), Request::Terminate) {
                     return stop(&mut child, &error);
                 }
             }
@@ -129,7 +144,10 @@ mod platform {
 
     /// Sends Ctrl+C to this process's own group once only this process and
     /// `child` share its console.
-    pub(super) fn send(child: u32) -> Result<(), String> {
+    pub(super) fn send(child: u32, request: super::Request) -> Result<(), String> {
+        if matches!(request, super::Request::Terminate) {
+            return Err("SIGTERM is not available on Windows".to_owned());
+        }
         let own = std::process::id();
         let mut ids = [0u32; 8];
         let capacity = u32::try_from(ids.len()).map_err(|error| error.to_string())?;
@@ -170,10 +188,14 @@ mod platform {
         command.spawn()
     }
 
-    /// Sends SIGINT to `child`.
-    pub(super) fn send(child: u32) -> Result<(), String> {
+    /// Sends SIGINT or SIGTERM to `child`.
+    pub(super) fn send(child: u32, request: super::Request) -> Result<(), String> {
+        let flag = match request {
+            super::Request::CtrlC => "-INT",
+            super::Request::Terminate => "-TERM",
+        };
         let status = Command::new("kill")
-            .args(["-INT", &child.to_string()])
+            .args([flag, &child.to_string()])
             .status()
             .map_err(|error| error.to_string())?;
         if status.success() {

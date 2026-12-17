@@ -383,4 +383,25 @@ mod tests {
         assert!(log.contains("Ctrl+C asked the Gateway to stop"), "{log}");
         home.remove().unwrap();
     }
+
+    /// `SIGTERM` runs the same clean stop sequence as Ctrl+C (S-1.24):
+    /// exit status 0, the discovery file removed, and the shutdown logged.
+    #[test]
+    #[cfg(unix)]
+    fn s1_24_sigterm_stops_the_gateway_cleanly() {
+        let home = TestHome::new("s1_24_sigterm_stops_cleanly").unwrap();
+        let command = GatewayCommand::new(&home)
+            .in_own_console(env!("CARGO_BIN_EXE_ctrl-c"))
+            .arg("--no-tray");
+        let (mut gateway, _) = start_live(&home, command).unwrap();
+        gateway.sigterm().unwrap();
+        let finished = gateway.wait(EXIT_TIMEOUT).unwrap();
+        assert!(finished.status.success(), "{finished:?}");
+        assert!(!discovery_path(&home).exists());
+        let log = fs::read_to_string(log_path(&home)).unwrap();
+        assert!(log.contains("SIGTERM asked the Gateway to stop"), "{log}");
+        assert!(log.contains("shutting down"), "{log}");
+        assert!(log.contains("stopped"), "{log}");
+        home.remove().unwrap();
+    }
 }

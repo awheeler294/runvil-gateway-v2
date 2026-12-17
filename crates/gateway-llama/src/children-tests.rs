@@ -3,26 +3,42 @@ use super::RECORD_FILE;
 use super::Record;
 use super::same_program;
 use crate::scratch::Scratch;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 use gateway_platform::child_resident_bytes as resident;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 use gateway_platform::{RunningProcess, child_started_secs};
 use std::fs;
 use std::path::PathBuf;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 use std::process::{Child, Command, Stdio};
-#[cfg(windows)]
-fn sleeper() -> Child {
-    Command::new("ping")
-        .args(["-n", "30", "127.0.0.1"])
+
+/// A command that runs for `seconds` without output: `ping` on Windows,
+/// `sleep` elsewhere.
+#[cfg(any(windows, target_os = "linux"))]
+fn sleeper_command(seconds: u32) -> Command {
+    let mut command = if cfg!(windows) {
+        let mut command = Command::new("ping");
+        command.args(["-n", &seconds.to_string(), "127.0.0.1"]);
+        command
+    } else {
+        let mut command = Command::new("sleep");
+        command.arg(seconds.to_string());
+        command
+    };
+    command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .spawn()
-        .unwrap()
+        .stderr(Stdio::null());
+    command
 }
 
-#[cfg(windows)]
-fn ping_program() -> PathBuf {
+#[cfg(any(windows, target_os = "linux"))]
+fn sleeper() -> Child {
+    sleeper_command(30).spawn().unwrap()
+}
+
+#[cfg(any(windows, target_os = "linux"))]
+fn sleeper_program() -> PathBuf {
     let mut child = sleeper();
     let program = RunningProcess::open(child.id(), false)
         .and_then(|process| process.program())
@@ -32,7 +48,7 @@ fn ping_program() -> PathBuf {
     program
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn leftover(child: &Child, program: PathBuf) -> Entry {
     Entry {
         gateway_pid: 0,
@@ -43,7 +59,7 @@ fn leftover(child: &Child, program: PathBuf) -> Entry {
     }
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn still_running(mut child: Child) -> bool {
     let running = child.try_wait().unwrap().is_none();
     if running {
@@ -126,10 +142,10 @@ fn s1_15_same_program_compares_resolved_paths_or_else_literally() {
 }
 
 #[test]
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn s1_15_only_a_provable_leftover_of_a_gateway_no_longer_running_is_stopped() {
     let scratch = Scratch::new("leftovers");
-    let program = ping_program();
+    let program = sleeper_program();
     let ours = sleeper();
     let wrong_start = sleeper();
     let unknown_start = sleeper();
@@ -203,14 +219,9 @@ fn s1_14_s1_15_a_record_that_cannot_be_read_before_anything_is_known_is_left_as_
 }
 
 #[test]
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn s1_11_a_running_programs_resident_memory_is_read() {
-    let mut child = Command::new("cmd")
-        .args(["/C", "ping -n 3 127.0.0.1 >NUL"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .spawn()
-        .unwrap();
+    let mut child = sleeper();
     let bytes = resident(&child);
     child.kill().unwrap();
     child.wait().unwrap();

@@ -1,13 +1,15 @@
 //! Running `cloudflared` as a quick tunnel to the public address's own
 //! listener, and reading the address it reports.
 //!
-//! It is started with no console window in a job object of its own
-//! (`gateway_platform::spawn_tree`), whose handle only this Gateway
-//! holds: ending the job ends it, and Windows ends it with the Gateway
-//! however the Gateway ends, so it never outlives it. Its standard output
-//! and error are read line by line on threads of their own, for the
-//! address (`super::address`) and then for the log, so it never blocks
-//! on a full pipe.
+//! It is started with no console window in a tree of its own
+//! (`gateway_platform::spawn_tree`): on Windows a job object carried by a
+//! handle only this Gateway holds, ended by [`Tree::end`] and closed by
+//! Windows however the Gateway ends; on Unix its own process group, ended
+//! with `SIGKILL` by [`Tree::end`] (and on Linux tied to the Gateway's
+//! lifetime by a parent-death signal), so it does not outlive the Gateway.
+//! Its standard output and error are read line by line on threads of their
+//! own, for the address (`super::address`) and then for the log, so it never
+//! blocks on a full pipe.
 
 use gateway_platform::Tree;
 use gateway_platform::spawn_tree;
@@ -45,31 +47,26 @@ pub(crate) fn args(port: u16) -> Vec<String> {
 #[derive(Debug)]
 pub(crate) struct Process {
     child: Arc<Mutex<Child>>,
-    tree: Tree,
+    tree: Arc<Tree>,
 }
 
 impl Process {
-    /// Ends it at once, by its job and its handle, never waiting: a thread
-    /// of its own looks for it to be gone, for up to [`END_WAIT`], so it
-    /// leaves nothing behind.
+    /// Ends it at once, by its tree (Windows job object; Unix process group)
+    /// and its handle, never waiting: a thread of its own looks for it to be
+    /// gone, for up to [`END_WAIT`], so it leaves nothing behind.
     pub(crate) fn end(&self) {
+        let mut locked = self.child.lock().unwrap_or_else(PoisonError::into_inner);
         self.tree.end();
-        let _ = self
-            .child
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .kill();
+        let _ = locked.kill();
+        drop(locked);
         let child = Arc::clone(&self.child);
+        let tree = Arc::clone(&self.tree);
         drop(std::thread::spawn(move || {
             let deadline = std::time::Instant::now() + END_WAIT;
             while std::time::Instant::now() < deadline {
-                let gone = !matches!(
-                    child
-                        .lock()
-                        .unwrap_or_else(PoisonError::into_inner)
-                        .try_wait(),
-                    Ok(None)
-                );
+                let mut locked = child.lock().unwrap_or_else(PoisonError::into_inner);
+                let gone = !matches!(tree.try_wait(&mut locked), Ok(None));
+                drop(locked);
                 if gone {
                     return;
                 }
@@ -81,7 +78,7 @@ impl Process {
     /// How it ended, once it has; `None` while it runs.
     pub(crate) fn ended(&self) -> Option<String> {
         let mut child = self.child.lock().unwrap_or_else(PoisonError::into_inner);
-        match child.try_wait() {
+        match self.tree.try_wait(&mut child) {
             Ok(Some(status)) => Some(format!("cloudflared exited ({status})")),
             Ok(None) => None,
             Err(error) => Some(format!("cloudflared cannot be watched ({error})")),
@@ -161,7 +158,7 @@ pub(in crate::tunnel) fn spawn(program: &Path, port: u16) -> Result<(Process, Li
     read_lines(child.stderr.take(), sink);
     let process = Process {
         child: Arc::new(Mutex::new(child)),
-        tree,
+        tree: Arc::new(tree),
     };
     Ok((process, heard))
 }

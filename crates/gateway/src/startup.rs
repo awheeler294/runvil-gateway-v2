@@ -1,6 +1,7 @@
 //! Process startup, single-instance lock & `gateway.json` discovery lifecycle,
 //! listener binding, background `llama.cpp`/profile warmup, tray handoff, and
-//! bounded graceful shutdown.
+//! bounded graceful shutdown. On Unix `SIGTERM` is registered before
+//! `gateway.json` is published and asks for the same stop sequence (S-1.24).
 
 pub(crate) mod cli;
 pub(crate) mod config_file;
@@ -272,12 +273,12 @@ fn tray_gateway(
     }
 }
 
-/// Waits until the stop is asked for: Quit or `POST /shutdown`, Ctrl+C or
-/// the console closing.
-async fn stop_asked(stop: &Stop) {
+/// Waits until the stop is asked for: Quit or `POST /shutdown`, Ctrl+C,
+/// `SIGTERM` on Unix, or the console closing.
+async fn stop_asked(stop: &Stop, signals: &mut self::stop::Signals) {
     tokio::select! {
         () = stop.requested() => {}
-        () = self::stop::from_console() => {}
+        () = self::stop::from_console(signals) => {}
     }
 }
 
@@ -319,10 +320,10 @@ fn relay(settings: &crate::settings::Settings) -> Result<crate::chat::Relay, Str
 }
 
 /// Reads the settings, binds, publishes the discovery file and serves until
-/// the stop is asked for (Ctrl+C or `POST /shutdown`), then runs the stop
-/// sequence. If the listener cannot be bound, or serving stops by
-/// itself, with the tray shown, the stop's work runs, then the exit waits
-/// for Quit ([`stopped`], S-1.28).
+/// the stop is asked for (Ctrl+C, `SIGTERM` on Unix, or `POST /shutdown`),
+/// then runs the stop sequence. If the listener cannot be bound, or serving
+/// stops by itself, with the tray shown, the stop's work runs, then the exit
+/// waits for Quit ([`stopped`], S-1.28).
 /// The tray, once shown, is put in `shown`, for the exit to remove.
 async fn serving(
     places: &Places,
@@ -331,6 +332,10 @@ async fn serving(
     (shown, lock): (&mut Option<self::tray::Tray>, &mut Option<InstanceGuard>),
 ) -> Result<(), StartError> {
     let (pid, registry) = (std::process::id(), self::registry::for_this_run());
+    // Registered before `gateway.json` is published, so a SIGTERM arriving
+    // right after publication runs the stop sequence instead of the default
+    // handler.
+    let mut signals = self::stop::Signals::new();
     let (settings, places) =
         &self::config_file::read_settings(places, secrets, registry.as_ref(), pid)?;
     // S-1.1 step 4: the profile is chosen.
@@ -342,8 +347,14 @@ async fn serving(
                 address: settings.bind,
                 source,
             };
-            return self::stopped::bind_failed(error, launch, places, registry, (shown, lock))
-                .await;
+            return self::stopped::bind_failed(
+                error,
+                launch,
+                places,
+                registry,
+                (shown, lock, &mut signals),
+            )
+            .await;
         }
     };
     let address = listener.local_addr().map_err(StartError::LocalAddress)?;
@@ -398,14 +409,38 @@ async fn serving(
     let outcome = tokio::select! {
         ended = &mut server => Err(StartError::ServerEnded(format!("{ended:?}"))),
         () = stop.requested() => Ok(()),
-        () = self::stop::from_console() => Ok(()),
+        () = self::stop::from_console(&mut signals) => Ok(()),
     };
-    match (&outcome, &tray) {
+    wind_down(
+        &outcome,
+        (&state, places, &stop),
+        (close, &mut server),
+        (tray, shown, lock, &mut signals),
+    )
+    .await;
+    outcome
+}
+
+async fn wind_down(
+    outcome: &Result<(), StartError>,
+    (state, places, stop): (&http::AppState, &Places, &Stop),
+    (close, server): (
+        tokio::sync::watch::Sender<bool>,
+        &mut tokio::task::JoinHandle<()>,
+    ),
+    (tray, shown, lock, signals): (
+        Option<self::tray::Tray>,
+        &mut Option<self::tray::Tray>,
+        &mut Option<InstanceGuard>,
+        &mut self::stop::Signals,
+    ),
+) {
+    match (outcome, &tray) {
         (Ok(()), _) => {
             tracing::info!("shutting down");
             // Ends the event streams, which never end by themselves.
             stop.request();
-            self::stop::stop_work(&state, close, Some(&mut server), STOP_GRACE).await;
+            self::stop::stop_work(state, close, Some(server), STOP_GRACE).await;
         }
         // The stop's work is done with the error and its reason shown,
         // `gateway.json` and the lock are let go, and the tray keeps them
@@ -413,11 +448,17 @@ async fn serving(
         // streams end and the icon goes as the process exits. Without a
         // tray the Gateway ends at once.
         (Err(error), Some(tray)) => {
-            let work = self::stop::stop_work(&state, close, None, STOP_GRACE);
+            let work = self::stop::stop_work(state, close, None, STOP_GRACE);
             let gone = self::stopped::let_go(places, lock, Some(&state.llama.job));
             let another =
                 self::stopped::taken_elsewhere(&places.instance_lock, self::tray::LOOK_EVERY);
-            self::stopped::hold(tray, error, (work, gone), (stop_asked(&stop), another)).await;
+            self::stopped::hold(
+                tray,
+                error,
+                (work, gone),
+                (stop_asked(stop, signals), another),
+            )
+            .await;
             stop.request();
         }
         (Err(_), None) => {}
@@ -427,7 +468,6 @@ async fn serving(
     if outcome.is_ok() {
         tracing::info!("stopped");
     }
-    outcome
 }
 
 #[cfg(test)]

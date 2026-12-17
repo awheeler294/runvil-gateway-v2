@@ -1,17 +1,46 @@
-use super::in_job;
-use super::limit_flags;
-use super::spawn_tied;
-use super::spawn_with;
+#[cfg(windows)]
+use super::{in_job, limit_flags};
+use super::{spawn_tied, spawn_with};
+#[cfg(any(windows, target_os = "linux"))]
 use crate::scratch::Scratch;
-use std::process::Command;
-use std::process::Stdio;
+use std::process::{Command, Stdio};
+#[cfg(any(windows, target_os = "linux"))]
 use std::time::Duration;
+#[cfg(any(windows, target_os = "linux"))]
 use std::time::Instant;
 
-fn ping(seconds: u32) -> Command {
-    let mut command = Command::new("ping");
+/// A command that runs for `seconds` without output: `ping` on Windows,
+/// `sleep` elsewhere.
+fn sleeper(seconds: u32) -> Command {
+    let mut command = if cfg!(windows) {
+        let mut command = Command::new("ping");
+        command.args(["-n", &seconds.to_string(), "127.0.0.1"]);
+        command
+    } else {
+        let mut command = Command::new("sleep");
+        command.arg(seconds.to_string());
+        command
+    };
     command
-        .args(["-n", &seconds.to_string(), "127.0.0.1"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    command
+}
+
+/// A command that exits at once with `code`: `cmd /c exit` on Windows,
+/// `sh -c exit` elsewhere.
+fn exit_with(code: i32) -> Command {
+    let mut command = if cfg!(windows) {
+        let mut command = Command::new("cmd");
+        command.args(["/c", &format!("exit {code}")]);
+        command
+    } else {
+        let mut command = Command::new("sh");
+        command.args(["-c", &format!("exit {code}")]);
+        command
+    };
+    command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
@@ -20,7 +49,8 @@ fn ping(seconds: u32) -> Command {
 
 #[test]
 fn s1_22_a_model_server_is_in_the_job_before_it_runs_and_then_runs() {
-    let mut child = spawn_tied(&mut ping(30)).unwrap();
+    let mut child = spawn_tied(&mut sleeper(30)).unwrap();
+    #[cfg(windows)]
     assert!(in_job(&child).unwrap());
     // Resumed: it runs (still running a moment later, then it ends when
     // killed by its handle).
@@ -29,9 +59,7 @@ fn s1_22_a_model_server_is_in_the_job_before_it_runs_and_then_runs() {
     child.kill().unwrap();
     child.wait().unwrap();
     // A short one runs to its end, so its main thread was resumed.
-    let mut command = Command::new("cmd");
-    command.args(["/c", "exit 7"]);
-    let status = spawn_tied(&mut command).unwrap().wait().unwrap();
+    let status = spawn_tied(&mut exit_with(7)).unwrap().wait().unwrap();
     assert_eq!(status.code(), Some(7));
 }
 
@@ -59,9 +87,7 @@ fn s1_22_a_model_server_that_cannot_be_tied_is_warned_about_and_runs_on() {
         .with_writer(move || writer.clone())
         .finish();
     let _default = tracing::subscriber::set_default(subscriber);
-    let mut command = Command::new("cmd");
-    command.args(["/c", "exit 7"]);
-    let child = spawn_with(&mut command, |_| Err("refused for the test"));
+    let child = spawn_with(&mut exit_with(7), |_| Err("refused for the test"));
     // It runs on: resumed, it runs to its end.
     let status = child.unwrap().wait().unwrap();
     assert_eq!(status.code(), Some(7));
@@ -75,6 +101,7 @@ fn s1_22_a_model_server_that_cannot_be_tied_is_warned_about_and_runs_on() {
 
 /// Names the file where [`killed_gateway_helper`] writes its model server's
 /// process id; set only on the process the test below starts.
+#[cfg(any(windows, target_os = "linux"))]
 const HELPER: &str = "RUNVIL_GATEWAY_JOB_TEST_PID_FILE";
 
 /// Not a test on its own (it does nothing unless [`HELPER`] is set): the
@@ -82,11 +109,12 @@ const HELPER: &str = "RUNVIL_GATEWAY_JOB_TEST_PID_FILE";
 /// model server and hangs before placing it in the job or resuming it,
 /// until it is killed.
 #[test]
+#[cfg(any(windows, target_os = "linux"))]
 fn killed_gateway_helper() {
     let Some(pid_file) = std::env::var_os(HELPER) else {
         return;
     };
-    let _ = spawn_with(&mut ping(60), |child| -> Result<(), std::io::Error> {
+    let _ = spawn_with(&mut sleeper(60), |child| -> Result<(), std::io::Error> {
         let pid_file = std::path::Path::new(&pid_file);
         let partial = pid_file.with_extension("partial");
         std::fs::write(&partial, child.id().to_string()).unwrap();
@@ -97,19 +125,47 @@ fn killed_gateway_helper() {
     });
 }
 
-/// Whether the process `pid` is a running `ping`.
-fn ping_running(pid: u32) -> bool {
-    let listed = Command::new("tasklist")
-        .args(["/FI", &format!("PID eq {pid}"), "/FO", "CSV", "/NH"])
+/// Whether the sleeper `pid` is still running.
+#[cfg(any(windows, target_os = "linux"))]
+fn still_alive(pid: u32) -> bool {
+    #[cfg(windows)]
+    {
+        let listed = Command::new("tasklist")
+            .args(["/FI", &format!("PID eq {pid}"), "/FO", "CSV", "/NH"])
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&listed.stdout)
+            .to_ascii_lowercase()
+            .contains("ping.exe")
+    }
+    #[cfg(unix)]
+    {
+        super::is_pid_running(pid)
+    }
+}
+
+/// Ends the process `pid` by its id, after a failed check.
+#[cfg(any(windows, target_os = "linux"))]
+fn end_process(pid: u32) {
+    #[cfg(windows)]
+    let _ = Command::new("taskkill")
+        .args(["/PID", &pid.to_string(), "/F"])
         .stdin(Stdio::null())
-        .output()
-        .unwrap();
-    String::from_utf8_lossy(&listed.stdout)
-        .to_ascii_lowercase()
-        .contains("ping.exe")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    #[cfg(unix)]
+    let _ = Command::new("kill")
+        .args(["-9", &pid.to_string()])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
 }
 
 #[test]
+#[cfg(any(windows, target_os = "linux"))]
 fn s1_22_a_model_server_being_started_when_the_gateway_is_killed_ends_with_it() {
     let dir = Scratch::new("killed-gateway");
     let pid_file = dir.join("model-server.pid");
@@ -130,7 +186,7 @@ fn s1_22_a_model_server_being_started_when_the_gateway_is_killed_ends_with_it() 
     let pid = loop {
         if let Some(pid) = std::fs::read_to_string(&pid_file)
             .ok()
-            .and_then(|text| text.parse::<u32>().ok())
+            .and_then(|text| text.trim().parse::<u32>().ok())
         {
             break pid;
         }
@@ -145,19 +201,14 @@ fn s1_22_a_model_server_being_started_when_the_gateway_is_killed_ends_with_it() 
     gateway.kill().unwrap();
     gateway.wait().unwrap();
     let deadline = Instant::now() + Duration::from_secs(5);
-    let mut alive = ping_running(pid);
+    let mut alive = still_alive(pid);
     while alive && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(100));
-        alive = ping_running(pid);
+        alive = still_alive(pid);
     }
     if alive {
         // Left behind: end it, by its id, before failing.
-        let _ = Command::new("taskkill")
-            .args(["/PID", &pid.to_string(), "/F"])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
+        end_process(pid);
     }
     assert!(
         !alive,
@@ -166,6 +217,7 @@ fn s1_22_a_model_server_being_started_when_the_gateway_is_killed_ends_with_it() 
 }
 
 #[test]
+#[cfg(windows)]
 fn s1_22_c3_9_the_job_ends_its_programs_and_lets_only_detached_ones_leave() {
     use windows_sys::Win32::System::JobObjects::{
         JOB_OBJECT_LIMIT_BREAKAWAY_OK, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
@@ -177,7 +229,7 @@ fn s1_22_c3_9_the_job_ends_its_programs_and_lets_only_detached_ones_leave() {
     // browser, `gateway_platform::start_detached`); a model server never asks.
     assert_ne!(flags & JOB_OBJECT_LIMIT_BREAKAWAY_OK, 0);
     assert_eq!(flags & JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK, 0);
-    let mut child = spawn_tied(&mut ping(30)).unwrap();
+    let mut child = spawn_tied(&mut sleeper(30)).unwrap();
     assert!(in_job(&child).unwrap());
     child.kill().unwrap();
     child.wait().unwrap();

@@ -10,7 +10,7 @@ use crate::options::LoadOptions;
 use crate::output::{self, Output};
 use gateway_platform::{
     PlatformError, Secrets, Task, atomic_replace, child_resident_bytes, hex_encode,
-    public_model_name, random_hex_key, sha256, spawn_tied,
+    public_model_name, random_hex_key, sha256, spawn_tied, stop_child, stop_child_budget,
 };
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -28,7 +28,10 @@ const HEALTH_LIMIT: Duration = Duration::from_secs(2);
 const CONNECT_LIMIT: Duration = Duration::from_secs(5);
 const COLLECT: Duration = Duration::from_millis(100);
 const STOP_WAIT: Duration = Duration::from_secs(5);
-const SECOND_STOP_WAIT: Duration = Duration::from_secs(6);
+/// How long a later caller waits for a stop already in progress: the whole
+/// stop window plus one second to see it finish.
+const SECOND_STOP_WAIT: Duration =
+    stop_child_budget(STOP_WAIT).saturating_add(Duration::from_secs(1));
 const MEMORY_STEP: u64 = 1024 * 1024;
 const PROPS_TRIES: usize = 3;
 const RECENT: Duration = Duration::from_secs(60);
@@ -330,9 +333,11 @@ impl Server {
         self.stopping.begun()
     }
 
-    /// Terminates the process, waits up to 5 seconds for exit, and cleans up
-    /// its template file, children record, and CPU fallback copy.
-    /// Concurrent callers wait up to 6 seconds for the active stop to complete.
+    /// Stops the process gracefully on Unix (`SIGTERM`, then `SIGKILL` after
+    /// 5 seconds) or ends it at once on Windows, waits up to 5 seconds for
+    /// exit (each step on Unix, so up to 10 seconds there), and cleans up its
+    /// template file, children record, and CPU fallback copy. Concurrent
+    /// callers wait for the active stop's whole window plus one second.
     pub fn stop(&self) {
         if !self.stopping.begin(SECOND_STOP_WAIT) {
             return;
@@ -361,41 +366,41 @@ impl Server {
         if matches!(child.try_wait(), Ok(Some(_))) {
             return true;
         }
-        let _ = child.kill();
-        let deadline = Instant::now() + STOP_WAIT;
-        loop {
-            match child.try_wait() {
-                Ok(Some(_)) => {
-                    tracing::info!("llama-server stopped for model \"{}\"", self.name);
-                    return true;
-                }
-                Ok(None) if Instant::now() < deadline => {
-                    std::thread::sleep(Duration::from_millis(20));
-                }
-                _ => {
-                    tracing::warn!(
-                        "llama-server for model \"{}\" did not exit within {} seconds of being stopped",
-                        self.name,
-                        STOP_WAIT.as_secs()
-                    );
-                    return false;
-                }
-            }
+        if stop_child(&mut child, STOP_WAIT) {
+            tracing::info!("llama-server stopped for model \"{}\"", self.name);
+            return true;
         }
+        tracing::warn!(
+            "llama-server for model \"{}\" did not exit within {} seconds of being stopped",
+            self.name,
+            stop_child_budget(STOP_WAIT).as_secs()
+        );
+        false
+    }
+
+    /// Stops the child if it is still running with `stop`, then removes the
+    /// template file and forgets the children-record entry only if a stop
+    /// confirmed exit (S-1.15).
+    fn release(&mut self, stop: impl FnOnce(&mut Child) -> bool) {
+        if self.stopping.begun() {
+            return;
+        }
+        let exited = {
+            let child = self.child.get_mut().unwrap_or_else(PoisonError::into_inner);
+            match child.try_wait() {
+                Ok(Some(_)) => true,
+                Ok(None) => stop(child),
+                Err(_) => false,
+            }
+        };
+        self.template.remove();
+        self.stopped_after(exited);
     }
 }
 
 impl Drop for Server {
     fn drop(&mut self) {
-        if self.stopping.begun() {
-            return;
-        }
-        let child = self.child.get_mut().unwrap_or_else(PoisonError::into_inner);
-        if matches!(child.try_wait(), Ok(None)) {
-            let _ = child.kill();
-            let _ = child.wait();
-        }
-        self.forget();
+        self.release(|child| stop_child(child, STOP_WAIT));
     }
 }
 
@@ -716,7 +721,6 @@ pub(crate) struct Stopping {
 
 impl Stopping {
     #[cfg(test)]
-    #[cfg(windows)]
     pub(crate) fn gated(gate: Arc<StopGate>) -> Self {
         Self {
             gate: Some(gate),

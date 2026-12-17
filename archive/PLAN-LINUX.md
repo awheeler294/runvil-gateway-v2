@@ -5,8 +5,8 @@
 - **Goal:** Bring Linux to full behavioral, telemetry, desktop-integration, and CI parity with Windows across all features built through Sprint 24.
 - **Already complete on Linux:** `.tar.gz` unpacking with symlink-to-copy and `0o777` mode masking (`crates/gateway-platform/src/archive.rs:314`), `0600` owner-only atomic writes (`crates/gateway-platform/src/owner_only.rs:48`), Unix `R-41` real-home (`/etc/passwd`, `getent`) and symlink-walk test safeguard (`crates/gateway-platform/src/safeguard.rs:58`), `/sys/class/drm` + `rocminfo` GPU probing (`crates/gateway-platform/src/system/hardware.rs:140`), `xdg-open` folder reveal (`crates/gateway-library/src/reveal.rs:371`), and Linux `cloudflared` / `whisper.cpp` asset selection.
 - **Workspace invariants (`AGENTS.md` / `cargo xtask tidy`):**
-  - Keep OS syscalls quarantined in Layer 0 (`gateway-platform`), adding only narrow `*_unix.rs` adapter files (e.g., `process_unix.rs`, `machine_unix.rs`) to `UNSAFE_ALLOWED` in `crates/xtask/src/checks.rs:11`, every block documented with `// SAFETY:` and `#[expect(unsafe_code, reason = "...")]`.
-  - Keep `/proc` and `/sys` text parsers pure and platform-independent so unit tests run on both Windows and Linux.
+  - **Encapsulate platform details inside a single module boundary:** Never expose sibling `*_windows.rs` / `*_unix.rs` / `*_linux.rs` files at the parent level or leak OS differences out of a module's API. A module such as `process` (`crates/gateway-platform/src/process.rs`) or `machine` (`crates/gateway-platform/src/system/machine.rs`) owns one uniform, platform-neutral interface; if platform-specific split files are needed, keep them as private submodules inside that module's own directory (e.g., `process/windows.rs`, `process/linux.rs`), updating `UNSAFE_ALLOWED` in `crates/xtask/src/checks.rs:11` accordingly, with every `unsafe` block documented with `// SAFETY:` and `#[expect(unsafe_code, reason = "...")]`.
+  - Keep `/proc` and `/sys` text parsers pure and platform-independent inside the module so unit tests run on both Windows and Linux.
   - All dependencies must pass `cargo deny check` (`deny.toml` forbids GPL/LGPL — notably ruling out `libappindicator`/GTK C bindings for the tray).
   - Never touch real host paths (`~/.runvil`, `~/.config/autostart`, `/usr/share/ollama`, `/var/lib/ollama`) in debug/test builds (`R-41`).
 
@@ -14,7 +14,7 @@
 
 ## Milestones
 
-### L1. Green Linux `clippy` Gate & Baseline CI
+### L1. Green Linux `clippy` Gate & Baseline CI *(Done: `c8dfb74`)*
 Eliminate the existing Linux warning debt first so every subsequent milestone runs behind a strict compiler/lint gate.
 
 - **Work:**
@@ -26,19 +26,24 @@ Eliminate the existing Linux warning debt first so every subsequent milestone ru
 ---
 
 ### L2. Process Supervision, Orphans, Resident Memory & `SIGTERM`
-Replace the `#[cfg(not(windows))]` no-op stubs in `gateway-platform::process` and wire Unix shutdown signals.
+Implement the Linux backend inside the `gateway_platform::process` module and wire Unix shutdown signals, keeping one uniform `process` module interface with no platform details leaking to callers.
 
-- **Spec IDs:** `S-1.11`, `S-1.14`, `S-1.15`, `S-1.16`, `S-1.21`, `S-1.24`, `S-10.22`.
+- **Spec IDs:** `S-1.11`, `S-1.14`, `S-1.15`, `S-1.16`, `S-1.21`, `S-1.23`, `S-1.24`, `S-10.22`.
 - **Work:**
-  - **Child process trees & parent-death cleanup (`S-1.21`):** Implement `process_unix.rs` using `libc` (already in `Cargo.lock`, MIT/Apache-2.0). In `spawn_tree` / `tie` (`crates/gateway-platform/src/process.rs:135`), configure `CommandExt::pre_exec` to put children in a dedicated process group (`setpgid(0, 0)`) and on Linux set `prctl(PR_SET_PDEATHSIG, SIGKILL)` followed by a `getppid()` race check so `llama-server` and bounded helpers cannot outlive a crashed Gateway. Implement `Tree::end()` via `killpg(pgid, SIGKILL)`.
+  - **Module encapsulation:** Keep `crates/gateway-platform/src/process.rs` as the single `process` module facade with a platform-neutral public/crate surface. Move `crates/gateway-platform/src/process_windows.rs` to private submodule `crates/gateway-platform/src/process/windows.rs` (dropping `#[path = "..."]`) and place Linux/Unix OS internals in private submodule `crates/gateway-platform/src/process/linux.rs` (updating `UNSAFE_ALLOWED` in `crates/xtask/src/checks.rs`).
+  - **Stopping a child gracefully (`S-1.20` Windows / `S-1.21` Linux & macOS):** Expose a platform-neutral child-stop helper from `gateway_platform::process` (used by `crates/gateway-llama/src/server.rs` without `#[cfg]` in `gateway-llama`): on Windows, kill immediately and wait up to `grace` (`5s`); on Unix (`S-1.21`), send `SIGTERM` and wait up to `grace` (`5s`), then if still running send `SIGKILL` and wait up to `grace` (`5s`) more.
+  - **Child process trees & parent-death cleanup (`S-1.23`):** Using `libc` (already in `Cargo.lock` at `0.2.191`, MIT/Apache-2.0) inside `process`:
+    - `spawn_tied` (`S-1.23`): on Linux, spawn from a dedicated immortal spawner OS thread inside `process` (because Linux `PR_SET_PDEATHSIG` fires when the *creating thread* exits, not the process) with `CommandExt::pre_exec` calling `prctl(PR_SET_PDEATHSIG, SIGKILL)` and verifying `getppid() == expected_gateway_pid`. Per `S-1.23`, if `prctl` fails on Linux, starting the child fails.
+    - `spawn_tree` / `Tree` (`crates/gateway-platform/src/process.rs:135`): put the child in its own process group (`setpgid(0, 0)`) alongside parent-death cleanup, and implement `Tree::end()` via `killpg(pgid, SIGKILL)`.
   - **Process identity & orphan cleanup (`S-1.14`–`S-1.16`):**
-    - Parse `/proc/<pid>/stat` (`starttime` ticks + `/proc/stat` `btime` + `_SC_CLK_TCK`) for `own_process_identity()` and `child_started_secs()` (`crates/gateway-platform/src/process.rs:695`).
-    - Fix `is_pid_running(pid)` (`crates/gateway-platform/src/process.rs:735`, currently hardcoded `true`) via `kill(pid, 0)` / `/proc/<pid>` check (ignoring zombies `state == 'Z'`), enabling leftover `llama-cpu-*` cleanup in `crates/gateway-llama/src/fallback.rs:384`.
-    - Implement `RunningProcess` (`open`, `started`, `program` via `/proc/<pid>/exe`, `has_exited`, `end`) using `pidfd_open` (Linux 5.3+) with start-time re-verification before signaling so PID reuse never kills an unrelated process.
-  - **Resident memory (`S-1.11`, `S-10.22`):** Implement `child_resident_bytes()` (`crates/gateway-platform/src/process.rs:720`) by reading `VmRSS` from `/proc/<pid>/status` (or `/proc/<pid>/statm` × `_SC_PAGESIZE`).
+    - Parse `/proc/<pid>/stat` (`starttime` ticks + `/proc/stat` `btime` + `_SC_CLK_TCK`) for `own_process_identity()` and `child_started_secs()` (`crates/gateway-platform/src/process.rs:697`).
+    - Fix `is_pid_running(pid)` (`crates/gateway-platform/src/process.rs:737`, currently hardcoded `true`) via `kill(pid, 0)` / `/proc/<pid>/stat` check (treating zombies `state == 'Z'` as not running), enabling leftover `llama-cpu-*` cleanup in `crates/gateway-llama/src/fallback.rs:384`.
+    - Implement `RunningProcess` (`open`, `started`, `program` via `/proc/<pid>/exe`, `has_exited`, `end`) using `pidfd_open` (`SYS_pidfd_open` + `SYS_pidfd_send_signal`) with start-time verification so PID reuse never kills an unrelated process.
+  - **Resident memory (`S-1.11`, `S-10.22`):** Implement `child_resident_bytes()` (`crates/gateway-platform/src/process.rs:722`) by reading `VmRSS` from `/proc/<pid>/status` (or `/proc/<pid>/statm` × `_SC_PAGESIZE`).
   - **`SIGTERM` graceful stop (`S-1.24`):** Listen for `tokio::signal::unix::signal(SignalKind::terminate())` in `crates/gateway/src/startup/stop.rs:52` so systemd/logout/Workshop `SIGTERM` triggers the full stop sequence (cancelling downloads, stopping model servers, removing `gateway.json`).
-- **Files:** `crates/gateway-platform/src/{process.rs,process_unix.rs}`, `crates/xtask/src/checks.rs`, `crates/gateway/src/startup/stop.rs`, `crates/gateway-conformance/src/bin/ctrl-c.rs`.
-- **Verify:** Pure unit tests on `/proc` parsers (including comm names containing spaces/parentheses like `(my (weird) bin)`); un-gate `process-job-tests.rs`, `children-tests.rs`, `children-identity-tests.rs`, `fallback-leftovers-tests.rs`, and `server-tests.rs` on Linux; add conformance test for clean `SIGTERM` shutdown.
+  - **Update `not-yet-built.txt`:** Update `S-1.11`, `S-1.14`, `S-1.15`, `S-1.16`, `S-1.21`, `S-1.23`, `S-1.24`, and `S-10.22` accurately.
+- **Files:** `Cargo.toml`, `crates/gateway-platform/Cargo.toml`, `crates/gateway-platform/src/lib.rs`, `crates/gateway-platform/src/process.rs`, `crates/gateway-platform/src/process/{windows.rs,linux.rs,procfs.rs}` (moving `process_windows.rs`), `crates/gateway-llama/src/server.rs`, `crates/xtask/src/checks.rs`, `crates/gateway/src/startup/stop.rs`, `crates/gateway-conformance/src/bin/ctrl-c.rs`, `not-yet-built.txt`.
+- **Verify:** Pure unit tests on `/proc` parsers (including comm names containing spaces/parentheses like `(my (weird) bin)`); tests for `S-1.21` (`SIGTERM` then `SIGKILL` fallback) and `S-1.23` (parent `SIGKILL` kills child even when `spawn_tied` ran from a temporary caller thread); un-gate `process-job-tests.rs`, `children-tests.rs`, `children-identity-tests.rs`, `fallback-leftovers-tests.rs`, and `server-tests.rs` on Linux; add conformance test for clean `SIGTERM` shutdown.
 
 ---
 
@@ -47,7 +52,7 @@ Fill in the Linux hardware/filesystem readings used by `/admin/system`, `/admin/
 
 - **Spec IDs:** `S-2.18`, `S-12.10`, `S-19.35`, `S-19.45`, `S-19.47`.
 - **Work:**
-  - **CPU, RAM & disk space (`crates/gateway-platform/src/system/machine.rs:77`):**
+  - **CPU, RAM & disk space (`crates/gateway-platform/src/system/machine.rs:77`):** Keep `machine.rs` as the single `machine` module boundary (with private submodules `machine/windows.rs` — moving `machine_windows.rs` — and `machine/linux.rs` if split):
     - `cpu()`: parse unique `(physical id, core id)` pairs from `/proc/cpuinfo` (with `/sys/devices/system/cpu/cpu*/topology` fallback) for `physical_cores`.
     - `ram()`: parse `MemTotal` and `MemAvailable` from `/proc/meminfo` (needed before Sprint 25's `reserve_ram` and integrated-GPU shared-memory budgeting).
     - `SystemDrives` (`mount_point`, `space`): resolve mount points from `/proc/self/mountinfo` (decoding `\040` octal escapes, matching device/longest prefix) and query total/available user bytes via `libc::statvfs` (`f_blocks * f_frsize`, `f_bavail * f_frsize`).
@@ -57,7 +62,7 @@ Fill in the Linux hardware/filesystem readings used by `/admin/system`, `/admin/
   - **Cache hard-link deduplication & root-device `system_disk_bytes` (`S-19.35`):**
     - In `crates/gateway-library/src/caches/measure.rs:319`, track seen `(st_dev, st_ino)` pairs when `st_nlink > 1` so hard-linked blobs are counted once per walk.
     - In `crates/gateway-library/src/caches.rs:277`, compute `system_disk_bytes` on Unix by comparing each measured root's `st_dev` against `/` instead of Windows drive letters.
-- **Files:** `crates/gateway-platform/src/system/{machine.rs,machine_unix.rs}`, `crates/gateway-platform/src/path_safety.rs`, `crates/gateway-library/src/{browse.rs,caches.rs,caches/measure.rs}`, `crates/xtask/src/checks.rs`.
+- **Files:** `crates/gateway-platform/src/system/machine.rs`, `crates/gateway-platform/src/system/machine/{windows.rs,linux.rs}` (moving `machine_windows.rs`), `crates/gateway-platform/src/path_safety.rs`, `crates/gateway-library/src/{browse.rs,caches.rs,caches/measure.rs}`, `crates/xtask/src/checks.rs`.
 - **Verify:** Unit tests on canned `/proc/meminfo`, `/proc/cpuinfo`, and `/proc/self/mountinfo` tables (including escaped spaces, bind mounts, NFS/SMB mounts); Unix hard-link cache-walk test (`s19_35_...`); conformance check that `GET /admin/system` and `GET /admin/caches` return non-null RAM and disk figures on Linux.
 
 ---

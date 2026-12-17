@@ -56,7 +56,7 @@ pub use self::process::{
     RunningProcess, Tree, browser_command, child_resident_bytes, child_started_secs,
     is_pid_running, open_url_detached, own_process_identity, retried_io, run_stdout_with_limit,
     run_with_limit, same_env_var, spawn_tied, spawn_tree, start_detached, start_detached_with,
-    windows_explorer_path,
+    stop_child, stop_child_budget, windows_explorer_path,
 };
 pub use self::progress::{HEARTBEAT, Progress, Summary, Task, Voice};
 pub use self::safeguard::{
