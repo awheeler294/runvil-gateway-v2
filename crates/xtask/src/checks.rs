@@ -25,7 +25,7 @@ pub(crate) const UNSAFE_ALLOWED: &[&str] = &[
     "crates/gateway-speech/src/whisper/real-tests.rs",
     "crates/gateway/src/main.rs",
     "crates/gateway/src/startup/tray-keep_open-tests.rs",
-    "crates/gateway/src/startup/tray.rs",
+    "crates/gateway/src/startup/tray/windows.rs",
     "crates/swap-installer/src/window/show.rs",
 ];
 
