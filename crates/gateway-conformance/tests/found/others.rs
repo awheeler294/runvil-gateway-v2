@@ -134,8 +134,13 @@ fn s19_13_hermes_models_listed() {
     let second = write(&root, "models/Root-00002-of-00002.gguf", b"two");
     write(&root, "models/mmproj-Root.gguf", b"eyes");
     write(&root, "models/deeper/Deep.gguf", b"deep");
-    // Hermes' home folder in the test home's `LOCALAPPDATA`.
-    let hermes_home = home.home().join("AppData").join("Local").join("hermes");
+    // Hermes' home folder: `~/.hermes` on Linux, `%LOCALAPPDATA%/hermes` on
+    // Windows.
+    let hermes_home = if cfg!(windows) {
+        home.home().join("AppData").join("Local").join("hermes")
+    } else {
+        home.home().join(".hermes")
+    };
     let in_home = write(&hermes_home, "models/Home.gguf", b"home");
     let folders = [root.clone(), hermes_home.clone()];
     let before: Vec<Untouched> = folders

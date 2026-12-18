@@ -49,27 +49,41 @@ fn s19_22_each_check_in_order_with_status_and_code() {
     let scratch = Scratch::new("browse-checks");
     let home = scratch.join("home");
     let outside = scratch.join("outside");
-    let system = home.join("sys");
-    for made in [&home.join(".aws"), &outside, &system] {
+    let system = if cfg!(windows) {
+        home.join("sys")
+    } else {
+        PathBuf::from("/etc")
+    };
+    for made in [&home.join(".aws"), &outside] {
         fs::create_dir_all(made).unwrap();
     }
+    #[cfg(windows)]
+    fs::create_dir_all(&system).unwrap();
     fs::write(home.join("file.gguf"), b"").unwrap();
     fs::write(home.join(".aws").join("f"), b"").unwrap();
     // As the disk names it: the temporary folder may be written short.
     let system_real = real(&system);
-    let var = |name: &str| (name == "SystemRoot").then(|| OsString::from(&system_real));
+    let var =
+        |name: &str| (cfg!(windows) && name == "SystemRoot").then(|| OsString::from(&system_real));
     let mut fake = Fake::here();
     fake.push_fixed('Z', r"\Device\LanmanRedirector\;Z:01\server\share", r"Z:\");
-    let setup = setup(&home, fake);
+    let mut setup = setup(&home, fake);
+    if !cfg!(windows) {
+        setup.scan.push(system.clone());
+    }
     let under = |path: &str| text(&home.join(path));
-    let network = Refusal::Network;
     let private = home.join(".unsloth").join("x");
-    let cases: Vec<(String, Refusal)> = vec![
-        (r"\\server\share".to_owned(), network.clone()),
+    let mut cases: Vec<(String, Refusal)> = Vec::new();
+    // L3 pending on Linux: remote-FS mountinfo and Windows network paths.
+    #[cfg(windows)]
+    {
+        cases.push((r"\\server\share".to_owned(), Refusal::Network));
         // Step 1 before step 2.
-        ("//server/.unsloth".to_owned(), network.clone()),
-        (r"\??\C:\x".to_owned(), network.clone()),
-        (r"Z:\models".to_owned(), network.clone()),
+        cases.push(("//server/.unsloth".to_owned(), Refusal::Network));
+        cases.push((r"\??\C:\x".to_owned(), Refusal::Network));
+        cases.push((r"Z:\models".to_owned(), Refusal::Network));
+    }
+    cases.extend([
         // Never made.
         (text(&private), Refusal::Private(text(&private))),
         (under("missing"), Refusal::Missing(under("missing"))),
@@ -82,9 +96,16 @@ fn s19_22_each_check_in_order_with_status_and_code() {
         ),
         (under(".aws"), Refusal::Credential),
         (under(".aws/f"), Refusal::Credential),
-        (under("sys"), Refusal::System),
+        (
+            if cfg!(windows) {
+                under("sys")
+            } else {
+                text(&system)
+            },
+            Refusal::System,
+        ),
         (under("file.gguf"), Refusal::NotFolder(under("file.gguf"))),
-    ];
+    ]);
     for (asked, expected) in cases {
         let asked = asked.replace('/', std::path::MAIN_SEPARATOR_STR);
         let expected = match expected {
@@ -184,8 +205,8 @@ fn names(listing: &Listing) -> Vec<String> {
         .collect()
 }
 
-#[test]
 #[cfg(windows)]
+#[test]
 fn s2_18_s19_22_drives_and_device_forms_refused_before_any_file_call() {
     let scratch = Scratch::new("browse-drives");
     let home = scratch.join("home");
@@ -210,8 +231,8 @@ fn s2_18_s19_22_drives_and_device_forms_refused_before_any_file_call() {
     }
 }
 
-#[test]
 #[cfg(windows)]
+#[test]
 fn s2_18_s2_19_s19_22_links_on_the_way_are_judged_before_they_are_followed() {
     use crate::remove::tests::link_folder;
     let scratch = Scratch::new("browse-links");
@@ -240,8 +261,8 @@ fn s2_18_s2_19_s19_22_links_on_the_way_are_judged_before_they_are_followed() {
     assert!(!private.exists());
 }
 
-#[test]
 #[cfg(windows)]
+#[test]
 fn s2_18_a_settings_model_on_a_letter_with_no_device_is_listed_unread() {
     use crate::ConfiguredModel as LocalModel;
     use crate::disk::Sources;

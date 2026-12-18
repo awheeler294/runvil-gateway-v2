@@ -91,9 +91,18 @@ fn s19_35_each_check_message() {
         check(&link, "uv", false),
         blocked(true, format!("Cache root is a symlink: {}", p(&link)))
     );
-    assert!(too_close(Path::new(r"C:\")));
-    assert!(too_close(Path::new(r"C:\one")));
-    assert!(!too_close(Path::new(r"C:\one\two")));
+    #[cfg(windows)]
+    {
+        assert!(too_close(Path::new(r"C:\")));
+        assert!(too_close(Path::new(r"C:\one")));
+        assert!(!too_close(Path::new(r"C:\one\two")));
+    }
+    #[cfg(not(windows))]
+    {
+        assert!(too_close(Path::new("/")));
+        assert!(too_close(Path::new("/one")));
+        assert!(!too_close(Path::new("/one/two")));
+    }
     let file = scratch.join("file");
     write(&file, 1);
     assert_eq!(
@@ -181,6 +190,7 @@ fn s19_35_each_check_message() {
     );
 }
 
+#[cfg(windows)]
 #[test]
 fn s19_35_s2_18_a_folder_on_another_computer_s_drive_is_never_touched() {
     let scratch = Scratch::new("s19_35_another_computer");

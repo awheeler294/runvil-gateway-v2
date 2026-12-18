@@ -71,11 +71,19 @@ fn s19_21_s19_23_allowed_places_and_suggestions() {
     let hub = home.join(".cache").join("huggingface").join("hub");
     let lm = home.join(".lmstudio").join("models");
     let models = home.join("Models");
-    let [scan, system, cache, ollama] =
-        ["scan", "sys", "cache", "ollama"].map(|name| scratch.join(name));
-    for folder in [&home, &hub, &lm, &models, &scan, &system, &cache, &ollama] {
+    let [scan, cache, ollama] = ["scan", "cache", "ollama"].map(|name| scratch.join(name));
+    // On Windows the scratch `sys` folder stands in for `%SystemRoot%`; on
+    // Unix the real system folder `/etc` is used (never created here).
+    let system = if cfg!(windows) {
+        scratch.join("sys")
+    } else {
+        PathBuf::from("/etc")
+    };
+    for folder in [&home, &hub, &lm, &models, &scan, &cache, &ollama] {
         fs::create_dir_all(folder).unwrap();
     }
+    #[cfg(windows)]
+    fs::create_dir_all(&system).unwrap();
     // Named as text only, never made.
     let private = scratch.join(".unsloth").join("models");
     let setup = Setup {
@@ -95,7 +103,8 @@ fn s19_21_s19_23_allowed_places_and_suggestions() {
         },
     };
     let system_real = real(&system);
-    let var = |name: &str| (name == "SystemRoot").then(|| OsString::from(&system_real));
+    let var =
+        |name: &str| (cfg!(windows) && name == "SystemRoot").then(|| OsString::from(&system_real));
     let found = places(&setup, &var);
     let expected: Vec<PathBuf> = [&home, &hub, &scan, &lm, &ollama, &models]
         .into_iter()
