@@ -127,3 +127,50 @@ fn s19_21_a_bare_root_allows_only_itself() {
     assert!(inside(Path::new("/"), &root));
     assert!(!inside(Path::new("/home"), &root));
 }
+
+#[test]
+fn s19_45_external_mount_roots_are_allowed_and_remote_ones_left_out() {
+    let scratch = Scratch::new("browse-external-roots");
+    let home = scratch.join("home");
+    fs::create_dir_all(&home).unwrap();
+    let usb = scratch.join("media").join("usb");
+    let disk = scratch.join("mnt").join("disk");
+    let remote = scratch.join("mnt").join("nfs");
+    for root in [&usb, &disk, &remote] {
+        fs::create_dir_all(root).unwrap();
+    }
+    let usb_real = real(&usb);
+    let disk_real = real(&disk);
+    let remote_real = real(&remote);
+    let mut fake = FakeDrives::new();
+    #[cfg(windows)]
+    if let Some(letter) = gateway_platform::Drives::drive_letter(scratch.path()) {
+        fake.push_removable(letter, r"\Device\HarddiskVolume1", format!("{letter}:\\"));
+    }
+    fake.push_mounted_root(&usb_real);
+    fake.push_mounted_root(&disk_real);
+    fake.push_mounted_root(&remote_real);
+    fake.push_remote_folder(&remote_real);
+    let setup = Setup {
+        folders: Folders {
+            home: home.clone(),
+            drives: fake.into_drives(),
+            list_drives: true,
+        },
+        cache: None,
+        scan: Vec::new(),
+        apps: OtherApps {
+            links: scratch.join("links"),
+            ..OtherApps::default()
+        },
+    };
+    let none = |_: &str| None;
+    let found = places(&setup, &none);
+    assert_eq!(
+        found.suggestions,
+        [real(&home), usb_real.clone(), disk_real.clone()]
+    );
+    assert!(inside(&usb_real.join("models"), &found.allowed));
+    assert!(inside(&disk_real.join("models"), &found.allowed));
+    assert!(!inside(&remote_real.join("models"), &found.allowed));
+}

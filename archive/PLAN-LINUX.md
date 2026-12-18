@@ -58,7 +58,7 @@ Fill in the Linux hardware/filesystem readings used by `/admin/system`, `/admin/
     - `SystemDrives` (`mount_point`, `space`): resolve mount points from `/proc/self/mountinfo` (decoding `\040` octal escapes, matching device/longest prefix) and query total/available user bytes via `libc::statvfs` (`f_blocks * f_frsize`, `f_bavail * f_frsize`).
   - **Network-FS refusal & external-drive roots (`S-2.18`, `S-19.45`, `S-19.47`):**
     - In `crates/gateway-platform/src/path_safety.rs:786`, classify Linux remote filesystem types in `/proc/self/mountinfo` (`nfs`, `nfs4`, `cifs`, `smb3`, `fuse.sshfs`, `9p`, `afs`, `ceph`, `glusterfs`) as `DrivePlace::Remote` without statting hung remote subpaths.
-    - Expose Linux removable/external mount roots (`/run/media/$USER/*`, `/media/$USER/*`, `/mnt/*` backed by local non-system mounts within the probe timeout) to `crates/gateway-library/src/browse.rs:444`.
+    - Expose Linux removable/external mount roots (`/media/*` and `/mnt/*` backed by local non-system mounts within the probe timeout; `/run/media/$USER/*` is refused as a `/run` system folder under `S-2.19`) to `crates/gateway-library/src/browse.rs:444`.
   - **Cache hard-link deduplication & root-device `system_disk_bytes` (`S-19.35`):**
     - In `crates/gateway-library/src/caches/measure.rs:319`, track seen `(st_dev, st_ino)` pairs when `st_nlink > 1` so hard-linked blobs are counted once per walk.
     - In `crates/gateway-library/src/caches.rs:277`, compute `system_disk_bytes` on Unix by comparing each measured root's `st_dev` against `/` instead of Windows drive letters.

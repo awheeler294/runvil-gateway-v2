@@ -115,13 +115,21 @@ fn s19_36_rows_and_sizes_in_the_temp_home() {
     let hub = row(&sizes, "hf_hub");
     assert_eq!(hub["size_bytes"], 20);
     assert_eq!(hub["paths"], serde_json::json!([text(&hf.join("hub"))]));
-    // The Gateway is given the system's `SystemDrive`; the stand-in cache
-    // is on the temporary folder's drive.
-    let system = std::env::var("SystemDrive").unwrap_or_default();
-    let on_system = h
-        .to_string_lossy()
-        .get(..2)
-        .is_some_and(|drive| drive.eq_ignore_ascii_case(&system));
+    // Windows compares drive letters against the system's `SystemDrive`;
+    // Unix compares the device against `/`.
+    #[cfg(windows)]
+    let on_system = {
+        let system = std::env::var("SystemDrive").unwrap_or_default();
+        h.to_string_lossy()
+            .get(..2)
+            .is_some_and(|drive| drive.eq_ignore_ascii_case(&system))
+    };
+    #[cfg(unix)]
+    let on_system = {
+        use std::os::unix::fs::MetadataExt as _;
+        let device = |path: &Path| fs::metadata(path).ok().map(|meta| meta.dev());
+        device(&h).is_some() && device(&h) == device(Path::new("/"))
+    };
     assert_eq!(hub["system_disk_bytes"], if on_system { 20 } else { 0 });
     assert_eq!(
         hub["blocked_reason"],
@@ -134,8 +142,7 @@ fn s19_36_rows_and_sizes_in_the_temp_home() {
         row(&sizes, "gateway_logs")["blocked_reason"],
         "The Gateway never clears its logs."
     );
-    // L3 pending on Linux: drive_space() has no Linux reading yet.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     {
         assert!(sizes["free_bytes"].is_u64(), "{sizes}");
         assert!(sizes["total_disk_bytes"].is_u64(), "{sizes}");

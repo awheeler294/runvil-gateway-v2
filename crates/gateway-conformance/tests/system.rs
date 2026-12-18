@@ -132,9 +132,7 @@ mod tests {
         );
         let logical = body["cpu"]["logical_cores"].as_u64().unwrap();
         assert!(logical >= 1, "{body}");
-        // L3 pending on Linux: physical cores, RAM and drive space have no
-        // Linux reading yet (SystemDrives/drives are not built).
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         {
             let physical = body["cpu"]["physical_cores"].as_u64().unwrap();
             assert!(physical >= 1 && physical <= logical, "{body}");
@@ -152,10 +150,10 @@ mod tests {
                 assert!((value - value.round()).abs() < 1e-6, "{body}");
             }
         }
-        #[cfg(not(windows))]
+        #[cfg(not(any(windows, target_os = "linux")))]
         assert!(
             body["disk"]["path"].is_null(),
-            "no disk path reading on Linux yet (L3 pending): {body}"
+            "no disk path reading on this platform yet: {body}"
         );
         // No model server program: no cards, and no tool asked.
         assert_eq!(body["gpu_backend"], json!("unknown"));
@@ -168,8 +166,7 @@ mod tests {
         let cookie = cookie(&found);
         let (status, signed_in) = system(&found, &[&cookie, "Sec-Fetch-Site: same-origin"]);
         assert_eq!(status, 200, "{signed_in}");
-        // L3 pending on Linux: the located disk folder has no Linux reading.
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         {
             let path = signed_in["disk"]["path"].as_str().unwrap().to_lowercase();
             let inside = home.home().to_string_lossy().to_lowercase();
@@ -269,8 +266,7 @@ mod tests {
                 "{:?}",
                 asked.elapsed()
             );
-            // L3 pending on Linux: ram() has no Linux reading yet.
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "linux"))]
             assert!(body["ram"]["total_bytes"].as_u64().unwrap() > 0, "{body}");
             if body["gpu_note"] == json!("llama-server --list-devices has not answered yet") {
                 assert_eq!(body["gpus"], json!([]));

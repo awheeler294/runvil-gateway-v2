@@ -38,7 +38,7 @@ S-2.6  partly built: `server.lan_access`'s `addresses` (S-2.28), entries for loc
 S-2.7  partly built: the page's new entry for a model found on disk (S-20.30) comes with the page
 S-2.9  partly built: steps 1, 3 and 4 are built, except that changes to `server.lan_access` and `lan_port` (step 2, S-2.28), `model_storage_dir`, `[hf] cache_dir` and `token` still wait for the next start (answering `restart_required`); aliases and favourites have nothing to rebuild until they are built
 S-2.16  partly built: refusing a `cache_dir` or `model_storage_dir` by S-2.20, and by S-2.19's resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); the other files and folders listed there come with their own sections (hf-cache-history.toml, download-folders.toml, whisper.cpp, engines)
-S-2.17  partly built: the earlier locations in `hf-cache-history.toml` (feature 26f); on Linux and macOS, `free_bytes` waits for feature 40 (L3)
+S-2.17  partly built: the earlier locations in `hf-cache-history.toml` (feature 26f); on macOS, `free_bytes` has no drive reading yet
 S-2.18  partly built: only `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs`, `--scan-dir`, `[hf] cache_dir`, `chat_template_file`, the file options of `extra_args` (S-11.15 step 6), the folder browser and the settings file's own path are refused from their text; not yet `RUNVIL_LLAMA_SERVER`, model sources and their projectors, adapters and download folders
 S-2.19  partly built: the resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); a path inside another app's private folder is refused from its text only for `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs` (also where a folder a staged edit adds resolves), `--scan-dir` (also where it resolves), `[hf] cache_dir`, `chat_template_file` (its links judged before each load), the file options of `extra_args` (S-11.15 step 6) and the settings file's own path, not yet where S-2.18's line above still lists paths; the system list is used with S-2.17 and S-18.22 (and with S-19.16 step 9 for `--scan-dir` folders and folders a staged edit adds), the credential list with S-2.17 and S-18.22 (scan folders use it)
 S-2.20  partly built: the folders are compared from their text only (links are not followed yet, as with S-2.19)
@@ -190,7 +190,7 @@ S-12.4
 S-12.5
 S-12.7
 S-12.9  partly built: only `GET /admin/system` detects the cards (again when its last detection is over 5 seconds old); detecting afresh at every planned load (S-12.33) or load that names cards (S-12.13), and the memory estimate's use (S-12.19), come with those
-S-12.10  partly built: the cards come only from the device list (S-12.6): `nvidia-smi`, `amd-smi` and llama.cpp's Vulkan library (S-12.2 to S-12.5) are not asked, so `gpu_source` is `list-devices` or `none` and `gpu_note` gives only the device list's failure; the folders measured are the MVP's own (`[local] model_storage_dir` is not read); `hub` is always `huggingface` until the download source (S-18) can be chosen; on Linux and macOS, `physical_cores`, `ram` and `disk` wait for feature 40 (L3); the 403 for a caller on another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
+S-12.10  partly built: the cards come only from the device list (S-12.6): `nvidia-smi`, `amd-smi` and llama.cpp's Vulkan library (S-12.2 to S-12.5) are not asked, so `gpu_source` is `list-devices` or `none` and `gpu_note` gives only the device list's failure; the folders measured are the MVP's own (`[local] model_storage_dir` is not read); `hub` is always `huggingface` until the download source (S-18) can be chosen; on macOS, `physical_cores`, `ram` and `disk` have no readings yet; the 403 for a caller on another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
 S-12.11
 S-12.12
 S-12.13
@@ -419,14 +419,14 @@ S-19.19
 S-19.24  partly built: versions downloaded into folders the owner chose (S-19.19, S-18.25), which are not listed yet (feature 23 writes those folders)
 S-19.26  partly built: Remove from disk in remembered download folders (S-19.19, feature 23)
 S-19.28  partly built: versions in remembered download folders, which are not listed yet (feature 23)
-S-19.35  partly built: on Linux and macOS, a hard-linked file counted once all its names are seen and `system_disk_bytes` by the device of `/` (feature 40)
+S-19.35  partly built: on macOS, a hard-linked file counted once all its names are seen and `system_disk_bytes` by the device of `/` are in the code (shared Unix metadata) but untested there
 S-19.38  partly built: a save being written while the files are cleared is still kept afterwards (its files are gone, so its restore fails and is only logged); the kept save is dropped and files already in `runtime/llama-slots` are cleared
 S-19.39
 S-19.40  partly built: only the default cache when another is set; the earlier locations in `hf-cache-history.toml` (S-2.17 says that list is used only for cache sizes: asked) and "an older cache location some tools used" (not named in the spec: asked)
 S-19.42
 S-19.43  partly built: "the preview counts it" (S-19.28): the preview names models only by repo and version, which a file put in by hand has not, so it is never counted there (asked; the page shows the row's size)
 S-19.44
-S-19.45  partly built: only macOS `._` files left out of the lists; oMLX's folders and the folder browser's external-drive places on Linux and macOS come with feature 40
+S-19.45  partly built: macOS `._` files are left out of the lists and Linux's external-drive places (`/media`, `/mnt`) are built and tested; oMLX's folders and macOS's external-drive places (`/Volumes`) are not built
 S-19.47
 S-19.50
 S-20.1  partly built: the 403 for a caller on another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)

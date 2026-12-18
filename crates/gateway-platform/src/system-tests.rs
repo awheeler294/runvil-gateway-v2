@@ -30,9 +30,7 @@ async fn s12_10_without_a_model_server_there_are_no_cards_and_the_hub_is_hugging
     assert_eq!(report["gpu_note"], json!(null));
     assert_eq!(report["gpus"], json!([]));
     assert_eq!(report["hub"], json!("huggingface"));
-    // L3 pending on Linux: SystemDrives.mount_point/space have no Linux
-    // reading yet, so the disk path is null there.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     {
         assert_eq!(
             report["disk"]["path"],

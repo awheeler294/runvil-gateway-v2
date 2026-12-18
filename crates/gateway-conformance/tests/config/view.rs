@@ -200,8 +200,7 @@ fn s2_17_the_hf_cache_report_and_set_by() {
     assert_eq!(cache["xet_dir"], shown(&hf_home.join("xet")));
     assert_eq!(cache["exists"], true);
     assert_eq!(cache["writable"], true);
-    // L3 pending on Linux: drive_space()/free_space() have no Linux reading yet.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     assert!(cache["free_bytes"].is_u64(), "{cache}");
     // Nothing is made in it.
     assert_eq!(fs::read_dir(&hf_home).unwrap().count(), 0);

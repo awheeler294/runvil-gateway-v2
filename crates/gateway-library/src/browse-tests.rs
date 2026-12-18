@@ -74,7 +74,6 @@ fn s19_22_each_check_in_order_with_status_and_code() {
     let under = |path: &str| text(&home.join(path));
     let private = home.join(".unsloth").join("x");
     let mut cases: Vec<(String, Refusal)> = Vec::new();
-    // L3 pending on Linux: remote-FS mountinfo and Windows network paths.
     #[cfg(windows)]
     {
         cases.push((r"\\server\share".to_owned(), Refusal::Network));
@@ -83,6 +82,22 @@ fn s19_22_each_check_in_order_with_status_and_code() {
         cases.push((r"\??\C:\x".to_owned(), Refusal::Network));
         cases.push((r"Z:\models".to_owned(), Refusal::Network));
     }
+    // A remote folder, as the drive table marks it (Linux mountinfo is
+    // tested in the platform crate); step 1 before step 2, and caught from
+    // the text after folding `..`.
+    #[cfg(target_os = "linux")]
+    let _remote_guard = {
+        let remote = scratch.join("mnt").join("nfs");
+        let mut marking = Fake::here();
+        marking.push_remote_folder(&remote);
+        let guard = marking.install();
+        cases.push((text(&remote.join("x")), Refusal::Network));
+        cases.push((text(&remote.join(".unsloth")), Refusal::Network));
+        let sep = std::path::MAIN_SEPARATOR;
+        let dotted = format!("{}{sep}..{sep}mnt{sep}nfs{sep}x", text(&home));
+        cases.push((dotted, Refusal::Network));
+        guard
+    };
     cases.extend([
         // Never made.
         (text(&private), Refusal::Private(text(&private))),
@@ -231,7 +246,6 @@ fn s2_18_s19_22_drives_and_device_forms_refused_before_any_file_call() {
     }
 }
 
-#[cfg(windows)]
 #[test]
 fn s2_18_s2_19_s19_22_links_on_the_way_are_judged_before_they_are_followed() {
     use crate::remove::tests::link_folder;
@@ -240,8 +254,8 @@ fn s2_18_s2_19_s19_22_links_on_the_way_are_judged_before_they_are_followed() {
     let far = scratch.join("far");
     fs::create_dir_all(far.join("x")).unwrap();
     fs::create_dir_all(&home).unwrap();
-    // Windows makes no junction to a drive that is not there: the made-up
-    // table puts the real local folder `far` on another computer's drive.
+    // The made-up table puts the real local folder `far` on another
+    // computer's drive; the link to it is judged by its stored target.
     link_folder(&far, &home.join("to-far"));
     // Named as text only, never made.
     let private = scratch.join(".unsloth").join("models");

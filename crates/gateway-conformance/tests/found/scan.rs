@@ -108,8 +108,8 @@ fn s19_15_scan_dirs_in_gateway_toml_list_their_models() {
     home.remove().unwrap();
 }
 
-// A `//server/share` path is a Windows UNC path. Linux remote-FS detection
-// through mountinfo is pending L3.
+// A `//server/share` path is refused lexically as a UNC path on Windows
+// (S-2.18); Linux remote filesystems are refused through mountinfo instead.
 #[cfg(windows)]
 #[test]
 fn s19_16_a_network_scan_dir_in_gateway_toml_is_invalid() {

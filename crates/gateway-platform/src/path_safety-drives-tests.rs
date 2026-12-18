@@ -217,3 +217,38 @@ fn s19_21_s2_18_a_path_is_looked_at_only_on_this_computer_s_drives() {
         assert_eq!(place_of(&fake, Path::new(path)), place, "{path}");
     }
 }
+
+#[test]
+fn s19_45_mounted_roots_are_probed_and_remote_roots_left_out() {
+    use super::FakeDrives;
+    use std::time::{Duration, Instant};
+    let scratch = crate::scratch::Scratch::new("drives-mounted-roots");
+    let (usb, disk, slow) = (
+        scratch.join("media").join("usb"),
+        scratch.join("mnt").join("disk"),
+        scratch.join("mnt").join("slow"),
+    );
+    for root in [&usb, &disk, &slow] {
+        std::fs::create_dir_all(root).unwrap();
+    }
+    let mut fake = FakeDrives::new();
+    fake.push_mounted_root(&usb);
+    fake.push_mounted_root(&disk);
+    fake.push_mounted_root(&slow);
+    fake.push_slow(&slow);
+    let (drives, probe) = fake.into_probed_drives();
+    let started = Instant::now();
+    assert_eq!(drives.fixed_roots(), [usb.clone(), disk.clone()]);
+    assert!(started.elapsed() < Duration::from_millis(2_900));
+    let probed = probe.probed();
+    assert!(probed.contains(&usb));
+    assert!(probed.contains(&disk));
+    assert!(probed.contains(&slow));
+    // A mounted root marked remote is never offered or probed.
+    let mut fake = FakeDrives::new();
+    fake.push_mounted_root(&usb);
+    fake.push_remote_folder(&usb);
+    let (drives, probe) = fake.into_probed_drives();
+    assert!(drives.fixed_roots().is_empty());
+    assert!(probe.probed().is_empty());
+}

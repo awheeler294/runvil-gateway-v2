@@ -63,6 +63,27 @@ fn library_asking(
     vars: &[(&'static str, PathBuf)],
     asker: ask::Ask,
 ) -> Arc<Library> {
+    make_library(scratch, vars, asker, None)
+}
+
+/// A library whose Unix system-drive device is that of `system_root`.
+#[cfg(unix)]
+fn library_on_system_root(
+    scratch: &Scratch,
+    vars: &[(&'static str, PathBuf)],
+    system_root: PathBuf,
+) -> Arc<Library> {
+    make_library(scratch, vars, ask::nobody(), Some(system_root))
+}
+
+/// A library over `scratch` with `vars`, `asker` and the optional Unix
+/// system-root stand-in.
+fn make_library(
+    scratch: &Scratch,
+    vars: &[(&'static str, PathBuf)],
+    asker: ask::Ask,
+    system_root: Option<PathBuf>,
+) -> Arc<Library> {
     let home = home(scratch);
     fs::create_dir_all(&home).unwrap();
     let state = home.join(".runvil");
@@ -94,7 +115,11 @@ fn library_asking(
         var: Arc::new(var),
         ask: asker,
         os: Os::Windows,
+        #[cfg(unix)]
+        system_root,
     };
+    #[cfg(not(unix))]
+    drop(system_root);
     let library = Library::new(own.models.clone(), Vec::new(), Models::new(Vec::new(), 0))
         .unwrap()
         .with_folders(Folders {
@@ -211,8 +236,7 @@ async fn s19_34_s19_36_blocked_reasons_and_totals() {
     assert_eq!(sizes["total_bytes"], 10 + 20 + 5 + 7 + 3);
     // Only the runtime: the models folder is opt-in.
     assert_eq!(sizes["clearable_bytes"], 5);
-    // L3 pending on Linux: system drive free/total bytes have no Linux reading yet.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     {
         assert!(sizes["free_bytes"].as_u64().is_some());
         assert!(sizes["total_disk_bytes"].as_u64() >= sizes["free_bytes"].as_u64());
@@ -506,4 +530,104 @@ async fn s19_37_a_breakdown_out_of_time_answers_what_was_counted_and_says_so() {
         .unwrap()
         .unwrap();
     assert!(truncated);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn s19_35_non_hugging_face_rows_count_hard_links_once_all_names_are_seen() {
+    let scratch = Scratch::new("s19_35_hard_links_non_hf");
+    let external_cache = scratch.join("uv-cache");
+    let outside = scratch.join("outside");
+    write(&external_cache.join("a"), 10);
+    fs::create_dir_all(&outside).unwrap();
+    fs::hard_link(external_cache.join("a"), outside.join("keep")).unwrap();
+    let library_uv = library(&scratch, &[("UV_CACHE_DIR", external_cache.clone())]);
+    let found = sizes(&library_uv, false).await;
+    let uv = row(&found, "uv");
+    assert_eq!(uv["size_bytes"], 0);
+    assert_eq!(uv["entry_count"], 1);
+    // Both names inside the row's folder: the file counts once.
+    let pip_cache = scratch.join("pip-cache");
+    write(&pip_cache.join("a"), 12);
+    fs::hard_link(pip_cache.join("a"), pip_cache.join("b")).unwrap();
+    let library_pip = library(&scratch, &[("PIP_CACHE_DIR", pip_cache)]);
+    let found = sizes(&library_pip, false).await;
+    let pip = row(&found, "pip");
+    assert_eq!(pip["size_bytes"], 12);
+    assert_eq!(pip["entry_count"], 2);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn s19_35_s19_37_hugging_face_rows_and_breakdowns_count_hard_links_once() {
+    let scratch = Scratch::new("s19_35_hard_links_hf");
+    let h = home(&scratch);
+    let hub = h.join(".cache").join("huggingface").join("hub");
+    write(&hub.join("one.bin"), 12);
+    fs::hard_link(hub.join("one.bin"), hub.join("two.bin")).unwrap();
+    let blobs = hub.join("models--a--b").join("blobs");
+    write(&blobs.join("x"), 20);
+    fs::hard_link(blobs.join("x"), blobs.join("y")).unwrap();
+    let library = library(&scratch, &[]);
+    let found = sizes(&library, false).await;
+    assert_eq!(row(&found, "hf_hub")["size_bytes"], 12 + 20);
+    let (entries, truncated) = Arc::clone(&library)
+        .cache_entries("hf_hub".to_owned())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(!truncated);
+    let entries: Vec<(String, u64)> = entries
+        .iter()
+        .map(|entry| {
+            let entry = serde_json::to_value(entry).unwrap();
+            (
+                entry["name"].as_str().unwrap().to_owned(),
+                entry["size_bytes"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        entries,
+        [
+            ("models--a--b".to_owned(), 20),
+            ("one.bin".to_owned(), 12),
+            ("two.bin".to_owned(), 0),
+        ]
+    );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn s19_35_system_disk_bytes_follow_the_system_root_device_on_unix() {
+    use std::os::unix::fs::MetadataExt as _;
+    let scratch = Scratch::new("s19_35_system_disk_unix");
+    let h = home(&scratch);
+    write(
+        &h.join(".cache")
+            .join("huggingface")
+            .join("hub")
+            .join("models--a--b")
+            .join("blobs")
+            .join("x"),
+        20,
+    );
+    let same = library_on_system_root(&scratch, &[], h.clone());
+    let found = sizes(&same, false).await;
+    assert_eq!(row(&found, "hf_hub")["system_disk_bytes"], 20);
+    assert_eq!(row(&found, "hf_xet")["system_disk_bytes"], 0);
+    assert_eq!(row(&found, "uv")["system_disk_bytes"], Value::Null);
+    let here = fs::metadata(&h).unwrap().dev();
+    let different = ["/proc", "/sys", "/dev", "/"]
+        .into_iter()
+        .map(Path::new)
+        .find(|path| fs::metadata(path).is_ok_and(|meta| meta.dev() != here));
+    let Some(other) = different else {
+        return;
+    };
+    let elsewhere = library_on_system_root(&scratch, &[], other.to_path_buf());
+    assert_eq!(
+        row(&sizes(&elsewhere, false).await, "hf_hub")["system_disk_bytes"],
+        0
+    );
 }
