@@ -56,8 +56,10 @@ fn every_place_is_listed() {
     // settings file they were made from, the saved keys kept while
     // applying, S-2.9, the change log, E-1.19, the named API keys file,
     // S-3.16, the cloudflared folder, S-3.21, and the speech runtime
-    // folder, S-23.4, included), LM Studio's 3, Ollama's 1 and Hermes' 2.
-    assert_eq!(all.len(), 29);
+    // folder, S-23.4, included), LM Studio's 3, Ollama's 1 (3 on Linux and
+    // macOS, with the two system folders) and Hermes' 2.
+    let ollama = if cfg!(windows) { 1 } else { 3 };
+    assert_eq!(all.len(), 28 + ollama);
     let paths: Vec<PathBuf> = all.into_iter().map(|place| place.path).collect();
     for path in [
         &found.home,

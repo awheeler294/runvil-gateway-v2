@@ -121,8 +121,8 @@ pub enum PlatformError {
     /// Windows' `GetSystemDirectoryW` kept reporting a growing buffer length.
     #[error("cannot find the System32 folder: its name keeps growing")]
     System32Growing,
-    /// An archive path has neither a `.zip` nor a `.tar.gz` extension.
-    #[error("unpacking {archive} failed (only .zip and .tar.gz files can be unpacked)")]
+    /// An archive path has no `.zip`, `.tar.gz` or `.tgz` extension.
+    #[error("unpacking {archive} failed (only .zip, .tar.gz and .tgz files can be unpacked)")]
     ArchiveUnsupportedFormat {
         /// Archive file name.
         archive: String,
