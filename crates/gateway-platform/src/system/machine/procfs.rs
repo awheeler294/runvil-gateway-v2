@@ -172,12 +172,25 @@ pub(crate) struct MountEntry {
 
 /// Parses `/proc/self/mountinfo` text, decoding octal escapes in the mount
 /// point, fstype and source.
+#[cfg(test)]
 #[must_use]
 pub(crate) fn parse_mountinfo(text: &str) -> Vec<MountEntry> {
+    parse_mountinfo_bytes(text.as_bytes())
+}
+
+/// Parses raw `/proc/self/mountinfo` bytes, preserving non-UTF-8 Unix mount
+/// point bytes on Unix while decoding octal escapes (`\040`, `\011`, `\012`,
+/// `\134`, etc.).
+#[must_use]
+pub(crate) fn parse_mountinfo_bytes(bytes: &[u8]) -> Vec<MountEntry> {
     let mut entries = Vec::new();
-    for line in text.lines() {
-        let fields: Vec<&str> = line.split_whitespace().collect();
-        let Some(separator) = fields.iter().position(|field| *field == "-") else {
+    for line in bytes.split(|&byte| byte == b'\n') {
+        let line = line.strip_suffix(b"\r").unwrap_or(line);
+        let fields: Vec<&[u8]> = line
+            .split(|&byte| byte == b' ' || byte == b'\t')
+            .filter(|field| !field.is_empty())
+            .collect();
+        let Some(separator) = fields.iter().position(|field| *field == b"-") else {
             continue;
         };
         if separator < 6 {
@@ -191,27 +204,27 @@ pub(crate) fn parse_mountinfo(text: &str) -> Vec<MountEntry> {
             continue;
         };
         entries.push(MountEntry {
-            mount_point: PathBuf::from(decode_octal(mount_point)),
-            fstype: decode_octal(fstype),
-            source: decode_octal(source),
+            mount_point: bytes_to_path(decode_octal_bytes(mount_point)),
+            fstype: bytes_to_string(decode_octal_bytes(fstype)),
+            source: bytes_to_string(decode_octal_bytes(source)),
         });
     }
     entries
 }
 
-/// Decodes the kernel's octal path escapes (`\040`, `\011`, `\012`, `\134`).
-fn decode_octal(text: &str) -> String {
-    let bytes = text.as_bytes();
+/// Decodes octal escapes (`\000`–`\377`) in raw mountinfo field bytes.
+fn decode_octal_bytes(bytes: &[u8]) -> Vec<u8> {
     let mut decoded = Vec::with_capacity(bytes.len());
     let mut at = 0;
     while at < bytes.len() {
         if bytes[at] == b'\\'
             && let Some(digits) = bytes.get(at + 1..at + 4)
-            && digits.iter().all(|digit| (b'0'..=b'7').contains(digit))
-        {
-            let value = digits
+            && (b'0'..=b'3').contains(&digits[0])
+            && digits[1..]
                 .iter()
-                .fold(0u8, |acc, digit| (acc << 3) + (digit - b'0'));
+                .all(|digit| (b'0'..=b'7').contains(digit))
+        {
+            let value = ((digits[0] - b'0') << 6) | ((digits[1] - b'0') << 3) | (digits[2] - b'0');
             decoded.push(value);
             at += 4;
             continue;
@@ -219,7 +232,26 @@ fn decode_octal(text: &str) -> String {
         decoded.push(bytes[at]);
         at += 1;
     }
-    String::from_utf8(decoded).unwrap_or_else(|_| text.to_owned())
+    decoded
+}
+
+fn bytes_to_path(bytes: Vec<u8>) -> PathBuf {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStringExt as _;
+        PathBuf::from(std::ffi::OsString::from_vec(bytes))
+    }
+    #[cfg(not(unix))]
+    {
+        PathBuf::from(bytes_to_string(bytes))
+    }
+}
+
+fn bytes_to_string(bytes: Vec<u8>) -> String {
+    String::from_utf8(bytes).unwrap_or_else(|error| {
+        let bytes = error.into_bytes();
+        String::from_utf8_lossy(&bytes).into_owned()
+    })
 }
 
 /// `path` with `.` parts left out and each `..` taking away the part before

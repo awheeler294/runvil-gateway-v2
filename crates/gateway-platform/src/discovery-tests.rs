@@ -96,8 +96,9 @@ fn the_file_holds_the_contract_fields_in_order() {
     assert!(crate::owner_only::only_owner(&discovery_file).unwrap());
 }
 
+#[cfg(unix)]
 #[test]
-fn c1_3_the_discovery_file_is_readable_by_its_owner_only() {
+fn c1_3_on_unix_the_discovery_file_is_readable_by_its_owner_only() {
     let scratch = Scratch::new("owner-only");
     let (_, discovery_file, _) = run_paths(&scratch);
     publish(&discovery_file, &published(1)).unwrap();

@@ -3,8 +3,9 @@
 
 use super::procfs;
 use super::{Cpu, Drives, Ram, SystemDrives};
-use std::ffi::CString;
+use std::ffi::{CString, OsStr, OsString};
 use std::fs;
+use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 
 /// Reads `/proc/self/mountinfo` only; `path` is never statted or resolved on
@@ -27,7 +28,7 @@ pub(super) fn external_mount_roots() -> Vec<PathBuf> {
 
 /// `/proc/self/mountinfo` entries, empty when the file cannot be read.
 fn mount_entries() -> Vec<procfs::MountEntry> {
-    fs::read_to_string("/proc/self/mountinfo").map_or_default(|text| procfs::parse_mountinfo(&text))
+    fs::read("/proc/self/mountinfo").map_or_default(|bytes| procfs::parse_mountinfo_bytes(&bytes))
 }
 
 /// The processor's logical cores and, when it can be told, its physical
@@ -68,20 +69,20 @@ pub(super) fn ram() -> Option<Ram> {
 }
 
 impl Drives for SystemDrives {
-    fn mount_point(&self, folder: &Path) -> Option<String> {
-        let text = fs::read_to_string("/proc/self/mountinfo").ok()?;
-        let mounts = procfs::parse_mountinfo(&text);
+    fn mount_point(&self, folder: &Path) -> Option<OsString> {
+        let bytes = fs::read("/proc/self/mountinfo").ok()?;
+        let mounts = procfs::parse_mountinfo_bytes(&bytes);
         let judged = procfs::fold(folder);
         let mount = procfs::active_mount(&mounts, &judged)?;
-        Some(mount.mount_point.to_string_lossy().into_owned())
+        Some(mount.mount_point.clone().into_os_string())
     }
 
     #[expect(
         unsafe_code,
         reason = "a filesystem's block counts are read only through libc's statvfs"
     )]
-    fn space(&self, mount_point: &str) -> Option<(u64, u64)> {
-        let path = CString::new(mount_point).ok()?;
+    fn space(&self, mount_point: &OsStr) -> Option<(u64, u64)> {
+        let path = CString::new(mount_point.as_bytes()).ok()?;
         // SAFETY: all-zero is a valid starting value for a `statvfs`
         // structure that `statvfs` fills in on success.
         let mut stat: libc::statvfs = unsafe { std::mem::zeroed() };
@@ -106,4 +107,26 @@ where
     T: TryInto<u64>,
 {
     value.try_into().ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Drives as _, SystemDrives};
+    use crate::scratch::Scratch;
+    use std::ffi::OsStr;
+    use std::fs;
+    use std::os::unix::ffi::OsStrExt as _;
+
+    #[test]
+    fn s12_10_space_accepts_non_utf8_unix_paths_and_rejects_interior_nul() {
+        let scratch = Scratch::new("statvfs-bytes");
+        let mut raw_name = scratch.path().as_os_str().as_bytes().to_vec();
+        raw_name.extend_from_slice(b"/non-utf8-\xff-dir");
+        let dir = std::path::Path::new(OsStr::from_bytes(&raw_name));
+        fs::create_dir_all(dir).unwrap();
+        let (total, free) = SystemDrives.space(dir.as_os_str()).unwrap();
+        assert!(total > 0);
+        assert!(free <= total);
+        assert!(SystemDrives.space(OsStr::from_bytes(b"/\0bad")).is_none());
+    }
 }

@@ -4,6 +4,7 @@ use super::locate;
 use super::reading;
 use crate::scratch::Scratch;
 use std::cell::RefCell;
+use std::ffi::{OsStr, OsString};
 use std::path::Path;
 use std::path::PathBuf;
 /// Drives by folder-name prefix: each `(prefix, mount, total, free)`.
@@ -13,14 +14,15 @@ struct Fake {
 }
 
 impl Drives for Fake {
-    fn mount_point(&self, folder: &Path) -> Option<String> {
+    fn mount_point(&self, folder: &Path) -> Option<OsString> {
         self.drives
             .iter()
             .find(|(prefix, ..)| folder.starts_with(prefix))
-            .map(|(_, mount, ..)| (*mount).to_owned())
+            .map(|(_, mount, ..)| OsString::from(*mount))
     }
 
-    fn space(&self, mount_point: &str) -> Option<(u64, u64)> {
+    fn space(&self, mount_point: &OsStr) -> Option<(u64, u64)> {
+        let mount_point = mount_point.to_str()?;
         self.asked.borrow_mut().push(mount_point.to_owned());
         self.drives
             .iter()

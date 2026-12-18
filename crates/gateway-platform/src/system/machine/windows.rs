@@ -1,11 +1,12 @@
 //! Windows CPU, RAM, and volume-space queries via `windows-sys`.
 
 use super::{Cpu, Drives, Ram, SystemDrives};
-use std::os::windows::ffi::OsStrExt as _;
+use std::ffi::{OsStr, OsString};
+use std::os::windows::ffi::{OsStrExt as _, OsStringExt as _};
 use std::path::Path;
 
 /// `text` as NUL-terminated UTF-16.
-fn wide(text: &std::ffi::OsStr) -> Vec<u16> {
+fn wide(text: &OsStr) -> Vec<u16> {
     text.encode_wide().chain([0]).collect()
 }
 
@@ -99,7 +100,7 @@ impl Drives for SystemDrives {
         unsafe_code,
         reason = "a folder's drive is found only through the Windows API (windows-sys)"
     )]
-    fn mount_point(&self, folder: &Path) -> Option<String> {
+    fn mount_point(&self, folder: &Path) -> Option<OsString> {
         use windows_sys::Win32::Storage::FileSystem::GetVolumePathNameW;
 
         let name = wide(folder.as_os_str());
@@ -112,17 +113,17 @@ impl Drives for SystemDrives {
             return None;
         }
         let end = mount.iter().position(|&c| c == 0).unwrap_or(mount.len());
-        Some(String::from_utf16_lossy(&mount[..end]))
+        Some(OsString::from_wide(&mount[..end]))
     }
 
     #[expect(
         unsafe_code,
         reason = "a drive's space is read only through the Windows API (windows-sys)"
     )]
-    fn space(&self, mount_point: &str) -> Option<(u64, u64)> {
+    fn space(&self, mount_point: &OsStr) -> Option<(u64, u64)> {
         use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 
-        let name = wide(std::ffi::OsStr::new(mount_point));
+        let name = wide(mount_point);
         let (mut free, mut total) = (0u64, 0u64);
         // SAFETY: `name` is NUL-terminated; the two numbers are written
         // to locals and the third is not asked for.

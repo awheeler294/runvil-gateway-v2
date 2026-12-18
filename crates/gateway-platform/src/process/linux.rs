@@ -35,6 +35,21 @@ pub(super) fn signal(pid: u32, signal: i32) {
     let _ = unsafe { libc::kill(pid, signal) };
 }
 
+/// Stops and reaps an unreleased detached child started with
+/// `process_group(0)`: signals its whole process group while the unreaped
+/// leader still pins the group id, then kills and waits on the leader.
+pub(super) fn stop_unreleased_group(child: &mut Child) {
+    if let Ok(pgid) = libc::pid_t::try_from(child.id())
+        && pgid > 0
+    {
+        // SAFETY: `child` is an unreaped group leader created with
+        // `process_group(0)`, so `pgid` names only that child's group.
+        let _ = unsafe { libc::killpg(pgid, libc::SIGKILL) };
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
 /// The process group id of `pid`, when readable.
 #[cfg(test)]
 pub(super) fn process_group(pid: u32) -> Option<u32> {

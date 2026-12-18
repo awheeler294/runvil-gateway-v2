@@ -5,6 +5,7 @@
 
 use schemars::JsonSchema;
 use serde::Serialize;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
 /// Bytes in a GB (10⁹).
@@ -69,9 +70,9 @@ pub(crate) struct SystemDrives;
 /// What the reading asks the system.
 pub(crate) trait Drives {
     /// The mount point of the drive holding the existing `folder`.
-    fn mount_point(&self, folder: &Path) -> Option<String>;
+    fn mount_point(&self, folder: &Path) -> Option<OsString>;
     /// The drive's total size and the space free to this user, in bytes.
-    fn space(&self, mount_point: &str) -> Option<(u64, u64)>;
+    fn space(&self, mount_point: &OsStr) -> Option<(u64, u64)>;
 }
 
 /// The processor's cores.
@@ -113,11 +114,11 @@ pub(crate) fn ram() -> Option<Ram> {
 
 #[cfg(not(any(windows, target_os = "linux")))]
 impl Drives for SystemDrives {
-    fn mount_point(&self, _: &Path) -> Option<String> {
+    fn mount_point(&self, _: &Path) -> Option<OsString> {
         None
     }
 
-    fn space(&self, _: &str) -> Option<(u64, u64)> {
+    fn space(&self, _: &OsStr) -> Option<(u64, u64)> {
         None
     }
 }
@@ -142,7 +143,7 @@ pub(crate) fn locate(folder: &Path) -> Option<PathBuf> {
 /// (compared in GB rounded to 2 places, the first on a tie), shown with its
 /// first located folder.
 pub(crate) fn reading(folders: &[PathBuf], drives: &dyn Drives) -> Disk {
-    let mut read: Vec<(String, PathBuf, u64, u64)> = Vec::new();
+    let mut read: Vec<(OsString, PathBuf, u64, u64)> = Vec::new();
     for folder in folders {
         let Some(located) = locate(folder) else {
             return Disk::UNKNOWN;
@@ -158,7 +159,7 @@ pub(crate) fn reading(folders: &[PathBuf], drives: &dyn Drives) -> Disk {
         };
         read.push((mount, located, total, free.min(total)));
     }
-    let mut least: Option<&(String, PathBuf, u64, u64)> = None;
+    let mut least: Option<&(OsString, PathBuf, u64, u64)> = None;
     for drive in &read {
         if least.is_none_or(|known| gb(drive.3) < gb(known.3)) {
             least = Some(drive);
