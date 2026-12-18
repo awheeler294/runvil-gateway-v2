@@ -207,11 +207,12 @@ fn decode_octal(text: &str) -> String {
     while at < bytes.len() {
         if bytes[at] == b'\\'
             && let Some(digits) = bytes.get(at + 1..at + 4)
-            && digits.iter().all(|digit| (b'0'..=b'7').contains(digit))
-        {
-            let value = digits
+            && (b'0'..=b'3').contains(&digits[0])
+            && digits[1..]
                 .iter()
-                .fold(0u8, |acc, digit| (acc << 3) + (digit - b'0'));
+                .all(|digit| (b'0'..=b'7').contains(digit))
+        {
+            let value = ((digits[0] - b'0') << 6) | ((digits[1] - b'0') << 3) | (digits[2] - b'0');
             decoded.push(value);
             at += 4;
             continue;
@@ -219,7 +220,10 @@ fn decode_octal(text: &str) -> String {
         decoded.push(bytes[at]);
         at += 1;
     }
-    String::from_utf8(decoded).unwrap_or_else(|_| text.to_owned())
+    String::from_utf8(decoded).unwrap_or_else(|error| {
+        let decoded = error.into_bytes();
+        String::from_utf8_lossy(&decoded).into_owned()
+    })
 }
 
 /// `path` with `.` parts left out and each `..` taking away the part before

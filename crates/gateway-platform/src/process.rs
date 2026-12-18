@@ -647,7 +647,7 @@ fn busy(error: &io::Error) -> bool {
 /// # Errors
 /// Returns [`PlatformError::DetachedSpawn`] if spawning fails.
 pub fn start_detached(program: &Path) -> Result<(), PlatformError> {
-    spawn_detached_child(program, &[], None).map(release_detached)
+    spawn_detached(program, &[], None)
 }
 
 /// Starts `program` with `args` and then `raw` (see `detached_command`),
@@ -661,7 +661,7 @@ pub fn start_detached_with(
     args: &[&OsStr],
     raw: Option<&str>,
 ) -> Result<(), PlatformError> {
-    spawn_detached_child(program, args, raw).map(release_detached)
+    spawn_detached(program, args, raw)
 }
 
 /// Opens `url` in the default browser, detached from the Gateway.
@@ -672,7 +672,7 @@ pub fn start_detached_with(
 pub fn open_url_detached(url: &str) -> Result<(), PlatformError> {
     let (program, args) = browser_command(url)?;
     let args: Vec<&OsStr> = args.iter().map(OsString::as_os_str).collect();
-    spawn_detached_child(&program, &args, None).map(release_detached)
+    spawn_detached(&program, &args, None)
 }
 
 /// The program, and its arguments, that open `url` in the default
@@ -811,22 +811,61 @@ fn system_folder_win32() -> Result<PathBuf, PlatformError> {
     Err(PlatformError::System32Growing)
 }
 
-/// Releases a detached child to run on its own. On Unix a short-lived
-/// helper such as `xdg-open` would otherwise stay a zombie after it exits,
-/// so a small background thread waits on it; on Windows dropping the handle
-/// neither waits for nor ends it.
-fn release_detached(child: Child) {
+/// Spawns `program` detached and releases its handle to run independently.
+fn spawn_detached(program: &Path, args: &[&OsStr], raw: Option<&str>) -> Result<(), PlatformError> {
+    let child = spawn_detached_child(program, args, raw)?;
     #[cfg(unix)]
     {
-        let mut child = child;
-        let _ = thread::Builder::new()
-            .name("reap-detached".to_owned())
-            .spawn(move || {
-                let _ = child.wait();
-            });
+        release_detached(child)?;
     }
     #[cfg(not(unix))]
     drop(child);
+    Ok(())
+}
+
+/// Releases a detached Unix child to run on its own: a short-lived helper
+/// such as `xdg-open` would otherwise stay a zombie after it exits, so a
+/// small background thread waits on it; if that thread cannot be started,
+/// the child is stopped and reaped at once rather than left unreaped.
+#[cfg(unix)]
+fn release_detached(child: Child) -> Result<(), PlatformError> {
+    release_detached_with(child, |task| {
+        thread::Builder::new()
+            .name("reap-detached".to_owned())
+            .spawn(task)
+            .map(|_| ())
+    })
+}
+
+#[cfg(unix)]
+fn release_detached_with(
+    mut child: Child,
+    spawn_reaper: impl FnOnce(Box<dyn FnOnce() + Send>) -> io::Result<()>,
+) -> Result<(), PlatformError> {
+    let (tx, rx) = mpsc::sync_channel::<Child>(1);
+    let spawned = spawn_reaper(Box::new(move || {
+        if let Ok(mut child) = rx.recv() {
+            let _ = child.wait();
+        }
+    }));
+    match spawned {
+        Ok(()) => match tx.send(child) {
+            Ok(()) => Ok(()),
+            Err(sent) => {
+                let mut child = sent.0;
+                let _ = child.kill();
+                let _ = child.wait();
+                Err(PlatformError::DetachedSpawn(io::Error::other(
+                    "detached reaper thread exited before taking the child",
+                )))
+            }
+        },
+        Err(error) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            Err(PlatformError::DetachedSpawn(error))
+        }
+    }
 }
 
 /// Spawns `program` detached, giving the started child.

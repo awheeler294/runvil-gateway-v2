@@ -88,7 +88,7 @@ fn c3_9_s1_22_a_fast_exiting_detached_child_is_reaped_automatically() {
     let args = ["-c", "exit 0"].map(std::ffi::OsStr::new);
     let child = super::spawn_detached_child(std::path::Path::new("sh"), &args, None).unwrap();
     let pid = child.id();
-    super::release_detached(child);
+    super::release_detached(child).unwrap();
     let deadline = Instant::now() + Duration::from_secs(5);
     while !matches!(
         super::linux::unreaped_state(pid),
@@ -100,6 +100,61 @@ fn c3_9_s1_22_a_fast_exiting_detached_child_is_reaped_automatically() {
         );
         std::thread::sleep(Duration::from_millis(10));
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn c3_9_s1_22_failed_reaper_thread_stops_and_reaps_the_detached_child() {
+    use crate::error::PlatformError;
+    use std::time::{Duration, Instant};
+
+    // A still-running child is stopped and reaped when thread creation fails.
+    let sleep_args = ["30"].map(std::ffi::OsStr::new);
+    let running =
+        super::spawn_detached_child(std::path::Path::new("sleep"), &sleep_args, None).unwrap();
+    let running_pid = running.id();
+    let err = super::release_detached_with(running, |_| Err(std::io::Error::other("no threads")))
+        .unwrap_err();
+    assert!(matches!(err, PlatformError::DetachedSpawn(_)), "{err:?}");
+    assert!(matches!(
+        super::linux::unreaped_state(running_pid),
+        super::linux::UnreapedState::ReapedOrUnknown
+    ));
+
+    // An already-exited zombie is also reaped cleanly when thread creation fails.
+    let exit_args = ["-c", "exit 0"].map(std::ffi::OsStr::new);
+    let exited = super::spawn_detached_child(std::path::Path::new("sh"), &exit_args, None).unwrap();
+    let exited_pid = exited.id();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while super::linux::unreaped_state(exited_pid) != super::linux::UnreapedState::Exited {
+        assert!(
+            Instant::now() < deadline,
+            "child {exited_pid} did not reach Exited state"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let err = super::release_detached_with(exited, |_| Err(std::io::Error::other("no threads")))
+        .unwrap_err();
+    assert!(matches!(err, PlatformError::DetachedSpawn(_)), "{err:?}");
+    assert!(matches!(
+        super::linux::unreaped_state(exited_pid),
+        super::linux::UnreapedState::ReapedOrUnknown
+    ));
+
+    // A reaper closure dropped before receiving the child stops and reaps it too.
+    let dropped =
+        super::spawn_detached_child(std::path::Path::new("sleep"), &sleep_args, None).unwrap();
+    let dropped_pid = dropped.id();
+    let err = super::release_detached_with(dropped, |task| {
+        drop(task);
+        Ok(())
+    })
+    .unwrap_err();
+    assert!(matches!(err, PlatformError::DetachedSpawn(_)), "{err:?}");
+    assert!(matches!(
+        super::linux::unreaped_state(dropped_pid),
+        super::linux::UnreapedState::ReapedOrUnknown
+    ));
 }
 
 #[cfg(unix)]

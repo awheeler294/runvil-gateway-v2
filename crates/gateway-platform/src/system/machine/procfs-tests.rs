@@ -115,16 +115,19 @@ fn s2_18_mountinfo_decodes_escapes_and_finds_separator_after_any_optional_fields
 36 35 98:0 / / rw,relatime shared:1 - ext4 /dev/root rw
 40 35 0:40 / /mnt/my\\040drive rw,relatime shared:2 master:3 - fuseblk /dev/sdb\\1341 rw
 41 35 0:41 / /mnt/nfs\\011share rw,relatime - nfs4 server:/export\\012x rw
+43 35 0:43 / /mnt/raw\\377\\040dir rw - ext4 /dev/sdc\\400 rw
 not a mount line
 42 35 0:42 / /mnt/bad rw
 ";
     let mounts = parse_mountinfo(text);
-    assert_eq!(mounts.len(), 3);
+    assert_eq!(mounts.len(), 4);
     assert_eq!(mounts[1].mount_point, Path::new("/mnt/my drive"));
     assert_eq!(mounts[1].source, "/dev/sdb\\1");
     assert_eq!(mounts[2].mount_point, Path::new("/mnt/nfs\tshare"));
     assert_eq!(mounts[2].source, "server:/export\nx");
     assert_eq!(mounts[2].fstype, "nfs4");
+    assert_eq!(mounts[3].mount_point, Path::new("/mnt/raw\u{fffd} dir"));
+    assert_eq!(mounts[3].source, "/dev/sdc\\400");
 }
 
 #[test]
