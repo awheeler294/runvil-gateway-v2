@@ -74,7 +74,7 @@ pub struct Setup {
     /// Target OS convention for cache paths.
     pub os: Os,
     /// Test stand-in for the system root whose device `system_disk_bytes`
-    /// compares on Unix; `None` means `/`.
+    /// compares on Unix; `None` means no system drive in the stand-in.
     #[cfg(all(test, unix))]
     pub(crate) system_root: Option<PathBuf>,
 }
@@ -99,7 +99,7 @@ impl Setup {
             ask: self::nobody(),
             os: Os::current(),
             #[cfg(all(test, unix))]
-            system_root: None,
+            system_root: Some(PathBuf::from("/")),
         }
     }
 
@@ -302,7 +302,9 @@ fn system_drive(setup: &Setup) -> SystemDrive {
     {
         use std::os::unix::fs::MetadataExt as _;
         #[cfg(test)]
-        let root = setup.system_root.as_deref().unwrap_or(Path::new("/"));
+        let Some(root) = setup.system_root.as_deref() else {
+            return SystemDrive::None;
+        };
         #[cfg(not(test))]
         let root = {
             let _ = setup;
