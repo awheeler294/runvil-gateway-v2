@@ -84,7 +84,7 @@ fn s19_6_s19_14_cache_models_listed_read_only() {
                 "location": "hf_cache", "removable": false,
                 "files": [text(&snapshot.join("Tiny-Q4_K_M.gguf")), projector],
                 "added_by": "hf_cache", "state": "unloaded", "error": null,
-                "loaded": false, "reload_required": false, "memory_warning": null
+                "loaded": false, "reload_required": false, "memory_warning": null, "fit_retries": []
             }),
             json!({
                 "name": "acme/Tiny-GGUF:Q8_0", "title": "Tiny-GGUF", "author": "acme",
@@ -92,7 +92,7 @@ fn s19_6_s19_14_cache_models_listed_read_only() {
                 "location": "hf_cache", "removable": false,
                 "files": [text(&snapshot.join("Tiny-Q8_0.gguf")), projector],
                 "added_by": "hf_cache", "state": "unloaded", "error": null,
-                "loaded": false, "reload_required": false, "memory_warning": null
+                "loaded": false, "reload_required": false, "memory_warning": null, "fit_retries": []
             }),
         ]
     );

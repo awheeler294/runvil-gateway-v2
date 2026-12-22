@@ -110,8 +110,25 @@ pub(crate) struct Loaded {
     pub(crate) context: Option<u32>,
     /// Its load report's warning, or `None`.
     pub(crate) memory_warning: Option<String>,
+    /// The out-of-memory retry steps its load used, in order (S-12.38,
+    /// S-12.37); empty when none.
+    pub(crate) fit_retries: Vec<crate::llama::fit::RetryStep>,
     /// Why it runs on the processor, or `None`.
     pub(crate) cpu_fallback: Option<&'static str>,
+}
+
+/// The load route's answer for `name`, ready, with its load report fields.
+fn loaded(models: &crate::llama::models::Models, name: String, evicted: Vec<String>) -> Loaded {
+    Loaded {
+        context: models.context(&name),
+        memory_warning: models.memory_warning(&name),
+        fit_retries: models.fit_retries(&name),
+        cpu_fallback: models
+            .cpu_fallback(&name)
+            .map(crate::llama::fallback::Reason::name),
+        name,
+        evicted,
+    }
 }
 
 /// An error with `status`, `kind`, `code` and `message`.
@@ -352,15 +369,7 @@ impl Loads {
                 Some(State::Ready)
                     if !reload && (call.is_none() || !models.runs_otherwise(&name, &model)) =>
                 {
-                    return Ok(Loaded {
-                        context: models.context(&name),
-                        memory_warning: models.memory_warning(&name),
-                        cpu_fallback: models
-                            .cpu_fallback(&name)
-                            .map(crate::llama::fallback::Reason::name),
-                        name,
-                        evicted,
-                    });
+                    return Ok(loaded(models, name, evicted));
                 }
                 // Started again, keeping a processor fallback.
                 Some(State::Ready) => match models.unload_keeping_fallback(&name) {
@@ -413,15 +422,7 @@ impl Loads {
             }
             drop(room);
             return match self.run(target, program, whose).await {
-                Outcome::Ready => Ok(Loaded {
-                    context: models.context(&name),
-                    memory_warning: models.memory_warning(&name),
-                    cpu_fallback: models
-                        .cpu_fallback(&name)
-                        .map(crate::llama::fallback::Reason::name),
-                    name,
-                    evicted,
-                }),
+                Outcome::Ready => Ok(loaded(models, name, evicted)),
                 Outcome::Failed(reason) => Err(load_failed(reason)),
                 Outcome::Cancelled => Err(load_cancelled(&name)),
                 Outcome::TokenRejected => Err(self::token_rejected()),
@@ -1038,15 +1039,19 @@ impl Loads {
             Ok(files) => files,
             Err(outcome) => return outcome,
         };
+        let at_32768 = !target.from_config
+            && target.model.context.map(u64::from) == Some(crate::library::FOUND_CONTEXT)
+            && !crate::llama::options::sets_context(&target.model.extra_args);
         self.loader.load(
             program,
             &target.model,
             &file,
-            (
-                projector.as_deref(),
-                target.own_limit,
-                target.quant.as_deref(),
-            ),
+            crate::llama::load::ModelFiles {
+                projector: projector.as_deref(),
+                own_limit: target.own_limit,
+                quant: target.quant.as_deref(),
+                at_32768,
+            },
             earlier,
         )
     }

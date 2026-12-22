@@ -534,6 +534,7 @@ export interface LibraryModel {
   loaded: boolean;
   reload_required: boolean;
   memory_warning: string | null;
+  fit_retries: string[];
 }
 
 /** `GET /admin/logs/sources`'s answer. */
@@ -736,6 +737,7 @@ export interface LoadedModel {
   context: number | null;
   max_context: number | null;
   memory_warning: string | null;
+  fit_retries: string[];
   cpu_fallback: string | null;
 }
 
@@ -771,6 +773,7 @@ export interface LocalModelEntry2 {
   context: number | null;
   max_context: number | null;
   memory_warning: string | null;
+  fit_retries: string[];
   cpu_fallback: string | null;
 }
 

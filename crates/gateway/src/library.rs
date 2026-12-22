@@ -83,6 +83,7 @@ pub(crate) mod target {
     pub(crate) struct Target {
         pub(crate) name: String,
         pub(crate) model: LocalModel,
+        pub(crate) from_config: bool,
         pub(crate) source: Source,
         pub(crate) file: Option<PathBuf>,
         pub(crate) projector: Option<PathBuf>,
@@ -194,6 +195,12 @@ impl RuntimeState for GatewayRuntime {
             error,
             reload_required,
             memory_warning: self.models.memory_warning(name),
+            fit_retries: self
+                .models
+                .fit_retries(name)
+                .iter()
+                .map(|step| step.name().to_owned())
+                .collect(),
             is_removed: self.models.is_removed(name),
             is_helper: self.models.helper_layers(name).is_some(),
             effective_settings,
@@ -661,6 +668,7 @@ impl Library {
                 self::target::Named::Model(Box::new(self::target::Target {
                     name: target.name,
                     model,
+                    from_config: target.from_config,
                     source: target.source,
                     file: target.file,
                     projector: target.projector,

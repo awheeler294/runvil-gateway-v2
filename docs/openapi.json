@@ -4725,7 +4725,8 @@
                       "error": null,
                       "loaded": true,
                       "reload_required": false,
-                      "memory_warning": null
+                      "memory_warning": null,
+                      "fit_retries": []
                     },
                     {
                       "name": "C:\\Users\\you\\.runvil\\models\\my-finetune-Q4_K_M.gguf",
@@ -4745,7 +4746,8 @@
                       "error": null,
                       "loaded": false,
                       "reload_required": false,
-                      "memory_warning": null
+                      "memory_warning": null,
+                      "fit_retries": []
                     },
                     {
                       "name": "ggml-org/gemma-3-1b-it-GGUF:Q4_K_M",
@@ -4765,7 +4767,8 @@
                       "error": null,
                       "loaded": false,
                       "reload_required": false,
-                      "memory_warning": null
+                      "memory_warning": null,
+                      "fit_retries": []
                     },
                     {
                       "name": "ollama/llama3.2:3b",
@@ -4785,7 +4788,8 @@
                       "error": null,
                       "loaded": false,
                       "reload_required": false,
-                      "memory_warning": null
+                      "memory_warning": null,
+                      "fit_retries": []
                     }
                   ]
                 }
@@ -5629,6 +5633,7 @@
                   "context": 32768,
                   "max_context": null,
                   "memory_warning": null,
+                  "fit_retries": [],
                   "cpu_fallback": null
                 }
               }
@@ -9241,6 +9246,7 @@
                       "context": 32768,
                       "max_context": null,
                       "memory_warning": null,
+                      "fit_retries": [],
                       "cpu_fallback": null
                     }
                   ],
@@ -14898,6 +14904,12 @@
               "string",
               "null"
             ]
+          },
+          "fit_retries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -14916,7 +14928,8 @@
           "error",
           "loaded",
           "reload_required",
-          "memory_warning"
+          "memory_warning",
+          "fit_retries"
         ],
         "description": "One row of `GET /admin/library`."
       },
@@ -15937,6 +15950,13 @@
             ],
             "description": "The load report's warning: in this version the note on a\nmodel found on disk whose own limit is below the 32,768 tokens\nWorkshop's chat needs, then, when the load read its public\nmodel without a token Hugging Face refused, S-17.7's notice, one\nspace between; else null."
           },
+          "fit_retries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The out-of-memory retry steps the load used, in order (S-12.38,\nS-12.37); an empty list when none."
+          },
           "cpu_fallback": {
             "type": [
               "string",
@@ -15952,6 +15972,7 @@
           "context",
           "max_context",
           "memory_warning",
+          "fit_retries",
           "cpu_fallback"
         ],
         "description": "`POST /admin/load-model`'s answer."
@@ -16132,6 +16153,13 @@
             ],
             "description": "The load report's warning."
           },
+          "fit_retries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The out-of-memory retry steps its load used, in order (S-12.37);\nempty when none or not running."
+          },
           "cpu_fallback": {
             "type": [
               "string",
@@ -16159,6 +16187,7 @@
           "context",
           "max_context",
           "memory_warning",
+          "fit_retries",
           "cpu_fallback"
         ],
         "description": "One local model's entry."

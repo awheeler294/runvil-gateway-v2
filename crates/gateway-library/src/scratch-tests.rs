@@ -70,6 +70,7 @@ struct ModelEntry {
     removed: bool,
     helper: bool,
     sticky_layers: Option<ConfiguredLayers>,
+    fit_retries: Vec<String>,
 }
 
 #[derive(Debug)]
@@ -174,6 +175,14 @@ impl FakeModels {
         self.bump();
     }
 
+    pub(crate) fn with_fit_retries(&self, name: &str, steps: &[&str]) {
+        let mut map = self.0.models.lock().unwrap_or_else(PoisonError::into_inner);
+        let entry = map.entry(name.to_owned()).or_default();
+        entry.fit_retries = steps.iter().map(|step| (*step).to_owned()).collect();
+        drop(map);
+        self.bump();
+    }
+
     pub(crate) fn state(&self, name: &str) -> Option<(RuntimeModelState, Option<String>)> {
         let map = self.0.models.lock().unwrap_or_else(PoisonError::into_inner);
         map.get(name)
@@ -237,6 +246,11 @@ impl RuntimeState for FakeModels {
                 .then_some(entry.own_limit)
                 .flatten()
                 .map(short_context_note),
+            fit_retries: if entry.state == RuntimeModelState::Ready {
+                entry.fit_retries.clone()
+            } else {
+                Vec::new()
+            },
             is_removed: entry.removed,
             is_helper: entry.helper,
             effective_settings,

@@ -163,10 +163,14 @@ impl Output {
     }
 
     pub(crate) fn quoted(&self, message: &str) -> String {
+        Self::quoted_lines(message, &self.last(QUOTED))
+    }
+
+    pub(crate) fn quoted_lines(message: &str, lines: &[String]) -> String {
         let mut text = format!("{message} Last output:");
-        for line in self.last(QUOTED) {
+        for line in lines {
             text.push('\n');
-            text.push_str(&line);
+            text.push_str(line);
         }
         text
     }

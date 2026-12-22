@@ -11,6 +11,7 @@ mod error;
 mod extra_args;
 mod fallback;
 mod find;
+mod fit;
 mod github;
 mod help;
 mod hold;
@@ -41,6 +42,9 @@ pub use self::find::{
     check_name as check_backend_name, find as find_binary, read as read_install_record,
     utc_seconds, write as write_install_record,
 };
+pub use self::fit::{
+    MAX_RETRIES as MAX_FIT_RETRIES, Plan as RetryPlan, Step as RetryStep, out_of_memory,
+};
 pub use self::github::{GitHub, REPO as LLAMA_GITHUB_REPO, Release, is_build_tag, tag_allowed};
 pub use self::help::{
     Cache as HelpCache, HELP_LIMIT, Help, default_parallel_slots, probe as probe_help, slots_folder,
@@ -53,7 +57,7 @@ pub use self::install::{
 };
 pub use self::options::{
     GpuLayers, Hold as MemoryHold, Inputs as OptionInputs, LoadOptions, ModelArgsSpec,
-    TemplateSource, effective_chat_template, template_path,
+    TemplateSource, effective_chat_template, sets_context, template_path,
 };
 pub use self::place::{Folders, repair_install};
 pub use self::server::{

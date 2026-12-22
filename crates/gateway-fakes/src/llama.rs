@@ -59,7 +59,7 @@ use serde::{Deserialize, Serialize};
 pub use args::{Args, HELP, Mode};
 pub use control::{
     BackendError, Control, DEVICES, Hold, PLAIN_TEMPLATE, Reply, RunRecord, Start, StreamError,
-    THINKING_TEMPLATE, ToolCallReply,
+    THINKING_TEMPLATE, ToolCallReply, VendorError,
 };
 pub use run::Ending;
 

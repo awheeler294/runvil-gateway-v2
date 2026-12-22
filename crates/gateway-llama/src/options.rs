@@ -2,6 +2,7 @@
 //! `S-11.18`, `S-11.19`, `S-11.23`, `S-15.33`, `S-15.44`).
 
 use crate::extra_args::{last_use, read_option};
+use crate::fit::{Plan as RetryPlan, Step as RetryStep};
 use crate::help::{self, Help, Listed};
 use crate::server::{Override, path_for};
 use gateway_platform::same_env_var;
@@ -287,12 +288,20 @@ impl Inputs {
     /// Builds complete [`LoadOptions`] for `model`.
     #[must_use]
     pub fn options(&self, model: &ModelArgsSpec<'_>) -> LoadOptions {
-        let mut options = build(
+        self.options_with(model, &[])
+    }
+
+    /// Builds complete [`LoadOptions`] for `model` after the out-of-memory
+    /// retry steps `steps` (S-12.38), each keeping the earlier ones.
+    #[must_use]
+    pub fn options_with(&self, model: &ModelArgsSpec<'_>, steps: &[RetryStep]) -> LoadOptions {
+        let mut options = build_with(
             model,
             self.hold,
             &self.help,
             self.slots.as_deref(),
             (&self.home, &self.templates),
+            steps,
         );
         if self.embedding {
             options.embedding_mode();
@@ -305,6 +314,41 @@ impl Inputs {
         }
         options
     }
+
+    /// The out-of-memory retry steps (S-12.38) that apply to a start of
+    /// `model`, in the spec's order. `extra_args` still win (S-11.3).
+    #[must_use]
+    pub fn retry_plan(&self, model: &ModelArgsSpec<'_>) -> RetryPlan {
+        let in_memory = held(
+            model.extra_args,
+            self.hold,
+            model.memory_mapping,
+            &self.help,
+        );
+        let given = Given(&in_memory.extra_args);
+        let fitting_on = match given.fit() {
+            Some(on) => on,
+            None => matches!(model.gpu_layers, GpuLayers::Auto | GpuLayers::LlamaCpp),
+        };
+        let fit_off = self.helper_layers.is_none()
+            && !given.sets(HAND_LAYERS)
+            && fitting_on
+            && !matches!(self.help.option("--fit"), Listed::No);
+        let own = help::default_parallel_slots(&self.help);
+        let slots = given.slots(own).or(model.parallel).unwrap_or(own);
+        let flash_attention = match given.flash_attention() {
+            Some(on) => on,
+            None => model.flash_attention && !help::flash_attention(&self.help, true).is_empty(),
+        };
+        RetryPlan::new(fit_off, slots, flash_attention)
+    }
+}
+
+/// Whether `extra_args` sets the context itself (`-c` or `--ctx-size`,
+/// S-11.3, S-11.4).
+#[must_use]
+pub fn sets_context(extra_args: &[String]) -> bool {
+    Given(extra_args).sets(CONTEXT)
 }
 
 /// Inline `chat_template` that actually takes effect for a model (`None` when
@@ -318,26 +362,45 @@ pub fn effective_chat_template<'a>(
     chat_template.filter(|_| !Given(extra_args).sets(TEMPLATE))
 }
 
+#[cfg(test)]
 pub(crate) fn build(
     model: &ModelArgsSpec<'_>,
     hold: Hold,
     help: &Help,
     slots: Option<&Path>,
+    paths: (&Path, &Path),
+) -> LoadOptions {
+    build_with(model, hold, help, slots, paths, &[])
+}
+
+fn build_with(
+    model: &ModelArgsSpec<'_>,
+    hold: Hold,
+    help: &Help,
+    slots: Option<&Path>,
     (home, templates): (&Path, &Path),
+    steps: &[RetryStep],
 ) -> LoadOptions {
     let in_memory = held(model.extra_args, hold, model.memory_mapping, help);
     let given = Given(&in_memory.extra_args);
+    let fit_off = steps.contains(&RetryStep::FitOff);
+    let one_slot = steps.contains(&RetryStep::OneSlot);
+    let flash_attention_off = steps.contains(&RetryStep::FlashAttentionOff);
     let mut options = LoadOptions::default();
     if let Some(context) = model.context
         && !given.sets(CONTEXT)
     {
         options.pair("-c", &context);
     }
-    if let Some(parallel) = model.parallel {
+    if one_slot {
+        options.pair("--parallel", &1);
+    } else if let Some(parallel) = model.parallel {
         options.pair("--parallel", &parallel);
     }
     if !given.sets(LAYERS) {
-        layers(&mut options, model.gpu_layers, help);
+        layers(&mut options, model.gpu_layers, help, fit_off);
+    } else if fit_off && !given.sets(HAND_LAYERS) && !matches!(help.option("--fit"), Listed::No) {
+        options.pair("--fit", &"off");
     }
     let env_sets_cuda = model
         .env
@@ -349,9 +412,12 @@ pub(crate) fn build(
             .push(("CUDA_VISIBLE_DEVICES".into(), "-1".into()));
     }
     let on = if let Some(on) = given.flash_attention() {
+        if flash_attention_off {
+            options.args.extend(help::flash_attention(help, false));
+        }
         on
     } else {
-        let wanted = model.flash_attention;
+        let wanted = model.flash_attention && !flash_attention_off;
         let flash_attention = help::flash_attention(help, wanted);
         let on = wanted && !flash_attention.is_empty();
         options.args.extend(flash_attention);
@@ -363,7 +429,7 @@ pub(crate) fn build(
         model.key_format.filter(|_| !given.sets(KEY_FORMAT)),
         model.value_format.filter(|_| !given.sets(VALUE_FORMAT)),
     ));
-    add(&mut options, model, help, given);
+    add(&mut options, model, help, given, one_slot);
     options.args.extend(in_memory.args);
     if let Some(longest) = model.n_predict.filter(|longest| *longest != -1) {
         options.pair("--n-predict", &longest);
@@ -401,12 +467,12 @@ pub(crate) fn build(
     options
 }
 
-fn layers(options: &mut LoadOptions, gpu_layers: GpuLayers, help: &Help) {
+fn layers(options: &mut LoadOptions, gpu_layers: GpuLayers, help: &Help, fit_off: bool) {
     let fit = !matches!(help.option("--fit"), Listed::No);
     match gpu_layers {
         GpuLayers::Auto | GpuLayers::LlamaCpp => {
             if fit {
-                options.pair("--fit", &"on");
+                options.pair("--fit", &if fit_off { "off" } else { "on" });
             }
         }
         GpuLayers::Layers(layers) => {
@@ -423,13 +489,20 @@ pub(crate) fn add(
     model: &ModelArgsSpec<'_>,
     help: &Help,
     given: Given<'_>,
+    one_slot: bool,
 ) {
     let name = model.name;
     if let Some(batch) = model.n_batch
         && !given.sets(BATCH)
     {
         let own = help::default_parallel_slots(help);
-        let slots = given.slots(own).or(model.parallel).unwrap_or(own);
+        let slots = given.slots(own).unwrap_or_else(|| {
+            if one_slot {
+                1
+            } else {
+                model.parallel.unwrap_or(own)
+            }
+        });
         options.pair("--batch-size", &batch.max(2).max(slots));
     }
     if let Some(micro) = model.n_ubatch
@@ -468,6 +541,8 @@ pub(crate) fn add(
 
 pub(crate) const CONTEXT: &[&str] = &["-c", "--ctx-size"];
 pub(crate) const LAYERS: &[&str] = &["-ngl", "--gpu-layers", "--n-gpu-layers", "--fit", "-fit"];
+pub(crate) const HAND_LAYERS: &[&str] = &["-ngl", "--gpu-layers", "--n-gpu-layers"];
+pub(crate) const FIT: &[&str] = &["--fit", "-fit"];
 const FLASH_ATTENTION: &[&str] = &["-fa", "--flash-attn"];
 pub(crate) const KEY_FORMAT: &[&str] = &["-ctk", "--cache-type-k"];
 pub(crate) const VALUE_FORMAT: &[&str] = &["-ctv", "--cache-type-v"];
@@ -506,6 +581,15 @@ impl Given<'_> {
                 .filter(|slots| *slots >= 1)
                 .unwrap_or(own),
         )
+    }
+
+    pub(crate) fn fit(self) -> Option<bool> {
+        let values = last_use(self.0, FIT)?;
+        let off = values.first().is_some_and(|value| {
+            let value = value.trim().to_ascii_lowercase();
+            matches!(value.as_str(), "off" | "disabled" | "false" | "0")
+        });
+        Some(!off)
     }
 }
 
@@ -656,3 +740,7 @@ mod embedding_tests;
 #[cfg(test)]
 #[path = "options/rerank-tests.rs"]
 mod rerank_tests;
+
+#[cfg(test)]
+#[path = "options/retry-tests.rs"]
+mod retry_tests;

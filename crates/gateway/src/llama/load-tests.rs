@@ -80,7 +80,18 @@ fn s2_18_s11_19_a_load_whose_template_file_has_no_device_starts_no_model_server(
     let reason = format!("model \"m\": chat_template_file ({path}): Path does not exist");
     let program = scratch.join("llama-server.exe");
     assert_eq!(
-        loader.load(&program, &model, &file, (None, None, None), None),
+        loader.load(
+            &program,
+            &model,
+            &file,
+            super::ModelFiles {
+                projector: None,
+                own_limit: None,
+                quant: None,
+                at_32768: false,
+            },
+            None,
+        ),
         Outcome::Failed(reason.clone())
     );
     assert_eq!(models.state("m"), Some((State::Failed, Some(reason))));
@@ -162,7 +173,18 @@ fn s10_23_s1_2_a_failed_load_ends_its_own_progress_text_and_leaves_another_s() {
         ..LocalModel::default()
     };
     let program = scratch.join("no-such-llama-server.exe");
-    let outcome = loader.load(&program, &model, &file, (None, None, None), None);
+    let outcome = loader.load(
+        &program,
+        &model,
+        &file,
+        super::ModelFiles {
+            projector: None,
+            own_limit: None,
+            quant: None,
+            at_32768: false,
+        },
+        None,
+    );
     assert!(matches!(outcome, Outcome::Failed(_)), "{outcome:?}");
     // The speech load's text, begun before, shows again and is not touched.
     assert_eq!(progress.snapshot().text, "Getting the speech runtime");

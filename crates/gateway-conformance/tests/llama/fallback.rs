@@ -19,7 +19,7 @@ use gateway_conformance::http::{RawResponse, post};
 use gateway_conformance::{GatewayCommand, RunningGateway, TestHome, fake_exe};
 use gateway_fakes::FakeServer;
 use gateway_fakes::github::{Asset, GithubConfig, Release};
-use gateway_fakes::llama::{self, Control, RunRecord, STATE_DIR_VARIABLE, Start};
+use gateway_fakes::llama::{self, Control, RunRecord, STATE_DIR_VARIABLE, Start, VendorError};
 use serde_json::{Value, json};
 
 use super::job::settings_with_a_model;
@@ -241,6 +241,100 @@ fn s13_37_ordinary_error_exit_is_not_replayed() {
     assert_eq!(starts(&home).len(), 1);
     assert!(copies(&home).is_empty());
     assert!(!wait_for_log(&home, "llama-server exited during load").contains(WARNING));
+    end(home, gateway);
+}
+
+/// A vendor out-of-memory line that also aborts hard at start.
+const OOM: &str = "ggml_backend_vulkan_buffer_type_alloc_buffer: vulkan: out of memory";
+
+fn oom_crash() -> Start {
+    Start {
+        abort_at_start: Some(OOM.to_owned()),
+        ..Start::default()
+    }
+}
+
+/// The `tiny` entry with `parallel = 2`, so all three retry steps apply.
+fn two_slots(home: &TestHome) {
+    let settings = gateway_conformance::discovery::settings_path(home);
+    let text = fs::read_to_string(&settings).unwrap();
+    fs::write(&settings, format!("{text}parallel = 2\n")).unwrap();
+}
+
+#[test]
+fn s12_38_s13_37_oom_hard_crashes_retry_before_replaying_on_the_processor() {
+    let control = Control {
+        starts: vec![
+            oom_crash(),
+            oom_crash(),
+            oom_crash(),
+            oom_crash(),
+            Start::default(),
+        ],
+        ..Control::default()
+    };
+    let home = home_with("s12_38_oom_hard_crash_then_replay", &LIBRARIES, &control);
+    two_slots(&home);
+    let (gateway, found) = launch(&home, GatewayCommand::new(&home));
+    let body = loaded(&load(&found, false));
+    assert_eq!(body["cpu_fallback"], "vulkan_startup_crash", "{body}");
+    assert_eq!(
+        body["fit_retries"],
+        json!(["fit_off", "one_slot", "flash_attention_off"])
+    );
+    let runs = starts(&home);
+    assert_eq!(runs.len(), 5, "{runs:?}");
+    for run in &runs[..4] {
+        assert!(!on_processor(run), "{runs:?}");
+    }
+    assert!(on_processor(&runs[4]), "{runs:?}");
+    assert_eq!(copies(&home).len(), 1);
+    assert!(wait_for_log(&home, WARNING).contains("WARN"));
+    end(home, gateway);
+}
+
+#[test]
+fn s12_38_s13_37_an_oom_hard_crash_retries_before_any_replay() {
+    let control = Control {
+        starts: vec![oom_crash(), Start::default()],
+        ..Control::default()
+    };
+    let home = home_with("s12_38_oom_hard_crash_retries", &LIBRARIES, &control);
+    two_slots(&home);
+    let (gateway, found) = launch(&home, GatewayCommand::new(&home));
+    let body = loaded(&load(&found, false));
+    assert_eq!(body["cpu_fallback"], Value::Null, "{body}");
+    assert_eq!(body["fit_retries"], json!(["fit_off"]));
+    let runs = starts(&home);
+    assert_eq!(runs.len(), 2, "{runs:?}");
+    assert!(!on_processor(&runs[0]), "{runs:?}");
+    assert!(!on_processor(&runs[1]), "{runs:?}");
+    assert!(copies(&home).is_empty());
+    end(home, gateway);
+}
+
+#[test]
+fn s12_38_a_non_hard_crash_oom_exhausts_retries_without_replay() {
+    let control = Control {
+        vendor_error: Some(VendorError {
+            line: OOM.to_owned(),
+            count: 4,
+        }),
+        ..Control::default()
+    };
+    let home = home_with("s12_38_oom_no_replay", &LIBRARIES, &control);
+    two_slots(&home);
+    let (gateway, found) = launch(&home, GatewayCommand::new(&home));
+    let answer = load(&found, false);
+    assert_eq!(answer.status, 502, "{}", answer.text());
+    let body = answer.json().unwrap();
+    assert_eq!(body["error"]["code"], "model_load_failed");
+    let runs = starts(&home);
+    assert_eq!(runs.len(), 4, "{runs:?}");
+    for run in &runs {
+        assert!(!on_processor(run), "{runs:?}");
+    }
+    assert!(copies(&home).is_empty());
     end(home, gateway);
 }
 

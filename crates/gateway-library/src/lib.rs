@@ -138,6 +138,9 @@ pub struct RuntimeStatus {
     pub reload_required: bool,
     /// Load report warning (such as short native context), if any.
     pub memory_warning: Option<String>,
+    /// The out-of-memory retry steps the running model's load used, in order
+    /// (S-12.37); empty when none or not running.
+    pub fit_retries: Vec<String>,
     /// Whether an apply removed this entry while in-flight requests finish.
     pub is_removed: bool,
     /// Whether this entry is the default embedding helper.
@@ -269,6 +272,7 @@ pub struct Row {
     loaded: bool,
     reload_required: bool,
     memory_warning: Option<String>,
+    fit_retries: Vec<String>,
 }
 
 /// `GET /admin/model-info`'s answer.
@@ -556,6 +560,7 @@ impl<R: RuntimeState> Library<R> {
                 false
             },
             memory_warning: status.memory_warning,
+            fit_retries: status.fit_retries,
         }
     }
 

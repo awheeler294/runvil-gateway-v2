@@ -220,6 +220,9 @@ pub(crate) struct Loaded {
     /// model without a token Hugging Face refused, S-17.7's notice, one
     /// space between; else null.
     memory_warning: Option<String>,
+    /// The out-of-memory retry steps the load used, in order (S-12.38,
+    /// S-12.37); an empty list when none.
+    fit_retries: Vec<String>,
     /// Why it runs on the processor after its graphics driver crashed
     /// while it started: `vulkan_startup_crash` in this version
     /// (`vulkan_startup_stall` and `vulkan_no_device` come with the Vulkan
@@ -302,6 +305,11 @@ fn load_model(gate: Arc<AppState>, request: Request) -> BoxFuture<'static, Respo
                 context: loaded.context,
                 max_context: None,
                 memory_warning: loaded.memory_warning,
+                fit_retries: loaded
+                    .fit_retries
+                    .iter()
+                    .map(|step| step.name().to_owned())
+                    .collect(),
                 cpu_fallback: loaded.cpu_fallback,
             })
         };

@@ -461,6 +461,9 @@ mod record;
 #[path = "models/restarts.rs"]
 mod restarts;
 #[cfg(test)]
+#[path = "models/retries.rs"]
+mod retries;
+#[cfg(test)]
 #[path = "models/room.rs"]
 mod room;
 #[cfg(test)]

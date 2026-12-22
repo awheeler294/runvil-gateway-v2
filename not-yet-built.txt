@@ -145,7 +145,7 @@ S-8.28
 S-8.29
 S-8.30
 S-9.2  partly built: `images` (always `false` until pictures work, feature 19); `max_context` (needs the fitting plan, feature 13)
-S-9.7  partly built: the remembered download folders are not listed yet (S-19.19); a loaded model's load report (S-10.25) beyond `memory_warning`
+S-9.7  partly built: the remembered download folders are not listed yet (S-19.19); a loaded model's load report (S-10.25) beyond `memory_warning` and `fit_retries` (S-12.38)
 S-9.8  partly built: only `[[local_model]]` names and the `org/repo:QUANT` names of downloads and of Hugging Face cache versions exist; the names of models found in Ollama and by their file (S-19) come with those places
 S-9.10  partly built: only `GET /admin/model-info`, `GET /admin/model-chat-template`, `GET /v1/models/{id}`, the load, unload and load-progress routes, `POST /models/load` and `/models/unload`, chat, the chat count, `/tokenize`, `/detokenize`, `/props`, `/metrics` and `/slots` match names (exact names, location codes on the load routes, aliases on chat, the chat count, `/metrics` and `/slots`, one model and the model detail routes, then public names with the loaded model first and repos' plain names, then forgiving names with the key or the cookie on chat, `/tokenize`, `/detokenize` and the load routes); the other routes
 S-9.11  partly built: only `GET /admin/model-info`, `GET /admin/model-chat-template`, `GET /v1/models/{id}`, the load, unload and load-progress routes, `POST /models/load` and `/models/unload`, chat, the chat count, `/tokenize`, `/detokenize`, `/props`, `/metrics`, `/slots` and embeddings take names (exact names, aliases, public names, location codes and forgiving names as the table says); the other routes of the table
@@ -159,7 +159,7 @@ S-9.20  partly built: `invalid_gpus`, `invalid_load_settings` and `co_residency_
 S-9.21  partly built: `fits` and `estimate` are always null (the memory estimate, S-12, feature 13; the simple estimate from the file size does not give the whole `estimate` answer); `would_unload` and `busy` follow S-10.11 and S-10.12 steps 1 and 2 only (steps 3 to 6 need the cards)
 S-9.23
 S-10.1  partly built: `unloaded` after an abandoned load (S-1.19), which does not exist yet
-S-10.5  partly built: `recommended_sampling` (S-6.11, OVERNIGHT-DECISIONS.md 8) and the load report's fields of sections 11 to 13 and 15 other than S-11.4's note in `memory_warning` (`max_context` is `null`, no plan is made, S-12); `allow_partial_fit` acts only with the card's part of S-10.12 (feature 13)
+S-10.5  partly built: `recommended_sampling` (S-6.11, OVERNIGHT-DECISIONS.md 8) and the load report's fields of sections 11 to 13 and 15 other than S-11.4's note in `memory_warning` and `fit_retries` (S-12.38) (`max_context` is `null`, no plan is made, S-12); `allow_partial_fit` acts only with the card's part of S-10.12 (feature 13)
 S-10.7  partly built: the cards (S-12) among what is compared, with section 12 (feature 13)
 S-10.8  partly built: with `force`, cut-off replies get S-8.7's `model_unloaded` event and waiting requests S-8.21's answer (the reply is now simply cut); the default embedding model's own route (S-15)
 S-10.10  partly built: only chat requests are counted; in a line or holding a slot (S-8.11, S-8.12), the routes that take no slot, embeddings and several answers come with those
@@ -167,18 +167,18 @@ S-10.12  partly built: steps 3 to 6, `allow_partial_fit` and the graphics card's
 S-10.21  partly built: the size of the conversation memory is worked out from the model file's header alone (layers, cache width, context, memory formats), not by S-12's estimate, which comes with feature 13
 S-10.22  partly built: the resident memory on macOS (S-1.11); an abandoned load resetting the numbers (S-1.19)
 S-10.24  partly built: `vram_gb` is 0 until memory is planned (S-12, feature 13); the Settings page's fields
-S-10.25  partly built: `recommended_sampling` (S-6.11) and `max_context` and the load report's fields of sections 12 to 15 are null (feature 13 and later); `slots`, `running` and `waiting` count no waiting line until S-8.11 to S-8.13
+S-10.25  partly built: `fit_retries` (S-12.38) is built in each local model entry; `recommended_sampling` (S-6.11), `max_context` and the load report's other fields of sections 12 to 15 are null (feature 13 and later); `slots`, `running` and `waiting` count no waiting line until S-8.11 to S-8.13
 S-10.28  partly built: the refusals of cards, `co_residency` and engines (S-12, S-10.12, S-22.14)
 S-10.29  partly built: from an entry or the load route it gives `--fit on` with no layer count, the same options as `"auto"` (OVERNIGHT-DECISIONS.md 332); the difference from `"auto"` (never a plan, never a shortened context, no card chosen) shows once section 12's fitting exists
 S-10.31
 S-10.32  partly built: an applied edit naming more local models than the limit (S-2.9); a staged one is accepted
 S-11.1  partly built: the keys of sections 6, 12, 14, 15 and 22 are checked but not used yet, and the load route does not yet read them (`n_cpu_moe`, `gpus`, `tensor_split`, `engine`, and those S-14 and S-15 allow)
 S-11.3  partly built: the options of sections 6, 12, 14 and 15
-S-11.4  partly built: section 12's fitting picking the context when none is set (no plan in the MVP, so no `-c` and the model server's own); models found on disk outside the models folder (S-19). The Gateway's own downloads load with 32,768 tokens, or their own smaller maximum, and 8-bit conversation memory (the owner's answer to question 1, PLAN-MVP2.md), not 8,192; with the note in `memory_warning` when their own limit is smaller (D-122). The not-fitting messages of S-12.36 and S-12.38 come with fitting
+S-11.4  partly built: section 12's fitting picking the context when none is set (no plan in the MVP, so no `-c` and the model server's own); models found on disk outside the models folder (S-19). The Gateway's own downloads load with 32,768 tokens, or their own smaller maximum, and 8-bit conversation memory (the owner's answer to question 1, PLAN-MVP2.md), not 8,192; with the note in `memory_warning` when their own limit is smaller (D-122). D-122's sentence first before the output of a found model at 32,768 that runs out of memory with no retry step left is built (S-12.38); the not-fitting messages of S-12.36 and S-12.38's remaining steps come with fitting
 S-11.5  partly built: the model taking that many requests at once and the number the model server reports being used (S-8's queue)
 S-11.6  partly built: `"auto"` gives `--fit on`, as section 12's fitting makes no plan yet
 S-11.7  partly built: `n_cpu_moe` on the load route (section 12)
-S-11.8  partly built: section 12's out-of-memory retries turning flash attention off, and so giving a quantized value format as `f16` then; section 12's estimates counting the formats; the Settings page setting both formats
+S-11.8  partly built: section 12's out-of-memory retry turning flash attention off, and so giving a quantized value format as `f16` then, is built (S-12.38); section 12's estimates counting the formats; the Settings page setting both formats
 S-11.10  partly built: the branches for a model wholly on a card of its own (S-11.12; `--load-mode dio` on Windows without `reserve_ram`), which need section 12's plan (feature 13)
 S-11.12
 S-11.13  partly built: the fallback for S-11.12's defaults (feature 13)
@@ -217,8 +217,8 @@ S-12.33
 S-12.34
 S-12.35
 S-12.36
-S-12.37  partly built: only `memory_warning`, with S-11.4's note on a model's own limit below 32,768 tokens, in the load route's answer and the library row; the plan's options to the model server and the other report fields (`fit`, `fit_retries`, a planned `context` and `max_context`, `gpus`, `n_cpu_moe`, `expert_layer_count`, `offload_plan`), the other sections' warnings and the model's entry in `/admin/status` (S-10.25) come with fitting (section 12)
-S-12.38
+S-12.37  partly built: `memory_warning`, with S-11.4's note on a model's own limit below 32,768 tokens, and `fit_retries` (the out-of-memory retry steps used, S-12.38) are in the load route's answer, the library row and the `/admin/status` local model entry (S-10.25), retained while the model runs and empty when not; the plan's options to the model server and the other report fields (`fit`, a planned `context` and `max_context`, `gpus`, `n_cpu_moe`, `expert_layer_count`, `offload_plan`), the other sections' warnings come with fitting (section 12)
+S-12.38  partly built: OOM detection from the vendor words, retries in order for `fit_off` (`--fit off`), `one_slot` (`--parallel 1`) and `flash_attention_off` (`--flash-attn off`, quantized value format as `f16`), at most 3 retries (4 starts), `fit_retries` in the load route answer, `/admin/status` and the library row, D-122's sentence before the output of a found model at 32,768 with no step left, and a hard-crash OOM with no step left replayed once on the processor (S-13.37); the rest waits: `fit_on` (25.6), `projector_on_cpu` (feature 19), the retry without a helper model (S-15.25, feature 20), the offload-plan retries (S-12.43, feature 13) and the stall replay and `none` reading (S-12.5, 25.2)
 S-12.39
 S-12.40
 S-12.41
@@ -239,7 +239,7 @@ S-13.3  partly built: never using a program in another app's folder, through S-1
 S-13.21  partly built: keeping `llama_backend` when an apply writes the file (S-2.9)
 S-13.35  partly built: of the model's own placement settings only `gpu_layers` (an entry's, S-11.6), `extra_args` and `env` are read; `gpus`, `tensor_split` and `n_cpu_moe` do not exist yet (S-12), and the rule takes them once they come
 S-13.36  partly built: S-12.5's Vulkan reading is feature 13; until then every reading counts as "other" (OVERNIGHT-DECISIONS.md 166), so the suspect limits and "only memory growth counts as progress" are never used
-S-13.37  partly built: the stall replay and a `none` reading starting on the processor at once (need S-12.5); the retries that come first (S-15.25, S-12.43, S-12.38) and replaying the start with its helper model first (S-15)
+S-13.37  partly built: the S-12.38 out-of-memory retries for `fit_off`, `one_slot` and `flash_attention_off` now come before the processor replay, and a hard-crash OOM with no retry step left is replayed once on the processor; the stall replay and a `none` reading starting on the processor at once (need S-12.5); the rest of the retries that come first (S-15.25, S-12.43 and S-12.38's `fit_on`, `projector_on_cpu` and helper-model steps) and replaying the start with its helper model first (S-15)
 S-13.38  partly built: `--no-mmproj-offload` with a projector (projectors are not passed to the model server yet) and the helper model's options (S-15); leaving out S-12's offload plan comes with section 12
 S-13.39  partly built: "or `gpu_layers` 0" (no such setting yet, S-11); a change of cards forgetting it (S-12)
 S-13.40  partly built: `fit` null and no card memory held (S-12.32, S-12.37); `vulkan_startup_stall` and `vulkan_no_device` (S-12.5)

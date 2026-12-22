@@ -14,6 +14,7 @@ mod routes;
 pub(crate) use self::list::Fields;
 pub(crate) use self::list::FileFacts;
 pub(crate) use self::list::ModelKind;
+use crate::llama::fit::RetryStep;
 use crate::llama::server::Server;
 use crate::llama::template_check::Template;
 use crate::llama::template_check::Thinking;
@@ -129,6 +130,9 @@ pub(in crate::llama::models) struct Entry {
     abandoned: bool,
     /// Why it runs on the processor, kept until unloaded.
     cpu_fallback: Option<crate::llama::fallback::Reason>,
+    /// The out-of-memory retry steps its running load used, in order
+    /// (S-12.38, S-12.37); cleared when it stops running.
+    fit_retries: Vec<RetryStep>,
     /// How its model server was last started.
     launched: Option<Launched>,
     /// Removed by an apply, waiting to be unloaded: not found.
@@ -166,6 +170,7 @@ impl Entry {
             requested: false,
             abandoned: false,
             cpu_fallback: None,
+            fit_retries: Vec::new(),
             launched: None,
             removed: false,
             read_without_token: false,
@@ -251,6 +256,7 @@ impl Models {
             entry.state = state;
             entry.error = None;
             entry.listing = None;
+            entry.fit_retries.clear();
             entry.server = None;
             entry.upstream = None;
             entry.download = None;
@@ -360,10 +366,37 @@ impl Models {
         self.change(name, |entry| entry.server = Some(Arc::clone(server)));
     }
 
+    /// `name`'s start of `server` failed and stopped it: forget that handle
+    /// so it is not reported or stopped again between retry attempts.
+    pub(crate) fn start_failed(&self, name: &str, server: &Arc<Server>) {
+        self.change(name, |entry| {
+            if entry
+                .server
+                .as_ref()
+                .is_some_and(|current| Arc::ptr_eq(current, server))
+            {
+                entry.server = None;
+            }
+        });
+    }
+
     /// `name` is ready, listed with `listing` and reached through
     /// `upstream`, with all its bytes loaded; unless an unload has
     /// cancelled its load: then nothing changes and it says so.
+    #[cfg(test)]
     pub(crate) fn ready(&self, name: &str, listing: Listing, upstream: Upstream) -> bool {
+        self.ready_after(name, listing, upstream, Vec::new())
+    }
+
+    /// `name` is ready with the out-of-memory retry steps its load used
+    /// (S-12.38, S-12.37).
+    pub(crate) fn ready_after(
+        &self,
+        name: &str,
+        listing: Listing,
+        upstream: Upstream,
+        fit_retries: Vec<RetryStep>,
+    ) -> bool {
         self.change(name, |entry| {
             if entry.cancel {
                 return false;
@@ -371,6 +404,7 @@ impl Models {
             entry.state = State::Ready;
             entry.error = None;
             entry.listing = Some(listing);
+            entry.fit_retries = fit_retries;
             entry.upstream = Some(upstream);
             entry.download = None;
             entry.waiting = false;
@@ -399,6 +433,7 @@ impl Models {
                 entry.state = State::Failed;
                 entry.error = Some(DIED.to_owned());
                 entry.listing = None;
+                entry.fit_retries.clear();
                 entry.server = None;
                 entry.upstream = None;
             }
@@ -760,22 +795,27 @@ pub(crate) struct Launched {
     options: LoadOptions,
     /// The model file it was started with, and the model server program.
     files: (PathBuf, PathBuf),
+    /// The out-of-memory retry steps its start used (S-12.38).
+    steps: Vec<RetryStep>,
 }
 
 impl Launched {
     /// A start of `model` whose `options` came from `inputs`, from the
-    /// model file and by the model server program `files` name.
+    /// model file and by the model server program `files` name, after the
+    /// retry `steps`.
     pub(crate) fn new(
         model: &LocalModel,
         inputs: Inputs,
         options: LoadOptions,
         (file, program): (&Path, &Path),
+        steps: Vec<RetryStep>,
     ) -> Self {
         Self {
             model: model.clone(),
             inputs,
             options,
             files: (file.to_path_buf(), program.to_path_buf()),
+            steps,
         }
     }
 
@@ -785,9 +825,42 @@ impl Launched {
         (&self.files.0, &self.files.1, &self.options)
     }
 
-    /// Its request slots: its `parallel`, else 1.
+    /// Its request slots: the last slot option on its command line (`extra_args`
+    /// win, S-11.3), else 1 after a `one_slot` retry, else its `parallel`, else
+    /// 1.
     pub(crate) fn slots(&self) -> u32 {
-        self.model.parallel.unwrap_or(1).max(1)
+        let mut seen = false;
+        let mut found = None;
+        let mut words = self.options.args().iter();
+        while let Some(word) = words.next() {
+            let Some(text) = word.to_str() else {
+                continue;
+            };
+            let (name, attached) = text
+                .split_once('=')
+                .map_or((text, None), |(name, value)| (name, Some(value)));
+            if !matches!(name, "-np" | "--parallel" | "--n-parallel") {
+                continue;
+            }
+            seen = true;
+            let value = attached.map(str::to_owned).or_else(|| {
+                words
+                    .next()
+                    .and_then(|value| value.to_str())
+                    .map(str::to_owned)
+            });
+            found = value
+                .and_then(|value| value.trim().parse::<u32>().ok())
+                .filter(|slots| *slots >= 1);
+        }
+        if seen {
+            return found.unwrap_or(1);
+        }
+        if self.steps.contains(&RetryStep::OneSlot) {
+            1
+        } else {
+            self.model.parallel.unwrap_or(1).max(1)
+        }
     }
 
     /// Whether a load of `now` would start the model server otherwise:
@@ -796,7 +869,7 @@ impl Launched {
         now.source != self.model.source
             || !self
                 .inputs
-                .options(&now.args_spec())
+                .options_with(&now.args_spec(), &self.steps)
                 .same_start(&self.options)
     }
 }
@@ -858,7 +931,7 @@ impl Models {
         let inputs = Inputs::default();
         let options = inputs.options(&model.args_spec());
         let nowhere = Path::new("");
-        let launched = Launched::new(model, inputs, options, (nowhere, nowhere));
+        let launched = Launched::new(model, inputs, options, (nowhere, nowhere), Vec::new());
         self.launched_as(name, launched);
     }
 
@@ -1380,6 +1453,7 @@ impl Models {
             entry.state = State::Unloaded;
             entry.cpu_fallback = None;
             entry.listing = None;
+            entry.fit_retries.clear();
             entry.upstream = None;
             server
         };
@@ -1600,6 +1674,7 @@ fn unload_entry(entry: &mut Entry, force: bool, keep: bool) -> Unload {
             }
             entry.error = None;
             entry.listing = None;
+            entry.fit_retries.clear();
             entry.upstream = None;
             entry.download = None;
             server.map_or(Unload::Nothing, Unload::Stop)
@@ -1694,6 +1769,7 @@ impl Models {
             entry.state = State::Unloaded;
             entry.error = None;
             entry.listing = None;
+            entry.fit_retries.clear();
             entry.server = None;
             entry.upstream = None;
             entry.download = None;
@@ -1876,6 +1952,18 @@ impl Models {
         self.change(name, |entry| unload_entry(entry, false, true))
     }
 
+    /// The load report's `fit_retries` of `name`: the out-of-memory retry
+    /// steps its running load used, in order (S-12.38, S-12.37); empty when
+    /// none or not running.
+    pub(crate) fn fit_retries(&self, name: &str) -> Vec<RetryStep> {
+        self.read(|entries| {
+            entries
+                .iter()
+                .find(|entry| entry.name == name && entry.state == State::Ready)
+                .map_or_default(|entry| entry.fit_retries.clone())
+        })
+    }
+
     /// The load report's `cpu_fallback` of `name`: why it runs
     /// on the processor, while it is ready.
     pub(crate) fn cpu_fallback(&self, name: &str) -> Option<Reason> {
@@ -1916,6 +2004,10 @@ impl gateway_llama::LaunchObserver for Models {
 
     fn on_started(&self, name: &str, server: &Arc<Server>) {
         self.started(name, server);
+    }
+
+    fn on_start_failed(&self, name: &str, server: &Arc<Server>) {
+        self.start_failed(name, server);
     }
 
     fn is_stopping(&self) -> bool {
@@ -1967,6 +2059,7 @@ fn begin_entry(entry: &mut Entry, state: State, starter: self::Starter) -> bool 
     entry.error = None;
     entry.read_without_token = false;
     entry.listing = None;
+    entry.fit_retries.clear();
     entry.server = None;
     entry.upstream = None;
     entry.download = None;

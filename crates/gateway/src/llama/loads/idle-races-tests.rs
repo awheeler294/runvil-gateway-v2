@@ -201,7 +201,13 @@ async fn s10_19_s11_18_a_model_with_a_chat_template_file_is_restored_at_its_next
     let program = scratch.join("llama-server");
     models.launched_as(
         "a",
-        Launched::new(&model, inputs.clone(), options, (&file, &program)),
+        Launched::new(
+            &model,
+            inputs.clone(),
+            options,
+            (&file, &program),
+            Vec::new(),
+        ),
     );
     models.age("a", Duration::from_secs(100));
     assert_eq!(loads.idle_check().await, ["a"]);

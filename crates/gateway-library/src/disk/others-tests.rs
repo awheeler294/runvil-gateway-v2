@@ -106,7 +106,7 @@ async fn s19_10_s19_11_s19_13_s19_14_rows_of_other_apps_in_order() {
             "name": name, "title": title, "author": author, "quant": quant, "repo": null,
             "downloaded": true, "size_bytes": size, "location": "path", "removable": false,
             "files": files, "added_by": added_by, "state": "unloaded", "error": null,
-            "loaded": false, "reload_required": false, "memory_warning": null
+            "loaded": false, "reload_required": false, "memory_warning": null, "fit_retries": []
         })
     };
     assert_eq!(

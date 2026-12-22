@@ -107,6 +107,21 @@ fn s13_40_the_reasons_names() {
 }
 
 #[test]
+fn s12_38_s13_37_an_oom_hard_crash_replays_only_after_retries_are_exhausted() {
+    use super::should_replay;
+    // A hard-crash OOM waits for the retry steps while any remain.
+    assert!(!should_replay(true, true, false));
+    // Once no step is left, it gets the once-only processor replay.
+    assert!(should_replay(true, true, true));
+    // A hard crash that is not out of memory is always replayed.
+    assert!(should_replay(true, false, false));
+    assert!(should_replay(true, false, true));
+    // A non-hard-crash exit is never replayed, out of memory or not.
+    assert!(!should_replay(false, true, true));
+    assert!(!should_replay(false, false, true));
+}
+
+#[test]
 fn s13_37_a_card_start_ended_by_its_limits_says_so() {
     let generic = "model \"m\": llama-server was not ready after 9 s.".to_owned();
     assert_eq!(

@@ -87,6 +87,13 @@ pub trait LaunchObserver: Send + Sync {
     /// the [`StartPermit`].
     fn on_started(&self, name: &str, server: &Arc<Server>);
 
+    /// Forgets `server` after a failed start stopped it: the process is gone,
+    /// so a later cancel or status read must not treat the dead handle as a
+    /// live model server.
+    fn on_start_failed(&self, name: &str, server: &Arc<Server>) {
+        let _ = (name, server);
+    }
+
     /// Whether the Gateway is shutting down.
     fn is_stopping(&self) -> bool;
 
@@ -408,7 +415,8 @@ impl Drop for Server {
 /// stopping the process on any failure.
 ///
 /// # Errors
-/// Returns [`LlamaError::Stopping`], [`LlamaError::Cancelled`], or
+/// Returns [`LlamaError::Stopping`], [`LlamaError::Cancelled`],
+/// [`LlamaError::Exited`] when the model server exits during the load, or
 /// [`LlamaError::Launch`].
 pub async fn start(
     launch: &LaunchSpec<'_>,
@@ -480,6 +488,7 @@ pub async fn start(
     drop(under_way);
     if let Err(error) = wait_until_ready(launch, observer, &server, port, &key).await {
         server.stop();
+        observer.on_start_failed(name, &server);
         return Err(error);
     }
     tracing::info!("llama-server is ready for model \"{name}\" on port {port}");
@@ -531,8 +540,10 @@ async fn wait_until_ready(
             let message = server.output.refusal().unwrap_or_else(|| {
                 format!("model \"{name}\": llama-server exited during load ({status}).")
             });
-            return Err(LlamaError::Launch {
-                message: server.output.quoted(&message),
+            let output = server.output.last(output::QUOTED);
+            return Err(LlamaError::Exited {
+                message: Output::quoted_lines(&message, &output),
+                output,
             });
         }
         let asked = client.get(&url).bearer_auth(key).send().await;

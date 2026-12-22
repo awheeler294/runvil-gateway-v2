@@ -56,6 +56,17 @@ pub enum LlamaError {
         /// Plain-language startup failure (with quoted server log tail when available).
         message: String,
     },
+    /// The model server exited during the load (S-1.10); its `output` is
+    /// checked for the vendor out-of-memory words (S-12.38).
+    #[error("{message}")]
+    Exited {
+        /// Plain-language startup failure (with the model server's last
+        /// output quoted when available).
+        message: String,
+        /// The model server's last masked output lines, matched for the
+        /// vendor out-of-memory words (S-12.38).
+        output: Vec<String>,
+    },
 }
 
 impl LlamaError {

@@ -37,6 +37,7 @@
       "context": 32768,
       "max_context": null,
       "memory_warning": null,
+      "fit_retries": [],
       "cpu_fallback": null
     }
   ],

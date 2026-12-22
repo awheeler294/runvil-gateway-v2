@@ -16,7 +16,8 @@
       "error": null,
       "loaded": true,
       "reload_required": false,
-      "memory_warning": null
+      "memory_warning": null,
+      "fit_retries": []
     },
     {
       "name": "C:\\Users\\you\\.runvil\\models\\my-finetune-Q4_K_M.gguf",
@@ -34,7 +35,8 @@
       "error": null,
       "loaded": false,
       "reload_required": false,
-      "memory_warning": null
+      "memory_warning": null,
+      "fit_retries": []
     },
     {
       "name": "ggml-org/gemma-3-1b-it-GGUF:Q4_K_M",
@@ -52,7 +54,8 @@
       "error": null,
       "loaded": false,
       "reload_required": false,
-      "memory_warning": null
+      "memory_warning": null,
+      "fit_retries": []
     },
     {
       "name": "ollama/llama3.2:3b",
@@ -70,7 +73,8 @@
       "error": null,
       "loaded": false,
       "reload_required": false,
-      "memory_warning": null
+      "memory_warning": null,
+      "fit_retries": []
     }
   ]
 }

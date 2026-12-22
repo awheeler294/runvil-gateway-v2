@@ -149,6 +149,37 @@ fn s10_4_s10_1_a_load_begins_only_when_none_runs_and_reads_loading_at_once() {
 }
 
 #[test]
+fn s12_38_a_failed_start_forgets_its_stopped_server_handle() {
+    use crate::llama::server::Server;
+    use std::process::{Child, Command};
+    use std::sync::Arc;
+    fn child() -> Child {
+        if cfg!(windows) {
+            Command::new("cmd").args(["/c", "exit"]).spawn().unwrap()
+        } else {
+            Command::new("true").spawn().unwrap()
+        }
+    }
+    let models = Models::new(["a".to_owned()], 0);
+    assert!(models.try_begin("a", State::Loading));
+    let first = Arc::new(Server::for_tests("a", child()));
+    models.started("a", &first);
+    assert!(models.has_server("a"));
+    assert!(models.status_row("a").pid.is_some());
+    // Its failed start stops it: a later retry gap must not treat it as live.
+    models.start_failed("a", &first);
+    assert!(!models.has_server("a"));
+    assert_eq!(models.status_row("a").pid, None);
+    // A stale failure callback leaves a newer server alone.
+    let second = Arc::new(Server::for_tests("a", child()));
+    models.started("a", &second);
+    models.start_failed("a", &first);
+    assert!(models.has_server("a"));
+    models.start_failed("a", &second);
+    assert!(!models.has_server("a"));
+}
+
+#[test]
 fn s10_8_s10_9_a_cancelled_load_tells_whether_it_stopped_a_model_server() {
     let models = Models::new(["a".to_owned()], 0);
     assert!(models.try_begin("a", State::Loading));

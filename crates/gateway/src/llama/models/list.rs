@@ -709,6 +709,9 @@ pub(crate) struct Row {
     pub(crate) context: Option<u32>,
     /// The load report's warning.
     pub(crate) memory_warning: Option<String>,
+    /// The out-of-memory retry steps its load used, in order (S-12.37);
+    /// empty when none or not running.
+    pub(crate) fit_retries: Vec<String>,
     /// Why it runs on the processor.
     pub(crate) cpu_fallback: Option<&'static str>,
 }
@@ -743,6 +746,7 @@ fn row_of(entry: &Entry) -> Row {
         waiting: slots.map(|_| 0),
         context: None,
         memory_warning: None,
+        fit_retries: Vec::new(),
         cpu_fallback: None,
     }
 }
@@ -758,6 +762,11 @@ impl Models {
         let mut row = row.unwrap_or_else(|| row_of(&Entry::new(name.to_owned())));
         row.context = self.context(name);
         row.memory_warning = self.memory_warning(name);
+        row.fit_retries = self
+            .fit_retries(name)
+            .iter()
+            .map(|step| step.name().to_owned())
+            .collect();
         row.cpu_fallback = self
             .cpu_fallback(name)
             .map(crate::llama::fallback::Reason::name);

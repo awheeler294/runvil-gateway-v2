@@ -10,8 +10,11 @@
 //! model whose model server exits is `failed` at once, and the
 //! next request that needs it loads it again (S-1.17, [`crate::chat`]).
 
+use crate::llama::fit::RetryStep;
+use crate::llama::fit::out_of_memory;
 use crate::llama::help;
 use crate::llama::models::Fields;
+use crate::llama::models::FileFacts;
 use crate::llama::models::Launched;
 use crate::llama::models::Listing;
 use crate::llama::models::ModelKind;
@@ -22,6 +25,7 @@ use crate::llama::server::Launch;
 use crate::llama::server::Limits;
 use crate::llama::server::Ports;
 use crate::llama::server::Server;
+use crate::llama::server::Started;
 use crate::llama::template_check::Template;
 use crate::llama::template_check::Thinking;
 use crate::progress::Progress;
@@ -39,6 +43,24 @@ const WATCH_EVERY: Duration = Duration::from_millis(250);
 /// How many lines of its last output are logged when a ready model server
 /// exits.
 const DIED_LINES: usize = 10;
+
+/// The D-122 sentence put before an out-of-memory failure's model server
+/// output for a model found on disk that loads with 32,768 tokens.
+const TOO_LITTLE_MEMORY: &str = "This model needs more memory than this computer has free at 32,768 tokens of context, the least Workshop's chat accepts. Choose a smaller model, or a smaller version (quant) of this one.";
+
+/// What a load knows of its model's files and where it came from.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ModelFiles<'a> {
+    /// Its projector, when found.
+    pub(crate) projector: Option<&'a Path>,
+    /// A found model's own context limit below 32,768 tokens, for its note.
+    pub(crate) own_limit: Option<u32>,
+    /// The quant of the name it was downloaded or cached as.
+    pub(crate) quant: Option<&'a str>,
+    /// A model found on disk that loads with S-11.4's 32,768 tokens
+    /// (D-122).
+    pub(crate) at_32768: bool,
+}
 
 /// What loading needs; one per Gateway.
 #[derive(Debug)]
@@ -102,18 +124,17 @@ pub(crate) use gateway_llama::model_bytes_total as bytes_total;
 
 impl Loader {
     /// Loads `model` from `file` with the model server `program`, on this
-    /// thread, until it is ready, has failed or is cancelled. `projector`
-    /// counts toward the bytes to load. `own_limit` is a model
-    /// found on disk's own context limit below 32,768 tokens, for its load
-    /// report's note; `quant` the quant of the name it
-    /// was downloaded or cached as, for the model list. `earlier`
-    /// is the progress entry of the download that fetched the file.
+    /// thread, until it is ready, has failed or is cancelled. `files` names
+    /// its projector (which counts toward the bytes to load), a found
+    /// model's own context limit and quant, and whether it is a model found
+    /// on disk at 32,768 tokens. `earlier` is the progress entry of the
+    /// download that fetched the file.
     pub(crate) fn load(
         &self,
         program: &Path,
         model: &LocalModel,
         file: &Path,
-        (projector, own_limit, quant): (Option<&Path>, Option<u32>, Option<&str>),
+        files: ModelFiles<'_>,
         earlier: Option<Task>,
     ) -> Outcome {
         let name = model.name.as_str();
@@ -127,10 +148,9 @@ impl Loader {
         // Judged again now, before the model server is handed it (S-2.18,
         // S-2.19, S-11.19).
         if let Some(reason) = crate::settings::template_refused_now(model, &self.home) {
-            self.fail(name, &reason);
-            return Outcome::Failed(reason);
+            return self.failed(name, reason);
         }
-        let bytes_total = bytes_total(file, projector);
+        let bytes_total = bytes_total(file, files.projector);
         self.models.loading(name);
         self.models.load_bytes(name, bytes_total);
         // Its text ends when this load does, however it ends.
@@ -143,85 +163,132 @@ impl Loader {
             .get(program, |program| help::read(program, help::HELP_LIMIT));
         // What the list shows of its file, read now; an
         // embedding model starts in embedding mode.
-        let facts = crate::library::at_load(model, file, quant);
+        let facts = crate::library::at_load(model, file, files.quant);
         let fields = Fields::of(model, facts.embedding);
         let inputs = self.inputs(help, fields.kind, name);
-        let options = inputs.options(&model.args_spec());
+        let spec = model.args_spec();
+        let plan = inputs.retry_plan(&spec);
         let limits = *self
             .limits
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let launch = Launch::new(
-            program,
-            name,
-            file,
-            &options,
-            model.gpu_layers.setting(),
-            &self.logs_dir,
-            &self.secrets,
-            &self.ports,
-            limits,
-            bytes_total,
-            &task,
-            &self.record,
-        );
-        let started = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .map_err(|error| gateway_llama::LlamaError::Setup {
-                message: format!(
-                    "model \"{name}\": cannot start the load's async runtime ({error})"
-                ),
-            })
-            .and_then(|runtime| runtime.block_on(self.fallback.start(&launch, &self.models)));
-        match started {
-            Ok(started) => {
-                let listing = Listing {
-                    context: started.context.or(model.context),
-                    thinking: Thinking::of(
-                        fields.kind.never_thinks(),
-                        model.thinking.as_deref(),
-                        started.template.as_deref(),
-                    ),
-                    own_limit,
-                    fields,
-                    file: facts,
-                };
-                if listing.context.is_none() {
-                    tracing::warn!(
-                        "model \"{name}\": its context is unknown, so /v1/models does not list it"
-                    );
-                }
-                let key = started.key().to_owned();
-                let upstream = Upstream {
-                    port: started.port,
-                    key: key.clone(),
-                    template: started.template.as_deref().map(Template::read),
-                    words: crate::llama::words::Cell::default(),
-                };
-                let launched = Launched::new(model, inputs, options.clone(), (file, program));
-                self.restore_and_record(name, launched, (started.port, &key));
-                if self.models.ready(name, listing, upstream) {
-                    watch(self.models.clone(), name.to_owned(), started.server);
-                    Outcome::Ready
-                } else {
+        let runtime = match Self::runtime(name) {
+            Ok(runtime) => runtime,
+            Err(reason) => return self.failed(name, reason),
+        };
+        let mut steps: Vec<RetryStep> = Vec::new();
+        loop {
+            if self.models.is_stopping() {
+                return Outcome::Stopping;
+            }
+            if self.models.is_cancelled(name) {
+                let stopped = self.models.has_server(name);
+                self.models.cancelled(name, stopped);
+                return Outcome::Cancelled;
+            }
+            let options = inputs.options_with(&spec, &steps);
+            let launch = Launch::new(
+                program,
+                name,
+                file,
+                &options,
+                model.gpu_layers.setting(),
+                &self.logs_dir,
+                &self.secrets,
+                &self.ports,
+                limits,
+                bytes_total,
+                &task,
+                &self.record,
+            );
+            let allow_oom_replay = plan.next(steps.len()).is_none();
+            let started =
+                runtime.block_on(self.fallback.start(&launch, &self.models, allow_oom_replay));
+            match started {
+                Ok(started) => {
+                    let listing = started_listing(&started, model, files, fields, facts);
+                    let (key, upstream) = upstream_of(&started);
+                    let launched =
+                        Launched::new(model, inputs, options, (file, program), steps.clone());
+                    self.restore_and_record(name, launched, (started.port, &key));
+                    if self.models.ready_after(name, listing, upstream, steps) {
+                        watch(self.models.clone(), name.to_owned(), started.server);
+                        return Outcome::Ready;
+                    }
                     started.server.stop();
                     self.models.cancelled(name, true);
-                    Outcome::Cancelled
+                    return Outcome::Cancelled;
                 }
-            }
-            Err(error) if error.is_stopping() => Outcome::Stopping,
-            Err(_) if self.models.is_cancelled(name) => {
-                // A half-started model server was stopped if one was started.
-                self.models.cancelled(name, self.models.has_server(name));
-                Outcome::Cancelled
-            }
-            Err(error) => {
-                let reason = error.to_string();
-                self.fail(name, &reason);
-                Outcome::Failed(reason)
+                Err(error) if error.is_stopping() => return Outcome::Stopping,
+                Err(_) if self.models.is_cancelled(name) => {
+                    // A half-started model server was stopped if one was started.
+                    let stopped = self.models.has_server(name);
+                    self.models.cancelled(name, stopped);
+                    return Outcome::Cancelled;
+                }
+                Err(gateway_llama::LlamaError::Exited { message, output }) => {
+                    if let Some(outcome) = self.retry_or_fail(
+                        name,
+                        message,
+                        &output,
+                        &plan,
+                        &mut steps,
+                        files.at_32768,
+                    ) {
+                        return outcome;
+                    }
+                }
+                Err(error) => return self.failed(name, error.to_string()),
             }
         }
+    }
+
+    /// Logs `reason` for `name` and returns its failed outcome.
+    fn failed(&self, name: &str, reason: String) -> Outcome {
+        self.fail(name, &reason);
+        Outcome::Failed(reason)
+    }
+
+    /// Builds the async runtime for loading `name`, or the failure reason.
+    fn runtime(name: &str) -> Result<tokio::runtime::Runtime, String> {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .map_err(|error| {
+                format!("model \"{name}\": cannot start the load's async runtime ({error})")
+            })
+    }
+
+    /// One out-of-memory retry step, if one is left; else logs the failure
+    /// and returns its outcome.
+    fn retry_or_fail(
+        &self,
+        name: &str,
+        message: String,
+        output: &[String],
+        plan: &crate::llama::fit::RetryPlan,
+        steps: &mut Vec<RetryStep>,
+        at_32768: bool,
+    ) -> Option<Outcome> {
+        if !out_of_memory(output) {
+            self.fail(name, &message);
+            return Some(Outcome::Failed(message));
+        }
+        if let Some(step) = plan.next(steps.len()) {
+            tracing::info!(
+                "model \"{name}\": out of memory while starting; retrying with {}",
+                step.name()
+            );
+            steps.push(step);
+            return None;
+        }
+        let reason = if at_32768 {
+            format!("{TOO_LITTLE_MEMORY} {message}")
+        } else {
+            message
+        };
+        self.fail(name, &reason);
+        Some(Outcome::Failed(reason))
     }
 
     /// Restores the kept saved conversations if they belong to this start
@@ -277,6 +344,46 @@ impl Loader {
         self.models.failed(name, reason);
         self.models.forget_fallback(name);
     }
+}
+
+/// The listing a ready start of `model` gives.
+fn started_listing(
+    started: &Started,
+    model: &LocalModel,
+    files: ModelFiles<'_>,
+    fields: Fields,
+    facts: FileFacts,
+) -> Listing {
+    let listing = Listing {
+        context: started.context.or(model.context),
+        thinking: Thinking::of(
+            fields.kind.never_thinks(),
+            model.thinking.as_deref(),
+            started.template.as_deref(),
+        ),
+        own_limit: files.own_limit,
+        fields,
+        file: facts,
+    };
+    if listing.context.is_none() {
+        tracing::warn!(
+            "model \"{}\": its context is unknown, so /v1/models does not list it",
+            model.name
+        );
+    }
+    listing
+}
+
+/// The key and upstream of a ready start.
+fn upstream_of(started: &Started) -> (String, Upstream) {
+    let key = started.key().to_owned();
+    let upstream = Upstream {
+        port: started.port,
+        key: key.clone(),
+        template: started.template.as_deref().map(Template::read),
+        words: crate::llama::words::Cell::default(),
+    };
+    (key, upstream)
 }
 
 /// Watches the ready model server `server` of `name` on a thread of its

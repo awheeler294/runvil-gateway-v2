@@ -90,6 +90,9 @@ impl Fallback {
 
     /// Launches `llama-server` for `launch`, replaying once on a processor-only
     /// copy if an automatic Vulkan build hard-crashes during startup.
+    /// `allow_oom_replay` says whether the out-of-memory retries are exhausted:
+    /// an out-of-memory hard crash is replayed only then, after all retries
+    /// (S-12.38, S-13.37).
     ///
     /// # Errors
     /// Returns [`LlamaError`] if startup (and any eligible CPU replay) fails.
@@ -97,6 +100,7 @@ impl Fallback {
         &self,
         launch: &LaunchSpec<'_>,
         observer: &dyn LaunchObserver,
+        allow_oom_replay: bool,
     ) -> Result<Started, LlamaError> {
         let name = launch.name;
         let placement = Placement::of_load(launch.gpu_layers, launch.options, &gateway_env);
@@ -129,7 +133,12 @@ impl Fallback {
             Err(failed) => failed,
         };
         let crashed = exit.get().copied().is_some_and(status_is_hard_crash);
-        if !crashed || observer.is_cancelled(name) || observer.is_stopping() {
+        let out_of_memory = matches!(&failed, LlamaError::Exited { output, .. }
+            if crate::fit::out_of_memory(output));
+        if !should_replay(crashed, out_of_memory, allow_oom_replay)
+            || observer.is_cancelled(name)
+            || observer.is_stopping()
+        {
             return Err(failed);
         }
         tracing::warn!("model \"{name}\": {WARNING}");
@@ -170,6 +179,17 @@ fn status_is_hard_crash(status: ExitStatus) -> bool {
     #[cfg(not(unix))]
     let signal = None;
     hard_crash(status.code(), signal)
+}
+
+/// Whether a failed card start is replayed on the processor: a hard crash
+/// always is, except an out-of-memory one while retry steps remain (S-12.38,
+/// S-13.37).
+pub(crate) const fn should_replay(
+    crashed: bool,
+    out_of_memory: bool,
+    allow_oom_replay: bool,
+) -> bool {
+    crashed && (!out_of_memory || allow_oom_replay)
 }
 
 pub(crate) fn processor_options(on_processor: bool, args: Vec<OsString>) -> Vec<OsString> {

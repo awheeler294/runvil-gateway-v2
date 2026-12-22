@@ -99,7 +99,7 @@ async fn s19_14_s9_8_s9_7_a_cache_version_s_row_after_the_downloads() {
                 path_text(&place.join("mmproj-Eyes-f16.gguf"))
             ],
             "added_by": "hf_cache", "state": "unloaded", "error": null,
-            "loaded": false, "reload_required": false, "memory_warning": null
+            "loaded": false, "reload_required": false, "memory_warning": null, "fit_retries": []
         })
     );
     // With the key: the name is not a location, so it stays; no paths.

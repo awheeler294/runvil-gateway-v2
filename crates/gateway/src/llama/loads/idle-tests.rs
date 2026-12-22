@@ -157,6 +157,7 @@ pub(super) fn ready_as(
             inputs,
             options,
             (&file, &scratch.join("llama-server")),
+            Vec::new(),
         ),
     );
     models.age(name, Duration::from_secs(100));
@@ -328,6 +329,7 @@ async fn s10_18_nothing_is_saved_when_saving_is_off_or_the_rules_say_no() {
             Inputs::default(),
             LoadOptions::default(),
             (&file, &scratch.join("llama-server")),
+            Vec::new(),
         ),
     );
     assert_eq!(loads.idle_check().await, ["b"], "unloaded as usual");

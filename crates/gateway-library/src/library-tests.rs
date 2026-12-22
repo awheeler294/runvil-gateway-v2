@@ -68,7 +68,7 @@ async fn s9_7_s19_7_s19_14_the_settings_models_then_the_downloads() {
             "downloaded": false, "size_bytes": 0, "location": null,
             "removable": false, "files": null, "added_by": "config",
             "state": "unloaded", "error": null, "loaded": false,
-            "reload_required": false, "memory_warning": null
+            "reload_required": false, "memory_warning": null, "fit_retries": []
         })
     );
     assert_eq!(
@@ -83,7 +83,7 @@ async fn s9_7_s19_7_s19_14_the_settings_models_then_the_downloads() {
                 tiny.join("mmproj-f16.gguf").to_string_lossy()
             ],
             "added_by": "download", "state": "unloaded", "error": null,
-            "loaded": false, "reload_required": false, "memory_warning": null
+            "loaded": false, "reload_required": false, "memory_warning": null, "fit_retries": []
         })
     );
 }
@@ -137,6 +137,38 @@ async fn s11_4_s12_37_s9_7_a_loaded_model_below_32768_tokens_carries_the_note() 
     assert_eq!(
         models.memory_warning("acme/Small-GGUF:Q8_0").as_deref(),
         Some(note)
+    );
+}
+
+#[tokio::test]
+async fn s12_37_s9_7_a_loaded_model_carries_its_fit_retries() {
+    let scratch = Scratch::new("library-retries");
+    let models_dir = scratch.join("models");
+    let repo = ("acme", "Big-GGUF", "Q8_0");
+    download(
+        &models_dir,
+        repo,
+        &[("Big-Q8_0.gguf", b"weights")],
+        None,
+        true,
+    );
+    let (library, models) = library(&models_dir, Vec::new());
+    let retries = |listed: &[Value]| listed[0]["fit_retries"].clone();
+    assert_eq!(retries(&rows(&library, true).await), json!([]));
+    models.ready_with_limit("acme/Big-GGUF:Q8_0", None);
+    models.with_fit_retries(
+        "acme/Big-GGUF:Q8_0",
+        &["fit_off", "one_slot", "flash_attention_off"],
+    );
+    assert_eq!(
+        retries(&rows(&library, true).await),
+        json!(["fit_off", "one_slot", "flash_attention_off"])
+    );
+    models.failed("acme/Big-GGUF:Q8_0", "it did not load");
+    assert_eq!(
+        retries(&rows(&library, true).await),
+        json!([]),
+        "empty while not running"
     );
 }
 

@@ -35,6 +35,10 @@ pub(crate) mod fallback {
     };
 }
 
+pub(crate) mod fit {
+    pub(crate) use gateway_llama::{RetryPlan, RetryStep, out_of_memory};
+}
+
 pub(crate) mod find {
     pub(crate) use gateway_llama::{
         AUTO_BACKEND as AUTO, BACKENDS, Platform, ProgramSource as Source, Record,
@@ -68,7 +72,7 @@ pub(crate) mod install {
 }
 
 pub(crate) mod options {
-    pub(crate) use gateway_llama::{LoadOptions, OptionInputs as Inputs};
+    pub(crate) use gateway_llama::{LoadOptions, OptionInputs as Inputs, sets_context};
 }
 
 pub(crate) mod place {
@@ -77,7 +81,7 @@ pub(crate) mod place {
 
 pub(crate) mod server {
     pub(crate) use gateway_llama::{
-        CANCELLED, LaunchSpec as Launch, LoadLimits as Limits, Ports, Server, server_name,
+        CANCELLED, LaunchSpec as Launch, LoadLimits as Limits, Ports, Server, Started, server_name,
     };
 }
 

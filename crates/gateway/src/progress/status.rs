@@ -171,6 +171,9 @@ pub(crate) struct LocalModelEntry {
     max_context: Option<u32>,
     /// The load report's warning.
     memory_warning: Option<String>,
+    /// The out-of-memory retry steps its load used, in order (S-12.37);
+    /// empty when none or not running.
+    fit_retries: Vec<String>,
     /// Why it runs on the processor.
     cpu_fallback: Option<&'static str>,
 }
@@ -268,6 +271,7 @@ pub(super) fn entry(sources: &impl StatusSources, name: &str, paths: bool) -> Lo
         context: row.context,
         max_context: None,
         memory_warning: row.memory_warning,
+        fit_retries: row.fit_retries,
         cpu_fallback: row.cpu_fallback,
     }
 }

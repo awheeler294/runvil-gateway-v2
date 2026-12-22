@@ -402,6 +402,7 @@ fn s10_19_the_loader_gives_only_the_helper_s_load_the_own_save_rule() {
             Inputs::default(),
             LoadOptions::default(),
             (&file, &program),
+            Vec::new(),
         )
     };
     let fake = Fake::new(|_| Reply::Answer(200, "{}"));

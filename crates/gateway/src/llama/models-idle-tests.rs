@@ -192,6 +192,7 @@ fn s10_18_what_saving_needs_is_the_server_the_file_and_the_command_line() {
         inputs,
         options.clone(),
         (Path::new("m.gguf"), Path::new("llama-server")),
+        Vec::new(),
     );
     models.launched_as("a", launched);
     let facts = models.save_facts("a").unwrap();

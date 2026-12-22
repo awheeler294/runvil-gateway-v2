@@ -169,7 +169,18 @@ pub(crate) fn start_up_models(start: &StartUp, program: &Result<PathBuf, String>
                 Err(_) => continue,
             }
         };
-        loader.load(program, model, &file, (None, None, None), earlier);
+        loader.load(
+            program,
+            model,
+            &file,
+            crate::llama::load::ModelFiles {
+                projector: None,
+                own_limit: None,
+                quant: None,
+                at_32768: false,
+            },
+            earlier,
+        );
     }
 }
 

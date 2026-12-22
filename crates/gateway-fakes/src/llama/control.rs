@@ -50,6 +50,10 @@ pub struct Control {
     /// [`RunRecord::env`]: only these, never the whole environment, which
     /// may hold keys.
     pub record_env: Vec<String>,
+    /// A vendor error line printed to standard error, with exit code 1, for
+    /// the first this many serving starts (such as a graphics-memory error);
+    /// later starts serve as usual.
+    pub vendor_error: Option<VendorError>,
 }
 
 impl Control {
@@ -73,6 +77,19 @@ impl Control {
     }
 }
 
+/// A vendor error line and how many of the first serving starts print it and
+/// exit with code 1. The fake prints the line exactly as given: it does not
+/// read or match the text.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VendorError {
+    /// The line printed to standard error, exactly as the vendor prints it.
+    pub line: String,
+    /// How many serving starts, from the first, end after printing it (0:
+    /// none).
+    pub count: usize,
+}
+
 /// How one start of the program behaves.
 #[expect(
     clippy::struct_excessive_bools,
@@ -84,6 +101,10 @@ pub struct Start {
     /// Exit with this code at once, before listening (after printing a
     /// line to standard error).
     pub crash_at_start: Option<u8>,
+    /// Print this line to standard error and abort at once, before listening:
+    /// a hard crash (`SIGABRT` on Unix, abort's exit code elsewhere) that also
+    /// prints a vendor error line, such as out of memory.
+    pub abort_at_start: Option<String>,
     /// Print this line to standard error and exit with code 1 at once,
     /// before listening: a model server refusing an option, such as
     /// `error: invalid argument: --frobnicate`.
@@ -132,6 +153,7 @@ impl Default for Start {
     fn default() -> Self {
         Self {
             crash_at_start: None,
+            abort_at_start: None,
             refuse_at_start: None,
             crash_code: None,
             crash_unless_device_none: false,

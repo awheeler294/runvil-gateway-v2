@@ -43,8 +43,12 @@ fn crash_code(start: &super::control::Start, args: &Args) -> Option<u32> {
 }
 
 /// How a start told by `start` ends at once when started with `args`, if
-/// it does: refusing an option, or crashing.
+/// it does: aborting, refusing an option, or crashing.
 fn ends_at_start(start: &super::control::Start, args: &Args) -> Option<Ending> {
+    if let Some(line) = &start.abort_at_start {
+        say_err(line);
+        std::process::abort();
+    }
     if let Some(line) = &start.refuse_at_start {
         say_err(line);
         return Some(ExitCode::FAILURE.into());
@@ -135,6 +139,12 @@ pub(super) fn main(args: impl Iterator<Item = OsString>) -> Ending {
             ));
             if let Some(ending) = ends_at_start(&behaviour, &args) {
                 return ending;
+            }
+            if let Some(error) = &control.vendor_error
+                && run < error.count
+            {
+                say_err(&error.line);
+                return ExitCode::FAILURE.into();
             }
             if let Some(model) = &args.model
                 && !Path::new(model).is_file()
