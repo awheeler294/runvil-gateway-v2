@@ -108,7 +108,22 @@ mod tests {
             .env("RUNVIL_LLAMA_SERVER", program)
             .env(ggml::CONTROL_VARIABLE, &control_path);
         let (gateway, found) = start_live(&home, command).unwrap();
+        wait_for_log(&home, "using llama-server at");
         (home, gateway, found, state, control_path)
+    }
+
+    /// Waits until the Gateway log contains `text`.
+    fn wait_for_log(home: &TestHome, text: &str) {
+        let started = Instant::now();
+        loop {
+            if let Ok(log) = fs::read_to_string(gateway_conformance::discovery::log_path(home))
+                && log.contains(text)
+            {
+                return;
+            }
+            assert!(started.elapsed() < FOUND_LIMIT, "never log: {text}");
+            std::thread::sleep(Duration::from_millis(50));
+        }
     }
 
     /// Asks until `done` holds for the answer; the answer then.
@@ -469,7 +484,14 @@ mod tests {
         };
         let (home, gateway, found, state, _) = with_probe("s12_5_vulkan_timeout", &probe);
         let started = Instant::now();
-        let waiting = with_key(&found);
+        let waiting = loop {
+            let body = with_key(&found);
+            if body["gpu_note"] == json!("the graphics card detection has not answered yet") {
+                break body;
+            }
+            assert!(started.elapsed() < Duration::from_secs(9), "{body}");
+            std::thread::sleep(Duration::from_millis(10));
+        };
         assert!(started.elapsed() < Duration::from_secs(9));
         assert_eq!(
             waiting["gpu_note"],
