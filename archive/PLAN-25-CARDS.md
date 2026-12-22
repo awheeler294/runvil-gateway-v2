@@ -1,12 +1,81 @@
 # Plan: feature 13, graphics cards, memory and fitting (sprint 25)
 
 Written 2026-12-04 by a planning helper, from the spec (section 12, S-11.4,
-S-11.12, S-13.36 to S-13.40), CLAUDE.md, HELPER-RULES.md, ROADMAP-MENU.md,
-ROADMAP-ORDER.md (the 2026-12-03 order change), not-yet-built.txt, the sprint
-24 plans and the code. **Reviewed and changed 2026-12-04 by a Fable review
-session** (see "What the review changed"). PLAN ONLY: nothing is built. (The
-file is named PLAN-25-CARDS.md because PLAN-25.md already holds the sprint 14
-plan for feature 25, the Hugging Face token.)
+S-11.12, S-13.36 to S-13.40), `AGENTS.md`, `process.md`, `clean-room.md`,
+`archive/ROADMAP-MENU.md`, `archive/ROADMAP-ORDER.md` (the 2026-12-03 order
+change), `not-yet-built.txt`, the sprint 24 plans in `archive/` and the code.
+**Reviewed and changed 2026-12-04 by a Fable review session** (see "What
+the review changed"). **Refreshed 2026-12-21 for the current tree and the
+conductor's Linux machine** (see "Refresh 2026-12-21"). PLAN ONLY: nothing
+of sprint 25 is built. (The file is named PLAN-25-CARDS.md because
+`archive/PLAN-25.md` already holds the sprint 14 plan for feature 25, the
+Hugging Face token.)
+
+## Refresh 2026-12-21 (conductor on this Linux machine)
+
+Since the plan was written, the repository changed shape and the conductor
+session runs on this Linux machine, not the owner's Windows laptop. The
+milestone numbers, scope and order below are unchanged; this section says
+what a conductor needs to know first.
+
+**Repository changes since 2026-12-04.**
+
+- Phase 0 to Phase 5 split the workspace into crates (`a80d9ee` to
+  `812cfd3`), and Linux parity L1 to L6 landed (`c8dfb74` to `22ebfd4`).
+- `HELPER-RULES.md` and `STATE-OWNERSHIP.md` (with xtask's ownership check)
+  were retired in `812cfd3`. The rules for helpers are now `AGENTS.md`,
+  `process.md`, `clean-room.md` and the crate-local `AGENTS.md` files
+  (`crates/gateway/AGENTS.md`, `crates/gateway-conformance/AGENTS.md`,
+  `crates/gateway-fakes/AGENTS.md`, `crates/gateway-secrets/AGENTS.md`,
+  `crates/gateway-speech/AGENTS.md`, `crates/swap-installer/AGENTS.md`).
+  Give every helper those paths first; there is no `HELPER-RULES.md` to
+  hand over.
+- Root `CLAUDE.md` is only a pointer to `AGENTS.md`. The owner's source
+  grants (`ggml-backend.h`, `ggml-vulkan.h`) are recorded in
+  `clean-room.md`; the hidden probe mode is recorded in this plan and in
+  `archive/HANDOFF.md`.
+- The 500-line file caps and split micro-modules were removed in Phase 0
+  (`f1642f8`); the tree is more consolidated now (`llama/loads.rs`,
+  `llama/models.rs`). Follow the current module style: cohesive private
+  modules, a narrow flat `pub use` facade, `pub(in crate::<area>)` where
+  the area needs it. The paths below are updated to the current tree; the
+  exact private module split inside an area is the builder's choice.
+- Roadmaps, plans and handoff documents are under `archive/`.
+- `cargo xtask docs` refreshes `docs/openapi.json` and the generated page
+  types `web/src/types/{api,operations,routes}.ts`; route descriptions need
+  example bodies in the `examples/` folder beside each area's `routes.rs`.
+
+**Conductor machine: this Linux machine, not the owner's Windows laptop.**
+`uname` reports Linux x86_64 (`andrew-pangolin`). It has an AMD integrated
+GPU ("Lucienne", `/sys/class/drm/card1`, PCI vendor `0x1002`), Mesa's RADV
+Vulkan ICD, Chromium and Node; there is no NVIDIA GPU and no `nvidia-smi`,
+`rocminfo` or `vulkaninfo` on `PATH`. The 2026-12-04 out-of-memory load
+that motivated 25.0, and the "this laptop" remarks kept below, happened on
+the owner's Windows machine: one 8.9 GB Intel Arc 140V sharing 16 GB.
+Read those remarks as describing the owner's-laptop target, not this
+machine's hardware:
+
+- The canonical checks are the same (`AGENTS.md`, `process.md`); the Linux
+  test suite and Linux CI jobs are enabled. The `pre-push` hook ends with
+  the guarded browser tests (`node test.ts --owner-approved`); only the
+  owner starts those with that command, and no other Playwright command
+  may run.
+- 25.2's real check and 25.10 run on the machine the conductor has. On
+  this machine use llama.cpp's Linux Vulkan release asset (the conformance
+  fake names `llama-b12503-bin-ubuntu-vulkan-x64.tar.gz`; the Windows build
+  is the owner's-laptop asset), checked against its published digest, in a
+  per-test temporary folder under the system temp dir (never `%TEMP%`),
+  deleted and checked gone. Results that need Windows (the Windows commit
+  warning in 25.8, Windows tool install paths, the owner's Intel Arc
+  reading) stay unproven here and are recorded as such in
+  `not-yet-built.txt` and the handoff, never faked.
+- Real-model tests (`cargo nextest run --profile real`) run alone, one at
+  a time, with their `RUNVIL_GATEWAY_TEST_*` variables given to the test
+  runner; the existing `real` tests do not download and use their own
+  temporary homes. The fast suite and the real suite never run together.
+- Working routine is unchanged: one conductor leads, helpers run one at a
+  time, each milestone is test-first and gets a fresh reviewer that did
+  not write the code.
 
 ## In short (for the owner)
 
@@ -44,13 +113,16 @@ builds 25.0 to 25.8 and 25.10 (the real-model check). 25.9 is now a "can
 wait" list: the experimental planner and six small extras (see 25.9). 25.8
 is small after the review.
 
-This laptop has one 8.9 GB graphics card on Vulkan, an Intel Arc 140V that
-shares the laptop's 16 GB. The device list cannot say a card is built-in
-(`integrated` stays null); only the Vulkan reading of 25.2 can. If the
-reading cannot say it either, the Gateway would budget this card as if it had
-8.9 GB of its own and call models a fit that then run out of memory: the very
-failure of 2026-12-04. So 25.2 ends with a small real check on this laptop
-(below), and the builder stops and tells the owner if the answer is "unknown".
+The failure that shapes this sprint happened on the owner's Windows laptop:
+one 8.9 GB graphics card on Vulkan, an Intel Arc 140V that shares the
+laptop's 16 GB. The device list cannot say a card is built-in (`integrated`
+stays null); only the Vulkan reading of 25.2 can. If the reading cannot say
+it either, the Gateway would budget that card as if it had 8.9 GB of its
+own and call models a fit that then run out of memory: the very failure of
+2026-12-04. So 25.2 ends with a small real check on the machine the
+conductor runs (on this Linux machine, its AMD integrated card; see
+"Refresh 2026-12-21"), and the builder stops and tells the owner if the
+answer is "unknown".
 
 ## What the review changed (2026-12-04)
 
@@ -59,7 +131,7 @@ failure of 2026-12-04. So 25.2 ends with a small real check on this laptop
    as a full milestone, in the spec's order.
 2. **The Vulkan reading gets a real check straight after 25.2** (a 38 MB
    download, no model), not only at the very end. It is the riskiest piece
-   and everything on this laptop depends on its answer.
+   and everything on the owner's laptop depends on its answer.
 3. **Six small extras move to the "can wait" list (25.9)** with the
    planner. The old Gateway had none of them; five cannot be tried on this
    laptop; four have no wording, field names or formulas in the spec, so
@@ -72,9 +144,9 @@ failure of 2026-12-04. So 25.2 ends with a small real check on this laptop
    out-of-memory start moves into 25.6, where that placement is built, so
    no build ever has the placement without its retry.
 6. **The NVIDIA and AMD tool reading (25.1) moves to just before the final
-   check.** Nothing on this laptop depends on it, so if the sprint runs
-   short, what slips is what cannot be tried here anyway (the owner's OK,
-   2026-12-04).
+   check.** Nothing on the owner's laptop depends on it, so if the sprint
+   runs short, what slips is what cannot be tried here anyway (the owner's
+   OK, 2026-12-04).
 7. The owner's answers are recorded; `libloading` is already one of the
    Gateway's libraries, so the probe adds no new library.
 
@@ -82,30 +154,68 @@ failure of 2026-12-04. So 25.2 ends with a small real check on this laptop
 
 S-12.1 (which build), S-12.6 and S-12.8 (cards from the device list, maker),
 `GET /admin/system` with `gpus`, `gpu_backend`, `gpu_source` (only
-`list-devices`/`none`) and `gpu_note`; `nvidia-smi`'s program lookup and the
-generation and CUDA-version questions (S-13.5, `system/nvidia.rs`,
-`system/hardware.rs`); `[local] vram_fraction`, `reserve_ram`,
-`co_residency` read and checked; S-10.12 steps 1 and 2 and the pure plan
-(`llama/loads/plan.rs`); the header reader's keys for S-9.16
-(`library/gguf.rs`) and S-10.21's header-only size; `gpu_layers`, `-1`, the
-`--fit on` default; the processor fallback without S-12.5's reading
-(`llama/fallback/`); the fake model server's `--list-devices` control and the
-fake graphics tool (`gateway-fakes`, `gpu_tool.rs`); the page's graphics
+`list-devices`/`none`) and `gpu_note` (report in
+`crates/gateway-platform/src/system.rs`, route in
+`crates/gateway/src/system/routes.rs`); `nvidia-smi`'s program lookup and the
+generation and CUDA-version questions (S-13.5,
+`crates/gateway-platform/src/system/nvidia.rs`,
+`crates/gateway-platform/src/system/hardware.rs`); `[local] vram_fraction`,
+`reserve_ram`, `co_residency` read and checked; S-10.12 steps 1 and 2 and
+the pure plan (`crates/gateway/src/llama/loads/idle.rs`: `Rules`, `next`,
+`would_unload`, with `idle-plan-tests.rs`); the header reader's keys for
+S-9.16 (`crates/gateway-library/src/gguf.rs`) and S-10.21's header-only
+size; `gpu_layers`, `-1`, the `--fit on` default; the processor fallback
+without S-12.5's reading (`crates/gateway-llama/src/fallback.rs`); the fake
+model server's `--list-devices` control
+(`crates/gateway-fakes/src/llama/control.rs`) and the fake graphics tool
+(`crates/gateway-fakes/src/gpu_tool.rs`,
+`crates/gateway-fakes/src/bin/fake-gpu-tool.rs`); the page's graphics
 memory pill and System card (read the first card).
 
-## Where the code goes (no new top-level area)
+## Where the code goes (no new top-level crate or area)
 
-- `system/` (owner `Gate.system`): card tools, the Vulkan reading.
-- `llama/estimate/` (new, inside the `llama` area): header, memory
-  arithmetic, usable memory, fits. Pure functions, no I/O but the file read.
-- `llama/fit/` (new, inside `llama`): the retries (25.0), the plan (25.6).
-- `llama/loads/` and `llama/models/`: room, holds, the load report.
+Current workspace DAG (checked by `cargo xtask tidy`): Layer 0
+`gateway-platform`, `gateway-providers`; Layer 1 `gateway-secrets`,
+`gateway-speech`, `gateway-hf`, `gateway-llama` (depends only on
+`gateway-platform`); Layer 2 `gateway-library` (depends only on
+`gateway-platform` and `gateway-hf`); binary shell `gateway`; black-box
+`gateway-conformance` and `gateway-fakes`; tooling `xtask`,
+`swap-installer`.
+
+- Hardware probing, cards and the Vulkan reading: `gateway-platform`'s
+  private `system` submodules (`crates/gateway-platform/src/system.rs`,
+  `system/cards.rs`, `system/nvidia.rs`, `system/hardware.rs`,
+  `system/machine/*`, new `system/vulkan*`), exposed through its flat
+  `lib.rs` facade. The HTTP route stays in the binary shell
+  (`crates/gateway/src/system/routes.rs`).
+- Pure llama.cpp rules (option building, retries, fitting arithmetic,
+  estimate arithmetic, pure room rules): `gateway-llama` (`options.rs` plus
+  private `options/` submodules, new private `estimate/` and `fit/`,
+  `fallback.rs`, `extra_args.rs`), exposed through its flat `pub use`
+  facade in `lib.rs`. This crate is Layer 1: it must not depend on
+  `gateway-library` or `gateway`, or use axum/settings/`AppState`. Pass
+  GGUF header facts across the boundary as plain values; parsing stays in
+  `gateway-library`, and the binary shell maps between them.
+- GGUF header read: `crates/gateway-library/src/gguf.rs` (keep the
+  `parse_header`/`GgufHeader` flat facade; private submodules if it grows).
+- Runtime state, load orchestration and routes: binary shell `gateway`'s
+  `crates/gateway/src/llama/` (`load.rs`, `loads.rs` + private `loads/`
+  submodules `idle.rs`/`routes.rs`/`saves.rs`, `models.rs` + private
+  `models/` submodules `list.rs`/`routes.rs`, `routes.rs`), library adapter
+  `crates/gateway/src/library.rs` + `library/routes.rs`, and settings keys
+  and checks in `crates/gateway/src/settings/` (`keys.rs`, `rules.rs`,
+  `model.rs`, `checks-tests.rs`, `stage/`, `view/`).
 - A model's plan (the card memory it holds, S-12.32) is kept in the model's
-  entry, set only through `llama::models`'s own methods; `vram_gb` and the
-  room check only read it. STATE-OWNERSHIP.md's `models`, `loads` and `system`
-  rows are updated in 25.6 and 25.7 (`cargo test -p xtask` checks the lists).
-- Any file over 500 lines is split inside its area and mentioned.
-- New folders inside an existing area need no approval (CLAUDE.md).
+  entry in `crates/gateway/src/llama/models.rs`, set only through `Models`'
+  own methods; `vram_gb` and the room check only read it. There is no
+  `STATE-OWNERSHIP.md` or xtask ownership table any more (retired in
+  `812cfd3`); keep the `AGENTS.md` invariants: private internal modules, a
+  narrow flat facade, stateful handles with private fields, secrets
+  redacted, and no axum/linkme/`AppState` in library crates.
+- New folders inside an existing area need no owner approval; a new
+  top-level area or moving code between areas does (`process.md`).
+- No 500-line file cap or split micro-module rule (removed in `f1642f8`);
+  prefer cohesive private submodules over micro-files.
 
 ## Milestones
 
@@ -139,10 +249,17 @@ that start the built program (no dependence on the Gateway's code).
   feature 19, since no projector reaches the model server yet; the retry
   without a helper model (S-15.25) waits for feature 20. Each stays as a
   line in `not-yet-built.txt`, not as dead code.
-- Files: new `llama/fit/retry.rs`, `llama/loads.rs`, `llama/options/`,
-  `llama/models/status.rs`, `gateway-fakes` (a new control: print a vendor
-  error and exit for the first N starts), docs and page types,
-  `not-yet-built.txt`.
+- Files: new `crates/gateway-llama/src/fit/retry.rs` (exported through
+  `gateway-llama/src/lib.rs`; option effects in
+  `crates/gateway-llama/src/options.rs`), `crates/gateway/src/llama/loads.rs`
+  (split into private submodules if natural),
+  `crates/gateway/src/llama/models.rs` (the report fields; split
+  `models/status.rs` or similar if natural), `crates/gateway-fakes/src/llama/control.rs`
+  and `run.rs` (a new control: print a vendor error and exit for the first
+  N starts), docs and page types via `cargo xtask docs` (`docs/openapi.json`,
+  `web/src/types/{api,operations,routes}.ts`; example bodies in
+  `crates/gateway/src/llama/loads/examples/` and
+  `crates/gateway/src/progress/examples/`), `not-yet-built.txt`.
 - Inside: the word test (a word from one list alone is not out of memory);
   each step, its order and when it does not apply. Outside: the fake failing
   the first 1, 2, 3 and 4 starts: the number of starts, the options of each
@@ -165,17 +282,24 @@ that start the built program (no dependence on the Gateway's code).
   fallback to the device list, run in order by build; every tool without a
   window, stdin closed, with its time limit; the Metal device as one Apple
   card (S-12.7).
-- Files: `system/cards.rs` (split: `cards/nvidia.rs`, `cards/amd.rs`),
-  `system/nvidia.rs`, `system.rs`, `system/routes.rs`, `gateway-fakes` (a
-  fake `amd-smi` like the existing fake `nvidia-smi`).
+- Files: `crates/gateway-platform/src/system/cards.rs` (split into private
+  `cards/nvidia.rs`, `cards/amd.rs` if natural),
+  `crates/gateway-platform/src/system/nvidia.rs`,
+  `crates/gateway-platform/src/system.rs` (facade and report), route
+  `crates/gateway/src/system/routes.rs`, and
+  `crates/gateway-fakes/src/gpu_tool.rs` +
+  `crates/gateway-fakes/src/bin/fake-gpu-tool.rs` (a fake `amd-smi` like the
+  existing fake `nvidia-smi`; outside tests in
+  `crates/gateway-conformance/tests/system.rs`).
 - Inside: parsers on fixed texts from the spec's rules (every odd line the
   spec names); tool order by build; failure reasons kept; no console window.
   Outside: `/admin/system` with the fake tools in a temp folder (cuda, rocm,
   none, failing first tool), CUDA_VISIBLE_DEVICES numeric and UUID.
 - Risks: a real `amd-smi` can open a Windows permission prompt, so tests
   never run a real one and `RUNVIL_ENABLE_AMD_SMI` is never set outside the
-  fake. No test runs a real `nvidia-smi` (the fake only). Linux and Apple
-  paths are untestable here (see "Other hardware").
+  fake. No test runs a real `nvidia-smi` (the fake only). Neither real tool
+  is installed on this Linux machine; Apple paths are untestable here (see
+  "Other hardware").
 
 ### 25.2 The Vulkan reading and the processor fallback's missing half
 - IDs: S-12.5, S-12.2's Vulkan row, S-12.9 (detecting afresh for a load;
@@ -186,41 +310,59 @@ that start the built program (no dependence on the Gateway's code).
   166's "counts as other".
 - The owner's answers (2026-12-04): a helper may read llama.cpp's public
   `ggml-backend.h`, only for the functions this reading calls (recorded in
-  CLAUDE.md); the program may run itself in a hidden "probe" mode, not shown
-  in `--help`, and C- tests do not depend on it. `libloading` (ISC) is
-  already one of the Gateway's libraries.
+  `clean-room.md`); the program may run itself in a hidden "probe" mode,
+  not shown in `--help`, and C- tests do not depend on it (recorded in this
+  plan and `archive/HANDOFF.md`). `libloading` (ISC) is already one of the
+  Gateway's libraries (used by `gateway-speech`; add the workspace
+  dependency to the owning crate, no new library).
 - Does: asks llama.cpp's own `ggml-base` and `ggml-vulkan` libraries in the
   model server's folder for each device's free and total memory, description
   and "integrated GPU" type, in a separate process, 15 s limit, with the
   Windows error dialog for a failed library load turned off. Outcome
   `devices`/`none`/`timeout`/`crashed`/`error` kept for the fallback;
   failure or no device falls back to the device list. The fallback rule
-  (`llama/fallback/when.rs`, `limits.rs`) starts using the outcome.
+  (`crates/gateway-llama/src/fallback.rs`, where the when/limits rules now
+  live inline, with `fallback-when-tests.rs`/`fallback-limits-tests.rs`)
+  starts using the outcome.
 - Kept small: all the unsafe code in one short file (the workspace denies
   unsafe code, so it carries `#[expect(unsafe_code, reason = "...")]`); the
   probe prints one line per device and exits; the Gateway only reads text.
   The probe is started like every other tool (no window, stdin closed,
   stopped by handle at 15 s).
-- Files: `system/vulkan.rs` (the reader), `system/vulkan/probe.rs` (the
-  hidden mode), `main.rs` (the hidden switch), `system/cards.rs`,
-  `llama/fallback/*`, `not-yet-built.txt`.
+- Files: `crates/gateway-platform/src/system/vulkan.rs` (the reader),
+  private `crates/gateway-platform/src/system/vulkan/probe.rs` (the hidden
+  library call; add its path to `UNSAFE_ALLOWED` in
+  `crates/xtask/src/checks.rs`, with `// SAFETY:` and
+  `#[expect(unsafe_code, reason = "...")]`), hidden switch in
+  `crates/gateway/src/startup/cli.rs` (not shown in `--help`) with
+  dispatch in `crates/gateway/src/main.rs`,
+  `crates/gateway-platform/src/system/cards.rs`,
+  `crates/gateway-llama/src/fallback.rs`, a fake probe program under
+  `crates/gateway-fakes/src/bin/` (tests pass its path to the Gateway),
+  `not-yet-built.txt`.
 - Inside: the probe's reader on canned output; outcomes to limits (W, T,
   the 1 MiB growth rule, 300 s, 60 and 180 s per GiB) and to replays.
   Outside: a fake probe (a small test program standing in for the library
   call) giving each outcome through `/admin/system` and the load report.
 - **Real check straight after 25.2 (runs alone, when the conductor says):**
-  llama.cpp's Vulkan release only (b12503, 38 MB, checked against its
-  published digest), in a new temp folder, deleted and checked gone; no
-  model. It prints what the reading found on this laptop: the card, free
-  and total memory, and whether it is built-in. **If built-in comes back
+  llama.cpp's Vulkan release only for the machine running it (on this
+  Linux machine `llama-b12503-bin-ubuntu-vulkan-x64.tar.gz`; on the owner's
+  Windows laptop the Windows zip, 38 MB), checked against its published
+  digest, in a new per-test temporary folder under the system temp dir,
+  deleted and checked gone; no model. It prints what the reading found: the
+  card, free and total memory, and whether it is built-in. On this machine
+  the card is the AMD integrated "Lucienne" (`0x1002:0x164c`, RADV); on the
+  owner's laptop it is the 8.9 GB Intel Arc 140V. **If built-in comes back
   "unknown", stop and tell the owner** before 25.5 and 25.6: the spec gives
-  no other way to know, and the budget would be wrong for this laptop.
+  no other way to know, and the budget would be wrong for that machine.
+  Record which machine each result came from; a result on one does not
+  prove the other.
 - Risks: the highest in the sprint. It calls C functions in a graphics
   library. A crashing driver must never stop the Gateway (separate
   process). `ggml-backend.h` may not name the Vulkan library's own entry
   function, which is declared in that library's own header: if so the helper
   may read `ggml-vulkan.h` too, for that one purpose (the owner's OK,
-  2026-12-04, in CLAUDE.md), and says so in its report. The
+  2026-12-04, in `clean-room.md`), and says so in its report. The
   Vulkan library needs the base library from the same folder: the probe must
   load them from that folder only, never from `PATH`.
 
@@ -239,9 +381,13 @@ that start the built program (no dependence on the Gateway's code).
   `extra_args`; `reload_required` and a restart on other cards; a card
   removed since it was chosen fails the load 400 `invalid_gpus` with state
   `failed`.
-- Files: `settings/` (keys, checks), `llama/loads/body.rs`, `validate.rs`,
-  `library/load_settings.rs`, `llama/options/` (new `cards.rs`),
-  `llama/extra_args/values.rs` (`-ts`), docs, page types.
+- Files: `crates/gateway/src/settings/` (`keys.rs`, `rules.rs`,
+  `model.rs`, `stage/`, `view/`, plus `settings/checks-tests.rs`),
+  `crates/gateway/src/llama/loads.rs` and `loads/routes.rs` (load body and
+  validate), `crates/gateway-library/src/lib.rs` (`LoadSettings`, around
+  line 1173; split if natural), `crates/gateway-llama/src/options.rs` +
+  private `options/cards.rs`, `crates/gateway-llama/src/extra_args.rs`
+  (`-ts`), docs and page types (`cargo xtask docs`).
 - Inside: every S-12.12/S-12.13 message; the option and environment strings
   per build against a table written from the spec; `reload_required`.
   Outside: through the fake model server's recorded command line and
@@ -253,9 +399,9 @@ that start the built program (no dependence on the Gateway's code).
 ### 25.4 The header and the memory arithmetic (pure)
 - IDs: S-12.18, S-12.20, S-12.21, S-12.22, S-12.23, S-12.25, S-12.28.
 - Does: the full GGUF header read of S-12.18 (every listed key; the limits
-  for damaged files; version 1 refused) in `library/gguf`, extended without
-  changing what S-9.16 reads; the units of conversation memory, hybrid and
-  other models, working memory, the card/computer split,
+  for damaged files; version 1 refused) in `crates/gateway-library/src/gguf.rs`,
+  extended without changing what S-9.16 reads; the units of conversation
+  memory, hybrid and other models, working memory, the card/computer split,
   `moe_offload_unpriced`. All numbers carry the spec's "Flag: only source
   is Studio" notes, so each constant is named in one place with that note
   (for the later legal check).
@@ -263,9 +409,13 @@ that start the built program (no dependence on the Gateway's code).
   projector (feature 19), adapters and helper model (feature 20), also when
   named in `extra_args`: until then the estimate counts none of them and
   `not-yet-built.txt` says so; S-12.50 (no formulas in the spec, 25.9).
-- Files: `library/gguf/*`, new `llama/estimate/{kv,compute,split}.rs` and
-  tests, a list of the flagged constants in LEGAL-LIST.md (the owner's
-  list; mention only).
+- Files: `crates/gateway-library/src/gguf.rs` (private `gguf/` submodules
+  if natural); new `crates/gateway-llama/src/estimate/{kv,compute,split}.rs`
+  and tests, exported through `gateway-llama/src/lib.rs`. The arithmetic
+  lives in Layer 1 (`gateway-llama`) and must not depend on
+  `gateway-library`; take header facts as plain input and map from
+  `GgufHeader` in the binary shell. A list of the flagged constants in
+  `LEGAL-LIST.md` (the owner's list; mention only).
 - Inside: headers built in the test from bytes (no model file): a dense
   model, a sliding-window one, latent attention, a hybrid, a mixture of
   experts, a split one, a damaged one; expected numbers worked out by hand
@@ -288,9 +438,14 @@ that start the built program (no dependence on the Gateway's code).
   (own-memory and shared-memory formulas); `fits` (`gpu`, `partial`, `ram`,
   `no`) and `max_context`; `validate-model` gets real `fits` and `estimate`;
   the save-size check of S-10.21 switches to this estimate.
-- Files: `llama/estimate/{usable,fits,route}.rs`, `library/` (version files
-  on disk), `llama/loads/validate.rs`, `llama/loads/saves.rs`,
-  `tests/try-it-guard.test.ts`, generated docs and page types,
+- Files: `crates/gateway-llama/src/estimate/{usable,fits}.rs` (pure),
+  `crates/gateway/src/llama/estimate/` or `loads/routes.rs` for
+  `POST /admin/estimate-memory` (with example bodies beside the route),
+  `crates/gateway-library/src/{found.rs,target.rs,lib.rs}` (version files
+  on disk), `crates/gateway/src/llama/loads.rs` + `loads/routes.rs`
+  (`validate-model`), `crates/gateway/src/llama/loads/saves.rs` (save-size
+  check), `web/tests/try-it-guard.test.ts`, generated `docs/openapi.json`
+  and `web/src/types/{api,operations,routes}.ts` (`cargo xtask docs`),
   `not-yet-built.txt`.
 - Inside: usable-memory and fits tables (own memory and shared); route body
   checks and messages; the not-downloaded reasons. Outside: the route with a
@@ -322,11 +477,17 @@ that start the built program (no dependence on the Gateway's code).
   the header cannot be read, or the budget is 0. A start with every layer
   on the card that runs out of memory drops that placement first (`fit_on`,
   25.0's retries then go on in order).
-- Files: new `llama/fit/{plan,warning,options}.rs`, `llama/fit/retry.rs`,
-  `llama/loads/body.rs`, `llama/loads.rs` (split as needed),
-  `llama/models/{status,usage}.rs` (the plan kept in the entry),
-  `llama/options/memory.rs`, `library/` (library row fields),
-  STATE-OWNERSHIP.md.
+- Files: new `crates/gateway-llama/src/fit/{plan,warning,options}.rs` and
+  `fit/retry.rs` (exported through `gateway-llama/src/lib.rs`),
+  `crates/gateway/src/llama/loads.rs` and `loads/routes.rs` (split into
+  private submodules if natural), `crates/gateway/src/llama/models.rs`
+  (the plan kept in the model's state entry; split `models/status.rs`/
+  `models/usage.rs` if natural), `crates/gateway-llama/src/options.rs`
+  (memory-related options already live there; `options/memory-tests.rs`
+  exists; add `options/memory.rs` if natural),
+  `crates/gateway/src/library.rs` / `crates/gateway-library/src/lib.rs`
+  (library row fields), docs and page types. There is no
+  `STATE-OWNERSHIP.md` to update (retired in `812cfd3`).
 - Inside: plan tables (floor, slots down to 1, the exact warnings), option
   order, the "no plan" cases. Outside: loads through the fake model server
   and fake device list: small and large models, set and unset context,
@@ -335,8 +496,9 @@ that start the built program (no dependence on the Gateway's code).
   `/admin/status` and the load route's answer, a model that does not fit,
   and an out-of-memory first start dropping the placement.
 - Risks: large and central. It changes the options of every real load, so
-  the whole `llama` and `models` conformance files are run. This laptop's
-  card shares memory (25.2's real check): budgets use that rule.
+  the whole `llama` and `models` conformance files are run. The owner's
+  laptop card shares memory (and this machine's integrated AMD card does
+  too); 25.2's real check decides per machine, and budgets use that rule.
 
 ### 25.7 Room for several models (feature 13, finishing feature 11)
 - IDs: S-12.32, S-10.12 steps 3 to 6 (`allow_partial_fit`, the shortfall,
@@ -353,9 +515,15 @@ that start the built program (no dependence on the Gateway's code).
   that cannot be measured (layers by hand, no card, model not on disk,
   unreadable header) do nothing, as the spec says. `validate-model` shows the
   same steps without doing them.
-- Files: `llama/loads/plan.rs` (the pure rules take the memory facts),
-  `room.rs`, `llama/models/room.rs`, `status.rs`, `validate.rs`; re-add the
-  card reading removed in 24.3 as real code.
+- Files: pure room rules currently in
+  `crates/gateway/src/llama/loads/idle.rs` (`Rules`, `next`,
+  `would_unload`) and `Models::room_slots` in
+  `crates/gateway/src/llama/models.rs`, with `loads/idle-plan-tests.rs`,
+  `loads/idle-room-tests.rs` and `models-room-tests.rs`; extend them with
+  memory facts (move pure parts into `crates/gateway-llama/src/fit/room.rs`
+  or similar if they need no gateway types), plus `loads.rs` /
+  `loads/idle.rs` (`make_room`) and `loads.rs` (`validate`); re-add the card
+  reading removed in 24.3 as real code.
 - Inside: the pure plan with every step and mode; the race tests of 24.3
   kept. Outside: two fake models on a fake card with different sizes under
   `off`, `fit` and `always`, validate against the real load's outcome.
@@ -373,21 +541,29 @@ that start the built program (no dependence on the Gateway's code).
   on Windows, the virtual-memory warning from the model server's private
   commit and the system's commit limit (Windows 10 1809 or later),
   thresholds 2,048 and 4,096 MiB; nothing when unreadable.
-- Files: `llama/options/`, `llama/memory.rs` (the commit counters,
-  `windows-sys`, as now), `settings/`, `llama/loads/body.rs`.
+- Files: `crates/gateway-llama/src/options.rs` (`--n-cpu-moe`),
+  `crates/gateway-platform/src/system/machine/windows.rs` (the Windows
+  commit counters via `windows-sys`; `GlobalMemoryStatusEx` there already
+  gives RAM), `crates/gateway/src/settings/` (key and checks),
+  `crates/gateway/src/llama/loads.rs` (load body and report fields). Note:
+  `crates/gateway/src/llama/memory.rs` no longer exists — Phase 0 removed
+  it and its resident-memory function became
+  `gateway_platform::child_resident_bytes`.
 - Inside: the option's number (leading dense layers); commit arithmetic on
   given numbers. Outside: the option and report fields through the fake;
   the key's checks and messages.
-- Risks: small. The warning may never show on this laptop (25.10 records
-  what was read).
+- Risks: small. The Windows commit warning is Windows-only and cannot be
+  proven on this Linux machine; 25.10 records what was read where it
+  applies.
 
 ### 25.9 Can wait (not built this sprint; all stay in not-yet-built.txt)
 Recommended by the builder and the review; the owner's OK for all of it,
 2026-12-04. None is needed by anything else in the sprint.
 - (a) **The experimental offload planner** (S-12.40 to S-12.43, with the
   header's tensor list). Off unless `RUNVIL_SMART_OFFLOAD`, QA priority
-  low; it declines on cards that share memory, so it would never run on this
-  laptop. When built: `llama/fit/offload/`, inside tests from hand-made
+  low; it declines on cards that share memory, so it would never run on
+  the owner's laptop or on this machine's integrated AMD card. When built:
+  `crates/gateway-llama/src/fit/offload/`, inside tests from hand-made
   tensor lists, proposed decision 5.
 - (b) **Live card use** (S-12.47): NVIDIA and AMD only; the spec names no
   field names.
@@ -406,12 +582,17 @@ and retry step (feature 19), adapters, helper models and the retry without
 a helper (feature 20), the download record's projector (feature 23).
 
 ### 25.10 Real-model check (runs alone, only when the conductor says)
-- Prove once, as 24.8 did: llama.cpp's Vulkan release (b12503, 38 MB,
-  checked against its published digest) and `Qwen3-1.7B-Q4_K_M.gguf` (1.28 GB,
-  checked against Hugging Face's SHA-256), in one new `%TEMP%\rgw-real25`,
-  about 1.3 GB (limit 3 GB; 5 GB free first; deleted and checked gone).
-  New test-only `tests/models/real_fit.rs` in a `real` module, its own
-  profile, never with quick tests.
+- Prove once, as 24.8 did: llama.cpp's Vulkan release (b12503; on this
+  Linux machine `llama-b12503-bin-ubuntu-vulkan-x64.tar.gz`; on the owner's
+  Windows laptop the Windows zip, 38 MB; whichever the run uses, checked
+  against its published digest) and `Qwen3-1.7B-Q4_K_M.gguf` (1.28 GB,
+  checked against Hugging Face's SHA-256), in one new per-test temporary
+  folder under the system temp dir (not `%TEMP%`), about 1.3 GB (limit
+  3 GB; 5 GB free first; deleted and checked gone). New test-only
+  `crates/gateway-conformance/tests/models/real_fit.rs` in the existing
+  `real` module (wired with `#[path = "real_fit.rs"] mod fit;` in
+  `tests/models/real.rs`), its own profile, never with quick tests; the
+  runner sets its `RUNVIL_GATEWAY_TEST_*` variables.
 - Checks: the reading still finds the card as in 25.2's real check; the
   device list and the reading agree on memory; `estimate-memory` against
   the memory the card really lost after the load (the list's free memory
@@ -419,26 +600,33 @@ a helper (feature 20), the download record's projector (feature 23).
   a no-context load gets a planned context and `fit` `gpu`;
   `validate-model` says `fits`; a deliberately huge `parallel` or `-c` is
   tried to reach a real out-of-memory retry (`fit_retries`); if the driver
-  simply allocates, record "not proven" in the note, never fake it.
-- Not provable here: two cards, NVIDIA, AMD, the Windows commit warning only
-  if the driver reserves little commit (record what was read).
+  simply allocates, record "not proven" in the note, never fake it. Record
+  which machine ran it (this Linux machine's AMD integrated card, or the
+  owner's Windows laptop with the Intel Arc 140V).
+- Not provable here (on this Linux machine): two cards, NVIDIA, the real
+  `nvidia-smi`/`amd-smi` tools, the Windows commit warning (Windows-only;
+  record it if the owner's laptop reserves little commit), and the owner's
+  Intel Arc reading unless run on that laptop.
 - Risks: Vulkan on built-in graphics can stall or crash a driver; the
   processor fallback may fire (that is itself a result to note).
 
 ## What can only be tried on other hardware
 
-Here: one Vulkan card, Windows, no `nvidia-smi` assumed, no `amd-smi`.
-Tests stand in with: the fake graphics tools (`nvidia-smi`, `amd-smi`) with
-canned JSON/CSV; the fake model server's device list, its recorded command
-line and environment, and a new "out of memory for the first N starts"
-control; a fake Vulkan probe; headers built from bytes. What this leaves
-unproven until real machines (QA.md groups H, I, J, K, Q-52 to Q-69):
-NVIDIA and AMD card reading and `CUDA_VISIBLE_DEVICES` effects (S-12.3,
-S-12.4, S-12.15), AMD built-in graphics (S-12.45), two cards (S-12.16,
-S-12.17, S-12.32 across cards), Apple Silicon (S-12.7) and the estimate's
-accuracy on other models. Each such line stays "partly built: not tried on
-real hardware" in not-yet-built.txt, with the QA item named, so none looks
-finished by mistake.
+"Here" means this conductor's Linux machine (or the owner's Windows laptop
+if a check is run there): one Vulkan card (AMD integrated "Lucienne" on
+this machine; an Intel Arc 140V on the owner's laptop), Linux, with no
+`nvidia-smi` or `amd-smi` installed. Tests stand in with: the fake graphics
+tool (`fake-gpu-tool`, extended with `amd-smi`) with canned JSON/CSV; the
+fake model server's device list, its recorded command line and environment,
+and a new "out of memory for the first N starts" control; a fake Vulkan
+probe; headers built from bytes. What this leaves unproven until real
+machines (QA.md groups H, I, J, K, Q-52 to Q-69): NVIDIA card reading and
+`CUDA_VISIBLE_DEVICES` effects (S-12.3, S-12.4, S-12.15), real `nvidia-smi`
+and `amd-smi` reading, two cards (S-12.16, S-12.17, S-12.32 across cards),
+Apple Silicon (S-12.7), the Windows commit warning, the owner's Intel Arc
+reading, and the estimate's accuracy on other models. Each such line stays
+"partly built: not tried on real hardware" in not-yet-built.txt, with the
+QA item named, so none looks finished by mistake.
 
 ## Page parts needing a sketch
 
@@ -461,7 +649,9 @@ later feature 36 page parts depend on the report fields from 25.6 to 25.8.
 
 Answered (2026-12-04): a helper may read llama.cpp's public
 `ggml-backend.h`; the program may use a hidden "probe" mode. New folders
-inside the `llama` area need no approval.
+inside the `llama` area need no approval. The source grants are recorded in
+`clean-room.md`; the hidden probe mode is recorded in this plan and
+`archive/HANDOFF.md`.
 
 Also answered (the owner, 2026-12-04, "yes to all three"):
 1. The six small extras (25.9, b to g) wait with the planner; they are not
@@ -471,6 +661,9 @@ Also answered (the owner, 2026-12-04, "yes to all three"):
    `ggml-vulkan.h`, for that one purpose.
 3. The NVIDIA and AMD tool reading (25.1) is built after 25.8, just before
    the final check.
+
+Conductor machine (2026-12-21): a conductor session runs on this Linux
+machine, not the owner's Windows laptop; see "Refresh 2026-12-21".
 
 Open: only the owner's go-ahead to start building.
 
