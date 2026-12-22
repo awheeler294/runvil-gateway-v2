@@ -67,12 +67,23 @@ impl Step {
             Self::FlashAttentionOff => "flash_attention_off",
         }
     }
+
+    /// The canonical `llama-server` option the step sets.
+    #[must_use]
+    pub const fn option(self) -> &'static str {
+        match self {
+            Self::FitOff => "--fit",
+            Self::OneSlot => "--parallel",
+            Self::FlashAttentionOff => "--flash-attn",
+        }
+    }
 }
 
 /// The retry steps that apply to one load's start, in S-12.38's order.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Plan {
     steps: Vec<Step>,
+    overridden: Vec<Step>,
 }
 
 impl Plan {
@@ -81,6 +92,19 @@ impl Plan {
     /// flash attention on (`flash_attention` when true).
     #[must_use]
     pub fn new(fit_off: bool, slots: u32, flash_attention: bool) -> Self {
+        Self::with_overrides(fit_off, slots, flash_attention, [])
+    }
+
+    /// The plan for the same start as [`Plan::new`], with the steps among
+    /// `overridden` whose options `extra_args` overrides (S-11.3). A step
+    /// that is not in the plan is not reported as overridden.
+    #[must_use]
+    pub fn with_overrides(
+        fit_off: bool,
+        slots: u32,
+        flash_attention: bool,
+        overridden: impl IntoIterator<Item = Step>,
+    ) -> Self {
         let mut steps = Vec::new();
         if fit_off {
             steps.push(Step::FitOff);
@@ -91,7 +115,11 @@ impl Plan {
         if flash_attention {
             steps.push(Step::FlashAttentionOff);
         }
-        Self { steps }
+        let overridden = overridden
+            .into_iter()
+            .filter(|step| steps.contains(step))
+            .collect();
+        Self { steps, overridden }
     }
 
     /// The next step after `retries` retries have been made, or `None` when
@@ -108,6 +136,14 @@ impl Plan {
     #[must_use]
     pub fn steps(&self) -> &[Step] {
         &self.steps
+    }
+
+    /// The canonical option (`--fit`, `--parallel`, `--flash-attn`) that
+    /// `extra_args` overrides for `step`, or `None` when the step is not
+    /// overridden.
+    #[must_use]
+    pub fn overridden_option(&self, step: Step) -> Option<&'static str> {
+        self.overridden.contains(&step).then(|| step.option())
     }
 }
 

@@ -162,10 +162,6 @@ impl Output {
         inner.lines.iter().rev().find_map(|line| refusal(line))
     }
 
-    pub(crate) fn quoted(&self, message: &str) -> String {
-        Self::quoted_lines(message, &self.last(QUOTED))
-    }
-
     pub(crate) fn quoted_lines(message: &str, lines: &[String]) -> String {
         let mut text = format!("{message} Last output:");
         for line in lines {

@@ -31,7 +31,8 @@ pub(crate) mod extra_args {
 
 pub(crate) mod fallback {
     pub(crate) use gateway_llama::{
-        Fallback, FallbackReason as Reason, SharedSource, remove_leftover_copies as remove,
+        Fallback, FallbackReason as Reason, FallbackStart, SharedSource,
+        remove_leftover_copies as remove,
     };
 }
 

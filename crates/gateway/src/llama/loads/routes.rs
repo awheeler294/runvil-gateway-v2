@@ -223,10 +223,8 @@ pub(crate) struct Loaded {
     /// The out-of-memory retry steps the load used, in order (S-12.38,
     /// S-12.37); an empty list when none.
     fit_retries: Vec<String>,
-    /// Why it runs on the processor after its graphics driver crashed
-    /// while it started: `vulkan_startup_crash` in this version
-    /// (`vulkan_startup_stall` and `vulkan_no_device` come with the Vulkan
-    /// reading, S-12.5); else null.
+    /// Why it runs on the processor: `vulkan_startup_crash`,
+    /// `vulkan_startup_stall` or `vulkan_no_device` (S-13.40); else null.
     cpu_fallback: Option<&'static str>,
 }
 

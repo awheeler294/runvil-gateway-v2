@@ -340,7 +340,17 @@ impl Inputs {
             Some(on) => on,
             None => model.flash_attention && !help::flash_attention(&self.help, true).is_empty(),
         };
-        RetryPlan::new(fit_off, slots, flash_attention)
+        let overridden = [
+            (given.fit() == Some(true), RetryStep::FitOff),
+            (given.sets(SLOTS) && slots > 1, RetryStep::OneSlot),
+            (
+                given.flash_attention() == Some(true),
+                RetryStep::FlashAttentionOff,
+            ),
+        ]
+        .into_iter()
+        .filter_map(|(overridden, step)| overridden.then_some(step));
+        RetryPlan::with_overrides(fit_off, slots, flash_attention, overridden)
     }
 }
 

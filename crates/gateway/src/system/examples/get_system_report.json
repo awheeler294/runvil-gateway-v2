@@ -3,7 +3,7 @@
   "ram": {"total_bytes": 34359738368, "free_bytes": 17179869184},
   "disk": {"path": "", "total_gb": 953.9, "free_gb": 412.3, "percent_used": 56.8},
   "gpu_backend": "cuda",
-  "gpu_source": "llama-server",
+  "gpu_source": "list-devices",
   "gpu_note": null,
   "gpus": [
     {
@@ -17,5 +17,5 @@
       "integrated": false
     }
   ],
-  "hub": "huggingface.co"
+  "hub": "huggingface"
 }

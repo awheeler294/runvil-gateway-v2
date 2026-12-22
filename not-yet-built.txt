@@ -184,13 +184,13 @@ S-11.12
 S-11.13  partly built: the fallback for S-11.12's defaults (feature 13)
 S-11.19  partly built: taking the place of the corrected Gemma 4 template (S-6.20, not built)
 S-11.23  partly built: a changed `env` showing `reload_required` (S-10.7): `env` is among the settings compared for it, but that is checked only inside, not through the Gateway
-S-12.2
+S-12.2  partly built: the Vulkan row passed on this Linux machine (llama.cpp b12503 verified digest; AMD Radeon Graphics (RADV RENOIR)); nvidia-smi (S-12.3), amd-smi (S-12.4) and the search when no program is found come with 25.1; the owner's Windows Intel Arc check (QA Q-63) is unproven
 S-12.3  partly built: only finding the program (used by S-13.5); the card list it gives (`--query-gpu=index,name,memory.total,memory.free`), `CUDA_VISIBLE_DEVICES`, and its failure reasons come with feature 13
 S-12.4
-S-12.5
+S-12.5  partly built: the Vulkan reading passed on this Linux machine (llama.cpp b12503 verified digest; AMD Radeon Graphics (RADV RENOIR), integrated true, free 30781571072 bytes, total 33895616512 bytes); the owner's Windows Intel Arc check (QA Q-63) is unproven
 S-12.7
-S-12.9  partly built: only `GET /admin/system` detects the cards (again when its last detection is over 5 seconds old); detecting afresh at every planned load (S-12.33) or load that names cards (S-12.13), and the memory estimate's use (S-12.19), come with those
-S-12.10  partly built: the cards come only from the device list (S-12.6): `nvidia-smi`, `amd-smi` and llama.cpp's Vulkan library (S-12.2 to S-12.5) are not asked, so `gpu_source` is `list-devices` or `none` and `gpu_note` gives only the device list's failure; the folders measured are the MVP's own (`[local] model_storage_dir` is not read); `hub` is always `huggingface` until the download source (S-18) can be chosen; on macOS, `physical_cores`, `ram` and `disk` have no readings yet; the 403 for a caller on another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
+S-12.9  partly built: `GET /admin/system` detects the cards (at most 5 seconds old), and a load that may fall back to the processor reads the Vulkan probe afresh (other loads ask neither probe nor device list); full card detection afresh at every planned/naming load (S-12.13, S-12.33) and the memory estimate's use (S-12.19) come with those
+S-12.10  partly built: the cards come from the device list and, for a Vulkan build, llama.cpp's Vulkan library (S-12.5); `nvidia-smi` and `amd-smi` (S-12.3, S-12.4) are not asked yet, so `gpu_source` is `vulkan-probe`, `list-devices` or `none` and `gpu_note` gives the first tool's failure; the folders measured are the MVP's own (`[local] model_storage_dir` is not read); `hub` is always `huggingface` until the download source (S-18) can be chosen; on macOS, `physical_cores`, `ram` and `disk` have no readings yet; the 403 for a caller on another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
 S-12.11
 S-12.12
 S-12.13
@@ -218,14 +218,14 @@ S-12.34
 S-12.35
 S-12.36
 S-12.37  partly built: `memory_warning`, with S-11.4's note on a model's own limit below 32,768 tokens, and `fit_retries` (the out-of-memory retry steps used, S-12.38) are in the load route's answer, the library row and the `/admin/status` local model entry (S-10.25), retained while the model runs and empty when not; the plan's options to the model server and the other report fields (`fit`, a planned `context` and `max_context`, `gpus`, `n_cpu_moe`, `expert_layer_count`, `offload_plan`), the other sections' warnings come with fitting (section 12)
-S-12.38  partly built: OOM detection from the vendor words, retries in order for `fit_off` (`--fit off`), `one_slot` (`--parallel 1`) and `flash_attention_off` (`--flash-attn off`, quantized value format as `f16`), at most 3 retries (4 starts), `fit_retries` in the load route answer, `/admin/status` and the library row, D-122's sentence before the output of a found model at 32,768 with no step left, and a hard-crash OOM with no step left replayed once on the processor (S-13.37); the rest waits: `fit_on` (25.6), `projector_on_cpu` (feature 19), the retry without a helper model (S-15.25, feature 20), the offload-plan retries (S-12.43, feature 13) and the stall replay and `none` reading (S-12.5, 25.2)
+S-12.38  partly built: OOM detection from the vendor words, retries in order for `fit_off` (`--fit off`), `one_slot` (`--parallel 1`) and `flash_attention_off` (`--flash-attn off`, quantized value format as `f16`), at most 3 retries (4 starts), `fit_retries` in the load route answer, `/admin/status` and the library row, D-122's sentence before the output of a found model at 32,768 with no step left, and a hard-crash OOM with no step left replayed once on the processor (S-13.37), and a WARN when `extra_args` overrides a retry step's option (the step still counts, S-11.3); the rest waits: `fit_on` (25.6), `projector_on_cpu` (feature 19), the retry without a helper model (S-15.25, feature 20), the offload-plan retries (S-12.43, feature 13)
 S-12.39
 S-12.40
 S-12.41
 S-12.42
 S-12.43
 S-12.44
-S-12.45
+S-12.45  partly built: the reading marks a built-in chip of any maker integrated and passed on this Linux machine (AMD Radeon Graphics (RADV RENOIR), integrated true, free 30781571072 bytes, total 33895616512 bytes; llama.cpp b12503 verified digest); the owner's Windows Intel Arc check (QA Q-67) is unproven; the shared-memory budget and its fitting rules (S-12.26, milestones 25.5-25.6) are not built yet
 S-12.46
 S-12.47
 S-12.48
@@ -238,11 +238,10 @@ S-13.2  partly built: the Hugging Face cache overlap check on `<cache_dir>/llama
 S-13.3  partly built: never using a program in another app's folder, through S-13.1's S-2.19 refusal
 S-13.21  partly built: keeping `llama_backend` when an apply writes the file (S-2.9)
 S-13.35  partly built: of the model's own placement settings only `gpu_layers` (an entry's, S-11.6), `extra_args` and `env` are read; `gpus`, `tensor_split` and `n_cpu_moe` do not exist yet (S-12), and the rule takes them once they come
-S-13.36  partly built: S-12.5's Vulkan reading is feature 13; until then every reading counts as "other" (OVERNIGHT-DECISIONS.md 166), so the suspect limits and "only memory growth counts as progress" are never used
-S-13.37  partly built: the S-12.38 out-of-memory retries for `fit_off`, `one_slot` and `flash_attention_off` now come before the processor replay, and a hard-crash OOM with no retry step left is replayed once on the processor; the stall replay and a `none` reading starting on the processor at once (need S-12.5); the rest of the retries that come first (S-15.25, S-12.43 and S-12.38's `fit_on`, `projector_on_cpu` and helper-model steps) and replaying the start with its helper model first (S-15)
+S-13.37  partly built: the rest of the retries that come first (S-15.25, S-12.43 and S-12.38's `fit_on`, `projector_on_cpu` and helper-model steps) and replaying the start with its helper model first (S-15)
 S-13.38  partly built: `--no-mmproj-offload` with a projector (projectors are not passed to the model server yet) and the helper model's options (S-15); leaving out S-12's offload plan comes with section 12
-S-13.39  partly built: "or `gpu_layers` 0" (no such setting yet, S-11); a change of cards forgetting it (S-12)
-S-13.40  partly built: `fit` null and no card memory held (S-12.32, S-12.37); `vulkan_startup_stall` and `vulkan_no_device` (S-12.5)
+S-13.39  partly built: a change of cards forgetting it (S-12)
+S-13.40  partly built: `fit` null and no card memory held (S-12.32, S-12.37)
 S-13.41  partly built: the progress summary is busy only once GitHub has named the release, not while the hardware is looked at and the release list read
 S-14.1
 S-14.2

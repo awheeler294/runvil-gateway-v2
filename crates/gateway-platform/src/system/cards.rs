@@ -1,10 +1,7 @@
-//! The graphics cards, as the MVP finds them: the model server program's
-//! build from the file names beside it, and its own device list,
-//! `llama-server --list-devices`, read as S-12.6 to S-12.8 say.
-//!
-//! The other tools of S-12.2 (`nvidia-smi`, `amd-smi`, llama.cpp's Vulkan
-//! library) are not asked in the MVP (PLAN-MVP2.md, "Library, loading and
-//! hardware"): the device list is the source the MVP's build already gives.
+//! The graphics cards: the model server program's build from the file names
+//! beside it, llama.cpp's Vulkan reading (S-12.5), and its own device list,
+//! `llama-server --list-devices`, read as S-12.6 to S-12.8 say. The other
+//! tools of S-12.2 (`nvidia-smi`, `amd-smi`) come with 25.1.
 
 use crate::process::run_with_limit;
 use schemars::JsonSchema;
@@ -122,6 +119,16 @@ pub(crate) fn list_devices(program: &Path) -> Listed {
 
 /// The reason a device list failed, with the end of what it printed.
 fn failed(how: &str, output: &str) -> String {
+    format!("llama-server --list-devices {}", why("failed", how, output))
+}
+
+/// The reason the Vulkan probe failed, with the end of its message.
+pub(crate) fn probe_failed(how: &str, output: &str) -> String {
+    format!("the Vulkan probe {}", why("failed", how, output))
+}
+
+/// `failed (how)` and the end of `output`, at most 300 characters.
+fn why(done: &str, how: &str, output: &str) -> String {
     const SHOWN: usize = 300;
     let output = output.trim();
     let start = output
@@ -131,9 +138,9 @@ fn failed(how: &str, output: &str) -> String {
         .map_or(0, |(at, _)| at);
     let tail = &output[start..];
     if tail.is_empty() {
-        format!("llama-server --list-devices failed ({how})")
+        format!("{done} ({how})")
     } else {
-        format!("llama-server --list-devices failed ({how}): {tail}")
+        format!("{done} ({how}): {tail}")
     }
 }
 

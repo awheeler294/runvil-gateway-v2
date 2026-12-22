@@ -1052,3 +1052,10 @@ rerun-and-ignored.
   running, passed all 270 (290 s, 1 slow).
 - **Cause (not yet checked):** probably CPU starvation, as in the
   2026-12-03 timeouts above. Next time, keep the test names.
+
+## One disk-stage test failed once in 25.2's check run (2026-12-22)
+
+- **Which test:** `gateway::bin/runvil-gateway settings::stage::scan_disk_tests::s19_16_staged_disk_steps_only_for_added_or_changed`.
+- **What it printed:** nextest reported `FAIL [0.020s]`; the run's output was piped through `tail -25`, so the assertion message was not kept. Rerun alone passed immediately; later full runs (4132, 4134 and 4138 tests passed) also passed.
+- **What else was running:** the re-review agent was reading the tree and earlier background work was finishing; not measured.
+- **Cause (not yet checked):** unknown; not reproduced. Keep the assertion output if it happens again.

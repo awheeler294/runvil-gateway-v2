@@ -68,7 +68,7 @@ async fn s9_7_s19_7_s19_14_the_settings_models_then_the_downloads() {
             "downloaded": false, "size_bytes": 0, "location": null,
             "removable": false, "files": null, "added_by": "config",
             "state": "unloaded", "error": null, "loaded": false,
-            "reload_required": false, "memory_warning": null, "fit_retries": []
+            "reload_required": false, "memory_warning": null, "fit_retries": [], "cpu_fallback": null
         })
     );
     assert_eq!(
@@ -83,7 +83,7 @@ async fn s9_7_s19_7_s19_14_the_settings_models_then_the_downloads() {
                 tiny.join("mmproj-f16.gguf").to_string_lossy()
             ],
             "added_by": "download", "state": "unloaded", "error": null,
-            "loaded": false, "reload_required": false, "memory_warning": null, "fit_retries": []
+            "loaded": false, "reload_required": false, "memory_warning": null, "fit_retries": [], "cpu_fallback": null
         })
     );
 }
@@ -503,5 +503,33 @@ async fn s9_7_s9_17_a_hung_disk_is_waited_for_only_so_long() {
         listed[0]["downloaded"],
         json!(true),
         "read once the disk answers"
+    );
+}
+
+#[tokio::test]
+async fn s13_40_s9_7_a_loaded_model_carries_its_cpu_fallback_reason() {
+    let scratch = Scratch::new("library-cpu-fallback");
+    let models_dir = scratch.join("models");
+    let repo = ("acme", "Big-GGUF", "Q8_0");
+    download(
+        &models_dir,
+        repo,
+        &[("Big-Q8_0.gguf", b"weights")],
+        None,
+        true,
+    );
+    let (library, models) = library(&models_dir, Vec::new());
+    let fallback = |listed: &[Value]| listed[0]["cpu_fallback"].clone();
+    assert_eq!(fallback(&rows(&library, true).await), Value::Null);
+    models.ready_with_limit("acme/Big-GGUF:Q8_0", None);
+    for reason in ["vulkan_no_device", "vulkan_startup_stall"] {
+        models.with_cpu_fallback("acme/Big-GGUF:Q8_0", Some(reason));
+        assert_eq!(fallback(&rows(&library, true).await), json!(reason));
+    }
+    models.failed("acme/Big-GGUF:Q8_0", "it did not load");
+    assert_eq!(
+        fallback(&rows(&library, true).await),
+        Value::Null,
+        "null while not running"
     );
 }

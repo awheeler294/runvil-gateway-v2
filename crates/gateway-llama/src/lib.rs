@@ -34,7 +34,8 @@ pub use self::extra_args::{
     check_files as validate_extra_arg_files, max_bytes as max_extra_args_bytes,
 };
 pub use self::fallback::{
-    Fallback, Reason as FallbackReason, SharedSource, remove as remove_leftover_copies,
+    Fallback, FallbackStart, LoadFallback, Reason as FallbackReason, SharedSource,
+    remove as remove_leftover_copies,
 };
 pub use self::find::{
     AUTO as AUTO_BACKEND, BACKENDS, Backend, Found, Lookup, NOTHING_FOUND, Platform, Record,

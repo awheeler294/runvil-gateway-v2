@@ -68,3 +68,14 @@ fn s13_36_after_a_suspect_reading_the_first_window_is_at_most_300_s() {
         );
     }
 }
+
+#[test]
+fn s13_36_suspect_progress_needs_more_than_one_mib_of_memory_growth() {
+    use crate::server::memory_grew;
+    const MIB: u64 = 1024 * 1024;
+    assert!(memory_grew(0, MIB + 1), "more than 1 MiB counts");
+    assert!(!memory_grew(0, MIB), "exactly 1 MiB does not count");
+    assert!(!memory_grew(5 * MIB, 6 * MIB));
+    assert!(memory_grew(5 * MIB, 6 * MIB + 1));
+    // New output lines are not part of the rule at all: only memory is.
+}

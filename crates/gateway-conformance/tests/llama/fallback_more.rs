@@ -48,7 +48,7 @@ fn s13_37_s13_36_a_card_start_ended_by_its_limits_says_so() {
         let body = answer.json().unwrap();
         let message = body["error"]["message"].as_str().unwrap_or_default();
         assert!(message.starts_with(&cut_off(why)), "{message}");
-        // No replay: the reading is never suspect yet (decision 166).
+        // No replay: the reading failed, so it is not suspect (S-13.36).
         assert_eq!(starts(&home).len(), 1);
         assert!(copies(&home).is_empty());
         end(home, gateway);

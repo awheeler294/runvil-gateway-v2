@@ -964,6 +964,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "libc",
+ "libloading",
  "rand 0.10.4",
  "reqwest",
  "schemars",

@@ -217,3 +217,17 @@ fn s1_5_only_a_missing_scan_dir_value_gets_its_own_words() {
     ])));
     assert!(!super::is_scan_dir_without_value(&error(&["x", "--nope"])));
 }
+
+#[test]
+fn s12_5_the_vulkan_probe_switch_is_hidden_and_read() {
+    let folder = std::path::PathBuf::from("some-folder");
+    let parsed = super::parse(args(&["x", "--vulkan-probe", "some-folder"]));
+    assert_eq!(parsed.vulkan_probe(), Some(folder.clone()));
+    assert_eq!(parsed.answer(), Asked::VulkanProbe(folder));
+    let help = super::command().render_help().to_string();
+    assert!(!help.contains("vulkan-probe"), "{help}");
+    assert_eq!(
+        read(args(&["x", "--vulkan-probe"])),
+        Asked::Exit(ExitCode::from(2))
+    );
+}

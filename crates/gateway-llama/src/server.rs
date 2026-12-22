@@ -4,7 +4,7 @@
 
 use crate::children::{Entry, Record as ChildrenRecord};
 use crate::error::LlamaError;
-use crate::fallback::{self, Copy, Reason as FallbackReason};
+use crate::fallback::{Copy, Reason as FallbackReason};
 use crate::install::percent;
 use crate::options::LoadOptions;
 use crate::output::{self, Output};
@@ -20,7 +20,7 @@ use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 const HEALTH_EVERY: Duration = Duration::from_millis(250);
@@ -32,7 +32,6 @@ const STOP_WAIT: Duration = Duration::from_secs(5);
 /// stop window plus one second to see it finish.
 const SECOND_STOP_WAIT: Duration =
     stop_child_budget(STOP_WAIT).saturating_add(Duration::from_secs(1));
-const MEMORY_STEP: u64 = 1024 * 1024;
 const PROPS_TRIES: usize = 3;
 const RECENT: Duration = Duration::from_secs(60);
 const TRIES: usize = 50;
@@ -125,8 +124,7 @@ pub trait LaunchObserver: Send + Sync {
     fn on_spawn_recorded_for_test(&self) {}
 }
 
-/// Parameters for launching one `llama-server` instance. Internal Vulkan-to-CPU
-/// fallback plumbing (`card`, `copy`) is sealed inside `gateway-llama`.
+/// Parameters for launching one `llama-server` instance.
 #[derive(Debug, Clone)]
 pub struct LaunchSpec<'a> {
     /// `llama-server` executable path.
@@ -153,16 +151,13 @@ pub struct LaunchSpec<'a> {
     pub task: &'a Task,
     /// Shared `gateway.children.json` process registry.
     pub record: &'a ChildrenRecord,
-    pub(crate) card: Option<&'a OnceLock<ExitStatus>>,
-    pub(crate) copy: Option<Arc<Copy>>,
 }
 
 impl<'a> LaunchSpec<'a> {
-    /// Creates a new [`LaunchSpec`] with internal fallback fields initialized to
-    /// `None`.
+    /// Creates a new [`LaunchSpec`].
     #[expect(
         clippy::too_many_arguments,
-        reason = "aggregates all per-launch paths, limits, and handles while sealing internal fallback state"
+        reason = "aggregates all per-launch paths, limits, and handles"
     )]
     #[must_use]
     pub const fn new(
@@ -192,8 +187,79 @@ impl<'a> LaunchSpec<'a> {
             bytes_total,
             task,
             record,
-            card: None,
+        }
+    }
+}
+
+/// What counts as loading progress while waiting for a server to be ready.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ProgressRule {
+    /// New output lines and resident-memory growth.
+    OutputOrMemory,
+    /// Only resident-memory growth over the highest reading (S-13.36).
+    MemoryOnly,
+}
+
+/// Internal per-attempt controls for one `llama-server` start.
+#[derive(Debug, Clone)]
+pub(crate) struct AttemptSettings {
+    /// Effective readiness timeouts for this attempt.
+    pub(crate) limits: Limits,
+    /// Progress rule for the readiness wait.
+    pub(crate) progress: ProgressRule,
+    /// The processor-only copy this attempt runs from, if any.
+    pub(crate) copy: Option<Arc<Copy>>,
+}
+
+impl AttemptSettings {
+    /// Plain settings for a start outside the fallback coordinator.
+    pub(crate) fn plain(launch: &LaunchSpec<'_>) -> Self {
+        Self {
+            limits: launch.limits,
+            progress: ProgressRule::OutputOrMemory,
             copy: None,
+        }
+    }
+}
+
+/// Which readiness limit ended an attempt (S-13.36, S-13.37).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LimitKind {
+    /// The no-loading-progress window.
+    Stall,
+    /// The overall startup limit.
+    Total,
+}
+
+/// Why an attempt did not become ready, with the facts fallback policy needs.
+#[derive(Debug)]
+pub(crate) enum AttemptFailure {
+    /// The model server exited during the wait.
+    Exited {
+        error: LlamaError,
+        status: ExitStatus,
+    },
+    /// A readiness limit ended the wait.
+    Limit {
+        kind: LimitKind,
+        message: String,
+        output: Vec<String>,
+    },
+    /// Stopping, cancellation, or a launch error.
+    Other(LlamaError),
+}
+
+impl AttemptFailure {
+    /// The error to report outside the fallback coordinator, with generic
+    /// limit wording.
+    pub(crate) fn into_error(self) -> LlamaError {
+        match self {
+            Self::Exited { error, .. } | Self::Other(error) => error,
+            Self::Limit {
+                message, output, ..
+            } => LlamaError::Launch {
+                message: Output::quoted_lines(&message, &output),
+            },
         }
     }
 }
@@ -365,7 +431,9 @@ impl Server {
         if let Some((record, entry)) = &self.recorded {
             record.remove(entry);
         }
-        fallback::remove_if(self.copy.as_deref());
+        if let Some(copy) = &self.copy {
+            copy.remove();
+        }
     }
 
     fn end(&self) -> bool {
@@ -422,8 +490,20 @@ pub async fn start(
     launch: &LaunchSpec<'_>,
     observer: &dyn LaunchObserver,
 ) -> Result<Started, LlamaError> {
+    start_attempt(launch, observer, AttemptSettings::plain(launch))
+        .await
+        .map_err(AttemptFailure::into_error)
+}
+
+/// Starts one attempt with explicit fallback settings, returning the facts the
+/// fallback policy needs on failure.
+pub(crate) async fn start_attempt(
+    launch: &LaunchSpec<'_>,
+    observer: &dyn LaunchObserver,
+    settings: AttemptSettings,
+) -> Result<Started, AttemptFailure> {
     let name = launch.name;
-    let fail = |message: String| LlamaError::Launch { message };
+    let fail = |message: String| AttemptFailure::Other(LlamaError::Launch { message });
     if !launch.file.is_file() {
         return Err(fail(format!(
             "model \"{name}\": file not found: {}",
@@ -437,7 +517,7 @@ pub async fn start(
     let key = random_hex_key().map_err(|error| fail(format!("model \"{name}\": {error}")))?;
     let (own, template) = put(name, launch.options);
     let args = arguments(name, launch.file, port, &own);
-    let args = fallback::processor_options(launch.copy.is_some(), args);
+    let args = processor_options(settings.copy.is_some(), args);
     let mut command_line = launch.program.display().to_string();
     for arg in &args {
         command_line.push(' ');
@@ -450,7 +530,7 @@ pub async fn start(
         (&launch.options.removed_env, &launch.options.env),
     );
     let Some(under_way) = observer.begin_spawn() else {
-        return Err(LlamaError::Stopping);
+        return Err(AttemptFailure::Other(LlamaError::Stopping));
     };
     let mut child = spawn_tied(&mut command).map_err(|error| match error {
         PlatformError::SpawnStart(error) => fail(format!(
@@ -481,12 +561,12 @@ pub async fn start(
         output,
         stopping: Stopping::default(),
         recorded: Some((launch.record.clone(), entry)),
-        copy: launch.copy.clone(),
+        copy: settings.copy.clone(),
         template,
     });
     observer.on_started(name, &server);
     drop(under_way);
-    if let Err(error) = wait_until_ready(launch, observer, &server, port, &key).await {
+    if let Err(error) = wait_until_ready(launch, observer, &server, port, &key, &settings).await {
         server.stop();
         observer.on_start_failed(name, &server);
         return Err(error);
@@ -517,10 +597,13 @@ async fn wait_until_ready(
     server: &Server,
     port: u16,
     key: &str,
-) -> Result<(), LlamaError> {
+    settings: &AttemptSettings,
+) -> Result<(), AttemptFailure> {
     let name = launch.name;
-    let client = client().map_err(|reason| LlamaError::Launch {
-        message: format!("model \"{name}\": {reason}"),
+    let client = client().map_err(|reason| {
+        AttemptFailure::Other(LlamaError::Launch {
+            message: format!("model \"{name}\": {reason}"),
+        })
     })?;
     let url = format!("http://127.0.0.1:{port}/health");
     let began = Instant::now();
@@ -529,21 +612,23 @@ async fn wait_until_ready(
     let mut highest = 0u64;
     loop {
         if observer.is_stopping() {
-            return Err(LlamaError::Stopping);
+            return Err(AttemptFailure::Other(LlamaError::Stopping));
         }
         if observer.is_cancelled(name) {
-            return Err(LlamaError::Cancelled);
+            return Err(AttemptFailure::Other(LlamaError::Cancelled));
         }
         if let Some(status) = server.exited() {
-            let _ = launch.card.map(|exit| exit.set(status));
             tokio::time::sleep(COLLECT).await;
             let message = server.output.refusal().unwrap_or_else(|| {
                 format!("model \"{name}\": llama-server exited during load ({status}).")
             });
             let output = server.output.last(output::QUOTED);
-            return Err(LlamaError::Exited {
-                message: Output::quoted_lines(&message, &output),
-                output,
+            return Err(AttemptFailure::Exited {
+                error: LlamaError::Exited {
+                    message: Output::quoted_lines(&message, &output),
+                    output,
+                },
+                status,
             });
         }
         let asked = client.get(&url).bearer_auth(key).send().await;
@@ -552,40 +637,70 @@ async fn wait_until_ready(
         }
         let now = Instant::now();
         let count = server.output.count();
-        if count > lines {
+        if settings.progress == ProgressRule::OutputOrMemory && count > lines {
             lines = count;
             progressed = now;
         }
         if let Some(resident) = server.resident()
-            && resident > highest.saturating_add(MEMORY_STEP)
+            && memory_grew(highest, resident)
         {
             highest = resident;
             progressed = now;
             loaded(launch, observer, highest);
         }
-        let card = launch.card.is_some();
-        if now.duration_since(progressed) >= launch.limits.stall {
-            let generic = format!(
+        if now.duration_since(progressed) >= settings.limits.stall {
+            let message = format!(
                 "model \"{name}\": llama-server showed no sign of loading progress for {} s.",
-                launch.limits.stall.as_secs()
+                settings.limits.stall.as_secs()
             );
-            let message = fallback::limit_message(card, name, fallback::NO_PROGRESS, generic);
-            return Err(LlamaError::Launch {
-                message: server.output.quoted(&message),
+            return Err(AttemptFailure::Limit {
+                kind: LimitKind::Stall,
+                message,
+                output: server.output.last(output::QUOTED),
             });
         }
-        if now.duration_since(began) >= launch.limits.max {
-            let generic = format!(
+        if now.duration_since(began) >= settings.limits.max {
+            let message = format!(
                 "model \"{name}\": llama-server was not ready after {} s.",
-                launch.limits.max.as_secs()
+                settings.limits.max.as_secs()
             );
-            let message = fallback::limit_message(card, name, fallback::STARTUP_LIMIT, generic);
-            return Err(LlamaError::Launch {
-                message: server.output.quoted(&message),
+            return Err(AttemptFailure::Limit {
+                kind: LimitKind::Total,
+                message,
+                output: server.output.last(output::QUOTED),
             });
         }
         tokio::time::sleep(HEALTH_EVERY).await;
     }
+}
+
+/// More than 1 MiB of memory growth over the highest reading counts as
+/// progress (S-13.36).
+pub(crate) const fn memory_grew(highest: u64, resident: u64) -> bool {
+    resident > highest.saturating_add(MEMORY_STEP)
+}
+
+const MEMORY_STEP: u64 = 1024 * 1024;
+
+/// Replaces card placement options for a processor-only start (S-13.38).
+pub(crate) fn processor_options(on_processor: bool, args: Vec<OsString>) -> Vec<OsString> {
+    const PLACEMENT: [&str; 4] = ["--fit", "-ngl", "--gpu-layers", "--n-gpu-layers"];
+    if !on_processor {
+        return args;
+    }
+    let mut kept = Vec::with_capacity(args.len() + 6);
+    let mut words = args.into_iter();
+    while let Some(word) = words.next() {
+        if PLACEMENT.iter().any(|option| word == *option) {
+            words.next();
+            continue;
+        }
+        kept.push(word);
+    }
+    for word in ["--gpu-layers", "0", "--fit", "off", "--device", "none"] {
+        kept.push(word.into());
+    }
+    kept
 }
 
 pub(crate) fn loaded(launch: &LaunchSpec<'_>, observer: &dyn LaunchObserver, bytes: u64) {

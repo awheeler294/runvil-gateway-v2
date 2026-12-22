@@ -4726,7 +4726,8 @@
                       "loaded": true,
                       "reload_required": false,
                       "memory_warning": null,
-                      "fit_retries": []
+                      "fit_retries": [],
+                      "cpu_fallback": null
                     },
                     {
                       "name": "C:\\Users\\you\\.runvil\\models\\my-finetune-Q4_K_M.gguf",
@@ -4747,7 +4748,8 @@
                       "loaded": false,
                       "reload_required": false,
                       "memory_warning": null,
-                      "fit_retries": []
+                      "fit_retries": [],
+                      "cpu_fallback": null
                     },
                     {
                       "name": "ggml-org/gemma-3-1b-it-GGUF:Q4_K_M",
@@ -4768,7 +4770,8 @@
                       "loaded": false,
                       "reload_required": false,
                       "memory_warning": null,
-                      "fit_retries": []
+                      "fit_retries": [],
+                      "cpu_fallback": null
                     },
                     {
                       "name": "ollama/llama3.2:3b",
@@ -4789,7 +4792,8 @@
                       "loaded": false,
                       "reload_required": false,
                       "memory_warning": null,
-                      "fit_retries": []
+                      "fit_retries": [],
+                      "cpu_fallback": null
                     }
                   ]
                 }
@@ -9926,7 +9930,7 @@
                     "percent_used": 56.8
                   },
                   "gpu_backend": "cuda",
-                  "gpu_source": "llama-server",
+                  "gpu_source": "list-devices",
                   "gpu_note": null,
                   "gpus": [
                     {
@@ -9940,7 +9944,7 @@
                       "integrated": false
                     }
                   ],
-                  "hub": "huggingface.co"
+                  "hub": "huggingface"
                 }
               }
             }
@@ -14910,6 +14914,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "cpu_fallback": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -14929,7 +14939,8 @@
           "loaded",
           "reload_required",
           "memory_warning",
-          "fit_retries"
+          "fit_retries",
+          "cpu_fallback"
         ],
         "description": "One row of `GET /admin/library`."
       },
@@ -15962,7 +15973,7 @@
               "string",
               "null"
             ],
-            "description": "Why it runs on the processor after its graphics driver crashed\nwhile it started: `vulkan_startup_crash` in this version\n(`vulkan_startup_stall` and `vulkan_no_device` come with the Vulkan\nreading, S-12.5); else null."
+            "description": "Why it runs on the processor: `vulkan_startup_crash`,\n`vulkan_startup_stall` or `vulkan_no_device` (S-13.40); else null."
           }
         },
         "required": [

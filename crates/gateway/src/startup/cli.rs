@@ -110,6 +110,9 @@ struct Cli {
         help = "Also look for models in this folder, for this run only (several may be joined by the path separator; repeatable)"
     )]
     scan_dir: Vec<String>,
+    /// The hidden `--vulkan-probe <FOLDER>` switch (S-12.5), not in `--help`.
+    #[arg(long = "vulkan-probe", value_name = "FOLDER", hide = true)]
+    vulkan_probe: Option<PathBuf>,
     /// The subcommand, if any.
     #[command(subcommand)]
     command: Option<Sub>,
@@ -164,6 +167,8 @@ pub(crate) enum Asked {
     Diagnostics,
     /// Install llama.cpp and exit.
     InstallLlama(Install),
+    /// Run the hidden Vulkan probe in this folder and exit (S-12.5).
+    VulkanProbe(PathBuf),
     /// The answer was printed (`--version`, `--help`, or a usage error);
     /// exit with this status.
     Exit(ExitCode),
@@ -212,9 +217,21 @@ impl CommandLine {
             .collect()
     }
 
+    /// The hidden `--vulkan-probe` folder, when given (S-12.5).
+    pub(crate) fn vulkan_probe(&self) -> Option<PathBuf> {
+        self.0
+            .as_ref()
+            .ok()
+            .and_then(|cli| cli.vulkan_probe.clone())
+    }
+
     /// What the command line asks for, printing any answer it asks for.
     pub(crate) fn answer(self) -> Asked {
         match self.0 {
+            Ok(Cli {
+                vulkan_probe: Some(folder),
+                ..
+            }) => Asked::VulkanProbe(folder),
             Ok(Cli {
                 command: Some(Sub::Diagnostics),
                 ..

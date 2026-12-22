@@ -10,6 +10,7 @@
 //! model whose model server exits is `failed` at once, and the
 //! next request that needs it loads it again (S-1.17, [`crate::chat`]).
 
+use crate::llama::fallback::FallbackStart;
 use crate::llama::fit::RetryStep;
 use crate::llama::fit::out_of_memory;
 use crate::llama::help;
@@ -129,6 +130,10 @@ impl Loader {
     /// model's own context limit and quant, and whether it is a model found
     /// on disk at 32,768 tokens. `earlier` is the progress entry of the
     /// download that fetched the file.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one load's retry loop keeps its checks, start and fallback together"
+    )]
     pub(crate) fn load(
         &self,
         program: &Path,
@@ -176,6 +181,7 @@ impl Loader {
             Ok(runtime) => runtime,
             Err(reason) => return self.failed(name, reason),
         };
+        let fallback_load = self.fallback.for_load();
         let mut steps: Vec<RetryStep> = Vec::new();
         loop {
             if self.models.is_stopping() {
@@ -202,8 +208,15 @@ impl Loader {
                 &self.record,
             );
             let allow_oom_replay = plan.next(steps.len()).is_none();
-            let started =
-                runtime.block_on(self.fallback.start(&launch, &self.models, allow_oom_replay));
+            let (started, may_retry) = match runtime.block_on(fallback_load.start(
+                &launch,
+                &self.models,
+                allow_oom_replay,
+            )) {
+                FallbackStart::Started(started) => (Ok(started), true),
+                FallbackStart::Failed(error) => (Err(error), true),
+                FallbackStart::Terminal(error) => (Err(error), false),
+            };
             match started {
                 Ok(started) => {
                     let listing = started_listing(&started, model, files, fields, facts);
@@ -234,6 +247,7 @@ impl Loader {
                         &plan,
                         &mut steps,
                         files.at_32768,
+                        may_retry,
                     ) {
                         return outcome;
                     }
@@ -261,6 +275,10 @@ impl Loader {
 
     /// One out-of-memory retry step, if one is left; else logs the failure
     /// and returns its outcome.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the load's name, failure, output, plan, steps, context size and replay state stay together"
+    )]
     fn retry_or_fail(
         &self,
         name: &str,
@@ -269,12 +287,19 @@ impl Loader {
         plan: &crate::llama::fit::RetryPlan,
         steps: &mut Vec<RetryStep>,
         at_32768: bool,
+        may_retry: bool,
     ) -> Option<Outcome> {
         if !out_of_memory(output) {
             self.fail(name, &message);
             return Some(Outcome::Failed(message));
         }
-        if let Some(step) = plan.next(steps.len()) {
+        if may_retry && let Some(step) = plan.next(steps.len()) {
+            if let Some(option) = plan.overridden_option(step) {
+                tracing::warn!(
+                    "model \"{name}\": the {option} option for out-of-memory retry step {} could not be tried because extra_args overrides it",
+                    step.name()
+                );
+            }
             tracing::info!(
                 "model \"{name}\": out of memory while starting; retrying with {}",
                 step.name()

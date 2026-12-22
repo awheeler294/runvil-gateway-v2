@@ -330,8 +330,6 @@ fn s10_23_s10_22_s1_11_memory_loaded_shows_as_the_bytes_and_the_percent_below_th
         bytes_total: 1000,
         task: &task,
         record: &crate::children::Record::default(),
-        card: None,
-        copy: None,
     };
     loaded(&launch, &seen, 427);
     assert_eq!(*seen.0.lock().unwrap(), Some(427));

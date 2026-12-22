@@ -85,6 +85,117 @@ mod tests {
                 finished.stdout
             );
         }
+        assert!(
+            !finished.stdout.contains("--vulkan-probe"),
+            "{}",
+            finished.stdout
+        );
+        assert!(!home.home().join(".runvil").exists());
+        home.remove().unwrap();
+    }
+
+    #[test]
+    fn s12_5_the_hidden_vulkan_probe_switch_runs_without_a_home() {
+        let home = TestHome::new("s12_5_hidden_vulkan_probe").unwrap();
+        let folder = home.root().join("empty");
+        fs::create_dir_all(&folder).unwrap();
+        let finished = GatewayCommand::new(&home)
+            .without_home()
+            .arg("--vulkan-probe")
+            .arg(&folder)
+            .run(EXIT_TIMEOUT)
+            .unwrap();
+        assert!(!finished.status.success());
+        assert!(
+            finished
+                .stderr
+                .contains("the Vulkan libraries could not be loaded"),
+            "{}",
+            finished.stderr
+        );
+        assert!(!home.home().join(".runvil").exists());
+        home.remove().unwrap();
+    }
+
+    #[test]
+    fn s12_5_the_hidden_vulkan_probe_reads_llama_cpps_libraries() {
+        use gateway_fakes::ggml::{self, Device as ProbeDevice};
+
+        let home = TestHome::new("s12_5_hidden_vulkan_probe_libraries").unwrap();
+        let folder = home.root().join("llama-bin");
+        fs::create_dir_all(&folder).unwrap();
+        let control_path = home.root().join("ggml-control.json");
+        ggml::install(
+            &folder,
+            &control_path,
+            &ggml::Control::devices(&[
+                ProbeDevice {
+                    index: 0,
+                    integrated: Some(true),
+                    free: 100,
+                    total: 50,
+                    name: "Raw AMD name".to_owned(),
+                    description: Some("AMD Radeon 780M".to_owned()),
+                },
+                ProbeDevice {
+                    index: 1,
+                    integrated: None,
+                    free: 10,
+                    total: 20,
+                    name: "Intel Arc 140V".to_owned(),
+                    description: None,
+                },
+            ]),
+        )
+        .unwrap();
+        let finished = GatewayCommand::new(&home)
+            .without_home()
+            .arg("--vulkan-probe")
+            .arg(&folder)
+            .env(ggml::CONTROL_VARIABLE, &control_path)
+            .run(EXIT_TIMEOUT)
+            .unwrap();
+        assert!(finished.status.success(), "{}", finished.stderr);
+        assert_eq!(
+            finished.stdout,
+            "runvil-vulkan-device\t0\t1\t100\t50\tAMD Radeon 780M\n\
+             runvil-vulkan-device\t1\t-\t10\t20\tIntel Arc 140V\n"
+        );
+        assert!(finished.stderr.is_empty(), "{}", finished.stderr);
+        let runs = ggml::runs(&control_path).unwrap();
+        assert_eq!(runs.len(), 1, "{runs:?}");
+        assert_eq!(runs[0][0], "--vulkan-probe");
+        assert_eq!(Path::new(&runs[0][1]), folder);
+        assert!(!home.home().join(".runvil").exists());
+        home.remove().unwrap();
+    }
+
+    #[test]
+    fn s12_5_r41_safeguard_refuses_a_vulkan_probe_folder_outside_the_temporary_folder() {
+        let home = TestHome::new("s12_5_r41_probe_outside_temporary_folder").unwrap();
+        let outside = home
+            .root()
+            .parent()
+            .unwrap()
+            .join("rgw-vulkan-probe-outside");
+        let finished = GatewayCommand::new(&home)
+            .without_home()
+            .arg("--vulkan-probe")
+            .arg(&outside)
+            .run(EXIT_TIMEOUT)
+            .unwrap();
+        assert!(!finished.status.success(), "{}", finished.stderr);
+        assert!(!finished.stderr.trim().is_empty(), "no message");
+        for line in finished.stderr.lines() {
+            assert!(line.starts_with("test safeguard: "), "{line}");
+        }
+        assert!(
+            finished
+                .stderr
+                .contains("the Vulkan probe folder named with --vulkan-probe"),
+            "{}",
+            finished.stderr
+        );
         assert!(!home.home().join(".runvil").exists());
         home.remove().unwrap();
     }

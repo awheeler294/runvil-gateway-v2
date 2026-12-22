@@ -121,6 +121,43 @@ fn s13_35_only_own_automatic_vulkan_with_automatic_placement() {
 }
 
 #[test]
+fn s13_39_kept_placement_allows_automatic_or_gpu_layers_zero_only() {
+    use super::kept_placement;
+
+    assert!(kept_placement(&placement(&[], &nothing)));
+    assert!(kept_placement(&Placement {
+        gpu_layers: Some(0),
+        ..placement(&[], &nothing)
+    }));
+    for layers in [Some(-1), Some(1), Some(99)] {
+        assert!(
+            !kept_placement(&Placement {
+                gpu_layers: layers,
+                ..placement(&[], &nothing)
+            }),
+            "{layers:?}"
+        );
+    }
+    let args = ["--fit".to_owned(), "on".to_owned()];
+    assert!(!kept_placement(&Placement {
+        gpu_layers: Some(0),
+        extra_args: &args,
+        ..placement(&[], &nothing)
+    }));
+    let env = |name: &str| (name == "LLAMA_ARG_FIT").then(|| OsString::from("on"));
+    assert!(!kept_placement(&Placement {
+        gpu_layers: Some(0),
+        env: &env,
+        ..placement(&[], &nothing)
+    }));
+    assert!(!kept_placement(&Placement {
+        gpu_layers: Some(0),
+        n_cpu_moe: Some(2),
+        ..placement(&[], &nothing)
+    }));
+}
+
+#[test]
 fn s13_37_hard_crash_codes() {
     let code = |value: u32| Some(i32::from_ne_bytes(value.to_ne_bytes()));
     if cfg!(windows) {

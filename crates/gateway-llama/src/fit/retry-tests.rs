@@ -70,6 +70,21 @@ fn s12_38_the_steps_are_in_the_specs_order_and_at_most_three() {
 }
 
 #[test]
+fn s12_38_overridden_steps_report_their_option() {
+    let plan = Plan::with_overrides(true, 4, true, [Step::FitOff, Step::OneSlot]);
+    assert_eq!(plan.overridden_option(Step::FitOff), Some("--fit"));
+    assert_eq!(plan.overridden_option(Step::OneSlot), Some("--parallel"));
+    assert_eq!(plan.overridden_option(Step::FlashAttentionOff), None);
+    // A step not in the plan is not overridden.
+    let skipped = Plan::with_overrides(false, 4, true, [Step::FitOff]);
+    assert_eq!(skipped.overridden_option(Step::FitOff), None);
+    assert_eq!(
+        Plan::new(true, 4, true).overridden_option(Step::FitOff),
+        None
+    );
+}
+
+#[test]
 fn s12_38_every_word_in_each_list_can_pair_with_the_other_list() {
     const MEMORY: [&str; 5] = [
         "out of memory",

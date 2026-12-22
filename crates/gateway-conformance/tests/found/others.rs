@@ -47,7 +47,7 @@ fn row(
         "name": name, "title": title, "author": author, "quant": quant, "repo": null,
         "downloaded": true, "size_bytes": size, "location": "path", "removable": false,
         "files": files, "added_by": added_by, "state": "unloaded", "error": null,
-        "loaded": false, "reload_required": false, "memory_warning": null, "fit_retries": []
+        "loaded": false, "reload_required": false, "memory_warning": null, "fit_retries": [], "cpu_fallback": null
     })
 }
 

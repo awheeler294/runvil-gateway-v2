@@ -201,6 +201,10 @@ impl RuntimeState for GatewayRuntime {
                 .iter()
                 .map(|step| step.name().to_owned())
                 .collect(),
+            cpu_fallback: self
+                .models
+                .cpu_fallback(name)
+                .map(crate::llama::fallback::Reason::name),
             is_removed: self.models.is_removed(name),
             is_helper: self.models.helper_layers(name).is_some(),
             effective_settings,

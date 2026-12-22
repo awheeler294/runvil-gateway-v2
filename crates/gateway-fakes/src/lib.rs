@@ -18,6 +18,8 @@
 //! - `fake-gpu-tool` ([`gpu_tool`]): `nvidia-smi`, `hipinfo` or `rocminfo`,
 //!   copied into a test folder under that name and reached through
 //!   `RUNVIL_NVIDIA_SMI` or `PATH`.
+//! - Fake `ggml-base` and `ggml-vulkan` shared libraries ([`ggml`]): the
+//!   real hidden Vulkan probe loads them from the model server's folder.
 //!
 //! The library holds the programs' code and what tests need to use them: the
 //! settings types (written as JSON files), [`FakeServer`] to start and stop
@@ -28,6 +30,7 @@
 
 pub mod apps;
 pub mod cloudflared;
+pub mod ggml;
 pub mod github;
 pub mod gpu_tool;
 pub mod hf;

@@ -79,7 +79,7 @@ base64 = { version = "0.23.1", default-features = false, features = ["alloc"] }
 # MIT OR Apache-2.0. POSIX process control (signals, process groups, parent-death signal, and process identity) on Unix.
 libc = "0.2.191"
 # MIT OR Apache-2.0. Win32 bindings for Job Objects, owner-only DACLs, process/GPU/disk inspection, and tray window subclassing.
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_ProcessStatus", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_ProcessStatus", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 # MIT OR Apache-2.0. Windows system tray icon and menu (`muda`).
 tray-icon = { version = "=0.26.1", default-features = false }
 # MIT. Pure-Rust Linux StatusNotifierItem (SNI) and dbusmenu system tray over D-Bus.

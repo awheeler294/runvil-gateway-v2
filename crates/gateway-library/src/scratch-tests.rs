@@ -71,6 +71,7 @@ struct ModelEntry {
     helper: bool,
     sticky_layers: Option<ConfiguredLayers>,
     fit_retries: Vec<String>,
+    cpu_fallback: Option<&'static str>,
 }
 
 #[derive(Debug)]
@@ -183,6 +184,14 @@ impl FakeModels {
         self.bump();
     }
 
+    pub(crate) fn with_cpu_fallback(&self, name: &str, reason: Option<&'static str>) {
+        let mut map = self.0.models.lock().unwrap_or_else(PoisonError::into_inner);
+        let entry = map.entry(name.to_owned()).or_default();
+        entry.cpu_fallback = reason;
+        drop(map);
+        self.bump();
+    }
+
     pub(crate) fn state(&self, name: &str) -> Option<(RuntimeModelState, Option<String>)> {
         let map = self.0.models.lock().unwrap_or_else(PoisonError::into_inner);
         map.get(name)
@@ -251,6 +260,9 @@ impl RuntimeState for FakeModels {
             } else {
                 Vec::new()
             },
+            cpu_fallback: (entry.state == RuntimeModelState::Ready)
+                .then_some(entry.cpu_fallback)
+                .flatten(),
             is_removed: entry.removed,
             is_helper: entry.helper,
             effective_settings,

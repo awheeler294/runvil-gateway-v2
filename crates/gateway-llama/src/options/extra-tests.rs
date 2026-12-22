@@ -424,8 +424,6 @@ fn s11_23_a_launchs_debug_output_never_shows_env_values() {
         bytes_total: 0,
         task: &task,
         record: &crate::children::Record::default(),
-        card: None,
-        copy: None,
     };
     let shown = format!("{launch:?}");
     assert!(

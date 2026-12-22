@@ -562,6 +562,9 @@ mod notes;
 #[path = "llama/options_route.rs"]
 mod options_route;
 #[cfg(test)]
+#[path = "llama/probe.rs"]
+mod probe;
+#[cfg(test)]
 #[path = "llama/routes.rs"]
 mod routes;
 #[cfg(test)]

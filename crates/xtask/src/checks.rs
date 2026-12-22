@@ -10,6 +10,7 @@ use crate::workspace::{Crate, has_section, read, rust_files, shown, value};
 /// `// SAFETY:` comment (`clippy::undocumented_unsafe_blocks`).
 pub(crate) const UNSAFE_ALLOWED: &[&str] = &[
     "crates/gateway-conformance/src/bin/ctrl-c.rs",
+    "crates/gateway-fakes/src/ggml/fixture.rs",
     "crates/gateway-platform/src/atomic_write.rs",
     "crates/gateway-platform/src/owner_only_windows.rs",
     "crates/gateway-platform/src/path_safety.rs",
@@ -19,6 +20,7 @@ pub(crate) const UNSAFE_ALLOWED: &[&str] = &[
     "crates/gateway-platform/src/system/hardware.rs",
     "crates/gateway-platform/src/system/machine/linux.rs",
     "crates/gateway-platform/src/system/machine/windows.rs",
+    "crates/gateway-platform/src/system/vulkan/probe.rs",
     "crates/gateway-speech/src/whisper-params-tests.rs",
     "crates/gateway-speech/src/whisper.rs",
     "crates/gateway-speech/src/whisper/context.rs",

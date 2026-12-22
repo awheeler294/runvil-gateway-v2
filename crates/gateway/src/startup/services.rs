@@ -180,6 +180,7 @@ pub(super) fn services(
         places.runtime_dir.clone(),
         places.llama_dir.clone(),
         manage.shared_source(),
+        Arc::clone(&system),
     );
     let loader = loader(
         places,

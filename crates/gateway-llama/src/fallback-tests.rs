@@ -1,9 +1,9 @@
 use super::Fallback;
 use super::Placement;
 use super::Reason;
-use super::processor_options;
 use crate::find::Source;
 use crate::scratch::Scratch;
+use crate::server::processor_options;
 use std::ffi::OsString;
 use std::fs;
 use std::path::Path;
@@ -52,7 +52,13 @@ fn s13_35_s13_19_s13_20_s12_1_only_the_own_automatic_vulkan_build_may_fall_back(
     let own = scratch.join("llama.cpp");
     let program = install(&own, &vulkan, Some("auto"));
     let source = Arc::new(Mutex::new(Some(Source::Own)));
-    let fallback = Fallback::new(scratch.join("runtime"), own.clone(), Arc::clone(&source));
+    let system = Arc::new(gateway_platform::System::new(Vec::new()));
+    let fallback = Fallback::new(
+        scratch.join("runtime"),
+        own.clone(),
+        Arc::clone(&source),
+        Arc::clone(&system),
+    );
     assert!(fallback.may(&program, &automatic()));
     // By hand placement.
     let args = ["-ngl".to_owned(), "99".to_owned()];
@@ -82,7 +88,7 @@ fn s13_35_s13_19_s13_20_s12_1_only_the_own_automatic_vulkan_build_may_fall_back(
     // Not a Vulkan build (S-12.1).
     let cpu = scratch.join("cpu");
     let cpu_program = install(&cpu, &["ggml-base.dll", "ggml-cpu.dll"], Some("auto"));
-    let fallback = Fallback::new(scratch.join("runtime"), cpu, source);
+    let fallback = Fallback::new(scratch.join("runtime"), cpu, source, system);
     assert!(!fallback.may(&cpu_program, &automatic()));
 }
 
@@ -136,4 +142,26 @@ fn s13_37_a_card_start_ended_by_its_limits_says_so() {
         super::limit_message(true, "m", super::STARTUP_LIMIT, generic),
         "model \"m\": llama-server did not finish starting on the auto-selected Vulkan build (startup time limit reached). If this keeps happening, switch llama.cpp to the processor-only build (from the Settings page, or runvil-gateway --install-llama-cpp --backend cpu) to run models without the Vulkan driver."
     );
+}
+
+#[test]
+fn s13_37_a_suspect_stall_replays_and_other_readings_do_not() {
+    use super::Reading;
+    use super::replay_reason;
+    use super::suspect;
+    let stall = |reading: Reading, stalled: bool| {
+        replay_reason(false, suspect(reading) && stalled, false, true)
+    };
+    // A suspect reading whose card start hit the no-progress window replays
+    // once on the processor (S-13.37).
+    assert_eq!(stall(Reading::Timeout, true), Some(Reason::StartupStall));
+    assert_eq!(stall(Reading::Crashed, true), Some(Reason::StartupStall));
+    // The total limit (not the window) does not replay.
+    assert_eq!(stall(Reading::Timeout, false), None);
+    assert_eq!(stall(Reading::Crashed, false), None);
+    // Other readings are not suspect.
+    for reading in [Reading::Devices, Reading::NoDevice, Reading::Error] {
+        assert!(!suspect(reading), "{reading:?}");
+        assert_eq!(stall(reading, true), None, "{reading:?}");
+    }
 }

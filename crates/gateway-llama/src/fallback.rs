@@ -4,12 +4,18 @@
 use crate::error::LlamaError;
 use crate::find::{self as record, Record, Source};
 use crate::options::LoadOptions;
-use crate::server::{self, LaunchObserver, LaunchSpec, Limits, Started};
+use crate::output::Output;
+use crate::server::{
+    self, AttemptFailure, AttemptSettings, LaunchObserver, LaunchSpec, LimitKind, Limits,
+    ProgressRule, Started,
+};
 pub(crate) use gateway_platform::{
     CPU_COPY_OWNER_FILE as OWNER_FILE, CPU_COPY_PREFIX as PREFIX, cpu_copy_owner as copy_owner,
     is_cpu_copy_name as is_copy_name,
 };
-use gateway_platform::{ggml_backend, is_pid_running, random_hex_key, same_env_var};
+use gateway_platform::{
+    System, VulkanReading as Reading, ggml_backend, is_pid_running, random_hex_key, same_env_var,
+};
 use std::ffi::OsString;
 use std::fs;
 use std::io;
@@ -61,94 +67,243 @@ impl Reason {
 }
 
 /// Vulkan-to-CPU crash fallback coordinator; all fields are private.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct Fallback {
     runtime_dir: PathBuf,
     install_dir: PathBuf,
     source: SharedSource,
+    system: Arc<System>,
+}
+
+impl Default for Fallback {
+    fn default() -> Self {
+        Self::new(
+            PathBuf::new(),
+            PathBuf::new(),
+            Arc::new(Mutex::new(None)),
+            Arc::new(System::new(Vec::new())),
+        )
+    }
+}
+
+/// One load's fallback state: its Vulkan probe reading is taken at most once,
+/// only when the load may fall back, and reused by its retry steps (S-12.9).
+#[derive(Debug)]
+pub struct LoadFallback {
+    fallback: Fallback,
+    reading: OnceLock<Option<Reading>>,
+    first: AtomicBool,
+}
+
+/// How a start through [`LoadFallback::start`] ended.
+#[derive(Debug)]
+pub enum FallbackStart {
+    /// The model server is ready.
+    Started(Started),
+    /// The start failed before any processor-only path; out-of-memory retry
+    /// steps may still apply (S-12.38).
+    Failed(LlamaError),
+    /// The start failed on the processor-only path (a replay or a no-device
+    /// start): the load ends with this error without another round (S-13.37).
+    Terminal(LlamaError),
+}
+
+/// Whether a Vulkan reading is suspect for the fallback limits (S-13.36).
+pub(crate) const fn suspect(reading: Reading) -> bool {
+    matches!(reading, Reading::Timeout | Reading::Crashed)
 }
 
 impl Fallback {
     /// Creates a [`Fallback`] coordinator writing CPU copies under `runtime_dir`
     /// and inspecting `<install_dir>/runvil-llama.json`.
     #[must_use]
-    pub const fn new(runtime_dir: PathBuf, install_dir: PathBuf, source: SharedSource) -> Self {
+    pub fn new(
+        runtime_dir: PathBuf,
+        install_dir: PathBuf,
+        source: SharedSource,
+        system: Arc<System>,
+    ) -> Self {
         Self {
             runtime_dir,
             install_dir,
             source,
+            system,
         }
     }
 
-    pub(crate) fn may(&self, program: &Path, placement: &Placement<'_>) -> bool {
+    /// Prepares the fallback state for one load.
+    #[must_use]
+    pub fn for_load(&self) -> LoadFallback {
+        LoadFallback {
+            fallback: self.clone(),
+            reading: OnceLock::new(),
+            first: AtomicBool::new(true),
+        }
+    }
+
+    pub(crate) fn build_may_fall_back(&self, program: &Path) -> bool {
         let source = *self.source.lock().unwrap_or_else(PoisonError::into_inner);
         source == Some(Source::Own)
             && ggml_backend(program) == "vulkan"
             && record::read(&self.install_dir).is_some_and(|record| automatic(&record))
-            && automatic_placement(placement)
     }
 
-    /// Launches `llama-server` for `launch`, replaying once on a processor-only
-    /// copy if an automatic Vulkan build hard-crashes during startup.
-    /// `allow_oom_replay` says whether the out-of-memory retries are exhausted:
-    /// an out-of-memory hard crash is replayed only then, after all retries
-    /// (S-12.38, S-13.37).
-    ///
-    /// # Errors
-    /// Returns [`LlamaError`] if startup (and any eligible CPU replay) fails.
+    pub(crate) fn may(&self, program: &Path, placement: &Placement<'_>) -> bool {
+        self.build_may_fall_back(program) && automatic_placement(placement)
+    }
+}
+
+impl LoadFallback {
+    /// Starts one attempt of this load, given whether the out-of-memory retries
+    /// are exhausted: an out-of-memory hard crash is replayed only then, after
+    /// all retries (S-12.38, S-13.37). A kept `StartupCrash` fallback whose
+    /// build may still fall back and whose placement is automatic or
+    /// `gpu_layers` 0 starts on the processor without reading the Vulkan
+    /// probe (S-13.39); otherwise the load's Vulkan reading is taken once when
+    /// this start's program and placement may fall back (S-12.9, S-13.35).
     pub async fn start(
         &self,
         launch: &LaunchSpec<'_>,
         observer: &dyn LaunchObserver,
         allow_oom_replay: bool,
-    ) -> Result<Started, LlamaError> {
+    ) -> FallbackStart {
         let name = launch.name;
         let placement = Placement::of_load(launch.gpu_layers, launch.options, &gateway_env);
-        if !self.may(launch.program, &placement) {
-            observer.on_forget_fallback(name);
-            return server::start(launch, observer).await;
-        }
         if let Some(reason) = observer.kept_fallback(name) {
-            let Ok(copy) = make(&self.runtime_dir, launch.program) else {
-                observer.on_forget_fallback(name);
-                return Err(LlamaError::Launch {
-                    message: NOT_AGAIN.to_owned(),
-                });
+            if reason == Reason::StartupCrash
+                && self.fallback.build_may_fall_back(launch.program)
+                && kept_placement(&placement)
+            {
+                let Ok(copy) = make(&self.fallback.runtime_dir, launch.program) else {
+                    observer.on_forget_fallback(name);
+                    return FallbackStart::Terminal(LlamaError::Launch {
+                        message: NOT_AGAIN.to_owned(),
+                    });
+                };
+                tracing::warn!(
+                    "model \"{name}\": starting on the processor again ({})",
+                    reason.name()
+                );
+                return processor_started(on_processor(launch, copy, observer, reason).await);
+            }
+            // Other reasons, and a kept crash that no longer applies, are
+            // decided again at each start (S-13.39).
+            observer.on_forget_fallback(name);
+        }
+        if !self.fallback.may(launch.program, &placement) {
+            observer.on_forget_fallback(name);
+            return match server::start(launch, observer).await {
+                Ok(started) => FallbackStart::Started(started),
+                Err(error) => FallbackStart::Failed(error),
+            };
+        }
+        let reading = self
+            .reading
+            .get_or_init(|| self.fallback.system.vulkan_reading(launch.program))
+            .unwrap_or(Reading::Error);
+        let first_on_card = self.first.swap(false, Ordering::Relaxed);
+        if reading == Reading::NoDevice {
+            let copy = match make(&self.fallback.runtime_dir, launch.program) {
+                Ok(copy) => copy,
+                Err(why) => {
+                    tracing::warn!(
+                        "model \"{name}\": Vulkan found no device, but no processor-only copy ({why})"
+                    );
+                    observer.on_forget_fallback(name);
+                    return FallbackStart::Terminal(LlamaError::Launch { message: why });
+                }
             };
             tracing::warn!(
-                "model \"{name}\": starting on the processor again ({})",
-                reason.name()
+                "model \"{name}\": Vulkan found no device; starting on the processor ({})",
+                Reason::NoDevice.name()
             );
-            return on_processor(launch, copy, observer, reason).await;
+            return processor_started(on_processor(launch, copy, observer, Reason::NoDevice).await);
         }
-        let exit = OnceLock::new();
+        let suspect = suspect(reading);
         let model_file_bytes = server::model_bytes_total(launch.file, None);
-        let card = LaunchSpec {
-            limits: for_card(NOT_READ, true, launch.limits, model_file_bytes),
-            card: Some(&exit),
-            ..launch.clone()
+        let settings = AttemptSettings {
+            limits: for_card(reading, first_on_card, launch.limits, model_file_bytes),
+            progress: if suspect {
+                ProgressRule::MemoryOnly
+            } else {
+                ProgressRule::OutputOrMemory
+            },
+            copy: None,
         };
-        let failed = match server::start(&card, observer).await {
-            Ok(started) => return Ok(started),
-            Err(failed) => failed,
+        let failure = match server::start_attempt(launch, observer, settings).await {
+            Ok(started) => return FallbackStart::Started(started),
+            Err(failure) => failure,
         };
-        let crashed = exit.get().copied().is_some_and(status_is_hard_crash);
+        let CardFailure {
+            error: failed,
+            crashed,
+            stalled,
+        } = card_failure(failure, suspect, name);
         let out_of_memory = matches!(&failed, LlamaError::Exited { output, .. }
             if crate::fit::out_of_memory(output));
-        if !should_replay(crashed, out_of_memory, allow_oom_replay)
-            || observer.is_cancelled(name)
-            || observer.is_stopping()
-        {
-            return Err(failed);
+        let Some(reason) = replay_reason(crashed, stalled, out_of_memory, allow_oom_replay) else {
+            return FallbackStart::Failed(failed);
+        };
+        if observer.is_cancelled(name) || observer.is_stopping() {
+            return FallbackStart::Failed(failed);
         }
         tracing::warn!("model \"{name}\": {WARNING}");
-        match make(&self.runtime_dir, launch.program) {
-            Ok(copy) => on_processor(launch, copy, observer, Reason::StartupCrash).await,
+        match make(&self.fallback.runtime_dir, launch.program) {
+            Ok(copy) => processor_started(on_processor(launch, copy, observer, reason).await),
             Err(why) => {
                 tracing::warn!("model \"{name}\": no processor-only copy, so no replay ({why})");
-                Err(failed)
+                FallbackStart::Failed(failed)
             }
         }
+    }
+}
+
+/// What a failed card start tells the replay rule (S-13.37).
+struct CardFailure {
+    error: LlamaError,
+    crashed: bool,
+    stalled: bool,
+}
+
+/// Turns a failed card attempt into its error and replay facts.
+fn card_failure(failure: AttemptFailure, suspect: bool, name: &str) -> CardFailure {
+    match failure {
+        AttemptFailure::Exited { error, status } => CardFailure {
+            error,
+            crashed: status_is_hard_crash(status),
+            stalled: false,
+        },
+        AttemptFailure::Limit {
+            kind,
+            message,
+            output,
+        } => {
+            let why = match kind {
+                LimitKind::Stall => NO_PROGRESS,
+                LimitKind::Total => STARTUP_LIMIT,
+            };
+            let message = limit_message(true, name, why, message);
+            CardFailure {
+                error: LlamaError::Launch {
+                    message: Output::quoted_lines(&message, &output),
+                },
+                crashed: false,
+                stalled: suspect && kind == LimitKind::Stall,
+            }
+        }
+        AttemptFailure::Other(error) => CardFailure {
+            error,
+            crashed: false,
+            stalled: false,
+        },
+    }
+}
+
+/// A processor-only start's failure is terminal (S-13.37).
+fn processor_started(result: Result<Started, LlamaError>) -> FallbackStart {
+    match result {
+        Ok(started) => FallbackStart::Started(started),
+        Err(error) => FallbackStart::Terminal(error),
     }
 }
 
@@ -161,11 +316,16 @@ async fn on_processor(
     let copy = Arc::new(copy);
     let replay = LaunchSpec {
         program: copy.program(),
-        copy: Some(Arc::clone(&copy)),
-        card: None,
         ..launch.clone()
     };
-    let started = server::start(&replay, observer).await;
+    let settings = AttemptSettings {
+        limits: launch.limits,
+        progress: ProgressRule::OutputOrMemory,
+        copy: Some(Arc::clone(&copy)),
+    };
+    let started = server::start_attempt(&replay, observer, settings)
+        .await
+        .map_err(AttemptFailure::into_error);
     match &started {
         Ok(_) => observer.on_fell_back(launch.name, reason),
         Err(_) => observer.on_forget_fallback(launch.name),
@@ -183,7 +343,7 @@ fn status_is_hard_crash(status: ExitStatus) -> bool {
 
 /// Whether a failed card start is replayed on the processor: a hard crash
 /// always is, except an out-of-memory one while retry steps remain (S-12.38,
-/// S-13.37).
+/// S-13.37); a stall after a suspect reading is (S-13.37).
 pub(crate) const fn should_replay(
     crashed: bool,
     out_of_memory: bool,
@@ -192,24 +352,24 @@ pub(crate) const fn should_replay(
     crashed && (!out_of_memory || allow_oom_replay)
 }
 
-pub(crate) fn processor_options(on_processor: bool, args: Vec<OsString>) -> Vec<OsString> {
-    const PLACEMENT: [&str; 4] = ["--fit", "-ngl", "--gpu-layers", "--n-gpu-layers"];
-    if !on_processor {
-        return args;
+/// Which processor replay a failed card start gets, if any (S-13.37).
+#[expect(
+    clippy::fn_params_excessive_bools,
+    reason = "the hard crash, stall, out-of-memory and retry-exhausted conditions each come straight from S-13.37 and S-12.38"
+)]
+pub(crate) const fn replay_reason(
+    crashed: bool,
+    stalled: bool,
+    out_of_memory: bool,
+    allow_oom_replay: bool,
+) -> Option<Reason> {
+    if should_replay(crashed, out_of_memory, allow_oom_replay) {
+        Some(Reason::StartupCrash)
+    } else if !crashed && stalled {
+        Some(Reason::StartupStall)
+    } else {
+        None
     }
-    let mut kept = Vec::with_capacity(args.len() + 6);
-    let mut words = args.into_iter();
-    while let Some(word) = words.next() {
-        if PLACEMENT.iter().any(|option| word == *option) {
-            words.next();
-            continue;
-        }
-        kept.push(word);
-    }
-    for word in ["--gpu-layers", "0", "--fit", "off", "--device", "none"] {
-        kept.push(word.into());
-    }
-    kept
 }
 
 pub(crate) const REMOVE_RETRY: Duration = Duration::from_secs(3);
@@ -246,12 +406,6 @@ impl Copy {
 impl Drop for Copy {
     fn drop(&mut self) {
         self.remove();
-    }
-}
-
-pub(crate) fn remove_if(copy: Option<&Copy>) {
-    if let Some(copy) = copy {
-        copy.remove();
     }
 }
 
@@ -437,26 +591,8 @@ fn remove_with(runtime_dir: &Path, after_stopping: bool, running: impl Fn(u32) -
     removed
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "S-12.5's reading is feature 13")
-)]
-pub(crate) enum Reading {
-    Devices,
-    NoDevice,
-    Timeout,
-    Crashed,
-    Error,
-}
-
+#[cfg(test)]
 pub(crate) const NOT_READ: Reading = Reading::Error;
-
-impl Reading {
-    fn suspect(self) -> bool {
-        matches!(self, Self::Timeout | Self::Crashed)
-    }
-}
 
 const GIB: u128 = 1 << 30;
 
@@ -466,7 +602,7 @@ fn per_gib(seconds: u64, bytes: u64) -> Duration {
 }
 
 pub(crate) fn for_card(reading: Reading, first: bool, limits: Limits, model_bytes: u64) -> Limits {
-    let (stall, total) = if reading.suspect() {
+    let (stall, total) = if suspect(reading) {
         let window = if first {
             limits.stall.min(Duration::from_secs(300))
         } else {
@@ -583,9 +719,8 @@ pub(crate) fn automatic(record: &Record) -> bool {
             .is_none_or(|choice| choice == "auto")
 }
 
-pub(crate) fn automatic_placement(placement: &Placement<'_>) -> bool {
-    placement.gpu_layers.is_none()
-        && placement.gpus == 0
+fn unplaced(placement: &Placement<'_>) -> bool {
+    placement.gpus == 0
         && !placement.tensor_split
         && placement.n_cpu_moe.is_none_or(|n| n == 0)
         && !placement.extra_args.iter().any(|arg| places_by_hand(arg))
@@ -594,6 +729,14 @@ pub(crate) fn automatic_placement(placement: &Placement<'_>) -> bool {
                 .variable(name)
                 .is_some_and(|value| !value.is_empty())
         })
+}
+
+pub(crate) fn automatic_placement(placement: &Placement<'_>) -> bool {
+    placement.gpu_layers.is_none() && unplaced(placement)
+}
+
+pub(crate) fn kept_placement(placement: &Placement<'_>) -> bool {
+    matches!(placement.gpu_layers, None | Some(0)) && unplaced(placement)
 }
 
 fn places_by_hand(arg: &str) -> bool {

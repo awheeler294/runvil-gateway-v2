@@ -141,6 +141,8 @@ pub struct RuntimeStatus {
     /// The out-of-memory retry steps the running model's load used, in order
     /// (S-12.37); empty when none or not running.
     pub fit_retries: Vec<String>,
+    /// Why the running model is on the processor (S-13.40), if it is.
+    pub cpu_fallback: Option<&'static str>,
     /// Whether an apply removed this entry while in-flight requests finish.
     pub is_removed: bool,
     /// Whether this entry is the default embedding helper.
@@ -273,6 +275,7 @@ pub struct Row {
     reload_required: bool,
     memory_warning: Option<String>,
     fit_retries: Vec<String>,
+    cpu_fallback: Option<&'static str>,
 }
 
 /// `GET /admin/model-info`'s answer.
@@ -561,6 +564,7 @@ impl<R: RuntimeState> Library<R> {
             },
             memory_warning: status.memory_warning,
             fit_retries: status.fit_retries,
+            cpu_fallback: status.cpu_fallback,
         }
     }
 

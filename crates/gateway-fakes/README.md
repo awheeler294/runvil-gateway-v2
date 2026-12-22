@@ -28,6 +28,16 @@ never depends on the `gateway` crate (`cargo test -p xtask` checks this).
   too), `--version` and `--list-devices` (one fake Vulkan card, or the
   control file's text and exit code). `--flash-attn` may come with or
   without a value.
+- **Fake ggml libraries** (`ggml::install`) stand in for llama.cpp's
+  `ggml-base` and `ggml-vulkan` shared libraries, which the Gateway's real
+  hidden Vulkan probe loads from the model server's folder through its
+  normal FFI. The cdylib's source is `src/ggml/fixture.rs`; `ggml::install`
+  compiles it once per test process (with `rustc`, no C compiler) in a
+  temporary folder it removes again, and copies it into the folder under both
+  library names; a control file named by `ggml::CONTROL_VARIABLE` (read only
+  by the fake libraries) sets the devices (integrated type, memory, name,
+  description), an error message and exit 1, a crash, or a delay, and each
+  probe run is recorded in `<control file>.runs.jsonl`.
 - **`fake-hf`** stands in for Hugging Face at `[hf] base_url`: the file list
   (`/api/models/<org>/<repo>/tree/main`, with sizes and SHA-256, paged on
   request) and file downloads (`/<org>/<repo>/resolve/main/<path>`, with

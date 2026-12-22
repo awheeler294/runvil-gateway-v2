@@ -4,9 +4,13 @@
 //! The processor, memory and drives are read through `windows-sys` on
 //! Windows and `/proc`, `/sys` and `statvfs` on Linux (`machine`); the free
 //! disk space is the drive with the least of it among the program's own
-//! folders (`Disk`); the cards come from the model server program's device
-//! list (`cards`), detected again when the last detection ended over 5
-//! seconds ago or was of another program.
+//! folders (`Disk`); `/admin/system` detects the cards from llama.cpp's
+//! Vulkan libraries for a Vulkan build, else the model server program's
+//! device list (`cards`), reusing the last detection for 5 seconds or until
+//! the program changes. A load that may fall back to the processor asks the
+//! Vulkan probe afresh (S-12.9); a load that may not fall back, such as a
+//! CPU build or by-hand placement, asks neither the probe nor the device
+//! list.
 //!
 //! A detection runs by itself, apart from the requests: every request
 //! while it runs shares it, a request that is dropped leaves it running,
@@ -17,6 +21,7 @@ pub(crate) mod cards;
 pub(crate) mod hardware;
 mod machine;
 pub(crate) mod nvidia;
+pub(crate) mod vulkan;
 
 use self::cards::Listed;
 pub use self::cards::{Card, backend as ggml_backend};
@@ -25,6 +30,7 @@ use self::machine::{Cpu, Disk, Ram, SystemDrives};
 #[cfg(not(windows))]
 pub(crate) use self::machine::{external_mount_roots, is_remote_mount};
 pub use self::nvidia::{NvidiaCard, NvidiaMigSlice};
+pub use self::vulkan::{VulkanReading, probe_main};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -40,7 +46,7 @@ pub(crate) const FRESH: Duration = Duration::from_secs(5);
 pub(crate) const WAIT: Duration = Duration::from_secs(6);
 
 /// `gpu_note` while a detection is still under way after [`WAIT`].
-pub(crate) const STILL_RUNNING: &str = "llama-server --list-devices has not answered yet";
+pub(crate) const STILL_RUNNING: &str = "the graphics card detection has not answered yet";
 
 /// The download source in effect: the MVP downloads only from
 /// Hugging Face.
@@ -51,12 +57,14 @@ const HUB: &str = "huggingface";
 struct Found {
     /// The model server's build.
     backend: &'static str,
-    /// The tool that gave the list: `list-devices` or `none`.
+    /// The tool that gave the list: `vulkan-probe`, `list-devices` or `none`.
     source: &'static str,
     /// Why the tool did not answer, if it did not.
     note: Option<String>,
     /// The cards.
     cards: Vec<Card>,
+    /// The Vulkan reading's outcome, for the processor fallback (S-13.36).
+    reading: VulkanReading,
 }
 
 /// One finished detection: what it was of, when it ended, what it found.
@@ -185,6 +193,55 @@ impl System {
         self.cards().await.cards
     }
 
+    /// Reads `program`'s Vulkan probe afresh for a load that may fall back
+    /// (S-12.9), without the device-list fallback: `None` when `program`'s
+    /// build is not Vulkan. While the model server program in use is still
+    /// `program`, a probe that found devices becomes the last detection for
+    /// the 5-second cache and any other outcome clears the cache so
+    /// `/admin/system` detects afresh; any detection under way is left
+    /// alone.
+    #[must_use]
+    pub fn vulkan_reading(&self, program: &Path) -> Option<VulkanReading> {
+        if self::cards::backend(program) != "vulkan" {
+            return None;
+        }
+        let folder = program
+            .parent()
+            .filter(|folder| !folder.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        let read = match self::vulkan::probe_program() {
+            Ok(probe) => self::vulkan::read(&probe, folder),
+            Err(why) => self::vulkan::not_run(&why),
+        };
+        self.remember_reading(program, &read);
+        Some(read.reading)
+    }
+
+    /// Keeps `read` as the last detection only while the program in use is
+    /// still `program`, leaving any detection under way alone.
+    fn remember_reading(&self, program: &Path, read: &self::vulkan::Read) {
+        let current = locked(&self.program);
+        if current.as_deref() != Some(program) {
+            return;
+        }
+        let mut detections = locked(&self.detections);
+        if read.reading == VulkanReading::Devices {
+            detections.last = Some(Detection {
+                program: program.to_path_buf(),
+                ended: Instant::now(),
+                found: Found {
+                    backend: "vulkan",
+                    source: "vulkan-probe",
+                    note: None,
+                    cards: self::vulkan::to_cards(&read.devices),
+                    reading: read.reading,
+                },
+            });
+        } else {
+            detections.last = None;
+        }
+    }
+
     /// The cards: the last detection when it is of the program in use and
     /// ended at most [`FRESH`] ago; else the detection under way, started
     /// now if there is none, waited for at most [`WAIT`].
@@ -195,6 +252,7 @@ impl System {
                 source: "none",
                 note: None,
                 cards: Vec::new(),
+                reading: VulkanReading::Error,
             };
         };
         let mut receiver = {
@@ -224,6 +282,7 @@ impl System {
             source: "none",
             note: Some(STILL_RUNNING.to_owned()),
             cards: Vec::new(),
+            reading: VulkanReading::Error,
         })
     }
 }
@@ -241,6 +300,7 @@ fn start(detections: Arc<Mutex<Detections>>, program: PathBuf) -> watch::Receive
                 source: "none",
                 note: Some("the device list could not be read".to_owned()),
                 cards: Vec::new(),
+                reading: VulkanReading::Error,
             });
         {
             let mut detections = locked(&detections);
@@ -264,15 +324,55 @@ fn start(detections: Arc<Mutex<Detections>>, program: PathBuf) -> watch::Receive
 }
 
 /// Detects the cards of the model server program at `program`: its
-/// build, then its device list.
+/// build, then llama.cpp's Vulkan reading for a Vulkan build, else its
+/// device list.
 fn detect(program: &Path) -> Found {
     let backend = self::cards::backend(program);
+    if backend == "vulkan" {
+        let folder = program
+            .parent()
+            .filter(|folder| !folder.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        let read = match self::vulkan::probe_program() {
+            Ok(program) => self::vulkan::read(&program, folder),
+            Err(why) => self::vulkan::not_run(&why),
+        };
+        if read.reading == VulkanReading::Devices {
+            return Found {
+                backend,
+                source: "vulkan-probe",
+                note: None,
+                cards: self::vulkan::to_cards(&read.devices),
+                reading: read.reading,
+            };
+        }
+        return match self::cards::list_devices(program) {
+            Listed::Cards(cards) => Found {
+                backend,
+                source: "list-devices",
+                note: read.note,
+                cards,
+                reading: read.reading,
+            },
+            Listed::Failed(reason) => {
+                tracing::debug!("no graphics cards read: {reason}");
+                Found {
+                    backend,
+                    source: "none",
+                    note: read.note.or(Some(reason)),
+                    cards: Vec::new(),
+                    reading: read.reading,
+                }
+            }
+        };
+    }
     match self::cards::list_devices(program) {
         Listed::Cards(cards) => Found {
             backend,
             source: "list-devices",
             note: None,
             cards,
+            reading: VulkanReading::Error,
         },
         Listed::Failed(reason) => {
             tracing::debug!("no graphics cards read: {reason}");
@@ -281,6 +381,7 @@ fn detect(program: &Path) -> Found {
                 source: "none",
                 note: Some(reason),
                 cards: Vec::new(),
+                reading: VulkanReading::Error,
             }
         }
     }

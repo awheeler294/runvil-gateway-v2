@@ -21,6 +21,7 @@ flate2.workspace = true
 futures-util.workspace = true
 hyper.workspace = true
 hyper-util = { workspace = true, features = ["client-proxy", "client-proxy-system"] }
+libloading.workspace = true
 rand.workspace = true
 reqwest = { workspace = true, features = ["rustls", "system-proxy"] }
 schemars.workspace = true

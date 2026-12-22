@@ -84,7 +84,7 @@ fn s19_8_s19_14_a_file_put_in_the_models_folder_is_listed_by_its_path() {
             "quant": "GGUF", "repo": null, "downloaded": true, "size_bytes": 4,
             "location": "gateway", "removable": true, "files": [text(&file)],
             "added_by": "models_folder", "state": "unloaded", "error": null,
-            "loaded": false, "reload_required": false, "memory_warning": null, "fit_retries": []
+            "loaded": false, "reload_required": false, "memory_warning": null, "fit_retries": [], "cpu_fallback": null
         })
     );
     // With the key: its location code, no path (S-3.9).

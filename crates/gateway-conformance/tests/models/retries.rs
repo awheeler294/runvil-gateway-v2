@@ -229,6 +229,60 @@ fn s12_38_s12_37_s11_8_the_first_three_starts_failing_drop_flash_attention_and_g
 }
 
 #[test]
+fn s12_38_s11_3_extra_args_overriding_retry_steps_warn_and_still_count() {
+    let (setup, gateway, found) = started(
+        "retry_extra_args",
+        3,
+        "parallel = 2\n\
+         extra_args = [\"--fit\", \"on\", \"--parallel\", \"2\", \"--flash-attn\", \"on\"]\n",
+    );
+    wait_for_list(&found, &["m"]);
+    let args = starts(&setup);
+    assert_eq!(args.len(), 4, "{args:?}");
+    // `extra_args` win over each step on every start, and the last three
+    // steps still count among the retries.
+    for (index, start) in args.iter().enumerate() {
+        assert_eq!(
+            value(start, "--fit"),
+            Some("on"),
+            "start {index}: {start:?}"
+        );
+        assert_eq!(
+            value(start, "--parallel"),
+            Some("2"),
+            "start {index}: {start:?}"
+        );
+        assert_eq!(
+            value(start, "--flash-attn"),
+            Some("on"),
+            "start {index}: {start:?}"
+        );
+    }
+    let (status, answer) = load(&found, "m");
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(
+        answer["fit_retries"],
+        json!(["fit_off", "one_slot", "flash_attention_off"])
+    );
+    for (step, option) in [
+        ("fit_off", "--fit"),
+        ("one_slot", "--parallel"),
+        ("flash_attention_off", "--flash-attn"),
+    ] {
+        let message = format!(
+            "model \"m\": the {option} option for out-of-memory retry step {step} could not be tried because extra_args overrides it"
+        );
+        let log = wait_for_log(&setup.home, &message);
+        assert!(
+            log.lines()
+                .any(|line| line.contains(" WARN ") && line.contains(&message)),
+            "{log}"
+        );
+    }
+    finish(setup, gateway);
+}
+
+#[test]
 fn s12_38_s10_28_all_three_retries_failing_is_502_with_the_last_output() {
     let (setup, _) = with_other("retry_fourth", &failing(4, OUT_OF_MEMORY), "parallel = 2\n");
     let (gateway, found) = launch(&setup);

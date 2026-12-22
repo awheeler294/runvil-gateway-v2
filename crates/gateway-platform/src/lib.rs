@@ -65,8 +65,8 @@ pub use self::safeguard::{
 };
 pub use self::shared::{Outcome, Shared};
 pub use self::system::{
-    Card, Hardware, HardwareTools, NvidiaCard, NvidiaMigSlice, Report, System, drive_space,
-    free_space, ggml_backend,
+    Card, Hardware, HardwareTools, NvidiaCard, NvidiaMigSlice, Report, System, VulkanReading,
+    drive_space, free_space, ggml_backend, probe_main,
 };
 
 /// Test-only stand-ins and permission inspectors, compiled only for unit tests

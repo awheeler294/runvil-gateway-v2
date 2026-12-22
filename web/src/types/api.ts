@@ -535,6 +535,7 @@ export interface LibraryModel {
   reload_required: boolean;
   memory_warning: string | null;
   fit_retries: string[];
+  cpu_fallback: string | null;
 }
 
 /** `GET /admin/logs/sources`'s answer. */

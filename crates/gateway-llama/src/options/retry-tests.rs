@@ -222,6 +222,90 @@ fn s12_38_retry_plan_reads_the_start_options_and_extra_args() {
 }
 
 #[test]
+fn s12_38_s11_3_retry_plan_names_the_extra_args_that_override_a_step() {
+    let inputs = load_inputs(HELP);
+    // No `extra_args`, or unrelated ones: no step is overridden.
+    for written in [
+        "parallel = 2\n",
+        "parallel = 2\nextra_args = [\"--threads\", \"3\"]\n",
+    ] {
+        let plan = inputs.retry_plan(&load_model(written).spec());
+        for step in [Step::FitOff, Step::OneSlot, Step::FlashAttentionOff] {
+            assert_eq!(plan.overridden_option(step), None, "{written}: {step:?}");
+        }
+    }
+    // `fit_off` is overridden when `extra_args` turns fitting on.
+    for flag in ["--fit", "-fit"] {
+        let model = load_model(&format!(
+            "parallel = 2\nextra_args = [\"{flag}\", \"on\"]\n"
+        ));
+        let plan = inputs.retry_plan(&model.spec());
+        assert_eq!(
+            plan.overridden_option(Step::FitOff),
+            Some("--fit"),
+            "{flag}"
+        );
+        assert_eq!(plan.overridden_option(Step::OneSlot), None, "{flag}");
+        assert_eq!(
+            plan.overridden_option(Step::FlashAttentionOff),
+            None,
+            "{flag}"
+        );
+    }
+    // `one_slot` is overridden when `extra_args` sets more than one slot.
+    for (flag, value) in [("-np", "3"), ("--parallel", "6"), ("--n-parallel", "2")] {
+        let model = load_model(&format!(
+            "parallel = 2\nextra_args = [\"{flag}\", \"{value}\"]\n"
+        ));
+        let plan = inputs.retry_plan(&model.spec());
+        assert_eq!(
+            plan.overridden_option(Step::OneSlot),
+            Some("--parallel"),
+            "{flag}"
+        );
+        assert_eq!(plan.overridden_option(Step::FitOff), None, "{flag}");
+        assert_eq!(
+            plan.overridden_option(Step::FlashAttentionOff),
+            None,
+            "{flag}"
+        );
+    }
+    let attached = load_model("parallel = 2\nextra_args = [\"--n-parallel=2\"]\n");
+    assert_eq!(
+        inputs
+            .retry_plan(&attached.spec())
+            .overridden_option(Step::OneSlot),
+        Some("--parallel")
+    );
+    // `flash_attention_off` is overridden when `extra_args` turns it on.
+    for flag in ["-fa", "--flash-attn"] {
+        let model = load_model(&format!(
+            "parallel = 2\nextra_args = [\"{flag}\", \"on\"]\n"
+        ));
+        let plan = inputs.retry_plan(&model.spec());
+        assert_eq!(
+            plan.overridden_option(Step::FlashAttentionOff),
+            Some("--flash-attn"),
+            "{flag}"
+        );
+        assert_eq!(plan.overridden_option(Step::FitOff), None, "{flag}");
+        assert_eq!(plan.overridden_option(Step::OneSlot), None, "{flag}");
+    }
+    // The same values leave the steps out entirely: never overridden.
+    for written in [
+        "parallel = 2\nextra_args = [\"--fit\", \"off\"]\n",
+        "parallel = 2\nextra_args = [\"--parallel\", \"1\"]\n",
+        "parallel = 2\nextra_args = [\"--flash-attn\", \"off\"]\n",
+        "gpu_layers = 5\nparallel = 2\n",
+    ] {
+        let plan = inputs.retry_plan(&load_model(written).spec());
+        for step in [Step::FitOff, Step::OneSlot, Step::FlashAttentionOff] {
+            assert_eq!(plan.overridden_option(step), None, "{written}: {step:?}");
+        }
+    }
+}
+
+#[test]
 fn s12_38_flash_attention_off_gives_a_quantized_value_format_as_f16() {
     let model = load_model("cache_type_k = \"q8_0\"\ncache_type_v = \"q4_0\"\n");
     let inputs = load_inputs(HELP);

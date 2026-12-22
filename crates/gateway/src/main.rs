@@ -63,10 +63,11 @@ fn main() -> ExitCode {
     let working_dir = std::env::current_dir().unwrap_or_default();
     let places = Places::from_env(var)
         .map(|places| places.with_scan_dir_args(command_line.scan_dirs(), working_dir));
-    // The settings files the command line and the environment name are
-    // judged from their text before any file is looked at.
+    // The settings files the command line and the environment name, and the
+    // hidden Vulkan probe's folder, are judged from their text before any
+    // file is looked at.
     #[cfg(debug_assertions)]
-    if let Err(refusal) = guard(&places, named_settings_files(&command_line)) {
+    if let Err(refusal) = guard(&places, named_places(&command_line)) {
         say(&refusal);
         return ExitCode::FAILURE;
     }
@@ -88,6 +89,9 @@ fn main() -> ExitCode {
     let (launch, install) = match command_line.answer() {
         Asked::Serve(launch) => (launch, None),
         Asked::InstallLlama(options) => (Launch::default(), Some(options)),
+        // The hidden Vulkan probe (S-12.5) needs no home, places or log; its
+        // folder was checked by the safeguard above.
+        Asked::VulkanProbe(folder) => return gateway_platform::probe_main(&folder),
         Asked::Diagnostics => {
             // Needs no home folder.
             let without_home = places
@@ -194,8 +198,9 @@ fn set_variable(name: &str, value: &str) {
 /// refusal's text when one is not inside the temporary folder.
 ///
 /// With no home folder no place under it can be worked out, so only `extra`
-/// (the settings files the command line and the environment name) is
-/// checked: `--help`, `--version` and `diagnostics` need no home
+/// (the settings files and Vulkan probe folder the command line and the
+/// environment name) is checked: `--help`, `--version` and `diagnostics`
+/// need no home
 /// (runvil-gateway#2), and serving stops at the missing home folder before
 /// it touches anything.
 #[cfg(debug_assertions)]
@@ -210,6 +215,21 @@ fn guard(
     safeguard::System::current()
         .and_then(|system| safeguard::check(&all, &system))
         .map_err(|refusal| refusal.to_string())
+}
+
+/// The places the command line names besides `Places::all`: the settings
+/// files `--config` and `RUNVIL_GATEWAY_CONFIG` name, and the hidden
+/// `--vulkan-probe` folder (S-12.5).
+#[cfg(debug_assertions)]
+fn named_places(command_line: &cli::CommandLine) -> Vec<startup::places::Place> {
+    let mut places = named_settings_files(command_line);
+    if let Some(folder) = command_line.vulkan_probe() {
+        places.push(startup::places::Place {
+            name: "Vulkan probe folder named with --vulkan-probe",
+            path: folder,
+        });
+    }
+    places
 }
 
 /// The settings files `--config` and `RUNVIL_GATEWAY_CONFIG` name.

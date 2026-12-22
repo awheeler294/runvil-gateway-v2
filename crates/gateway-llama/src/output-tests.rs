@@ -40,7 +40,7 @@ fn s1_12_the_log_starts_with_the_command_line_and_keeps_the_last_200_lines() {
     assert!(text.ends_with("bytes \u{fffd} here\nlast\n"), "{text}");
     assert_eq!(output.last(2), ["bytes \u{fffd} here", "last"]);
     assert_eq!(output.last(1000).len(), 200);
-    let quoted = output.quoted("it failed.");
+    let quoted = super::Output::quoted_lines("it failed.", &output.last(20));
     assert!(
         quoted.starts_with("it failed. Last output:\nline 232\n"),
         "{quoted}"

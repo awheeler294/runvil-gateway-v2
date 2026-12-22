@@ -1,19 +1,20 @@
 //! The computer and its cards, `GET /admin/system`, from outside: what it
-//! reports with the key and with the sign-in cookie, and the cards the fake
-//! llama-server's device list gives (S-12.1, S-12.6, S-12.9, S-12.10,
-//! C-8.5).
+//! reports with the key and with the sign-in cookie, the cards the fake
+//! Vulkan probe and the fake llama-server's device list give (S-12.1,
+//! S-12.2, S-12.5, S-12.6, S-12.9, S-12.10, S-12.45, C-8.5).
 
 // Helpers unwrap like the tests do, so they sit in a test module, where
 // clippy allows it.
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
     use std::time::{Duration, Instant};
 
     use gateway_conformance::discovery::{Discovery, start_live};
     use gateway_conformance::http::request;
     use gateway_conformance::{GatewayCommand, RunningGateway, TestHome, fake_exe};
+    use gateway_fakes::ggml::{self, Device as ProbeDevice};
     use gateway_fakes::llama::{self, Control, Mode};
     use serde_json::{Value, json};
 
@@ -75,6 +76,39 @@ mod tests {
         let command = GatewayCommand::new(&home).env("RUNVIL_LLAMA_SERVER", program);
         let (gateway, found) = start_live(&home, command).unwrap();
         (home, gateway, found, state)
+    }
+
+    /// A home whose Gateway finds the fake llama-server (a Vulkan build) and
+    /// the fake ggml libraries told `probe`; its state folder and ggml
+    /// control file.
+    fn with_probe(
+        test: &str,
+        probe: &ggml::Control,
+    ) -> (TestHome, RunningGateway, Discovery, PathBuf, PathBuf) {
+        with_probe_and_llama(test, probe, &Control::default())
+    }
+
+    /// As [`with_probe`], with the fake llama-server told `control`.
+    fn with_probe_and_llama(
+        test: &str,
+        probe: &ggml::Control,
+        control: &Control,
+    ) -> (TestHome, RunningGateway, Discovery, PathBuf, PathBuf) {
+        let home = TestHome::new(test).unwrap();
+        let bin = home.root().join("llama-bin");
+        let state = home.root().join("llama-state");
+        fs::create_dir_all(&bin).unwrap();
+        fs::create_dir_all(&state).unwrap();
+        let program =
+            llama::install(&fake_exe("fake-llama-server").unwrap(), &bin, &state).unwrap();
+        llama::write_control(&state, control).unwrap();
+        let control_path = home.root().join("ggml-control.json");
+        ggml::install(&bin, &control_path, probe).unwrap();
+        let command = GatewayCommand::new(&home)
+            .env("RUNVIL_LLAMA_SERVER", program)
+            .env(ggml::CONTROL_VARIABLE, &control_path);
+        let (gateway, found) = start_live(&home, command).unwrap();
+        (home, gateway, found, state, control_path)
     }
 
     /// Asks until `done` holds for the answer; the answer then.
@@ -194,7 +228,8 @@ mod tests {
         );
         let body = until(&found, |body| body["gpu_source"] == json!("list-devices"));
         assert_eq!(body["gpu_backend"], json!("vulkan"));
-        assert_eq!(body["gpu_note"], json!(null));
+        let note = body["gpu_note"].as_str().unwrap();
+        assert!(note.starts_with("the Vulkan probe failed ("), "{note}");
         let mib = 1024 * 1024_u64;
         assert_eq!(
             body["gpus"],
@@ -268,7 +303,7 @@ mod tests {
             );
             #[cfg(any(windows, target_os = "linux"))]
             assert!(body["ram"]["total_bytes"].as_u64().unwrap() > 0, "{body}");
-            if body["gpu_note"] == json!("llama-server --list-devices has not answered yet") {
+            if body["gpu_note"] == json!("the graphics card detection has not answered yet") {
                 assert_eq!(body["gpus"], json!([]));
                 assert_eq!(body["gpu_source"], json!("none"));
                 waiting = Some(body);
@@ -288,6 +323,190 @@ mod tests {
         // Its age counts from when it ended (S-12.9).
         with_key(&found);
         assert_eq!(device_lists(&state), 1);
+        finish(home, gateway);
+    }
+    #[test]
+    fn s12_2_s12_5_s12_9_s12_10_s12_45_vulkan_devices_are_cards_at_most_5_seconds_old() {
+        let probe = ggml::Control::devices(&[
+            ProbeDevice {
+                index: 0,
+                integrated: Some(true),
+                free: 100,
+                total: 50,
+                name: "AMD Radeon 780M".to_owned(),
+                description: None,
+            },
+            ProbeDevice {
+                index: 2,
+                integrated: Some(false),
+                free: 10,
+                total: 20,
+                name: "NVIDIA GeForce RTX 4090".to_owned(),
+                description: None,
+            },
+        ]);
+        let (home, gateway, found, state, control_path) =
+            with_probe("s12_5_vulkan_devices_5s", &probe);
+        let body = until(&found, |body| body["gpu_source"] == json!("vulkan-probe"));
+        assert_eq!(body["gpu_backend"], json!("vulkan"));
+        assert_eq!(body["gpu_note"], json!(null));
+        assert_eq!(
+            body["gpus"],
+            json!([
+                {"index": 0, "device": "Vulkan0", "vendor": "amd", "backend": "vulkan",
+                 "name": "AMD Radeon 780M", "total_bytes": 50, "free_bytes": 50,
+                 "integrated": true},
+                {"index": 2, "device": "Vulkan2", "vendor": "nvidia", "backend": "vulkan",
+                 "name": "NVIDIA GeForce RTX 4090", "total_bytes": 20, "free_bytes": 10,
+                 "integrated": false}
+            ])
+        );
+        assert_eq!(device_lists(&state), 0, "the device list was asked");
+        let runs = ggml::runs(&control_path).unwrap();
+        assert_eq!(runs.len(), 1, "{runs:?}");
+        assert_eq!(runs[0][0], "--vulkan-probe");
+        assert_eq!(
+            Path::new(&runs[0][1]),
+            home.root().join("llama-bin"),
+            "the probe gets the model server's folder"
+        );
+        with_key(&found);
+        assert_eq!(ggml::runs(&control_path).unwrap().len(), 1);
+        std::thread::sleep(Duration::from_millis(5_500));
+        with_key(&found);
+        assert_eq!(ggml::runs(&control_path).unwrap().len(), 2);
+        finish(home, gateway);
+    }
+
+    #[test]
+    fn s12_5_s12_8_vulkan_description_is_used_and_null_description_falls_back_to_name() {
+        let probe = ggml::Control::devices(&[
+            ProbeDevice {
+                index: 0,
+                integrated: Some(true),
+                free: 100,
+                total: 50,
+                name: "Raw AMD name".to_owned(),
+                description: Some("AMD Radeon 780M".to_owned()),
+            },
+            ProbeDevice {
+                index: 1,
+                integrated: None,
+                free: 10,
+                total: 20,
+                name: "Intel Arc 140V".to_owned(),
+                description: None,
+            },
+        ]);
+        let (home, gateway, found, state, control_path) =
+            with_probe("s12_5_vulkan_description", &probe);
+        let body = until(&found, |body| body["gpu_source"] == json!("vulkan-probe"));
+        assert_eq!(body["gpu_note"], json!(null));
+        assert_eq!(
+            body["gpus"],
+            json!([
+                {"index": 0, "device": "Vulkan0", "vendor": "amd", "backend": "vulkan",
+                 "name": "AMD Radeon 780M", "total_bytes": 50, "free_bytes": 50,
+                 "integrated": true},
+                {"index": 1, "device": "Vulkan1", "vendor": "intel", "backend": "vulkan",
+                 "name": "Intel Arc 140V", "total_bytes": 20, "free_bytes": 10,
+                 "integrated": null}
+            ])
+        );
+        assert_eq!(device_lists(&state), 0);
+        assert_eq!(ggml::runs(&control_path).unwrap().len(), 1);
+        finish(home, gateway);
+    }
+
+    #[test]
+    fn s12_2_s12_5_s12_10_vulkan_none_falls_back_to_the_device_list() {
+        let (home, gateway, found, state, _) =
+            with_probe("s12_5_vulkan_none", &ggml::Control::default());
+        let body = until(&found, |body| body["gpu_source"] == json!("list-devices"));
+        assert_eq!(body["gpu_backend"], json!("vulkan"));
+        assert_eq!(body["gpu_note"], json!(null));
+        assert_eq!(body["gpus"][0]["device"], json!("Vulkan0"));
+        assert_eq!(device_lists(&state), 1);
+        finish(home, gateway);
+    }
+
+    #[test]
+    fn s12_2_s12_5_s12_10_a_vulkan_error_keeps_its_reason_and_falls_back() {
+        let probe = ggml::Control::failed("no Vulkan library here");
+        let (home, gateway, found, state, _) = with_probe("s12_5_vulkan_error", &probe);
+        let body = until(&found, |body| body["gpu_source"] == json!("list-devices"));
+        let note = body["gpu_note"].as_str().unwrap();
+        assert!(
+            note.starts_with("the Vulkan probe failed (exit code 1): ")
+                && note.ends_with("no Vulkan library here"),
+            "{note}"
+        );
+        assert_eq!(body["gpus"][0]["device"], json!("Vulkan0"));
+        assert_eq!(device_lists(&state), 1);
+        finish(home, gateway);
+    }
+
+    #[test]
+    fn s12_2_s12_5_s12_10_a_vulkan_crash_keeps_its_reason_and_falls_back() {
+        let probe = ggml::Control {
+            crash: true,
+            ..ggml::Control::default()
+        };
+        let (home, gateway, found, state, _) = with_probe("s12_5_vulkan_crash", &probe);
+        let body = until(&found, |body| body["gpu_source"] == json!("list-devices"));
+        let note = body["gpu_note"].as_str().unwrap();
+        assert!(note.starts_with("the Vulkan probe failed ("), "{note}");
+        assert_eq!(body["gpus"][0]["device"], json!("Vulkan0"));
+        assert_eq!(device_lists(&state), 1);
+        finish(home, gateway);
+    }
+
+    #[test]
+    fn s12_2_s12_5_s12_10_a_vulkan_timeout_falls_back_after_15_seconds() {
+        let probe = ggml::Control {
+            delay_ms: 20_000,
+            ..ggml::Control::default()
+        };
+        let (home, gateway, found, state, _) = with_probe("s12_5_vulkan_timeout", &probe);
+        let started = Instant::now();
+        let waiting = with_key(&found);
+        assert!(started.elapsed() < Duration::from_secs(9));
+        assert_eq!(
+            waiting["gpu_note"],
+            json!("the graphics card detection has not answered yet")
+        );
+        let body = until(&found, |body| body["gpu_source"] == json!("list-devices"));
+        let note = body["gpu_note"].as_str().unwrap();
+        assert!(
+            note.starts_with("the Vulkan probe failed (no answer within"),
+            "{note}"
+        );
+        assert_eq!(body["gpus"][0]["device"], json!("Vulkan0"));
+        assert_eq!(device_lists(&state), 1);
+        finish(home, gateway);
+    }
+
+    #[test]
+    fn s12_2_s12_5_s12_10_a_vulkan_build_whose_probe_and_device_list_both_fail_says_why() {
+        let probe = ggml::Control::failed("no Vulkan library here");
+        let llama_control = Control {
+            devices: Some("no devices today".to_owned()),
+            list_devices_exit_code: 3,
+            ..Control::default()
+        };
+        let (home, gateway, found, state, _) =
+            with_probe_and_llama("s12_5_vulkan_both_fail", &probe, &llama_control);
+        let body = until(&found, |body| !body["gpu_note"].is_null());
+        assert_eq!(body["gpu_backend"], json!("vulkan"));
+        assert_eq!(body["gpu_source"], json!("none"));
+        assert_eq!(body["gpus"], json!([]));
+        let note = body["gpu_note"].as_str().unwrap();
+        assert!(
+            note.starts_with("the Vulkan probe failed (exit code 1): ")
+                && note.ends_with("no Vulkan library here"),
+            "{note}"
+        );
+        assert_eq!(device_lists(&state), 1, "the device list was still asked");
         finish(home, gateway);
     }
 }
