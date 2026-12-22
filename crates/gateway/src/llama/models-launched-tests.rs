@@ -290,3 +290,34 @@ fn s1_20_s1_24_the_stop_sequence_waits_for_a_model_server_start_under_way() {
     assert_eq!(recorded_children(), 0);
     assert_eq!(loading.join().unwrap(), Err(STOPPING.to_owned()));
 }
+
+#[test]
+fn s12_17_s10_7_a_changed_card_choice_shows_reload_required() {
+    let models = Models::new(["m".to_owned()], 0);
+    let started = LocalModel {
+        gpus: vec![1],
+        tensor_split: Some(vec![1.0]),
+        ..entry(8192)
+    };
+    ready(&models, &started);
+    assert!(!models.reload_required("m", Some(&started)));
+    let cards = LocalModel {
+        gpus: vec![0],
+        ..started.clone()
+    };
+    assert!(models.reload_required("m", Some(&cards)));
+    let shares = LocalModel {
+        tensor_split: Some(vec![3.0]),
+        ..started.clone()
+    };
+    assert!(models.reload_required("m", Some(&shares)));
+    let cleared = LocalModel {
+        gpus: Vec::new(),
+        tensor_split: None,
+        ..started.clone()
+    };
+    assert!(models.reload_required("m", Some(&cleared)));
+    // Loaded again on the new cards: the flag clears.
+    ready(&models, &cards);
+    assert!(!models.reload_required("m", Some(&cards)));
+}

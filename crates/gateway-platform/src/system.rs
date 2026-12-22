@@ -193,6 +193,48 @@ impl System {
         self.cards().await.cards
     }
 
+    /// Detects the build and cards of `program` afresh, without using the
+    /// 5-second cache (S-12.1, S-12.9, S-12.13). While the model server
+    /// program in use is still `program`, the result becomes the last
+    /// detection for `/admin/system`; any detection under way is left alone.
+    pub async fn cards_afresh(&self, program: &Path) -> (&'static str, Vec<Card>) {
+        let path = program.to_path_buf();
+        let found = tokio::task::spawn_blocking(move || detect(&path))
+            .await
+            .unwrap_or_else(|_| Found {
+                backend: "unknown",
+                source: "none",
+                note: Some("the device list could not be read".to_owned()),
+                cards: Vec::new(),
+                reading: VulkanReading::Error,
+            });
+        self.remember_detection(program, &found);
+        (found.backend, found.cards)
+    }
+
+    /// [`Self::cards_afresh`] on a blocking thread, for start-up's
+    /// synchronous load steps (S-12.13).
+    pub fn cards_afresh_now(&self, program: &Path) -> (&'static str, Vec<Card>) {
+        let found = detect(program);
+        self.remember_detection(program, &found);
+        (found.backend, found.cards)
+    }
+
+    /// Keeps `found` as the last detection for `/admin/system` while the
+    /// model server program in use is still `program`.
+    fn remember_detection(&self, program: &Path, found: &Found) {
+        let current = locked(&self.program);
+        if current.as_deref() == Some(program) {
+            drop(current);
+            let mut detections = locked(&self.detections);
+            detections.last = Some(Detection {
+                program: program.to_path_buf(),
+                ended: Instant::now(),
+                found: found.clone(),
+            });
+        }
+    }
+
     /// Reads `program`'s Vulkan probe afresh for a load that may fall back
     /// (S-12.9), without the device-list fallback: `None` when `program`'s
     /// build is not Vulkan. While the model server program in use is still

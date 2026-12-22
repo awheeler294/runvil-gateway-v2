@@ -21,7 +21,11 @@ async fn s9_17_s10_6_load_settings_are_the_settings_in_effect_never_the_environm
     let details = |library: &Arc<Library>| {
         let library = Arc::clone(library);
         async move {
-            let details = library.details("m".to_owned()).await.unwrap().unwrap();
+            let details = Arc::clone(&library)
+                .details("m".to_owned())
+                .await
+                .unwrap()
+                .unwrap();
             serde_json::to_value(&details).unwrap()
         }
     };
@@ -44,4 +48,43 @@ async fn s9_17_s10_6_load_settings_are_the_settings_in_effect_never_the_environm
         details(&library).await["load_settings"]["gpu_layers"],
         "auto"
     );
+}
+
+#[tokio::test]
+async fn s9_17_s12_11_load_settings_show_the_chosen_cards_and_shares() {
+    let scratch = Scratch::new("library-load-settings-cards");
+    let with_cards: LocalModel = toml::from_str(
+        "name = \"m\"\nsource = \"C:/missing/m.gguf\"\ngpus = [1, 0]\ntensor_split = [3, 1.5]\n",
+    )
+    .unwrap();
+    let empty: LocalModel =
+        toml::from_str("name = \"n\"\nsource = \"C:/missing/n.gguf\"\ngpus = []\n").unwrap();
+    let models = Models::new(["m".to_owned(), "n".to_owned()], 0);
+    let library =
+        Arc::new(Library::new(scratch.join("models"), vec![with_cards, empty], models).unwrap());
+    let shown = serde_json::to_value(
+        Arc::clone(&library)
+            .details("m".to_owned())
+            .await
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        shown["load_settings"],
+        json!({
+            "context": null, "gpu_layers": "auto", "parallel": null,
+            "extra_args": [], "gpus": [1, 0], "tensor_split": [3.0, 1.5],
+        })
+    );
+    let shown = serde_json::to_value(
+        Arc::clone(&library)
+            .details("n".to_owned())
+            .await
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(shown["load_settings"]["gpus"], json!(null));
+    assert_eq!(shown["load_settings"]["tensor_split"], json!(null));
 }

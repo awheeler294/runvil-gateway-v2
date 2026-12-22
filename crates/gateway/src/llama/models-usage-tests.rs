@@ -248,7 +248,7 @@ fn s13_39_s13_40_a_processor_fallback_is_kept_until_unloaded_or_a_load_ends_othe
     assert_eq!(models.cpu_fallback("m"), Some(Reason::StartupCrash));
     // A reload keeps it, in one step with the unload.
     assert!(matches!(
-        models.unload_keeping_fallback("m"),
+        models.unload_for_reload("m", &crate::settings::LocalModel::default()),
         Unload::Nothing
     ));
     assert_eq!(models.kept_fallback("m"), Some(Reason::StartupCrash));
@@ -258,7 +258,7 @@ fn s13_39_s13_40_a_processor_fallback_is_kept_until_unloaded_or_a_load_ends_othe
     assert!(ready(&models, "m"));
     let request = models.request("m");
     assert!(matches!(
-        models.unload_keeping_fallback("m"),
+        models.unload_for_reload("m", &crate::settings::LocalModel::default()),
         Unload::Busy(1)
     ));
     assert_eq!(models.kept_fallback("m"), Some(Reason::StartupCrash));
@@ -365,4 +365,49 @@ fn s10_3_a_load_remembers_whether_the_start_up_profile_began_it() {
         Some(true)
     );
     assert_eq!(models.find("a").map(|f| f.started_up), Some(false));
+}
+
+#[test]
+fn s12_17_s13_39_a_change_of_cards_forgets_a_kept_processor_fallback() {
+    use crate::llama::fallback::Reason;
+    let started = crate::settings::LocalModel {
+        gpus: vec![1],
+        ..crate::settings::LocalModel::default()
+    };
+    let models = Models::new(["m".to_owned()], 0);
+    models.launched("m", &started);
+    models.try_begin("m", State::Loading);
+    models.fell_back("m", Reason::StartupCrash);
+    assert!(ready(&models, "m"));
+    // Same cards: a reload keeps it.
+    assert!(matches!(
+        models.unload_for_reload("m", &started),
+        Unload::Nothing
+    ));
+    assert_eq!(models.kept_fallback("m"), Some(Reason::StartupCrash));
+    // Other cards: a reload forgets it, in one step with the unload.
+    models.try_begin("m", State::Loading);
+    models.fell_back("m", Reason::StartupCrash);
+    assert!(ready(&models, "m"));
+    let other = crate::settings::LocalModel {
+        gpus: vec![0],
+        ..crate::settings::LocalModel::default()
+    };
+    assert!(matches!(
+        models.unload_for_reload("m", &other),
+        Unload::Nothing
+    ));
+    assert_eq!(models.kept_fallback("m"), None);
+    assert_eq!(models.cpu_fallback("m"), None);
+    // Clearing the choice is also a change of cards.
+    models.launched("m", &started);
+    models.try_begin("m", State::Loading);
+    models.fell_back("m", Reason::StartupCrash);
+    assert!(ready(&models, "m"));
+    let cleared = crate::settings::LocalModel::default();
+    assert!(matches!(
+        models.unload_for_reload("m", &cleared),
+        Unload::Nothing
+    ));
+    assert_eq!(models.kept_fallback("m"), None);
 }

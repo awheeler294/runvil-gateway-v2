@@ -5,6 +5,7 @@ use crate::extra_args::{last_use, read_option};
 use crate::fit::{Plan as RetryPlan, Step as RetryStep};
 use crate::help::{self, Help, Listed};
 use crate::server::{Override, path_for};
+use gateway_platform::Card;
 use gateway_platform::same_env_var;
 use serde::{Deserialize, de::IgnoredAny};
 use std::collections::BTreeMap;
@@ -12,6 +13,8 @@ use std::ffi::OsString;
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+
+mod cards;
 
 /// `gpu_layers` setting for a local model.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
@@ -136,6 +139,10 @@ pub struct ModelArgsSpec<'a> {
     pub extra_args: &'a [String],
     /// Environment `(key, value)` pairs configured on the model.
     pub env: &'a [(String, String)],
+    /// Chosen graphics card numbers (S-12.11); empty for no choice.
+    pub gpus: &'a [i64],
+    /// Each chosen card's share of the model (S-12.11), if set.
+    pub tensor_split: Option<&'a [f64]>,
 }
 
 impl Default for ModelArgsSpec<'_> {
@@ -158,6 +165,8 @@ impl Default for ModelArgsSpec<'_> {
             template_file: TemplateSource::NotSet,
             extra_args: &[],
             env: &[],
+            gpus: &[],
+            tensor_split: None,
         }
     }
 }
@@ -171,6 +180,10 @@ pub struct LoadOptions {
     pub(crate) removed_env: Vec<OsString>,
     pub(crate) extra_args: Vec<String>,
     pub(crate) template: Option<Override>,
+    /// How many graphics cards were chosen (S-12.11, S-13.35).
+    pub(crate) gpus: usize,
+    /// Whether `tensor_split` was set (S-12.11, S-13.35).
+    pub(crate) tensor_split: bool,
 }
 
 impl fmt::Debug for LoadOptions {
@@ -186,6 +199,8 @@ impl fmt::Debug for LoadOptions {
                 "template",
                 &self.template.as_ref().map(|template| &template.path),
             )
+            .field("gpus", &self.gpus)
+            .field("tensor_split", &self.tensor_split)
             .finish()
     }
 }
@@ -264,7 +279,7 @@ impl LoadOptions {
 
 /// Build/runtime context combined with a [`ModelArgsSpec`] to produce
 /// [`LoadOptions`].
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct Inputs {
     /// Probed `--help` capabilities.
     pub help: Arc<Help>,
@@ -282,6 +297,28 @@ pub struct Inputs {
     pub rerank: bool,
     /// Fixed `--n-gpu-layers` override for the default embedding helper.
     pub helper_layers: Option<i64>,
+    /// The model server program's build (S-12.1): `cuda`, `rocm`, `vulkan`,
+    /// `metal`, `sycl`, `cpu` or `unknown`.
+    pub backend: &'static str,
+    /// The detected cards (S-12.9), for builds that pass their device names.
+    pub cards: Vec<Card>,
+}
+
+impl Default for Inputs {
+    fn default() -> Self {
+        Self {
+            help: Arc::default(),
+            hold: Hold::default(),
+            slots: None,
+            home: PathBuf::default(),
+            templates: PathBuf::default(),
+            embedding: false,
+            rerank: false,
+            helper_layers: None,
+            backend: "unknown",
+            cards: Vec::new(),
+        }
+    }
 }
 
 impl Inputs {
@@ -302,6 +339,7 @@ impl Inputs {
             self.slots.as_deref(),
             (&self.home, &self.templates),
             steps,
+            (self.backend, &self.cards),
         );
         if self.embedding {
             options.embedding_mode();
@@ -380,7 +418,7 @@ pub(crate) fn build(
     slots: Option<&Path>,
     paths: (&Path, &Path),
 ) -> LoadOptions {
-    build_with(model, hold, help, slots, paths, &[])
+    build_with(model, hold, help, slots, paths, &[], ("unknown", &[]))
 }
 
 fn build_with(
@@ -390,13 +428,18 @@ fn build_with(
     slots: Option<&Path>,
     (home, templates): (&Path, &Path),
     steps: &[RetryStep],
+    (backend, cards): (&'static str, &[Card]),
 ) -> LoadOptions {
     let in_memory = held(model.extra_args, hold, model.memory_mapping, help);
     let given = Given(&in_memory.extra_args);
     let fit_off = steps.contains(&RetryStep::FitOff);
     let one_slot = steps.contains(&RetryStep::OneSlot);
     let flash_attention_off = steps.contains(&RetryStep::FlashAttentionOff);
-    let mut options = LoadOptions::default();
+    let mut options = LoadOptions {
+        gpus: model.gpus.len(),
+        tensor_split: model.tensor_split.is_some(),
+        ..LoadOptions::default()
+    };
     if let Some(context) = model.context
         && !given.sets(CONTEXT)
     {
@@ -412,6 +455,7 @@ fn build_with(
     } else if fit_off && !given.sets(HAND_LAYERS) && !matches!(help.option("--fit"), Listed::No) {
         options.pair("--fit", &"off");
     }
+    cards::environment(&mut options, model, backend);
     let env_sets_cuda = model
         .env
         .iter()
@@ -463,6 +507,7 @@ fn build_with(
             .filter(|arg| !(metrics && arg == "--metrics"))
             .filter(|arg| !(context_shift && arg == "--no-context-shift")),
     );
+    cards::arguments(&mut options, model, backend, cards);
     options
         .args
         .extend(in_memory.extra_args.iter().map(OsString::from));
@@ -754,3 +799,7 @@ mod rerank_tests;
 #[cfg(test)]
 #[path = "options/retry-tests.rs"]
 mod retry_tests;
+
+#[cfg(test)]
+#[path = "options/cards-tests.rs"]
+mod cards_tests;

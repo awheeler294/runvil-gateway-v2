@@ -20,7 +20,7 @@
 S-1.1  partly built: a request that would start a model server waiting for step 6
 S-1.2  partly built: local sources that are a link
 S-1.3  partly built: loading it again later (no load route yet, S-10)
-S-1.7  partly built: the projector (`--mmproj`, S-14); the load options of S-11.10's and S-11.12's branches for a model wholly on a card of its own, and those of sections 6, 12, 14 and 15
+S-1.7  partly built: the projector (`--mmproj`, S-14); the load options of S-11.10's and S-11.12's branches for a model wholly on a card of its own, and those of sections 6, 14 and 15
 S-1.11  partly built: the resident memory on macOS (read on Windows and Linux only)
 S-1.13  partly built: sending a request once more when it could not connect at all is built but has no test (no fake model server refuses connections while alive)
 S-1.14  partly built: macOS (start times are not read there yet, so they are recorded as 0)
@@ -33,7 +33,7 @@ S-1.20  partly built: the warning when one does not exit within 5 seconds is bui
 S-1.21  partly built: macOS (SIGTERM then SIGKILL is untested there)
 S-1.23  partly built: macOS (tested on Linux only; leftover clean-up there waits on S-1.15)
 S-1.24  partly built: the `gateway_stopping` error event for a stream still open after 10 seconds (S-8.7); stopping model servers on macOS is untested (S-1.21)
-S-2.4  partly built: the checks when an edit is applied (S-2.9); the path checks of S-2.18 and S-2.19 for the paths still listed there; S-12's other card checks
+S-2.4  partly built: the checks when an edit is applied (S-2.9); the path checks of S-2.18 and S-2.19 for the paths still listed there
 S-2.6  partly built: `server.lan_access`'s `addresses` (S-2.28), entries for local models' settings other than `env`
 S-2.7  partly built: the page's new entry for a model found on disk (S-20.30) comes with the page
 S-2.9  partly built: steps 1, 3 and 4 are built, except that changes to `server.lan_access` and `lan_port` (step 2, S-2.28), `model_storage_dir`, `[hf] cache_dir` and `token` still wait for the next start (answering `restart_required`); aliases and favourites have nothing to rebuild until they are built
@@ -153,14 +153,13 @@ S-9.12  partly built: requests by alias on the routes not built yet (the other r
 S-9.13  partly built: the folder keys of scan folders (scan folders are not built yet, S-19.15 to S-19.17); "quant missing" comes right after the body is read on chat, to move after section 5's checks when they are built (decision 508)
 S-9.15  partly built: a model name that would start a download on request (S-18) still gets 404; downloads on request come with feature 23
 S-9.16  partly built: the entry's `extra_args` and `[local_model.multimodal_projector]` (not read by the MVP; its `kind` is read only for the model list, S-9.2); the keys `general.type`, `block_count`, `leading_dense_block_count`, and `expert_count` (for later features); use by loading (S-10, S-15)
-S-9.17  partly built: `recommended_sampling` (S-6.11) is left out; in `load_settings`, `gpus` and `tensor_split` are always `null` until section 12's cards (feature 13)
+S-9.17  partly built: `recommended_sampling` (S-6.11) is left out
 S-9.18  partly built: `recommended_sampling` for the repo (S-6.3, OVERNIGHT-DECISIONS.md 8) is left out; the file list from ModelScope when it is the source (S-17.1)
-S-9.20  partly built: `invalid_gpus`, `invalid_load_settings` and `co_residency_refused` (S-12 and the card measure, feature 13): `gpus`, `tensor_split`, `context`, `parallel`, `cache_type_k` and `cache_type_v` are not read, `allow_partial_fit` is read and checked only
+S-9.20  partly built: `invalid_load_settings` and `co_residency_refused` (S-12 and the card measure, feature 13): `context`, `parallel`, `cache_type_k` and `cache_type_v` are not read, `allow_partial_fit` is read and checked only
 S-9.21  partly built: `fits` and `estimate` are always null (the memory estimate, S-12, feature 13; the simple estimate from the file size does not give the whole `estimate` answer); `would_unload` and `busy` follow S-10.11 and S-10.12 steps 1 and 2 only (steps 3 to 6 need the cards)
 S-9.23
 S-10.1  partly built: `unloaded` after an abandoned load (S-1.19), which does not exist yet
 S-10.5  partly built: `recommended_sampling` (S-6.11, OVERNIGHT-DECISIONS.md 8) and the load report's fields of sections 11 to 13 and 15 other than S-11.4's note in `memory_warning` and `fit_retries` (S-12.38) (`max_context` is `null`, no plan is made, S-12); `allow_partial_fit` acts only with the card's part of S-10.12 (feature 13)
-S-10.7  partly built: the cards (S-12) among what is compared, with section 12 (feature 13)
 S-10.8  partly built: with `force`, cut-off replies get S-8.7's `model_unloaded` event and waiting requests S-8.21's answer (the reply is now simply cut); the default embedding model's own route (S-15)
 S-10.10  partly built: only chat requests are counted; in a line or holding a slot (S-8.11, S-8.12), the routes that take no slot, embeddings and several answers come with those
 S-10.12  partly built: steps 3 to 6, `allow_partial_fit` and the graphics card's part, which need S-12's estimate (feature 13)
@@ -168,12 +167,12 @@ S-10.21  partly built: the size of the conversation memory is worked out from th
 S-10.22  partly built: the resident memory on macOS (S-1.11); an abandoned load resetting the numbers (S-1.19)
 S-10.24  partly built: `vram_gb` is 0 until memory is planned (S-12, feature 13); the Settings page's fields
 S-10.25  partly built: `fit_retries` (S-12.38) is built in each local model entry; `recommended_sampling` (S-6.11), `max_context` and the load report's other fields of sections 12 to 15 are null (feature 13 and later); `slots`, `running` and `waiting` count no waiting line until S-8.11 to S-8.13
-S-10.28  partly built: the refusals of cards, `co_residency` and engines (S-12, S-10.12, S-22.14)
+S-10.28  partly built: the refusals of `co_residency` and engines (S-10.12, S-22.14)
 S-10.29  partly built: from an entry or the load route it gives `--fit on` with no layer count, the same options as `"auto"` (OVERNIGHT-DECISIONS.md 332); the difference from `"auto"` (never a plan, never a shortened context, no card chosen) shows once section 12's fitting exists
 S-10.31
 S-10.32  partly built: an applied edit naming more local models than the limit (S-2.9); a staged one is accepted
-S-11.1  partly built: the keys of sections 6, 12, 14, 15 and 22 are checked but not used yet, and the load route does not yet read them (`n_cpu_moe`, `gpus`, `tensor_split`, `engine`, and those S-14 and S-15 allow)
-S-11.3  partly built: the options of sections 6, 12, 14 and 15
+S-11.1  partly built: the keys of sections 6, 12, 14, 15 and 22 are checked but not used yet, and the load route does not yet read them (`n_cpu_moe`, `engine`, and those S-14 and S-15 allow)
+S-11.3  partly built: the options of sections 6, 14 and 15
 S-11.4  partly built: section 12's fitting picking the context when none is set (no plan in the MVP, so no `-c` and the model server's own); models found on disk outside the models folder (S-19). The Gateway's own downloads load with 32,768 tokens, or their own smaller maximum, and 8-bit conversation memory (the owner's answer to question 1, PLAN-MVP2.md), not 8,192; with the note in `memory_warning` when their own limit is smaller (D-122). D-122's sentence first before the output of a found model at 32,768 that runs out of memory with no retry step left is built (S-12.38); the not-fitting messages of S-12.36 and S-12.38's remaining steps come with fitting
 S-11.5  partly built: the model taking that many requests at once and the number the model server reports being used (S-8's queue)
 S-11.6  partly built: `"auto"` gives `--fit on`, as section 12's fitting makes no plan yet
@@ -189,15 +188,14 @@ S-12.3  partly built: only finding the program (used by S-13.5); the card list i
 S-12.4
 S-12.5  partly built: the Vulkan reading passed on this Linux machine (llama.cpp b12503 verified digest; AMD Radeon Graphics (RADV RENOIR), integrated true, free 30781571072 bytes, total 33895616512 bytes); the owner's Windows Intel Arc check (QA Q-63) is unproven
 S-12.7
-S-12.9  partly built: `GET /admin/system` detects the cards (at most 5 seconds old), and a load that may fall back to the processor reads the Vulkan probe afresh (other loads ask neither probe nor device list); full card detection afresh at every planned/naming load (S-12.13, S-12.33) and the memory estimate's use (S-12.19) come with those
+S-12.9  partly built: `GET /admin/system` detects the cards (at most 5 seconds old), a load naming cards or that may fall back to the processor reads the cards afresh (other loads ask neither probe nor device list), and the routes of S-12.13 detect afresh; full card detection afresh at every planned load (S-12.33) and the memory estimate's use (S-12.19) come with those
 S-12.10  partly built: the cards come from the device list and, for a Vulkan build, llama.cpp's Vulkan library (S-12.5); `nvidia-smi` and `amd-smi` (S-12.3, S-12.4) are not asked yet, so `gpu_source` is `vulkan-probe`, `list-devices` or `none` and `gpu_note` gives the first tool's failure; the folders measured are the MVP's own (`[local] model_storage_dir` is not read); `hub` is always `huggingface` until the download source (S-18) can be chosen; on macOS, `physical_cores`, `ram` and `disk` have no readings yet; the 403 for a caller on another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
-S-12.11
-S-12.12
-S-12.13
-S-12.14
-S-12.15
-S-12.16
-S-12.17
+S-12.11  partly built: `POST /admin/estimate-memory` (S-12.19, 25.5) takes `gpus` and `tensor_split` for that answer only and is not built yet
+S-12.12  partly built: the estimate route's checks (S-12.19, 25.5) are not built yet; elsewhere built and tested with the fake server only
+S-12.13  partly built: the estimate route's fresh detection and checks (S-12.19, 25.5) are not built yet; elsewhere built and tested with the fake server only
+S-12.15  partly built: not tried on real hardware (QA Q-53, Q-64); tested with the fake server only
+S-12.16  partly built: not tried on real hardware (QA Q-68); tested with the fake server only
+S-12.17  partly built: not tried on real hardware (QA Q-53, Q-68); the load report's `gpus` field (S-12.37) comes with fitting (25.6)
 S-12.18
 S-12.19
 S-12.20
@@ -237,10 +235,9 @@ S-13.1  partly built: refusing `RUNVIL_LLAMA_SERVER` naming a place inside anoth
 S-13.2  partly built: the Hugging Face cache overlap check on `<cache_dir>/llama.cpp` (S-2.20)
 S-13.3  partly built: never using a program in another app's folder, through S-13.1's S-2.19 refusal
 S-13.21  partly built: keeping `llama_backend` when an apply writes the file (S-2.9)
-S-13.35  partly built: of the model's own placement settings only `gpu_layers` (an entry's, S-11.6), `extra_args` and `env` are read; `gpus`, `tensor_split` and `n_cpu_moe` do not exist yet (S-12), and the rule takes them once they come
+S-13.35  partly built: of the model's own placement settings `gpu_layers` (an entry's, S-11.6), `gpus`, `tensor_split`, `extra_args` and `env` are read; `n_cpu_moe` does not exist yet (S-12), and the rule takes it once it comes
 S-13.37  partly built: the rest of the retries that come first (S-15.25, S-12.43 and S-12.38's `fit_on`, `projector_on_cpu` and helper-model steps) and replaying the start with its helper model first (S-15)
 S-13.38  partly built: `--no-mmproj-offload` with a projector (projectors are not passed to the model server yet) and the helper model's options (S-15); leaving out S-12's offload plan comes with section 12
-S-13.39  partly built: a change of cards forgetting it (S-12)
 S-13.40  partly built: `fit` null and no card memory held (S-12.32, S-12.37)
 S-13.41  partly built: the progress summary is busy only once GitHub has named the release, not while the hardware is looked at and the release list read
 S-14.1

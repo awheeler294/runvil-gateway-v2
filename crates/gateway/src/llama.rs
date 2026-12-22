@@ -2,6 +2,7 @@
 //! table (`models`), idle eviction / slot saves (`loads`), release management
 //! (`manage`), and OpenAPI routes (`routes`), backed by [`gateway_llama`].
 
+pub(crate) mod cards;
 pub(crate) mod load;
 pub(crate) mod loads;
 pub(crate) mod manage;

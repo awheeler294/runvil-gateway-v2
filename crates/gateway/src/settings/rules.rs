@@ -297,6 +297,22 @@ fn local_models(document: &Table, kept: &Kept, problems: &mut Problems) {
                 format!("local_model \"{name}\": speculative decoding is only for chat models"),
             );
         }
+        let gpus: Option<Vec<i64>> = model
+            .get("gpus")
+            .and_then(Value::as_array)
+            .and_then(|items| items.iter().map(Value::as_integer).collect());
+        let shares = model
+            .get("tensor_split")
+            .and_then(Value::as_array)
+            .map(Vec::len);
+        if let (Some(gpus), Some(shares)) = (gpus, shares)
+            && let Some(problem) = crate::llama::cards::tensor_count_problem(&gpus, shares)
+        {
+            problems.at(
+                at.clone().then("tensor_split"),
+                format!("local_model \"{name}\": {problem}"),
+            );
+        }
     }
 }
 

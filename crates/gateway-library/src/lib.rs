@@ -202,7 +202,7 @@ impl From<LayersValue> for ConfiguredLayers {
 }
 
 /// Pure `[[local_model]]` view consumed by `gateway-library`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, serde::Deserialize)]
 pub struct ConfiguredModel {
     /// Model identifier.
     #[serde(default)]
@@ -228,6 +228,45 @@ pub struct ConfiguredModel {
     /// Extra `llama-server` CLI arguments.
     #[serde(default)]
     pub extra_args: Vec<String>,
+    /// Chosen graphics card numbers (S-12.11); empty for no choice.
+    #[serde(default)]
+    pub gpus: Vec<i64>,
+    /// Each chosen card's share of the model (S-12.11), if set.
+    #[serde(default, deserialize_with = "optional_numbers")]
+    pub tensor_split: Option<Vec<f64>>,
+}
+
+/// One number of `tensor_split`, whole or fractional.
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum NumberItem {
+    /// A whole number.
+    Whole(i64),
+    /// A fractional number.
+    Float(f64),
+}
+
+/// `tensor_split`: a list of numbers, whole or fractional.
+fn optional_numbers<'de, D>(deserializer: D) -> Result<Option<Vec<f64>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::Deserialize as _;
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a card share is a number in f64"
+    )]
+    Ok(
+        Option::<Vec<NumberItem>>::deserialize(deserializer)?.map(|items| {
+            items
+                .into_iter()
+                .map(|item| match item {
+                    NumberItem::Whole(number) => number as f64,
+                    NumberItem::Float(number) => number,
+                })
+                .collect()
+        }),
+    )
 }
 
 /// One `[[alias]]` entry.
@@ -1185,7 +1224,7 @@ pub struct LoadSettings {
     gpu_layers: ShownLayers,
     parallel: Option<u32>,
     extra_args: Vec<String>,
-    gpus: Option<Vec<u32>>,
+    gpus: Option<Vec<i64>>,
     tensor_split: Option<Vec<f64>>,
 }
 
@@ -1209,8 +1248,8 @@ impl LoadSettings {
             },
             parallel: model.parallel,
             extra_args: model.extra_args.clone(),
-            gpus: None,
-            tensor_split: None,
+            gpus: (!model.gpus.is_empty()).then(|| model.gpus.clone()),
+            tensor_split: model.tensor_split.clone(),
         }
     }
 }

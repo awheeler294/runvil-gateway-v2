@@ -387,7 +387,7 @@ export interface EnvAnswer {
 }
 
 /** Typed error code in the Gateway's JSON error envelope (`error.code`). */
-export type ErrorCode = "alias_exists" | "alias_not_found" | "api_key_not_found" | "api_key_scope_refused" | "apply_cancelled" | "apply_reload_failed" | "blocking_task_failed" | "chat_template_too_large" | "cloud_models_body_too_large" | "cloud_models_loading" | "cloud_models_schema_version" | "cloud_models_unavailable" | "config_file_changed" | "config_log_error" | "config_read_error" | "config_revision_required" | "config_revision_stale" | "config_staged_by_others" | "config_write_error" | "config_write_rejected" | "download_in_progress" | "download_not_found" | "embedding_model_unverified" | "empty_prompt" | "endpoint_not_found" | "env_file_error" | "first_token_timeout" | "folder_not_browsable" | "folder_not_found" | "folder_read_error" | "gateway_stopping" | "hf_address_changed" | "hf_token_rejected" | "internal_error" | "invalid_chat_template" | "invalid_folder" | "invalid_load_settings" | "kind_mismatch" | "llama_already_installed" | "llama_folder_not_empty" | "llama_update_running" | "llama_update_unsupported" | "load_cancelled" | "local_model_exists" | "local_model_not_found" | "log_export_failed" | "log_export_running" | "log_source_not_found" | "malformed_request" | "method_not_allowed" | "model_access_denied" | "model_busy" | "model_entry_exists" | "model_entry_not_found" | "model_file_missing" | "model_load_failed" | "model_load_in_progress" | "model_loading" | "model_lookup_failed" | "model_not_found" | "model_not_loaded" | "model_not_local" | "model_provisioning" | "model_remove_error" | "model_unreadable" | "not_found" | "not_gguf" | "not_on_disk" | "not_removable" | "not_revealable" | "origin_not_allowed" | "pending_config_error" | "profile_exists" | "profile_not_found" | "remove_in_progress" | "request_not_found" | "request_timeout" | "request_too_large" | "reveal_error" | "reveal_path_not_found" | "route_not_found" | "route_unsupported" | "secret_not_found" | "set_by_environment" | "settings_section_not_found" | "sign_in_required" | "stream_stall_timeout" | "stt_model_exists" | "stt_model_not_found" | "switch_failed" | "token_count_failed" | "too_many_wrong_keys" | "unauthorized" | "unsupported_content" | "unsupported_media_type" | "unsupported_parameter" | "upstream_client_error" | "upstream_connect" | "upstream_error" | "upstream_protocol" | "upstream_rate_limited" | "upstream_transport" | "upstream_unavailable";
+export type ErrorCode = "alias_exists" | "alias_not_found" | "api_key_not_found" | "api_key_scope_refused" | "apply_cancelled" | "apply_reload_failed" | "blocking_task_failed" | "chat_template_too_large" | "cloud_models_body_too_large" | "cloud_models_loading" | "cloud_models_schema_version" | "cloud_models_unavailable" | "config_file_changed" | "config_log_error" | "config_read_error" | "config_revision_required" | "config_revision_stale" | "config_staged_by_others" | "config_write_error" | "config_write_rejected" | "download_in_progress" | "download_not_found" | "embedding_model_unverified" | "empty_prompt" | "endpoint_not_found" | "env_file_error" | "first_token_timeout" | "folder_not_browsable" | "folder_not_found" | "folder_read_error" | "gateway_stopping" | "hf_address_changed" | "hf_token_rejected" | "internal_error" | "invalid_chat_template" | "invalid_folder" | "invalid_gpus" | "invalid_load_settings" | "kind_mismatch" | "llama_already_installed" | "llama_folder_not_empty" | "llama_update_running" | "llama_update_unsupported" | "load_cancelled" | "local_model_exists" | "local_model_not_found" | "log_export_failed" | "log_export_running" | "log_source_not_found" | "malformed_request" | "method_not_allowed" | "model_access_denied" | "model_busy" | "model_entry_exists" | "model_entry_not_found" | "model_file_missing" | "model_load_failed" | "model_load_in_progress" | "model_loading" | "model_lookup_failed" | "model_not_found" | "model_not_loaded" | "model_not_local" | "model_provisioning" | "model_remove_error" | "model_unreadable" | "not_found" | "not_gguf" | "not_on_disk" | "not_removable" | "not_revealable" | "origin_not_allowed" | "pending_config_error" | "profile_exists" | "profile_not_found" | "remove_in_progress" | "request_not_found" | "request_timeout" | "request_too_large" | "reveal_error" | "reveal_path_not_found" | "route_not_found" | "route_unsupported" | "secret_not_found" | "set_by_environment" | "settings_section_not_found" | "sign_in_required" | "stream_stall_timeout" | "stt_model_exists" | "stt_model_not_found" | "switch_failed" | "token_count_failed" | "too_many_wrong_keys" | "unauthorized" | "unsupported_content" | "unsupported_media_type" | "unsupported_parameter" | "upstream_client_error" | "upstream_connect" | "upstream_error" | "upstream_protocol" | "upstream_rate_limited" | "upstream_transport" | "upstream_unavailable";
 
 /** The envelope's inner object, in the contract's order. */
 export interface ErrorDetail {
@@ -713,11 +713,13 @@ export interface LoadRequest {
   chat_template?: string | null;
   ctx_checkpoints?: number | null;
   gpu_layers?: Layers | null;
+  gpus?: number[] | null;
   keep_loaded?: boolean;
   memory_mapping?: string | null;
   n_batch?: number | null;
   n_ubatch?: number | null;
   reload?: boolean;
+  tensor_split?: number[] | null;
 }
 
 /** Effective load settings shown in `GET /admin/model-info`. */
@@ -1503,8 +1505,10 @@ export interface UnloadedModel {
 export interface ValidateRequest {
   model: string;
   allow_partial_fit?: boolean;
+  gpus?: number[] | null;
   keep_loaded?: boolean;
   return_chat_template?: boolean;
+  tensor_split?: number[] | null;
 }
 
 /** `POST /admin/validate-model`'s answer. */

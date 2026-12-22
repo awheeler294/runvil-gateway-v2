@@ -50,6 +50,7 @@ fn load_inputs(help: &str) -> Inputs {
         embedding: false,
         rerank: false,
         helper_layers: None,
+        ..Inputs::default()
     }
 }
 

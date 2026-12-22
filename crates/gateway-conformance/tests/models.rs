@@ -371,6 +371,9 @@ mod aliases;
 #[path = "models/applied.rs"]
 mod applied;
 #[cfg(test)]
+#[path = "models/cards.rs"]
+mod cards;
+#[cfg(test)]
 #[path = "models/chat.rs"]
 mod chat;
 #[cfg(test)]

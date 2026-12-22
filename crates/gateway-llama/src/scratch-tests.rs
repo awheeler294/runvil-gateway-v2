@@ -188,6 +188,10 @@ pub(crate) struct TestModel {
     pub(crate) extra_args: Vec<String>,
     #[serde(default)]
     pub(crate) env: ModelEnv,
+    #[serde(default)]
+    pub(crate) gpus: Vec<i64>,
+    #[serde(default)]
+    pub(crate) tensor_split: Option<Vec<f64>>,
 }
 
 fn memory_format(written: Option<&Written>) -> Option<&'static str> {
@@ -242,6 +246,8 @@ impl TestModel {
             template_file,
             extra_args: &self.extra_args,
             env: &self.env.0,
+            gpus: &self.gpus,
+            tensor_split: self.tensor_split.as_deref(),
         }
     }
 }

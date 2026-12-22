@@ -80,7 +80,43 @@ pub(crate) fn is_path_or_link(source: &str) -> bool {
         || source.to_ascii_lowercase().ends_with(".gguf")
 }
 
+/// The cards a start-up load of `model` runs on, fresh (S-12.13); on a
+/// card problem the model is failed with the message and `None`.
+fn startup_cards(
+    loader: &crate::llama::load::Loader,
+    name: &str,
+    model: &crate::settings::LocalModel,
+    program: &Path,
+) -> Option<Vec<gateway_platform::Card>> {
+    if let Some(problem) =
+        crate::llama::cards::tensor_choice_problem(&model.gpus, model.tensor_split.as_deref())
+    {
+        loader.models.not_waiting(name);
+        loader.fail(name, &problem);
+        return None;
+    }
+    if model.gpus.is_empty() && model.tensor_split.is_none() {
+        return Some(Vec::new());
+    }
+    let (backend, detected) = loader.system.cards_afresh_now(program);
+    if let Some(problem) = crate::llama::cards::against_cards(
+        &model.gpus,
+        &detected,
+        backend,
+        crate::llama::loads::cuda_visible().as_deref(),
+    ) {
+        loader.models.not_waiting(name);
+        loader.fail(name, &problem);
+        return None;
+    }
+    Some(detected)
+}
+
 /// Start-up step 8: downloads and loads each profile model in order.
+#[expect(
+    clippy::too_many_lines,
+    reason = "start-up's fixed sequence of checks and steps, in order"
+)]
 pub(crate) fn start_up_models(start: &StartUp, program: &Result<PathBuf, String>) {
     let loader = &start.loader;
     let mut seen: Vec<&str> = Vec::new();
@@ -112,6 +148,9 @@ pub(crate) fn start_up_models(start: &StartUp, program: &Result<PathBuf, String>
             loader.models.not_waiting(name);
             continue;
         }
+        let Some(cards) = startup_cards(loader, name, model, program) else {
+            continue;
+        };
         let link_spec = is_link(&model.source).then(|| {
             (
                 model.source.as_str(),
@@ -179,6 +218,7 @@ pub(crate) fn start_up_models(start: &StartUp, program: &Result<PathBuf, String>
                 quant: None,
                 at_32768: false,
             },
+            &cards,
             earlier,
         );
     }

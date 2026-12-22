@@ -92,6 +92,8 @@ pub(crate) struct Loader {
     pub(crate) record: crate::llama::children::Record,
     /// The processor fallback.
     pub(crate) fallback: crate::llama::fallback::Fallback,
+    /// The computer's system state, for fresh card detection (S-12.9).
+    pub(crate) system: Arc<gateway_platform::System>,
     /// The home folder, which a leading `~` in `chat_template_file`
     /// names.
     pub(crate) home: PathBuf,
@@ -140,6 +142,7 @@ impl Loader {
         model: &LocalModel,
         file: &Path,
         files: ModelFiles<'_>,
+        cards: &[gateway_platform::Card],
         earlier: Option<Task>,
     ) -> Outcome {
         let name = model.name.as_str();
@@ -170,7 +173,7 @@ impl Loader {
         // embedding model starts in embedding mode.
         let facts = crate::library::at_load(model, file, files.quant);
         let fields = Fields::of(model, facts.embedding);
-        let inputs = self.inputs(help, fields.kind, name);
+        let inputs = self.inputs(program, help, fields.kind, name, cards);
         let spec = model.args_spec();
         let plan = inputs.retry_plan(&spec);
         let limits = *self
@@ -338,9 +341,11 @@ impl Loader {
     /// kept with the model to compare later loads with this one.
     fn inputs(
         &self,
+        program: &Path,
         help: std::sync::Arc<help::Help>,
         kind: ModelKind,
         name: &str,
+        cards: &[gateway_platform::Card],
     ) -> options::Inputs {
         options::Inputs {
             slots: help::slots_folder(&help, &self.slots_dir),
@@ -351,6 +356,8 @@ impl Loader {
             embedding: kind == ModelKind::Embedding,
             rerank: kind == ModelKind::Classifier,
             helper_layers: self.models.helper_layers(name),
+            backend: gateway_platform::ggml_backend(program),
+            cards: cards.to_vec(),
         }
     }
 

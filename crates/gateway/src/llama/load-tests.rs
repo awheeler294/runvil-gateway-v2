@@ -67,6 +67,7 @@ fn s2_18_s11_19_a_load_whose_template_file_has_no_device_starts_no_model_server(
             Arc::new(Mutex::new(None)),
             Arc::new(gateway_platform::System::new(Vec::new())),
         ),
+        system: Arc::new(gateway_platform::System::new(Vec::new())),
         home: scratch.join("home"),
         templates_dir: scratch.join("chat-templates"),
         hold: Mutex::default(),
@@ -91,6 +92,7 @@ fn s2_18_s11_19_a_load_whose_template_file_has_no_device_starts_no_model_server(
                 quant: None,
                 at_32768: false,
             },
+            &[],
             None,
         ),
         Outcome::Failed(reason.clone())
@@ -162,6 +164,7 @@ fn s10_23_s1_2_a_failed_load_ends_its_own_progress_text_and_leaves_another_s() {
             Arc::new(Mutex::new(None)),
             Arc::new(gateway_platform::System::new(Vec::new())),
         ),
+        system: Arc::new(gateway_platform::System::new(Vec::new())),
         home: scratch.join("home"),
         templates_dir: scratch.join("chat-templates"),
         hold: Mutex::default(),
@@ -185,6 +188,7 @@ fn s10_23_s1_2_a_failed_load_ends_its_own_progress_text_and_leaves_another_s() {
             quant: None,
             at_32768: false,
         },
+        &[],
         None,
     );
     assert!(matches!(outcome, Outcome::Failed(_)), "{outcome:?}");

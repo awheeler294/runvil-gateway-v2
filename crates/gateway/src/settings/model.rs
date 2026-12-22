@@ -110,6 +110,46 @@ pub(crate) struct LocalModel {
     /// empty when left out.
     #[serde(default)]
     pub(crate) env: ModelEnv,
+    /// `gpus`, the graphics card numbers the model runs on (S-12.11);
+    /// empty for no choice.
+    #[serde(default)]
+    pub(crate) gpus: Vec<i64>,
+    /// `tensor_split`, each card's share of the model (S-12.11); `None` when
+    /// left out.
+    #[serde(default, deserialize_with = "optional_numbers")]
+    pub(crate) tensor_split: Option<Vec<f64>>,
+}
+
+/// One number of `tensor_split`, whole or fractional.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum NumberValue {
+    /// A whole number.
+    Whole(i64),
+    /// A fractional number.
+    Float(f64),
+}
+
+/// `tensor_split`: a list of numbers, whole or fractional.
+fn optional_numbers<'de, D>(deserializer: D) -> Result<Option<Vec<f64>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a card share is a number in f64"
+    )]
+    Ok(
+        Option::<Vec<NumberValue>>::deserialize(deserializer)?.map(|items| {
+            items
+                .into_iter()
+                .map(|item| match item {
+                    NumberValue::Whole(number) => number as f64,
+                    NumberValue::Float(number) => number,
+                })
+                .collect()
+        }),
+    )
 }
 
 /// A model's `env`: its variables in name order, each with its
@@ -286,6 +326,8 @@ impl LocalModel {
             template_file: self.template_file(),
             extra_args: &self.extra_args,
             env: &self.env.0,
+            gpus: &self.gpus,
+            tensor_split: self.tensor_split.as_deref(),
         }
     }
 }

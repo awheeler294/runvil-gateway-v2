@@ -60,7 +60,7 @@ static LOAD_MODEL: Route = Route {
         id: "load_model",
         description: "Loads a local model so it can answer chats, and answers once it is ready. \
             Other models may be unloaded to make room (the least recently used idle one first, as `[local] max_loaded_models` and `co_residency` say; `keep_loaded` and `allow_partial_fit` shape that; 503 model_busy when every one is answering), its files are downloaded first if needed, and its model server is started; this can take minutes. \
-            A model already ready is left as it is unless `reload` is true or this call's settings would start it differently, when it is started again (409 model_busy while it answers chats); load settings in the body (gpu_layers, cache_type_k, cache_type_v, n_batch, n_ubatch, ctx_checkpoints, cache_ram, memory_mapping, chat_template) replace the model's own and are kept for its later loads until a call gives others or fails, every call deciding gpu_layers (left out is \"auto\"), and a call with any refused is answered 400 invalid_load_settings with nothing stopped or loaded. \
+            A model already ready is left as it is unless `reload` is true or this call's settings would start it differently, when it is started again (409 model_busy while it answers chats); load settings in the body (gpu_layers, cache_type_k, cache_type_v, n_batch, n_ubatch, ctx_checkpoints, cache_ram, memory_mapping, chat_template, gpus, tensor_split) replace the model's own and are kept for its later loads until a call gives others or fails, every call deciding gpu_layers (left out is \"auto\"), and a call with any refused is answered 400 invalid_load_settings (or 400 invalid_gpus for a bad card choice) with nothing stopped or loaded. \
             A download it makes uses the Hugging Face token sent in the `X-Runvil-HF-Token` header, never kept; without it, only the Settings page signed in with its cookie uses the Gateway's saved token. \
             To follow the load while it runs, use get_load_progress; to free its memory later, use unload_model.",
         tag: Tag::Loading,
@@ -177,7 +177,7 @@ static VALIDATE_MODEL: Route = Route {
     doc: Operation {
         id: "validate_model",
         description: "Checks that a local model would load, without loading, downloading or unloading anything: its file is read for its details (vision, embedding, native context, layer counts, quantization and, when asked for, its chat template), and the steps a load takes to make room are worked out and not done (`would_unload` names the models that would give way, `busy` is true when a load now would be refused 503 model_busy because every model is answering). \
-            A model not downloaded yet is valid, with the file's details null. `fits` and `estimate` are null in this version, and the load settings in the body are not read. \
+            A model not downloaded yet is valid, with the file's details null. `fits` and `estimate` are null in this version; `gpus` and `tensor_split` in the body are checked for this answer only (S-12.12, S-12.13), and the other load settings are not read. \
             It changes nothing. \
             To load it, use load_model.",
         tag: Tag::Loading,
@@ -491,14 +491,14 @@ fn validate_model(state: Arc<AppState>, request: Request) -> BoxFuture<'static, 
     Box::pin(async move {
         let validated = async {
             let (bytes, cookie) = read(request).await?;
-            let (model, flags, _) = crate::llama::loads::read(
+            let (model, flags, object) = crate::llama::loads::read(
                 &bytes,
                 &["keep_loaded", "allow_partial_fit", "return_chat_template"],
             )?;
             let flag = |at: usize| flags.get(at).copied().unwrap_or_default();
             state
                 .loads
-                .validate_local(&model, state.as_ref(), (flag(0), flag(2)), cookie)
+                .validate_local(&model, state.as_ref(), (flag(0), flag(2)), &object, cookie)
                 .await
         };
         match validated.await {

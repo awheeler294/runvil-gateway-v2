@@ -279,6 +279,37 @@ fn s10_32_a_staged_profile_over_the_limit_is_accepted() {
 }
 
 #[test]
+fn s12_12_a_staged_card_choice_problem_keeps_the_plain_message() {
+    for (name, gpus, problem) in [
+        (
+            "staged-gpus-duplicate",
+            json!([0, 0]),
+            "Invalid gpus [0, 0]: duplicate GPU IDs are not allowed.",
+        ),
+        (
+            "staged-gpus-negative",
+            json!([-1]),
+            "Invalid gpus [-1]: GPU IDs must be non-negative. Rejected IDs: [-1].",
+        ),
+    ] {
+        let home = Home::new(name, BASE);
+        let mut config = base(1);
+        config["local_model"] = json!([{
+            "name": "m",
+            "source": home.scratch.join("m.gguf").to_string_lossy(),
+            "gpus": gpus
+        }]);
+        let message = rejected(home.stage(&config));
+        assert!(
+            message.contains(&format!("local_model \"m\": {problem}")),
+            "{message}"
+        );
+        assert!(!message.contains("Parent-visible"), "{message}");
+        drop(home.scratch);
+    }
+}
+
+#[test]
 fn s2_7_a_failed_write_keeps_the_earlier_staged_edit() {
     let home = Home::new("failed-write", BASE);
     fs::write(home.store.next_file(), "# the earlier staged keys\n").unwrap();

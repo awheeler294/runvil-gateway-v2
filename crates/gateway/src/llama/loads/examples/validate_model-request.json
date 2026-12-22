@@ -1,1 +1,1 @@
-{"model": "Qwen/Qwen3-8B-GGUF:Q4_K_M", "return_chat_template": false}
+{"model": "Qwen/Qwen3-8B-GGUF:Q4_K_M", "return_chat_template": false, "gpus": [0], "tensor_split": [1.0]}

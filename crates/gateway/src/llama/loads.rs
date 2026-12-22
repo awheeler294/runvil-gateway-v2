@@ -161,6 +161,21 @@ fn load_failed(reason: String) -> ApiError {
     )
 }
 
+/// 400 `invalid_gpus` with `message` (S-12.12, S-12.13).
+fn invalid_gpus(message: String) -> ApiError {
+    error(
+        StatusCode::BAD_REQUEST,
+        ErrorType::InvalidRequest,
+        crate::http::error::ErrorCode::InvalidGpus,
+        message,
+    )
+}
+
+/// The Gateway's own `CUDA_VISIBLE_DEVICES`, for S-12.13 rule 1.
+pub(crate) fn cuda_visible() -> Option<String> {
+    std::env::var_os("CUDA_VISIBLE_DEVICES").map(|value| value.to_string_lossy().into_owned())
+}
+
 /// 503 `load_cancelled` for `name`.
 fn load_cancelled(name: &str) -> ApiError {
     error(
@@ -230,6 +245,7 @@ impl Loads {
             jobs: crate::downloads::Jobs::default(),
             record: crate::llama::children::Record::default(),
             fallback: crate::llama::fallback::Fallback::default(),
+            system: Arc::new(gateway_platform::System::new(Vec::new())),
             home: PathBuf::new(),
             templates_dir: PathBuf::new(),
             hold: std::sync::Mutex::default(),
@@ -316,6 +332,35 @@ impl Loads {
             .await
     }
 
+    /// Detects the cards `model` chooses afresh for a load of `name` by
+    /// `program`, checking them against the build (S-12.13); `mark_failed`
+    /// marks the model `failed` (a load by a request or the start-up
+    /// profile).
+    async fn cards_for_load(
+        &self,
+        name: &str,
+        model: &crate::settings::LocalModel,
+        program: &Path,
+        mark_failed: bool,
+    ) -> Result<Vec<gateway_platform::Card>, ApiError> {
+        if model.gpus.is_empty() && model.tensor_split.is_none() {
+            return Ok(Vec::new());
+        }
+        let (backend, detected) = self.loader.system.cards_afresh(program).await;
+        if let Some(problem) = crate::llama::cards::against_cards(
+            &model.gpus,
+            &detected,
+            backend,
+            cuda_visible().as_deref(),
+        ) {
+            if mark_failed {
+                self.loader.fail(name, &problem);
+            }
+            return Err(invalid_gpus(problem));
+        }
+        Ok(detected)
+    }
+
     /// [`Self::load_noting`] for the load route call numbered `call`, if
     /// any, with `keep_loaded` (S-10.12; a request that loads counts as
     /// keeping the others, S-10.2): the calls that began after it do not count, and a
@@ -335,6 +380,16 @@ impl Loads {
         // Before anything is stopped, unloaded or started, and before the
         // model's state changes.
         allowed(&model).await?;
+        if let Some(problem) =
+            crate::llama::cards::tensor_choice_problem(&model.gpus, model.tensor_split.as_deref())
+        {
+            // A request or start-up load leaves the model failed with the
+            // message; a route call changes nothing (S-12.13, S-10.28).
+            if call.is_none() {
+                self.loader.fail(&name, &problem);
+            }
+            return Err(invalid_gpus(problem));
+        }
         self.refused()?; // S-13.27
         crate::llama::load::notice_if_exited(models, &name); // S-1.17
         let program = match self.program().await {
@@ -346,6 +401,9 @@ impl Loads {
                 return Err(load_failed(reason));
             }
         };
+        let cards = self
+            .cards_for_load(&name, &model, &program, call.is_none())
+            .await?;
         let mut changes = models.changes();
         let mut evicted = Vec::new();
         loop {
@@ -371,8 +429,9 @@ impl Loads {
                 {
                     return Ok(loaded(models, name, evicted));
                 }
-                // Started again, keeping a processor fallback.
-                Some(State::Ready) => match models.unload_keeping_fallback(&name) {
+                // Started again, keeping a processor fallback unless the
+                // cards change (S-13.39).
+                Some(State::Ready) => match models.unload_for_reload(&name, &model) {
                     Unload::Busy(count) => return Err(busy(&name, count)),
                     Unload::Stop(server) => stop(server).await,
                     Unload::Nothing | Unload::Cancel(_) => {}
@@ -421,7 +480,7 @@ impl Loads {
                 models.downloading(&name);
             }
             drop(room);
-            return match self.run(target, program, whose).await {
+            return match self.run(target, program, whose, cards).await {
                 Outcome::Ready => Ok(loaded(models, name, evicted)),
                 Outcome::Failed(reason) => Err(load_failed(reason)),
                 Outcome::Cancelled => Err(load_cancelled(&name)),
@@ -547,6 +606,15 @@ pub(in crate::llama) struct LoadRequest {
     /// the model's own; blank means not set.
     #[serde(default)]
     pub(in crate::llama) chat_template: Option<String>,
+    /// Graphics card numbers to run on (S-12.11); empty or left out lets
+    /// the model server decide, and empty clears a remembered choice when
+    /// `tensor_split` is left out too.
+    #[serde(default)]
+    pub(in crate::llama) gpus: Option<Vec<i64>>,
+    /// Each chosen card's share of the model (S-12.11), in `gpus` order or
+    /// over every card when `gpus` is empty.
+    #[serde(default)]
+    pub(in crate::llama) tensor_split: Option<Vec<f64>>,
 }
 
 /// `gpu_layers` on the load route, for the OpenAPI document only.
@@ -625,7 +693,7 @@ pub(crate) fn read(bytes: &[u8], flags: &[&str]) -> Result<Body, ApiError> {
 }
 
 /// The load settings a load route call gives, as read.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Call {
     /// The layers it decides.
     pub(crate) layers: GpuLayers,
@@ -633,6 +701,8 @@ pub(crate) struct Call {
     pub(crate) given: Option<Given>,
     /// S-11.2's problems, in S-11.1's order.
     pub(crate) problems: Vec<String>,
+    /// S-12.12's shape and `tensor_split` problems with the card fields.
+    pub(crate) card_problems: Vec<String>,
 }
 
 impl Call {
@@ -659,7 +729,11 @@ impl Call {
             }
         }
         if problems.is_empty() {
-            Ok((self.layers, self.given))
+            if self.card_problems.is_empty() {
+                Ok((self.layers, self.given))
+            } else {
+                Err(invalid_gpus(self.card_problems.join("; ")))
+            }
         } else {
             Err(ApiError::new(
                 StatusCode::BAD_REQUEST,
@@ -676,6 +750,35 @@ const LAYERS: &str = "`gpu_layers` must be \"auto\" or a whole number from -1 to
 
 /// `memory_mapping`'s values.
 const MAPPINGS: [&str; 6] = ["auto", "none", "mmap", "mlock", "mmap-mlock", "direct-io"];
+
+/// The card fields a load body gives, and S-12.12's shape and
+/// `tensor_split` problems with them; duplicate and negative `gpus` numbers
+/// are checked against the cards later (S-12.13).
+fn route_choice(object: &Map<String, Value>) -> (Option<Vec<i64>>, Option<Vec<f64>>, Vec<String>) {
+    let route = crate::llama::cards::route_cards(object);
+    let mut problems = Vec::new();
+    if let Some(problem) = route.gpus_shape_problem {
+        problems.push(problem);
+    }
+    if let Some(problem) = route.tensor_shape_problem {
+        problems.push(problem);
+    }
+    let gpus = route.gpus.clone();
+    let mut tensor_split = None;
+    if let Some(shares) = &route.tensor_split {
+        if let Some(problem) = crate::llama::cards::tensor_split_problem(shares) {
+            problems.push(problem);
+        } else {
+            tensor_split = Some(shares.clone());
+        }
+    }
+    if let (Some(gpus), Some(shares)) = (&gpus, &tensor_split)
+        && let Some(problem) = crate::llama::cards::tensor_count_problem(gpus, shares.len())
+    {
+        problems.push(problem);
+    }
+    (gpus, tensor_split, problems)
+}
 
 /// The load settings `object`, a load body, gives. A setting that is
 /// `null` is not given, nor is a blank `chat_template`.
@@ -746,6 +849,7 @@ pub(crate) fn settings(object: &Map<String, Value>) -> Call {
             None
         }
     };
+    let (gpus, tensor_split, card_problems) = route_choice(object);
     let given = Given {
         cache_type_k: cache_type_k.map(Written::Text),
         cache_type_v: cache_type_v.map(Written::Text),
@@ -755,11 +859,14 @@ pub(crate) fn settings(object: &Map<String, Value>) -> Call {
         cache_ram,
         memory_mapping: memory_mapping.map(Written::Text),
         chat_template: chat_template.map(Written::Text),
+        gpus,
+        tensor_split,
     };
     Call {
         layers,
         given: (given != Given::default()).then_some(given),
         problems,
+        card_problems,
     }
 }
 
@@ -849,9 +956,17 @@ impl Loads {
         (reload, whose): (bool, Whose),
         (call, keep_loaded): (Call, bool),
     ) -> Result<Loaded, ApiError> {
-        let name = self.find(Some(given)).await?.name;
+        let target = self.find(Some(given)).await?;
+        let name = target.name;
         let (layers, kept) = call.checked().await?;
         let models = &self.loader.models;
+        let effective = models.in_effect_with(&name, target.model, layers, kept.as_ref());
+        if let Some(problem) = crate::llama::cards::tensor_choice_problem(
+            &effective.gpus,
+            effective.tensor_split.as_deref(),
+        ) {
+            return Err(invalid_gpus(problem));
+        }
         let ticket = models.called(&name, layers, kept);
         let loads = Arc::clone(self);
         let owned = given.to_owned();
@@ -1005,6 +1120,7 @@ impl Loads {
         target: Target,
         program: PathBuf,
         whose: Whose,
+        cards: Vec<gateway_platform::Card>,
     ) -> Outcome {
         let (done, ended) = oneshot::channel();
         let loads = Arc::clone(self);
@@ -1012,7 +1128,7 @@ impl Loads {
         let started = std::thread::Builder::new()
             .name("load".to_owned())
             .spawn(move || {
-                let outcome = loads.blocking_load(&target, &program, &whose);
+                let outcome = loads.blocking_load(&target, &program, &whose, &cards);
                 let _ = done.send(outcome);
             });
         if let Err(error) = started {
@@ -1026,7 +1142,13 @@ impl Loads {
     }
 
     /// [`Loads::run`]'s work, on its thread.
-    fn blocking_load(&self, target: &Target, program: &Path, whose: &Whose) -> Outcome {
+    fn blocking_load(
+        &self,
+        target: &Target,
+        program: &Path,
+        whose: &Whose,
+        cards: &[gateway_platform::Card],
+    ) -> Outcome {
         // A version the download manager writes.
         if let Source::Hub(source) = &target.source
             && let Some(reason) = self.loader.jobs.refuses_load(&self.hub.models_dir, source)
@@ -1052,6 +1174,7 @@ impl Loads {
                 quant: target.quant.as_deref(),
                 at_32768,
             },
+            cards,
             earlier,
         )
     }
@@ -1518,6 +1641,13 @@ pub(in crate::llama) struct ValidateRequest {
     /// Give the model's built-in chat template in the answer.
     #[serde(default)]
     pub(in crate::llama) return_chat_template: bool,
+    /// Graphics card numbers to check against for this answer only
+    /// (S-12.11, S-12.13).
+    #[serde(default)]
+    pub(in crate::llama) gpus: Option<Vec<i64>>,
+    /// Each chosen card's share for this answer only (S-12.11, S-12.12).
+    #[serde(default)]
+    pub(in crate::llama) tensor_split: Option<Vec<f64>>,
 }
 
 /// `POST /admin/validate-model`'s answer.
@@ -1566,6 +1696,63 @@ pub(crate) struct Validated {
 }
 
 impl Loads {
+    /// S-12.12's shape and `tensor_split` checks and S-12.13's checks on a
+    /// validate body's card fields over `effective`, for that answer only.
+    async fn check_validate_cards(
+        &self,
+        effective: &crate::settings::LocalModel,
+        object: &Map<String, Value>,
+    ) -> Result<(), ApiError> {
+        let route = crate::llama::cards::route_cards(object);
+        let mut problems = Vec::new();
+        if let Some(problem) = route.gpus_shape_problem.clone() {
+            problems.push(problem);
+        }
+        if let Some(problem) = route.tensor_shape_problem.clone() {
+            problems.push(problem);
+        }
+        let (gpus, split) = crate::llama::cards::merged_choice(
+            &effective.gpus,
+            effective.tensor_split.as_deref(),
+            &route,
+        );
+        if let Some(problem) = split
+            .as_ref()
+            .and_then(|shares| crate::llama::cards::tensor_split_problem(shares))
+        {
+            problems.push(problem);
+        }
+        if problems.is_empty()
+            && let (Some(numbers), Some(shares)) = (&gpus, &split)
+            && let Some(problem) = crate::llama::cards::tensor_count_problem(numbers, shares.len())
+        {
+            problems.push(problem);
+        }
+        if !problems.is_empty() {
+            return Err(invalid_gpus(problems.join("; ")));
+        }
+        let gpus = gpus.unwrap_or_default();
+        if !gpus.is_empty() || split.is_some() {
+            let program = self.program().await.ok();
+            let (backend, detected) = match program {
+                Some(path) => self.loader.system.cards_afresh(&path).await,
+                None => (
+                    gateway_platform::ggml_backend(std::path::Path::new("")),
+                    Vec::new(),
+                ),
+            };
+            if let Some(problem) = crate::llama::cards::against_cards(
+                &gpus,
+                &detected,
+                backend,
+                cuda_visible().as_deref(),
+            ) {
+                return Err(invalid_gpus(problem));
+            }
+        }
+        Ok(())
+    }
+
     /// The answer for the local model `given` names;
     /// `keep_loaded` and `template` as the body gives them. `paths`: the
     /// caller may see paths (the sign-in cookie).
@@ -1573,6 +1760,7 @@ impl Loads {
         &self,
         given: &str,
         (keep_loaded, template): (bool, bool),
+        object: &Map<String, Value>,
         paths: bool,
     ) -> Result<Validated, ApiError> {
         let target = self.find(Some(given)).await?;
@@ -1605,6 +1793,11 @@ impl Loads {
                 if paths { reason } else { hide_paths(&reason) },
             ));
         }
+        let effective = self
+            .loader
+            .models
+            .in_effect(&target.name, target.model.clone());
+        self.check_validate_cards(&effective, object).await?;
         let loaded = self
             .loader
             .models
@@ -1651,6 +1844,7 @@ impl Loads {
         model: &str,
         providers: &impl ProviderLookup,
         flags: (bool, bool),
+        object: &Map<String, Value>,
         paths: bool,
     ) -> Result<Validated, ApiError> {
         let alias = self.library.alias_model(model);
@@ -1663,7 +1857,7 @@ impl Loads {
                 format!("`{model}` is an online model; there is nothing to load"),
             ));
         }
-        self.validate(model, flags, paths).await
+        self.validate(model, flags, object, paths).await
     }
 }
 

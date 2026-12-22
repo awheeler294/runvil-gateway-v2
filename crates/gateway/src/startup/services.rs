@@ -186,7 +186,7 @@ pub(super) fn services(
         places,
         (settings, secrets),
         progress,
-        (&models, &jobs, fallback),
+        (&models, &jobs, fallback, Arc::clone(&system)),
     );
     let token = gateway_hf::OwnToken::new(hf_token(settings, secrets));
     let downloads = Arc::new(crate::downloads::Downloads::new(
@@ -228,10 +228,11 @@ fn loader(
     places: &Places,
     (settings, secrets): (&settings::Settings, &Secrets),
     progress: &Progress,
-    (models, jobs, fallback): (
+    (models, jobs, fallback, system): (
         &llama::models::Models,
         &crate::downloads::Jobs,
         llama::fallback::Fallback,
+        Arc<System>,
     ),
 ) -> Arc<llama::load::Loader> {
     Arc::new(llama::load::Loader {
@@ -249,6 +250,7 @@ fn loader(
         jobs: jobs.clone(),
         record: llama::children::Record::in_folder(&places.run_dir),
         fallback,
+        system,
         home: places.home.clone(),
         templates_dir: places.runtime_dir.join("chat-templates"),
         hold: std::sync::Mutex::new(settings.hold),

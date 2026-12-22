@@ -497,3 +497,76 @@ fn same(mut found: Vec<String>, expected: &[&str]) {
     expected.sort();
     assert_eq!(found, expected);
 }
+
+#[test]
+fn s12_12_card_choice_config_problems() {
+    for (written, want) in [
+        (
+            "gpus = 0\n",
+            "local_model \"m\": `gpus` must be a list of whole numbers",
+        ),
+        (
+            "gpus = [0.5]\n",
+            "local_model \"m\": `gpus` must be a list of whole numbers",
+        ),
+        (
+            "gpus = [\"0\"]\n",
+            "local_model \"m\": `gpus` must be a list of whole numbers",
+        ),
+        (
+            "tensor_split = 3\n",
+            "local_model \"m\": `tensor_split` must be a list of numbers",
+        ),
+        (
+            "tensor_split = [3, \"1\"]\n",
+            "local_model \"m\": `tensor_split` must be a list of numbers",
+        ),
+        (
+            "gpus = [0, 0]\n",
+            "local_model \"m\": Invalid gpus [0, 0]: duplicate GPU IDs are not allowed.",
+        ),
+        (
+            "gpus = [-1]\n",
+            "local_model \"m\": Invalid gpus [-1]: GPU IDs must be non-negative. Rejected IDs: [-1].",
+        ),
+        (
+            "tensor_split = [nan, 1]\n",
+            "local_model \"m\": tensor_split entries must be finite and non-negative",
+        ),
+        (
+            "tensor_split = [-0.5, 1]\n",
+            "local_model \"m\": tensor_split entries must be finite and non-negative",
+        ),
+        (
+            "tensor_split = [0, 0]\n",
+            "local_model \"m\": tensor_split must have a positive total",
+        ),
+        (
+            "gpus = [0, 1]\ntensor_split = [3]\n",
+            "local_model \"m\": tensor_split must have one entry per GPU in gpus (2)",
+        ),
+    ] {
+        let found = problems(&format!(
+            "[[local_model]]\nname = \"m\"\nsource = \"o/r:Q\"\n{written}"
+        ));
+        same(found, &[want]);
+    }
+}
+
+#[test]
+fn s12_11_card_choice_config_is_read() {
+    let settings = valid(
+        "[[local_model]]\nname = \"m\"\nsource = \"o/r:Q\"\ngpus = [2, 0]\ntensor_split = [3, 1.5]\n\
+         [[local_model]]\nname = \"n\"\nsource = \"o/r:Q\"\ngpus = []\ntensor_split = [3, 1]\n\
+         [[local_model]]\nname = \"o\"\nsource = \"o/r:Q\"\n",
+    );
+    let model = &settings.local_models[0];
+    assert_eq!(model.gpus, vec![2, 0]);
+    assert_eq!(model.tensor_split, Some(vec![3.0, 1.5]));
+    let model = &settings.local_models[1];
+    assert_eq!(model.gpus, Vec::<i64>::new());
+    assert_eq!(model.tensor_split, Some(vec![3.0, 1.0]));
+    let model = &settings.local_models[2];
+    assert_eq!(model.gpus, Vec::<i64>::new());
+    assert_eq!(model.tensor_split, None);
+}

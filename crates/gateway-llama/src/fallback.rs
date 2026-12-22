@@ -692,8 +692,8 @@ impl<'a> Placement<'a> {
     ) -> Self {
         Self {
             gpu_layers,
-            gpus: 0,
-            tensor_split: false,
+            gpus: options.gpus,
+            tensor_split: options.tensor_split,
             n_cpu_moe: None,
             extra_args: &options.extra_args,
             model_env: &options.env,

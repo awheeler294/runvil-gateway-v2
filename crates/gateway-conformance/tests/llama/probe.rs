@@ -680,3 +680,51 @@ fn s13_36_s13_37_a_suspect_reading_ended_by_the_total_limit_is_not_replayed() {
     assert!(!log.contains(WARNING), "{log}");
     finish(home, gateway);
 }
+
+#[test]
+fn s12_17_s13_39_a_change_of_cards_forgets_a_kept_processor_fallback() {
+    let probe = ProbeControl::devices(&[ProbeDevice {
+        index: 0,
+        integrated: None,
+        free: 1,
+        total: 2,
+        name: "Some card".to_owned(),
+        description: None,
+    }]);
+    let control = LlamaControl {
+        starts: vec![
+            Start {
+                abort_at_start: Some("fake crash".to_owned()),
+                ..Start::default()
+            },
+            Start::default(),
+            Start::default(),
+        ],
+        ..LlamaControl::default()
+    };
+    let (home, control_path) = home_with("probe_cards_forget_fallback", &probe, &control, "");
+    let (gateway, found) = launch(&home, &control_path);
+    let body = loaded(&load(&found, false));
+    assert_eq!(body["cpu_fallback"], "vulkan_startup_crash", "{body}");
+    assert_eq!(starts(&home).len(), 2);
+    // Naming a card changes the choice from none to one card: the kept
+    // processor fallback is forgotten and the next start tries the card.
+    let body = loaded(&load_body(
+        &found,
+        &serde_json::json!({"model": "tiny", "gpus": [0]}),
+    ));
+    assert_eq!(body["cpu_fallback"], Value::Null, "{body}");
+    let runs = starts(&home);
+    assert_eq!(runs.len(), 3, "{runs:?}");
+    assert!(!on_processor(&runs[2]), "{runs:?}");
+    assert!(
+        runs[2]
+            .args
+            .argv
+            .windows(2)
+            .any(|words| words == ["--device", "Vulkan0"]),
+        "{:?}",
+        runs[2].args.argv
+    );
+    finish(home, gateway);
+}

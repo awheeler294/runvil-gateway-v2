@@ -864,13 +864,19 @@ impl Launched {
     }
 
     /// Whether a load of `now` would start the model server otherwise:
-    /// another file, command line or environment.
+    /// another file, command line, environment or card choice.
     fn differs(&self, now: &LocalModel) -> bool {
-        now.source != self.model.source
+        self.cards_differ(now)
+            || now.source != self.model.source
             || !self
                 .inputs
                 .options_with(&now.args_spec(), &self.steps)
                 .same_start(&self.options)
+    }
+
+    /// Whether `now` chooses other cards than this start did (S-12.17).
+    fn cards_differ(&self, now: &LocalModel) -> bool {
+        now.gpus != self.model.gpus || now.tensor_split != self.model.tensor_split
     }
 }
 
@@ -1107,7 +1113,7 @@ use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering;
 /// The load settings a call gave, other than `gpu_layers` (S-11.1's keys
 /// marked "yes" that section 11 covers); `None` where the call set none.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Given {
     /// `cache_type_k`.
     pub(crate) cache_type_k: Option<Written>,
@@ -1125,10 +1131,40 @@ pub(crate) struct Given {
     pub(crate) memory_mapping: Option<Written>,
     /// `chat_template`, never blank.
     pub(crate) chat_template: Option<Written>,
+    /// `gpus`; `Some([])` clears the choice (S-10.6, S-12.11).
+    pub(crate) gpus: Option<Vec<i64>>,
+    /// `tensor_split`.
+    pub(crate) tensor_split: Option<Vec<f64>>,
+}
+
+impl Given {
+    /// Applies these settings over the entry's values, where the call set
+    /// one (S-10.6).
+    pub(crate) fn apply(&self, model: &mut LocalModel) {
+        over(&mut model.cache_type_k, self.cache_type_k.as_ref());
+        over(&mut model.cache_type_v, self.cache_type_v.as_ref());
+        over(&mut model.n_batch, self.n_batch.as_ref());
+        over(&mut model.n_ubatch, self.n_ubatch.as_ref());
+        over(&mut model.ctx_checkpoints, self.ctx_checkpoints.as_ref());
+        over(&mut model.cache_ram, self.cache_ram.as_ref());
+        over(&mut model.memory_mapping, self.memory_mapping.as_ref());
+        over(&mut model.chat_template, self.chat_template.as_ref());
+        if let Some(gpus) = &self.gpus {
+            model.gpus.clone_from(gpus);
+            // A call giving `gpus: []` and no `tensor_split` clears the
+            // choice (S-12.11).
+            if gpus.is_empty() && self.tensor_split.is_none() {
+                model.tensor_split = None;
+            }
+        }
+        if let Some(tensor_split) = &self.tensor_split {
+            model.tensor_split = Some(tensor_split.clone());
+        }
+    }
 }
 
 /// What a model keeps from the load route calls that succeeded.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Remembered {
     /// The last call's GPU layers; `None` before any call.
     layers: Option<GpuLayers>,
@@ -1152,17 +1188,9 @@ impl Remembered {
         if let Some(layers) = self.layers {
             model.gpu_layers = layers;
         }
-        let Some(given) = &self.given else {
-            return model;
-        };
-        over(&mut model.cache_type_k, given.cache_type_k.as_ref());
-        over(&mut model.cache_type_v, given.cache_type_v.as_ref());
-        over(&mut model.n_batch, given.n_batch.as_ref());
-        over(&mut model.n_ubatch, given.n_ubatch.as_ref());
-        over(&mut model.ctx_checkpoints, given.ctx_checkpoints.as_ref());
-        over(&mut model.cache_ram, given.cache_ram.as_ref());
-        over(&mut model.memory_mapping, given.memory_mapping.as_ref());
-        over(&mut model.chat_template, given.chat_template.as_ref());
+        if let Some(given) = &self.given {
+            given.apply(&mut model);
+        }
         model
     }
 }
@@ -1178,7 +1206,7 @@ fn over<T: Clone>(entry: &mut Option<T>, call: Option<&T>) {
 /// ended, and the calls still under way, in the order they began. A call
 /// counts from the moment it begins (its load uses its settings), and is
 /// dropped if it fails, so a failed call never undoes a later one's.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Kept {
     /// The settings of every call that ended, in order.
     settled: Remembered,
@@ -1187,7 +1215,7 @@ pub(crate) struct Kept {
 }
 
 /// A call under way.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 struct Pending {
     /// Its number, in the order calls began.
     number: u64,
@@ -1294,6 +1322,29 @@ impl Models {
             Some(kept) => kept.on(model),
             None => model,
         }
+    }
+
+    /// `name`'s entry `model` with the calls already kept and the call
+    /// deciding `layers` and giving `given`, before that call is begun: a
+    /// call giving any setting replaces the last call's, so it starts from
+    /// the entry, while one giving only `layers` keeps the earlier
+    /// settings (S-10.6).
+    pub(crate) fn in_effect_with(
+        &self,
+        name: &str,
+        model: LocalModel,
+        layers: GpuLayers,
+        given: Option<&Given>,
+    ) -> LocalModel {
+        let mut model = match given {
+            Some(_) => model,
+            None => self.in_effect(name, model),
+        };
+        model.gpu_layers = layers;
+        if let Some(given) = given {
+            given.apply(&mut model);
+        }
+        model
     }
 
     /// A call deciding `layers` and giving `given` for `name` begins: its
@@ -1946,10 +1997,16 @@ impl Models {
         Some(unloaded)
     }
 
-    /// [`Self::unload`] for a reload by the load route, which
-    /// keeps a processor fallback.
-    pub(crate) fn unload_keeping_fallback(&self, name: &str) -> Unload {
-        self.change(name, |entry| unload_entry(entry, false, true))
+    /// [`Self::unload`] for a reload by the load route: keeps a processor
+    /// fallback unless `now` changes the cards (S-13.39).
+    pub(crate) fn unload_for_reload(&self, name: &str, now: &LocalModel) -> Unload {
+        self.change(name, |entry| {
+            let keep = entry
+                .launched
+                .as_ref()
+                .is_none_or(|launched| !launched.cards_differ(now));
+            unload_entry(entry, false, keep)
+        })
     }
 
     /// The load report's `fit_retries` of `name`: the out-of-memory retry

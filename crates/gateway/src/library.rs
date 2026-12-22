@@ -132,6 +132,8 @@ fn to_configured(model: &LocalModel) -> ConfiguredModel {
         cache_type_k: model.key_format().map(str::to_owned),
         cache_type_v: model.value_format().map(str::to_owned),
         extra_args: model.extra_args.clone(),
+        gpus: model.gpus.clone(),
+        tensor_split: model.tensor_split.clone(),
     }
 }
 
@@ -150,6 +152,8 @@ fn from_configured(configured: &ConfiguredModel) -> LocalModel {
         cache_type_k: configured.cache_type_k.clone().map(Written::Text),
         cache_type_v: configured.cache_type_v.clone().map(Written::Text),
         extra_args: configured.extra_args.clone(),
+        gpus: configured.gpus.clone(),
+        tensor_split: configured.tensor_split.clone(),
         ..LocalModel::default()
     }
 }

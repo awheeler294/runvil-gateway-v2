@@ -273,20 +273,51 @@ pub(super) fn reasoning_budget_message(value: &Value) -> Option<String> {
     }
 }
 
-/// `gpus`: a list of whole numbers.
+/// `gpus`: a list of whole numbers, with S-12.12's duplicate and negative
+/// checks.
 pub(super) fn gpus(value: &Value) -> Option<String> {
-    let ok = value
-        .as_array()
-        .is_some_and(|items| items.iter().all(Value::is_integer));
-    (!ok).then(|| "{at}: `gpus` must be a list of whole numbers".to_owned())
+    let Some(items) = value.as_array() else {
+        return Some(format!("{{at}}: {}", crate::llama::cards::GPUS_SHAPE));
+    };
+    let Some(numbers) = items
+        .iter()
+        .map(Value::as_integer)
+        .collect::<Option<Vec<i64>>>()
+    else {
+        return Some(format!("{{at}}: {}", crate::llama::cards::GPUS_SHAPE));
+    };
+    crate::llama::cards::gpus_problem(&numbers).map(|problem| format!("{{at}}: {problem}"))
 }
 
-/// `tensor_split`: a list of numbers.
+/// `tensor_split`: a list of numbers, with S-12.12's finite, non-negative
+/// and positive-total checks.
 pub(super) fn tensor_split(value: &Value) -> Option<String> {
-    let ok = value
-        .as_array()
-        .is_some_and(|items| items.iter().all(|item| number(item).is_some()));
-    (!ok).then(|| "{at}: `tensor_split` must be a list of numbers".to_owned())
+    let Some(items) = value.as_array() else {
+        return Some(format!(
+            "{{at}}: {}",
+            crate::llama::cards::TENSOR_SPLIT_SHAPE
+        ));
+    };
+    let Some(shares) = items.iter().map(toml_number).collect::<Option<Vec<f64>>>() else {
+        return Some(format!(
+            "{{at}}: {}",
+            crate::llama::cards::TENSOR_SPLIT_SHAPE
+        ));
+    };
+    crate::llama::cards::tensor_split_problem(&shares).map(|problem| format!("{{at}}: {problem}"))
+}
+
+/// A `tensor_split` entry as a number, whole or fractional, finite or not.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a card share is a number in f64"
+)]
+fn toml_number(value: &Value) -> Option<f64> {
+    match value {
+        Value::Integer(number) => Some(*number as f64),
+        Value::Float(number) => Some(*number),
+        _ => None,
+    }
 }
 
 /// `adapters`: at most 8 `{ path, scale }` tables, each path once.
