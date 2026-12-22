@@ -482,18 +482,12 @@ fn split(value: Option<&str>) -> Result<(), String> {
             .collect()
     });
     let Some(shares) = shares else {
-        return Err("`tensor_split` must be a list of numbers".to_owned());
+        return Err(crate::cards::TENSOR_SPLIT_SHAPE.to_owned());
     };
-    if shares
-        .iter()
-        .any(|share| !share.is_finite() || *share < 0.0)
-    {
-        return Err("tensor_split entries must be finite and non-negative".to_owned());
+    match crate::cards::tensor_split_problem(&shares) {
+        Some(problem) => Err(problem),
+        None => Ok(()),
     }
-    if shares.iter().sum::<f64>() <= 0.0 {
-        return Err("tensor_split must have a positive total".to_owned());
-    }
-    Ok(())
 }
 
 #[cfg(test)]

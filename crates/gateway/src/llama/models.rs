@@ -1149,17 +1149,14 @@ impl Given {
         over(&mut model.cache_ram, self.cache_ram.as_ref());
         over(&mut model.memory_mapping, self.memory_mapping.as_ref());
         over(&mut model.chat_template, self.chat_template.as_ref());
-        if let Some(gpus) = &self.gpus {
-            model.gpus.clone_from(gpus);
-            // A call giving `gpus: []` and no `tensor_split` clears the
-            // choice (S-12.11).
-            if gpus.is_empty() && self.tensor_split.is_none() {
-                model.tensor_split = None;
-            }
-        }
-        if let Some(tensor_split) = &self.tensor_split {
-            model.tensor_split = Some(tensor_split.clone());
-        }
+        let (gpus, tensor_split) = crate::llama::cards::choice_over(
+            &model.gpus,
+            model.tensor_split.as_deref(),
+            self.gpus.as_deref(),
+            self.tensor_split.as_deref(),
+        );
+        model.gpus = gpus;
+        model.tensor_split = tensor_split;
     }
 }
 

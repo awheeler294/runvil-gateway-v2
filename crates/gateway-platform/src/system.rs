@@ -212,7 +212,7 @@ impl System {
         (found.backend, found.cards)
     }
 
-    /// [`Self::cards_afresh`] on a blocking thread, for start-up's
+    /// [`Self::cards_afresh`] on the caller's thread, for start-up's
     /// synchronous load steps (S-12.13).
     pub fn cards_afresh_now(&self, program: &Path) -> (&'static str, Vec<Card>) {
         let found = detect(program);

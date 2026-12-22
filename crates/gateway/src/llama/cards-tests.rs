@@ -1,93 +1,16 @@
-//! Card choice checks: S-12.12 without the cards and S-12.13 against the
-//! cards, message by message.
+//! Card choices on the Gateway side: reading a body's fields, merging them
+//! over a model's choice, and the shared choice operation behind validate and
+//! remembered calls.
 
 use super::RouteCards;
-use super::against_cards;
-use super::gpus_problem;
+use super::choice_over;
+use super::chooses_cards;
 use super::merged_choice;
 use super::route_cards;
-use super::tensor_choice_problem;
-use super::tensor_count_problem;
-use super::tensor_split_problem;
-use gateway_platform::Card;
+use super::shape_problems;
+use crate::llama::models::Given;
+use crate::settings::LocalModel;
 use serde_json::json;
-
-fn card(index: u32) -> Card {
-    Card {
-        index,
-        device: format!("Vulkan{index}"),
-        vendor: "other",
-        backend: "vulkan",
-        name: format!("Card {index}"),
-        total_bytes: 8 << 30,
-        free_bytes: 7 << 30,
-        integrated: None,
-    }
-}
-
-#[test]
-fn s12_12_gpus_and_tensor_split_messages_without_the_cards() {
-    assert_eq!(
-        gpus_problem(&[0, 0]),
-        Some("Invalid gpus [0, 0]: duplicate GPU IDs are not allowed.".to_owned())
-    );
-    // Duplicates are checked first, even when a number is negative too.
-    assert_eq!(
-        gpus_problem(&[-1, -1]),
-        Some("Invalid gpus [-1, -1]: duplicate GPU IDs are not allowed.".to_owned())
-    );
-    assert_eq!(
-        gpus_problem(&[-1, 2, -3]),
-        Some(
-            "Invalid gpus [-1, 2, -3]: GPU IDs must be non-negative. Rejected IDs: [-1, -3]."
-                .to_owned()
-        )
-    );
-    assert_eq!(gpus_problem(&[2, 0]), None);
-    assert_eq!(gpus_problem(&[]), None);
-
-    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -0.5] {
-        assert_eq!(
-            tensor_split_problem(&[bad, 1.0]),
-            Some("tensor_split entries must be finite and non-negative".to_owned()),
-            "{bad}"
-        );
-    }
-    for zero in [&[][..], &[0.0][..], &[0.0, -0.0][..]] {
-        assert_eq!(
-            tensor_split_problem(zero),
-            Some("tensor_split must have a positive total".to_owned()),
-            "{zero:?}"
-        );
-    }
-    assert_eq!(tensor_split_problem(&[0.0, 3.0]), None);
-
-    assert_eq!(
-        tensor_count_problem(&[0, 1], 1),
-        Some("tensor_split must have one entry per GPU in gpus (2)".to_owned())
-    );
-    assert_eq!(tensor_count_problem(&[0, 1], 2), None);
-    assert_eq!(tensor_count_problem(&[], 3), None);
-
-    // Order: tensor split entries, then total, then count.
-    assert_eq!(
-        tensor_choice_problem(&[0, 1], Some(&[-1.0])),
-        Some("tensor_split entries must be finite and non-negative".to_owned())
-    );
-    assert_eq!(
-        tensor_choice_problem(&[0, 1], Some(&[0.0])),
-        Some("tensor_split must have a positive total".to_owned())
-    );
-    assert_eq!(
-        tensor_choice_problem(&[0, 1], Some(&[3.0])),
-        Some("tensor_split must have one entry per GPU in gpus (2)".to_owned())
-    );
-    assert_eq!(tensor_choice_problem(&[0], Some(&[3.0])), None);
-    assert_eq!(
-        tensor_choice_problem(&[0, 0], Some(&[0.0])),
-        Some("tensor_split must have a positive total".to_owned())
-    );
-}
 
 #[test]
 fn s12_12_route_fields_are_read_as_written() {
@@ -129,107 +52,23 @@ fn s12_12_route_fields_are_read_as_written() {
         );
         assert_eq!(route.tensor_split, None);
     }
+    // Both shape problems are reported in field order, `gpus` then
+    // `tensor_split`.
+    let both = route_cards(
+        json!({"gpus": "0", "tensor_split": "3"})
+            .as_object()
+            .unwrap(),
+    );
+    assert_eq!(
+        shape_problems(&both),
+        [
+            "`gpus` must be a list of whole numbers",
+            "`tensor_split` must be a list of numbers",
+        ]
+    );
     // Empty gpus is given as clearing the choice.
     let empty = route_cards(json!({"gpus": []}).as_object().unwrap());
     assert_eq!(empty.gpus, Some(vec![]));
-}
-
-#[test]
-fn s12_13_against_cards_checks_in_order() {
-    let cards = vec![card(0), card(1)];
-    // Vulkan: only S-12.12's plain checks apply.
-    assert_eq!(
-        against_cards(&[9], &cards, "vulkan", Some("GPU-uuid")),
-        None
-    );
-    assert_eq!(
-        against_cards(&[0, 0], &cards, "vulkan", None),
-        Some("Invalid gpus [0, 0]: duplicate GPU IDs are not allowed.".to_owned())
-    );
-    assert_eq!(
-        against_cards(&[-1, 0], &cards, "vulkan", None),
-        Some("Invalid gpus [-1, 0]: GPU IDs must be non-negative. Rejected IDs: [-1].".to_owned())
-    );
-
-    // Rule 1: non-numeric or subdevice entries in the Gateway's
-    // CUDA_VISIBLE_DEVICES, on cuda and rocm.
-    for backend in ["cuda", "rocm"] {
-        assert_eq!(
-            against_cards(&[0], &cards, backend, Some("0,GPU-uuid")),
-            Some(
-                "Invalid gpus [0]: explicit physical GPU IDs are unsupported when CUDA_VISIBLE_DEVICES uses non-numeric or subdevice entries (\"0,GPU-uuid\"). Omit gpus to use the parent-visible devices.".to_owned()
-            ),
-            "{backend}"
-        );
-        // Rule 1 comes before duplicate/negative and outside checks.
-        assert_eq!(
-            against_cards(&[0, 0], &cards, backend, Some("0,x")),
-            Some(
-                "Invalid gpus [0, 0]: explicit physical GPU IDs are unsupported when CUDA_VISIBLE_DEVICES uses non-numeric or subdevice entries (\"0,x\"). Omit gpus to use the parent-visible devices.".to_owned()
-            )
-        );
-        assert_eq!(
-            against_cards(&[-1, 0], &cards, backend, Some("0,x")),
-            Some(
-                "Invalid gpus [-1, 0]: explicit physical GPU IDs are unsupported when CUDA_VISIBLE_DEVICES uses non-numeric or subdevice entries (\"0,x\"). Omit gpus to use the parent-visible devices.".to_owned()
-            )
-        );
-        // An empty value is a set variable with an entry that is not a
-        // whole number.
-        assert_eq!(
-            against_cards(&[0], &cards, backend, Some("")),
-            Some(
-                "Invalid gpus [0]: explicit physical GPU IDs are unsupported when CUDA_VISIBLE_DEVICES uses non-numeric or subdevice entries (\"\"). Omit gpus to use the parent-visible devices.".to_owned()
-            )
-        );
-        // Whole-number entries are fine.
-        assert_eq!(against_cards(&[0], &cards, backend, Some("0,1")), None);
-        // No gpus: rule 1 does not apply.
-        assert_eq!(against_cards(&[], &cards, backend, Some("x")), None);
-    }
-    // Other builds do not apply rule 1.
-    assert_eq!(against_cards(&[0], &cards, "sycl", Some("GPU-uuid")), None);
-
-    // Rule 2: duplicate or negative, with the parent-visible indexes.
-    assert_eq!(
-        against_cards(&[0, 0], &cards, "cuda", None),
-        Some(
-            "Invalid gpus [0, 0]: duplicate GPU IDs are not allowed. Parent-visible GPUs: [0, 1]"
-                .to_owned()
-        )
-    );
-    assert_eq!(
-        against_cards(&[-2, 0], &cards, "unknown", None),
-        Some(
-            "Invalid gpus [-2, 0]: GPU IDs must be non-negative. Rejected IDs: [-2]. Parent-visible GPUs: [0, 1]"
-                .to_owned()
-        )
-    );
-
-    // Rule 3: outside the parent-visible set.
-    assert_eq!(
-        against_cards(&[3, 1], &cards, "cuda", None),
-        Some(
-            "Invalid gpus [3, 1]: requested GPUs [3] are outside the parent-visible set [0, 1]"
-                .to_owned()
-        )
-    );
-    assert_eq!(
-        against_cards(&[2], &[], "unknown", None),
-        Some(
-            "Invalid gpus [2]: requested GPUs [2] are outside the parent-visible set []".to_owned()
-        )
-    );
-    // Metal: only card 0.
-    assert_eq!(
-        against_cards(&[1], &cards, "metal", None),
-        Some(
-            "Invalid gpus [1]: requested GPUs [1] are outside the parent-visible set [0]"
-                .to_owned()
-        )
-    );
-    assert_eq!(against_cards(&[0], &cards, "metal", None), None);
-    assert_eq!(against_cards(&[0, 1], &cards, "unknown", None), None);
 }
 
 #[test]
@@ -266,4 +105,56 @@ fn s12_11_route_choice_over_base_clears_with_empty_gpus_and_no_split() {
         merged_choice(&base, Some(&base_split), &broken),
         (None, None)
     );
+}
+
+#[test]
+fn s12_11_validate_merge_and_remembered_apply_share_one_choice_operation() {
+    let base_gpus = [0i64, 1];
+    let base_split = [3.0f64, 1.5];
+    for (given_gpus, given_split) in [
+        (None, None),
+        (Some(Vec::new()), None),
+        (Some(vec![2]), None),
+        (None, Some(vec![2.0])),
+        (Some(vec![2]), Some(vec![2.0])),
+        (Some(Vec::new()), Some(vec![2.0])),
+    ] {
+        let route = RouteCards {
+            gpus: given_gpus.clone(),
+            tensor_split: given_split.clone(),
+            ..RouteCards::default()
+        };
+        let shared = choice_over(
+            &base_gpus,
+            Some(&base_split),
+            given_gpus.as_deref(),
+            given_split.as_deref(),
+        );
+        assert_eq!(
+            merged_choice(&base_gpus, Some(&base_split), &route),
+            (Some(shared.0.clone()), shared.1.clone()),
+            "{given_gpus:?} {given_split:?}"
+        );
+
+        let mut model = LocalModel {
+            gpus: base_gpus.to_vec(),
+            tensor_split: Some(base_split.to_vec()),
+            ..LocalModel::default()
+        };
+        Given {
+            gpus: given_gpus,
+            tensor_split: given_split,
+            ..Given::default()
+        }
+        .apply(&mut model);
+        assert_eq!((model.gpus, model.tensor_split), shared);
+    }
+}
+
+#[test]
+fn s12_13_a_choice_asks_for_detection_only_when_gpus_or_split_is_given() {
+    assert!(!chooses_cards(&[], None));
+    assert!(chooses_cards(&[0], None));
+    assert!(chooses_cards(&[], Some(&[1.0])));
+    assert!(chooses_cards(&[0], Some(&[1.0])));
 }

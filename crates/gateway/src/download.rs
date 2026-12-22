@@ -88,28 +88,24 @@ fn startup_cards(
     model: &crate::settings::LocalModel,
     program: &Path,
 ) -> Option<Vec<gateway_platform::Card>> {
+    let refuse = |problem: String| {
+        loader.models.not_waiting(name);
+        loader.fail(name, &problem);
+        None
+    };
     if let Some(problem) =
         crate::llama::cards::tensor_choice_problem(&model.gpus, model.tensor_split.as_deref())
     {
-        loader.models.not_waiting(name);
-        loader.fail(name, &problem);
-        return None;
+        return refuse(problem);
     }
-    if model.gpus.is_empty() && model.tensor_split.is_none() {
+    if !crate::llama::cards::chooses_cards(&model.gpus, model.tensor_split.as_deref()) {
         return Some(Vec::new());
     }
-    let (backend, detected) = loader.system.cards_afresh_now(program);
-    if let Some(problem) = crate::llama::cards::against_cards(
-        &model.gpus,
-        &detected,
-        backend,
-        crate::llama::loads::cuda_visible().as_deref(),
-    ) {
-        loader.models.not_waiting(name);
-        loader.fail(name, &problem);
-        return None;
+    let detected = loader.system.cards_afresh_now(program);
+    match crate::llama::cards::check_against_cards(&model.gpus, detected) {
+        Ok(cards) => Some(cards),
+        Err(problem) => refuse(problem),
     }
-    Some(detected)
 }
 
 /// Start-up step 8: downloads and loads each profile model in order.

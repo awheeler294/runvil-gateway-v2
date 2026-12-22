@@ -7,6 +7,8 @@
 
 use std::fmt::Write as _;
 use std::fs;
+use std::thread;
+use std::time::Duration;
 
 use gateway_conformance::discovery::{Discovery, settings_path, start_live};
 use gateway_conformance::{GatewayCommand, RunningGateway};
@@ -740,6 +742,111 @@ fn s12_13_a_card_removed_since_chosen_fails_start_up_and_a_request_with_state_fa
     assert_eq!(failed["phase"], json!("failed"), "{failed}");
     assert_eq!(failed["error"], json!(message));
     assert_eq!(runs(&setup).len(), 1, "only the profile's model started");
+    finish(setup, gateway);
+}
+
+#[test]
+fn s12_13_a_waiting_load_rechecks_a_changed_card_choice_with_fresh_detection() {
+    let two = devices("CUDA", &["Fake NVIDIA GPU", "Fake NVIDIA GPU Two"]);
+    let mut fakes = control(&two);
+    fakes.starts = vec![
+        llama::Start {
+            load_until_released: true,
+            ..llama::Start::default()
+        },
+        llama::Start::default(),
+    ];
+    let setup = setup(
+        "cards_waiting_invalid_choice",
+        &fakes,
+        &[("m", "gpus = [0]\n")],
+        "",
+    );
+    let bin = setup.program.parent().unwrap();
+    for library in ["ggml-base.dll", "ggml-cuda.dll"] {
+        fs::write(bin.join(library), b"").unwrap();
+    }
+    let (gateway, found) = launch(&setup);
+    wait_for_runs(&setup, 1);
+    let caller = found.clone();
+    let waiting = thread::spawn(move || {
+        load(
+            &caller,
+            &json!({"model": "m", "reload": true, "tensor_split": [3]}),
+        )
+    });
+    // Let the call pass its first checks and wait behind the start-up
+    // load, which is still loading.
+    thread::sleep(Duration::from_millis(500));
+    // The card list shrinks and an apply chooses the card that is gone.
+    llama::write_control(
+        &setup.state,
+        &control(&devices("CUDA", &["Fake NVIDIA GPU"])),
+    )
+    .unwrap();
+    let mut edited = config(&found);
+    edited["local_model"][0]["gpus"] = json!([1]);
+    stage_and_apply(&found, &edited);
+    llama::release_load(&setup.state).unwrap();
+    let answer = waiting.join().unwrap();
+    assert_invalid_gpus(
+        answer,
+        "Invalid gpus [1]: requested GPUs [1] are outside the parent-visible set [0]",
+    );
+    assert_eq!(
+        runs(&setup).len(),
+        1,
+        "no model server starts with the invalid choice"
+    );
+    wait_for_list(&found, &["m"]);
+    assert_eq!(progress(&found, "m")["phase"], json!("ready"));
+    assert_eq!(load_settings(&found, "m")["tensor_split"], Value::Null);
+    finish(setup, gateway);
+}
+
+#[test]
+fn s12_17_a_waiting_load_restarts_on_changed_cards() {
+    let two = devices("CUDA", &["Fake NVIDIA GPU", "Fake NVIDIA GPU Two"]);
+    let mut fakes = control(&two);
+    fakes.starts = vec![
+        llama::Start {
+            load_until_released: true,
+            ..llama::Start::default()
+        },
+        llama::Start::default(),
+    ];
+    let setup = setup(
+        "cards_waiting_changed_choice",
+        &fakes,
+        &[("m", "gpus = [0]\n")],
+        "",
+    );
+    let bin = setup.program.parent().unwrap();
+    for library in ["ggml-base.dll", "ggml-cuda.dll"] {
+        fs::write(bin.join(library), b"").unwrap();
+    }
+    let (gateway, found) = launch(&setup);
+    wait_for_runs(&setup, 1);
+    let caller = found.clone();
+    let waiting = thread::spawn(move || load(&caller, &json!({"model": "m"})));
+    // Let the call pass its first checks and wait behind the start-up
+    // load, which is still loading.
+    thread::sleep(Duration::from_millis(500));
+    let mut edited = config(&found);
+    edited["local_model"][0]["gpus"] = json!([1]);
+    stage_and_apply(&found, &edited);
+    llama::release_load(&setup.state).unwrap();
+    let answer = waiting.join().unwrap();
+    assert_eq!(answer.0, 200, "{}", answer.1);
+    let started = runs(&setup);
+    assert_eq!(
+        started.len(),
+        2,
+        "the ready model restarts on the cards now in effect"
+    );
+    assert_eq!(started[1].cuda_visible_devices.as_deref(), Some("1"));
+    wait_for_list(&found, &["m"]);
+    assert_eq!(reload_required(&found, "m"), false);
     finish(setup, gateway);
 }
 

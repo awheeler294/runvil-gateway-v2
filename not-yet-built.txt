@@ -193,6 +193,7 @@ S-12.10  partly built: the cards come from the device list and, for a Vulkan bui
 S-12.11  partly built: `POST /admin/estimate-memory` (S-12.19, 25.5) takes `gpus` and `tensor_split` for that answer only and is not built yet
 S-12.12  partly built: the estimate route's checks (S-12.19, 25.5) are not built yet; elsewhere built and tested with the fake server only
 S-12.13  partly built: the estimate route's fresh detection and checks (S-12.19, 25.5) are not built yet; elsewhere built and tested with the fake server only
+S-12.14  partly built: tested with the fake server only; the real Vulkan chosen-card load (`--device Vulkan<n>`) is planned for 25.10, and sycl, cpu and unknown builds have no real check on this hardware
 S-12.15  partly built: not tried on real hardware (QA Q-53, Q-64); tested with the fake server only
 S-12.16  partly built: not tried on real hardware (QA Q-68); tested with the fake server only
 S-12.17  partly built: not tried on real hardware (QA Q-53, Q-68); the load report's `gpus` field (S-12.37) comes with fitting (25.6)

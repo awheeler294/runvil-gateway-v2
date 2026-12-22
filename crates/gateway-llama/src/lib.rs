@@ -6,6 +6,7 @@
 //! Depends only on `gateway-platform` in the workspace and exposes a single
 //! flat facade over private internal modules.
 
+mod cards;
 mod children;
 mod error;
 mod extra_args;
@@ -27,6 +28,10 @@ mod template_check;
 #[path = "scratch-tests.rs"]
 pub(crate) mod scratch;
 
+pub use self::cards::{
+    GPUS_SHAPE, TENSOR_SPLIT_SHAPE, against_cards, choice_over, gpus_problem,
+    tensor_choice_problem, tensor_count_problem, tensor_split_problem,
+};
 pub use self::children::Record as ChildrenRecord;
 pub use self::error::LlamaError;
 pub use self::extra_args::{

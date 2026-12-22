@@ -786,6 +786,51 @@ async fn s12_13_a_request_load_with_an_invalid_effective_choice_fails_the_model(
 }
 
 #[tokio::test]
+async fn s12_13_a_waiting_request_load_rechecks_a_changed_card_choice() {
+    let models = Models::new(["m".to_owned()], 0);
+    let entry = LocalModel {
+        name: "m".to_owned(),
+        source: "C:/missing/m.gguf".to_owned(),
+        ..LocalModel::default()
+    };
+    let library = Arc::new(
+        crate::library::Library::new(PathBuf::new(), vec![entry], models.clone()).unwrap(),
+    );
+    let loads = Arc::new(Loads::for_tests(models.clone(), library.clone()));
+    loads.program_found(Ok(PathBuf::from("missing-card-check/llama-server")));
+    // Another load of the model is running: this request load waits for it.
+    assert!(models.try_begin("m", State::Loading));
+    let load = tokio::spawn({
+        let loads = Arc::clone(&loads);
+        async move { loads.load_noting("m", (false, Whose::Nobody), &|| {}).await }
+    });
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    // An apply now chooses duplicate cards while the load waits.
+    library.set_local_models(vec![LocalModel {
+        name: "m".to_owned(),
+        source: "C:/missing/m.gguf".to_owned(),
+        gpus: vec![0, 0],
+        ..LocalModel::default()
+    }]);
+    models.cancelled("m", false);
+    let refused = load.await.unwrap().unwrap_err();
+    let message = "Invalid gpus [0, 0]: duplicate GPU IDs are not allowed. Parent-visible GPUs: []";
+    assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        refused.object(),
+        json!({
+            "message": message,
+            "type": "invalid_request_error",
+            "code": "invalid_gpus",
+        })
+    );
+    assert_eq!(
+        models.state("m"),
+        Some((State::Failed, Some(message.to_owned())))
+    );
+}
+
+#[tokio::test]
 async fn s12_13_a_request_load_with_duplicate_or_negative_gpus_fails_the_model() {
     for (gpus, message) in [
         (

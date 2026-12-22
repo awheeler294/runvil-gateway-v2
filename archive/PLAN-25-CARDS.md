@@ -603,6 +603,11 @@ a helper (feature 20), the download record's projector (feature 23).
   simply allocates, record "not proven" in the note, never fake it. Record
   which machine ran it (this Linux machine's AMD integrated card, or the
   owner's Windows laptop with the Intel Arc 140V).
+- S-12.14 on the real card: a real load with `gpus` set to the detected
+  Vulkan card's index starts successfully with the expected
+  `--device Vulkan<n>` option (the `<n>` the reading detected), alongside
+  the checks above; record which machine ran it (this Linux machine's AMD
+  integrated card, or the owner's Windows laptop with the Intel Arc 140V).
 - Not provable here (on this Linux machine): two cards, NVIDIA, the real
   `nvidia-smi`/`amd-smi` tools, the Windows commit warning (Windows-only;
   record it if the owner's laptop reserves little commit), and the owner's
