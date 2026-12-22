@@ -609,7 +609,7 @@ async fn wait_until_ready(
     let began = Instant::now();
     let mut progressed = began;
     let mut lines = server.output.count();
-    let mut highest = 0u64;
+    let mut highest = None;
     loop {
         if observer.is_stopping() {
             return Err(AttemptFailure::Other(LlamaError::Stopping));
@@ -642,11 +642,10 @@ async fn wait_until_ready(
             progressed = now;
         }
         if let Some(resident) = server.resident()
-            && memory_grew(highest, resident)
+            && memory_progress(&mut highest, resident)
         {
-            highest = resident;
             progressed = now;
-            loaded(launch, observer, highest);
+            loaded(launch, observer, resident);
         }
         if now.duration_since(progressed) >= settings.limits.stall {
             let message = format!(
@@ -678,6 +677,23 @@ async fn wait_until_ready(
 /// progress (S-13.36).
 pub(crate) const fn memory_grew(highest: u64, resident: u64) -> bool {
     resident > highest.saturating_add(MEMORY_STEP)
+}
+
+/// Whether `resident` counts as memory progress over `highest`: the first
+/// reading only sets the baseline, and later readings must grow by more than
+/// 1 MiB.
+pub(crate) fn memory_progress(highest: &mut Option<u64>, resident: u64) -> bool {
+    match *highest {
+        None => {
+            *highest = Some(resident);
+            false
+        }
+        Some(high) if memory_grew(high, resident) => {
+            *highest = Some(resident);
+            true
+        }
+        Some(_) => false,
+    }
 }
 
 const MEMORY_STEP: u64 = 1024 * 1024;

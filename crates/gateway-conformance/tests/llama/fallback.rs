@@ -15,7 +15,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use gateway_conformance::discovery::{Discovery, start_live};
-use gateway_conformance::http::{RawResponse, post};
+use gateway_conformance::http::{BODY_LIMIT, RawResponse, post, send_post};
 use gateway_conformance::{GatewayCommand, RunningGateway, TestHome, fake_exe};
 use gateway_fakes::FakeServer;
 use gateway_fakes::github::{Asset, GithubConfig, Release};
@@ -70,10 +70,16 @@ pub(super) fn launch(home: &TestHome, command: GatewayCommand<'_>) -> (RunningGa
     started
 }
 
-/// `POST /admin/load-model` for `tiny`.
+/// `POST /admin/load-model` for `tiny`, with room for the retries and the
+/// processor replay on slow machines.
 pub(super) fn load(found: &Discovery, reload: bool) -> RawResponse {
     let body = json!({"model": "tiny", "reload": reload}).to_string();
-    post(found.port, "/admin/load-model", &[&found.bearer()], &body).unwrap()
+    let mut connection =
+        send_post(found.port, "/admin/load-model", &[&found.bearer()], &body).unwrap();
+    connection
+        .set_read_timeout(Duration::from_secs(45))
+        .unwrap();
+    connection.read_response_within(BODY_LIMIT).unwrap()
 }
 
 /// `POST /admin/unload-model` for `tiny`.

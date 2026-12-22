@@ -79,3 +79,20 @@ fn s13_36_suspect_progress_needs_more_than_one_mib_of_memory_growth() {
     assert!(memory_grew(5 * MIB, 6 * MIB + 1));
     // New output lines are not part of the rule at all: only memory is.
 }
+
+#[test]
+fn s13_36_the_first_memory_reading_is_only_the_baseline() {
+    use crate::server::memory_progress;
+    const MIB: u64 = 1024 * 1024;
+    let mut highest = None;
+    assert!(
+        !memory_progress(&mut highest, 5 * MIB),
+        "the first reading is not growth"
+    );
+    assert_eq!(highest, Some(5 * MIB));
+    assert!(!memory_progress(&mut highest, 5 * MIB + 100));
+    assert!(!memory_progress(&mut highest, 6 * MIB));
+    assert_eq!(highest, Some(5 * MIB));
+    assert!(memory_progress(&mut highest, 6 * MIB + 1));
+    assert_eq!(highest, Some(6 * MIB + 1));
+}
