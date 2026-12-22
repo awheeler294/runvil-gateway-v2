@@ -1761,15 +1761,21 @@ impl Loads {
         }
         let gpus = gpus.unwrap_or_default();
         if crate::llama::cards::chooses_cards(&gpus, split.as_deref()) {
-            let program = self.program().await.ok();
-            let detected = match program {
-                Some(path) => self.loader.system.cards_afresh(&path).await,
-                None => (
-                    gateway_platform::ggml_backend(std::path::Path::new("")),
-                    Vec::new(),
-                ),
-            };
-            crate::llama::cards::check_against_cards(&gpus, detected).map_err(invalid_gpus)?;
+            match self.program().await {
+                Ok(path) => {
+                    let detected = self.loader.system.cards_afresh(&path).await;
+                    crate::llama::cards::check_against_cards(&gpus, detected)
+                        .map_err(invalid_gpus)?;
+                }
+                // Without a model-server program there is no build or card
+                // list to check against (the validate route never required
+                // one); S-12.12's card-free checks still apply.
+                Err(_) => {
+                    if let Some(problem) = crate::llama::cards::gpus_problem(&gpus) {
+                        return Err(invalid_gpus(problem));
+                    }
+                }
+            }
         }
         Ok(())
     }

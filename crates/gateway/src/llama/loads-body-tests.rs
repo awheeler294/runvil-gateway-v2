@@ -831,6 +831,46 @@ async fn s12_13_a_waiting_request_load_rechecks_a_changed_card_choice() {
 }
 
 #[tokio::test]
+async fn s12_13_validate_skips_the_card_check_without_a_program() {
+    let models = Models::new(["m".to_owned()], 0);
+    let loads = loads(&models);
+    loads.program_found(Err("no llama-server was found".to_owned()));
+    let effective = LocalModel::default();
+    for body in [
+        json!({"model": "m", "gpus": [0]}),
+        json!({"model": "m", "tensor_split": [1.0]}),
+    ] {
+        loads
+            .check_validate_cards(&effective, body.as_object().unwrap())
+            .await
+            .unwrap();
+    }
+    for (body, message) in [
+        (
+            json!({"model": "m", "gpus": [0, 0]}),
+            "Invalid gpus [0, 0]: duplicate GPU IDs are not allowed.",
+        ),
+        (
+            json!({"model": "m", "gpus": [-1]}),
+            "Invalid gpus [-1]: GPU IDs must be non-negative. Rejected IDs: [-1].",
+        ),
+    ] {
+        let refused = loads
+            .check_validate_cards(&effective, body.as_object().unwrap())
+            .await
+            .unwrap_err();
+        assert_eq!(
+            refused.object(),
+            json!({
+                "message": message,
+                "type": "invalid_request_error",
+                "code": "invalid_gpus",
+            })
+        );
+    }
+}
+
+#[tokio::test]
 async fn s12_13_a_request_load_with_duplicate_or_negative_gpus_fails_the_model() {
     for (gpus, message) in [
         (
