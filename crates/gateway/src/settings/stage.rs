@@ -1042,8 +1042,11 @@ fn looked_at(
         let started = std::thread::Builder::new()
             .name("scan-folder-check".to_owned())
             .spawn(move || {
-                let _claim = claim;
-                let _ = sender.send((slot, check(&text, &at)));
+                let answer = check(&text, &at);
+                // Release the folder before answering, so an edit staged
+                // right after this one is not refused as still being looked at.
+                drop(claim);
+                let _ = sender.send((slot, answer));
             });
         match started {
             Ok(_) => waiting += 1,

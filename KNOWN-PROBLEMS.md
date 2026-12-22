@@ -1058,4 +1058,4 @@ rerun-and-ignored.
 - **Which test:** `gateway::bin/runvil-gateway settings::stage::scan_disk_tests::s19_16_staged_disk_steps_only_for_added_or_changed`.
 - **What it printed:** nextest reported `FAIL [0.020s]`; the run's output was piped through `tail -25`, so the assertion message was not kept. Rerun alone passed immediately; later full runs (4132, 4134 and 4138 tests passed) also passed.
 - **What else was running:** the re-review agent was reading the tree and earlier background work was finishing; not measured.
-- **Cause (not yet checked):** unknown; not reproduced. Keep the assertion output if it happens again.
+- **Cause (found 2026-12-22 in CI):** the scan-folder check thread sent its answer before dropping its `Claim`, so the next staging could see the folder as still being looked at and refuse it as `Path is not readable`. Fixed by dropping the claim before sending the answer; the test passed 40 repeated runs.
